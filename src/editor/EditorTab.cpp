@@ -1,18 +1,102 @@
 #include "editor/EditorTab.h"
 
+#include "editor/LexerFactory.h"
+
+#include <Qsci/qscilexer.h>
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QSaveFile>
 
+#include <algorithm>
+
 EditorTab::EditorTab(QWidget *parent)
     : QsciScintilla(parent)
 {
-    // Réglages minimaux : thème, lexers et marges arrivent à l'étape 3.
     setUtf8(true);
-    setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     setEolMode(EolUnix);
+    setAutoIndent(true);
+    setBackspaceUnindents(true);
+    setTabIndents(true);
+    setMarginWidth(1, 0);   // marge des symboles : inutilisée pour l'instant
+    setMarginType(0, NumberMargin);
+    connect(this, &QsciScintilla::linesChanged, this, &EditorTab::updateLineNumberWidth);
+    applySettings(m_settings, m_theme);
+}
+
+void EditorTab::applySettings(const EditorSettings &settings, const Theme &theme)
+{
+    m_settings = settings;
+    m_theme = theme;
+
+    setTabWidth(settings.tabWidth);
+    setIndentationsUseTabs(!settings.softTabs);
+    setIndentationGuides(settings.indentGuides);
+    setCaretLineVisible(settings.highlightCurrentLine);
+    setBraceMatching(settings.matchBraces ? SloppyBraceMatch : NoBraceMatch);
+    setWhitespaceVisibility(settings.showWhitespace ? WsVisible : WsInvisible);
+    setWrapMode(settings.wordWrap ? WrapWord : WrapNone);
+    applyStyle();
+}
+
+QFont EditorTab::editorFont() const
+{
+    QFont font = m_settings.fontFamily.isEmpty() ? QFontDatabase::systemFont(QFontDatabase::FixedFont)
+                                                 : QFont(m_settings.fontFamily);
+    font.setStyleHint(QFont::Monospace);
+    font.setPointSize(m_settings.fontSize);
+    return font;
+}
+
+void EditorTab::applyStyle()
+{
+    const QFont font = editorFont();
+    if (m_lexer) {
+        m_theme.applyToLexer(m_lexer, font);
+        setLexer(m_lexer);   // recopie les styles du lexer dans Scintilla
+    } else {
+        setLexer(nullptr);
+        setFont(font);
+    }
+    // Le pliage n'a de sens qu'avec un lexer. Avant le thème : setFolding remet
+    // les couleurs des marqueurs à leurs valeurs d'origine.
+    setFolding(m_settings.folding && m_lexer ? BoxedTreeFoldStyle : NoFoldStyle, 2);
+    // Après setLexer, qui réinitialise marges et accolades.
+    m_theme.applyToEditor(this);
+    setMarginsFont(font);
+    m_lineNumberDigits = 0;   // la police a pu changer : recalculer la largeur
+    updateLineNumberWidth();
+}
+
+void EditorTab::updateLineNumberWidth()
+{
+    if (!m_settings.showLineNumbers) {
+        m_lineNumberDigits = 0;
+        setMarginWidth(0, 0);
+        return;
+    }
+    // Au moins 3 chiffres, pour éviter que la marge bouge sans arrêt sur les petits fichiers.
+    const int digits = std::max(3, static_cast<int>(QString::number(lines()).size()));
+    if (digits == m_lineNumberDigits)
+        return;
+    m_lineNumberDigits = digits;
+    setMarginWidth(0, QString(digits + 1, QLatin1Char('9')));
+}
+
+void EditorTab::updateLanguage()
+{
+    const QString id = isUntitled() ? QString()
+                                    : LexerFactory::languageForFile(m_filePath, text(0).trimmed());
+    if (id == m_language && (m_lexer != nullptr) == !id.isEmpty())
+        return;
+    m_language = id;
+    QsciLexer *old = m_lexer;
+    m_lexer = LexerFactory::createLexer(id, this);
+    applyStyle();          // détache l'ancien lexer
+    if (old)
+        old->deleteLater();
 }
 
 QString EditorTab::normalizedPath(const QString &path)
@@ -52,6 +136,7 @@ bool EditorTab::load(const QString &path, QString *error)
     SendScintilla(SCI_EMPTYUNDOBUFFER);
     setModified(false);
     setFilePath(normalizedPath(path));
+    updateLanguage();
     return true;
 }
 
@@ -70,6 +155,7 @@ bool EditorTab::saveAs(const QString &path, QString *error)
     if (!writeTo(path, error))
         return false;
     setFilePath(normalizedPath(path));
+    updateLanguage();   // l'extension a pu changer
     return true;
 }
 
@@ -93,6 +179,7 @@ bool EditorTab::writeTo(const QString &path, QString *error)
         return false;
     }
     setModified(false);
+    Q_EMIT saved(normalizedPath(path));
     return true;
 }
 

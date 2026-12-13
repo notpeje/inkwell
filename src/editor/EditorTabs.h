@@ -7,6 +7,9 @@
 // pour que les tests n'ouvrent aucune fenêtre. Les erreurs sont signalées par
 // errorOccurred : c'est la fenêtre qui les affiche.
 
+#include "config/EditorSettings.h"
+#include "editor/Theme.h"
+
 #include <QTabWidget>
 
 #include <functional>
@@ -45,6 +48,9 @@ public:
     // Ne ferme rien ; false si l'utilisateur annule ou si un enregistrement échoue.
     bool confirmCloseAll();
 
+    // Réglages et thème des éditeurs ouverts et à venir.
+    void applySettings(const EditorSettings &settings, const Theme &theme);
+
     // Dossier proposé par « Enregistrer sous » pour un fichier sans titre.
     void setDefaultDir(const QString &dir) { m_defaultDir = dir; }
     void setCloseAsker(CloseAsker asker) { m_askClose = std::move(asker); }
@@ -54,6 +60,8 @@ Q_SIGNALS:
     // Éditeur courant changé, ou son nom / son état modifié (titre de la fenêtre).
     void currentEditorChanged(EditorTab *editor);
     void errorOccurred(const QString &title, const QString &message);
+    // Un fichier a été écrit sur le disque (rechargement de config.json).
+    void fileSaved(const QString &path);
 
 private:
     EditorTab *addEditor(EditorTab *editor);
@@ -63,6 +71,8 @@ private:
     CloseChoice defaultAskClose(EditorTab *editor);
     QString defaultAskPath(EditorTab *editor);
 
+    EditorSettings m_settings;
+    Theme m_theme = Theme::dark();
     QString m_defaultDir;
     CloseAsker m_askClose;
     PathAsker m_askPath;

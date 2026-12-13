@@ -29,8 +29,12 @@ include(GNUInstallDirs)
 add_library(inkwell_core STATIC
     src/app/CommandLine.cpp     src/app/CommandLine.h
     src/app/MainWindow.cpp      src/app/MainWindow.h
+    src/config/Config.cpp       src/config/Config.h
+    src/config/EditorSettings.h
     src/editor/EditorTab.cpp    src/editor/EditorTab.h
     src/editor/EditorTabs.cpp   src/editor/EditorTabs.h
+    src/editor/LexerFactory.cpp src/editor/LexerFactory.h
+    src/editor/Theme.cpp        src/editor/Theme.h
     src/project/FileTree.cpp    src/project/FileTree.h
 )
 target_include_directories(inkwell_core PUBLIC src)
@@ -40,15 +44,15 @@ target_compile_definitions(inkwell_core PUBLIC
     QT_USE_QSTRINGBUILDER)
 target_compile_options(inkwell_core PUBLIC -Wall -Wextra -Wpedantic)
 
-# --- Exécutable iw ------------------------------------------------------------
-add_executable(iw src/main.cpp resources/inkwell.qrc)
-target_link_libraries(iw PRIVATE inkwell_core)
+# --- Exécutable ik ------------------------------------------------------------
+add_executable(ik src/main.cpp resources/inkwell.qrc)
+target_link_libraries(ik PRIVATE inkwell_core)
 
 if(IW_LTO)
     include(CheckIPOSupported)
     check_ipo_supported(RESULT _ipo_ok)
     if(_ipo_ok)
-        set_property(TARGET iw inkwell_core PROPERTY INTERPROCEDURAL_OPTIMIZATION ON)
+        set_property(TARGET ik inkwell_core PROPERTY INTERPROCEDURAL_OPTIMIZATION ON)
     endif()
 endif()
 
@@ -59,7 +63,7 @@ if(IW_BUILD_TESTS)
 endif()
 
 # --- Installation -------------------------------------------------------------
-install(TARGETS iw RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS ik RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES resources/inkwell.desktop
         DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES resources/icons/inkwell.svg

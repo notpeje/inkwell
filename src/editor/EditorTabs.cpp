@@ -53,6 +53,14 @@ EditorTab *EditorTabs::findEditor(const QString &path) const
     return nullptr;
 }
 
+void EditorTabs::applySettings(const EditorSettings &settings, const Theme &theme)
+{
+    m_settings = settings;
+    m_theme = theme;
+    for (EditorTab *e : editors())
+        e->applySettings(settings, theme);
+}
+
 EditorTab *EditorTabs::openFile(const QString &path)
 {
     if (EditorTab *existing = findEditor(path)) {
@@ -60,6 +68,7 @@ EditorTab *EditorTabs::openFile(const QString &path)
         return existing;
     }
     auto *editor = new EditorTab(this);
+    editor->applySettings(m_settings, m_theme);   // avant load : le lexer prendra ce style
     QString error;
     if (!editor->load(path, &error)) {
         editor->deleteLater();
@@ -72,7 +81,9 @@ EditorTab *EditorTabs::openFile(const QString &path)
 
 EditorTab *EditorTabs::newFile()
 {
-    return addEditor(new EditorTab(this));
+    auto *editor = new EditorTab(this);
+    editor->applySettings(m_settings, m_theme);
+    return addEditor(editor);
 }
 
 EditorTab *EditorTabs::addEditor(EditorTab *editor)
@@ -88,6 +99,7 @@ EditorTab *EditorTabs::addEditor(EditorTab *editor)
     };
     connect(editor, &QsciScintilla::modificationChanged, this, refresh);
     connect(editor, &EditorTab::filePathChanged, this, refresh);
+    connect(editor, &EditorTab::saved, this, &EditorTabs::fileSaved);
 
     setCurrentIndex(index);
     editor->setFocus();

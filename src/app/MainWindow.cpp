@@ -1,10 +1,12 @@
 #include "app/MainWindow.h"
 
+#include "config/Config.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
 #include "project/FileTree.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QCloseEvent>
 #include <QDir>
 #include <QFileDialog>
@@ -13,9 +15,11 @@
 #include <QMessageBox>
 #include <QSplitter>
 #include <QStatusBar>
+#include <QStyle>
 
-MainWindow::MainWindow(QWidget *parent)
+MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     : QMainWindow(parent)
+    , m_config(new Config(configPath.isEmpty() ? Config::defaultPath() : configPath, this))
     , m_splitter(new QSplitter(Qt::Horizontal, this))
     , m_fileTree(new FileTree(m_splitter))
     , m_tabs(new EditorTabs(m_splitter))
@@ -32,9 +36,12 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_fileTree, &FileTree::fileActivated, this, &MainWindow::openFile);
     connect(m_tabs, &EditorTabs::currentEditorChanged, this, &MainWindow::updateTitle);
     connect(m_tabs, &EditorTabs::errorOccurred, this, &MainWindow::showError);
+    connect(m_tabs, &EditorTabs::fileSaved, this, &MainWindow::onFileSaved);
+    connect(m_config, &Config::changed, this, &MainWindow::applyConfig);
 
     createActions();
     statusBar()->showMessage(tr("Prêt"), 2000);
+    reloadConfig();
     resize(1200, 800);
     updateTitle();
 }
@@ -67,6 +74,7 @@ void MainWindow::createActions()
     QAction *closeAct = fileMenu->addAction(tr("Fermer l'onglet"));
     closeAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_W));
     connect(closeAct, &QAction::triggered, m_tabs, &EditorTabs::closeCurrentTab);
+
 
     fileMenu->addSeparator();
     QAction *quitAct = fileMenu->addAction(tr("Quitter"));
@@ -136,4 +144,35 @@ void MainWindow::updateTitle()
     setWindowModified(editor && editor->isModified());
     // Le nom de l'application est ajouté par Qt (applicationDisplayName).
     setWindowTitle(parts.join(QStringLiteral(" — ")));
+}
+
+void MainWindow::reloadConfig()
+{
+    // Pas d'écran de configuration : le fichier, créé au premier lancement avec toutes
+    // les options commentées, est le seul moyen de régler Inkwell.
+    QString error;
+    if (!m_config->ensureFileExists(&error))
+        statusBar()->showMessage(tr("Configuration non créée : %1").arg(error), 10000);
+    // JSON invalide : les réglages en place sont gardés, l'erreur est signalée sans bloquer.
+    if (!m_config->load()) {
+        statusBar()->showMessage(tr("Configuration ignorée : %1").arg(m_config->lastError()), 10000);
+        return;
+    }
+    if (!m_config->warnings().isEmpty())
+        statusBar()->showMessage(tr("Configuration : %1").arg(m_config->warnings().join(QStringLiteral(" ; "))),
+                                 10000);
+}
+
+void MainWindow::applyConfig()
+{
+    const Theme theme = Theme::byName(m_config->themeName());
+    QApplication::setPalette(theme.isDark ? theme.applicationPalette()
+                                          : QApplication::style()->standardPalette());
+    m_tabs->applySettings(m_config->editor(), theme);
+}
+
+void MainWindow::onFileSaved(const QString &path)
+{
+    if (path == EditorTab::normalizedPath(m_config->path()))
+        reloadConfig();
 }

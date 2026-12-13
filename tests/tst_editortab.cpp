@@ -2,6 +2,8 @@
 
 #include "editor/EditorTab.h"
 
+#include <Qsci/qscilexer.h>
+
 #include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -156,6 +158,110 @@ private Q_SLOTS:
         QCOMPARE(tab.eolMode(), QsciScintilla::EolWindows);
         QVERIFY(tab.save());
         QCOMPARE(readFile(path), QByteArray("a\r\nb\r\n"));
+    }
+
+    void lexerChoisiDApresLExtension()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("a.py"));
+        writeFile(path, "x = 1\n");
+        EditorTab tab;
+        QVERIFY(tab.load(path));
+        QCOMPARE(tab.language(), QStringLiteral("python"));
+        QVERIFY(tab.lexer());
+        QCOMPARE(QString::fromLatin1(tab.lexer()->language()), QStringLiteral("Python"));
+    }
+
+    void lexerChoisiDApresLeShebang()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("outil"));
+        writeFile(path, "#!/usr/bin/env bash\necho ok\n");
+        EditorTab tab;
+        QVERIFY(tab.load(path));
+        QCOMPARE(tab.language(), QStringLiteral("bash"));
+    }
+
+    void texteBrutSansLexer()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("notes.txt"));
+        writeFile(path, "rien\n");
+        EditorTab tab;
+        QVERIFY(tab.load(path));
+        QVERIFY(tab.language().isEmpty());
+        QVERIFY(!tab.lexer());
+        // Le fond du texte brut suit le thème.
+        const Theme theme = Theme::dark();
+        const long back = tab.SendScintilla(QsciScintillaBase::SCI_STYLEGETBACK, 0UL);
+        QCOMPARE(back, long(theme.background.red() | theme.background.green() << 8
+                            | theme.background.blue() << 16));
+    }
+
+    void enregistrerSousChangeLeLexer()
+    {
+        QTemporaryDir tmp;
+        EditorTab tab;
+        tab.setText(QStringLiteral("SELECT 1;\n"));
+        QVERIFY(!tab.lexer());
+        QVERIFY(tab.saveAs(tmp.filePath(QStringLiteral("q.sql"))));
+        QCOMPARE(tab.language(), QStringLiteral("sql"));
+        QsciLexer *sql = tab.lexer();
+        QVERIFY(sql);
+        QVERIFY(tab.saveAs(tmp.filePath(QStringLiteral("q.txt"))));
+        QVERIFY(!tab.lexer());
+        QVERIFY(tab.language().isEmpty());
+    }
+
+    void reglagesAppliques()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("a.cpp"));
+        writeFile(path, "int main() { return 0; }\n");
+        EditorTab tab;
+        QVERIFY(tab.load(path));
+        QVERIFY(tab.marginWidth(0) > 0);   // numéros de ligne par défaut
+        QVERIFY(tab.folding() != QsciScintilla::NoFoldStyle);
+
+        EditorSettings s;
+        s.tabWidth = 2;
+        s.softTabs = false;
+        s.showLineNumbers = false;
+        s.folding = false;
+        s.highlightCurrentLine = false;
+        s.fontSize = 17;
+        const Theme light = Theme::light();
+        tab.applySettings(s, light);
+        QCOMPARE(tab.tabWidth(), 2);
+        QVERIFY(tab.indentationsUseTabs());
+        QCOMPARE(tab.marginWidth(0), 0);
+        QCOMPARE(tab.folding(), QsciScintilla::NoFoldStyle);
+        QVERIFY(tab.lexer());   // le lexer est gardé
+        QCOMPARE(tab.lexer()->paper(0), light.background);
+        QCOMPARE(tab.lexer()->font(0).pointSize(), 17);
+        QVERIFY(!tab.isModified());
+    }
+
+    void largeurDesNumerosSuitLeNombreDeLignes()
+    {
+        EditorTab tab;
+        const int small = tab.marginWidth(0);
+        QVERIFY(small > 0);
+        tab.setText(QString(20000, QLatin1Char('\n')));
+        QVERIFY(tab.marginWidth(0) > small);
+    }
+
+    void signalSavedEmis()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("s.txt"));
+        EditorTab tab;
+        QVERIFY(tab.load(path));
+        QSignalSpy spy(&tab, &EditorTab::saved);
+        tab.setText(QStringLiteral("x"));
+        QVERIFY(tab.save());
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy.at(0).at(0).toString(), EditorTab::normalizedPath(path));
     }
 };
 

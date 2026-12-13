@@ -1,6 +1,6 @@
 #pragma once
 
-// Interprétation des chemins passés à « iw » sur la ligne de commande.
+// Interprétation des chemins passés à « ik » sur la ligne de commande.
 
 #include <QString>
 #include <QStringList>

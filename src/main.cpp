@@ -1,8 +1,8 @@
-// Point d'entrée d'Inkwell (exécutable « iw »).
+// Point d'entrée d'Inkwell (exécutable « ik »).
 //
-//   iw                    ouvre l'éditeur
-//   iw <dossier>          ouvre le dossier comme projet
-//   iw <fichier> [...]    ouvre les fichiers ; le dossier parent du premier devient le projet
+//   ik                    ouvre l'éditeur
+//   ik <dossier>          ouvre le dossier comme projet
+//   ik <fichier> [...]    ouvre les fichiers ; le dossier parent du premier devient le projet
 
 #include "app/CommandLine.h"
 #include "app/MainWindow.h"
@@ -19,6 +19,8 @@ int main(int argc, char *argv[])
     QApplication::setApplicationVersion(QStringLiteral(IW_VERSION));
     QApplication::setDesktopFileName(QStringLiteral("inkwell"));
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/inkwell.svg")));
+    // Fusion suit fidèlement la palette du thème (sombre par défaut).
+    QApplication::setStyle(QStringLiteral("Fusion"));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("Inkwell — éditeur de code léger"));

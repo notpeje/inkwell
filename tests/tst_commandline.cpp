@@ -1,4 +1,4 @@
-// Tests de l'interprétation de la ligne de commande (iw, iw <dossier>, iw <fichiers>).
+// Tests de l'interprétation de la ligne de commande (ik, ik <dossier>, ik <fichiers>).
 
 #include "app/CommandLine.h"
 

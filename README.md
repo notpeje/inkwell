@@ -1,7 +1,7 @@
 # Inkwell
 
 Éditeur de code graphique léger inspiré de Pulsar/Atom, en C++20, Qt 6 Widgets et
-QScintilla. Exécutable : `iw`. Licence GPL-3.0.
+QScintilla. Exécutable : `ik`. Licence GPL-3.0.
 
 Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xrdp, X forwarding).
 
@@ -33,9 +33,9 @@ cmake --install build --prefix ~/.local     # ou sudo cmake --install build
 ## Utilisation
 
 ```
-iw                    # ouvre l'éditeur
-iw <dossier>          # ouvre le dossier comme projet
-iw <fichier> [...]    # ouvre les fichiers ; leur dossier devient le projet
+ik                    # ouvre l'éditeur
+ik <dossier>          # ouvre le dossier comme projet
+ik <fichier> [...]    # ouvre les fichiers ; leur dossier devient le projet
 ```
 
 ## Raccourcis
@@ -64,7 +64,7 @@ Claude Code (commande `/etat`) qui suit :
 | Étape | Faite quand | Lettre |
 |---|---|---|
 | ROADMAP | toutes les cases de `docs/ROADMAP.md` cochées (sinon : étape en cours) | `e` |
-| BUILD | `build/iw` plus récent que toutes les sources | `b` |
+| BUILD | `build/ik` plus récent que toutes les sources | `b` |
 | VALIDATION | `tests/local.valide` correspond à l'empreinte actuelle des sources | `l` |
 | DOCS | `docs/JOURNAL.md` plus récent que toutes les sources | `o` |
 | COMMIT | arbre git propre | `c` |

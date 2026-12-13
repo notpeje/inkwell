@@ -3,6 +3,9 @@
 // Un éditeur par fichier : chargement, enregistrement atomique (QSaveFile), état modifié.
 // Un onglet sans chemin est un fichier « sans titre », à enregistrer sous un nom.
 
+#include "config/EditorSettings.h"
+#include "editor/Theme.h"
+
 #include <Qsci/qsciscintilla.h>
 
 class EditorTab : public QsciScintilla
@@ -25,15 +28,34 @@ public:
     // Nom affiché dans l'onglet : nom du fichier, ou « sans titre ».
     QString displayName() const;
 
+    // Identifiant du langage (LexerFactory) ; vide pour du texte brut.
+    QString language() const { return m_language; }
+
+    // Réglages et thème ; réappliqués aussitôt (changement de config.json).
+    void applySettings(const EditorSettings &settings, const Theme &theme);
+    const EditorSettings &settings() const { return m_settings; }
+
     // Chemin comparable pour éviter les doublons : canonique si le fichier existe.
     static QString normalizedPath(const QString &path);
 
 Q_SIGNALS:
     void filePathChanged(const QString &path);
+    // Fichier écrit sur le disque (enregistrer, enregistrer sous).
+    void saved(const QString &path);
 
 private:
     bool writeTo(const QString &path, QString *error);
     void setFilePath(const QString &path);
+    // Choisit le lexer d'après le chemin et la première ligne, puis réapplique le style.
+    void updateLanguage();
+    void applyStyle();
+    void updateLineNumberWidth();
+    QFont editorFont() const;
 
     QString m_filePath;
+    QString m_language;
+    QsciLexer *m_lexer = nullptr;   // enfant Qt de l'éditeur
+    EditorSettings m_settings;
+    Theme m_theme = Theme::dark();
+    int m_lineNumberDigits = 0;
 };

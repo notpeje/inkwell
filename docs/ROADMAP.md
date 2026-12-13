@@ -5,8 +5,8 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 `- [ ]` / `- [x]`. L'étape en cours est la première qui a une case vide.
 
 ## Étape 1 — Squelette
-- [x] CMakeLists.txt, cmake/FindQScintilla.cmake, exécutable `iw`
-- [x] Ligne de commande : `iw`, `iw <dossier>`, `iw <fichier…>` (CommandLine)
+- [x] CMakeLists.txt, cmake/FindQScintilla.cmake, exécutable `ik`
+- [x] Ligne de commande : `ik`, `ik <dossier>`, `ik <fichier…>` (CommandLine)
 - [x] MainWindow avec séparateur, FileTree (QTreeView + QFileSystemModel), ctrl-\
 - [x] Un QsciScintilla basique au centre
 - [x] Tests Qt Test + `scripts/valider.sh`
@@ -22,11 +22,11 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests EditorTab (chargement, enregistrement, état modifié)
 
 ## Étape 3 — Config, thème, lexers
-- [ ] Config : ~/.config/inkwell/config.json, valeurs par défaut, JSON invalide toléré
-- [ ] Theme sombre par défaut
-- [ ] LexerFactory : Python, Java, C/C++, Bash, JSON, YAML, Markdown, SQL, HTML/CSS, TOML/INI
-- [ ] Numéros de ligne, ligne courante, accolades appariées, pliage, police, tabulations
-- [ ] Tests Config et LexerFactory
+- [x] Config : ~/.config/inkwell/config.json, valeurs par défaut, JSON invalide toléré
+- [x] Theme sombre par défaut
+- [x] LexerFactory : Python, Java, C/C++, Bash, JSON, YAML, Markdown, SQL, HTML/CSS, TOML/INI
+- [x] Numéros de ligne, ligne courante, accolades appariées, pliage, police, tabulations
+- [x] Tests Config et LexerFactory
 
 ## Étape 4 — Commandes et raccourcis
 - [ ] CommandRegistry : actions nommées (`core:save`, `editor:delete-line`…)

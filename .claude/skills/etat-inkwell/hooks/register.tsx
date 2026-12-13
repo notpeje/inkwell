@@ -51,7 +51,7 @@ async function rafraichir($: EngineInterface) {
         sortie($, ['scripts/empreinte.sh']),
         $.fs.read(`${racine}/tests/local.valide`).catch(() => null),
         $.fs.read(`${racine}/docs/ROADMAP.md`).catch(() => null),
-        plusRecents($, 'build/iw'),
+        plusRecents($, 'build/ik'),
         plusRecents($, 'docs/JOURNAL.md'),
         $.clock.now(),
       ])

@@ -15,11 +15,12 @@
 | | `MainWindow` | assemble arbre + onglets, menus, barre d'état, confirmation à la fermeture | ✓ |
 | | `CommandRegistry` | actions nommées (`core:save`…) → QAction ; pivot menus/palette/keymap | étape 4 |
 | | `KeymapManager` | raccourcis par défaut + surcharges de la config | étape 4 |
-| `src/config` | `Config` | `~/.config/inkwell/config.json`, défauts, signal `changed()` | étape 3 |
+| `src/config` | `Config` | `~/.config/inkwell/config.json`, défauts, JSON invalide toléré, signal `changed()` | ✓ |
+| | `EditorSettings` | struct des réglages de la section `editor` (valeurs par défaut) | ✓ |
 | `src/editor` | `EditorTab` | hérite de QsciScintilla, un par fichier : chargement, QSaveFile, état modifié | ✓ |
 | | `EditorTabs` | QTabWidget, ouverture sans doublon, `●`, confirmations de fermeture | ✓ |
-| | `LexerFactory` | extension → QsciLexer, + syntaxe de commentaire par langage | étape 3 |
-| | `Theme` | thème sombre, couleurs des lexers et des marges | étape 3 |
+| | `LexerFactory` | nom, extension ou `#!` → langage → QsciLexer, + syntaxe de commentaire | ✓ |
+| | `Theme` | thèmes sombre et clair : lexers, marges, palette de l'application | ✓ |
 | | `MultiCursor` | ctrl-d, ctrl-shift-l, ctrl-alt-↑/↓, ctrl-u, échap | étape 5 |
 | | `LineOps` | commenter, supprimer, déplacer des lignes | étape 5 |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
@@ -31,7 +32,7 @@
 
 ## Construction
 - `inkwell_core` : bibliothèque statique avec **tout** sauf `main.cpp` ; les tests la lient.
-- `iw` : `main.cpp` + ressources (`resources/inkwell.qrc`).
+- `ik` : `main.cpp` + ressources (`resources/inkwell.qrc`).
 - `cmake/FindQScintilla.cmake` : `find_path(Qsci/qsciscintilla.h)` sous les dossiers d'en-têtes
   de Qt 6, `find_library(qscintilla2_qt6 …)`, cible importée `QScintilla::QScintilla`.
   `QScintilla_ROOT` permet d'indiquer une installation maison.
@@ -47,6 +48,11 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   → `EditorTabs::openFile` (onglet existant réactivé si le chemin normalisé est déjà ouvert).
 - **Fermeture** : ctrl-w → `EditorTabs::closeTab` (confirmation si modifié) ;
   fermeture de la fenêtre → `EditorTabs::confirmCloseAll` dans `MainWindow::closeEvent`.
+- **Configuration** : aucun écran de réglages, uniquement config.json. Au démarrage,
+  `MainWindow::reloadConfig` crée le fichier s'il manque (toutes les options, commentées)
+  puis le lit ; `Config::changed` → `MainWindow::applyConfig` → palette de l'application +
+  `EditorTabs::applySettings` (tous les éditeurs). Enregistrer config.json dans Inkwell
+  (`EditorTab::saved` → `EditorTabs::fileSaved`) relit la config.
 - **Commandes (à partir de l'étape 4)** : chaque fonction s'enregistre dans `CommandRegistry`
   sous un identifiant stable ; `KeymapManager` pose les raccourcis (défauts puis config) ;
   menus et palette lisent le registre.
@@ -67,6 +73,22 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   l'historique d'annulation est vidé après chargement (sinon ctrl-z viderait le fichier).
   Attention en test : `QsciScintilla::append()` vide aussi l'historique.
 - **TOML/INI** : QsciLexerProperties (pas de lexer TOML dans QScintilla).
+- **Langage d'un fichier** : nom complet (`CMakeLists.txt`, `Makefile`, `.bashrc`…), puis
+  extension, puis ligne `#!` (scripts sans extension). Recalculé au chargement et après
+  « enregistrer sous ». Le lexer est créé par l'éditeur qui en a besoin, enfant de celui-ci.
+- **Couleurs des lexers** : pas de table par lexer. `Theme::roleForStyle` range chaque style
+  d'après sa description QScintilla (« Comment », « Double-quoted string »…) dans un rôle
+  (commentaire, mot-clé, chaîne…), qui a une couleur. Un nouveau lexer est coloré sans code.
+- **Ordre d'application du style** (`EditorTab::applyStyle`) : thème sur le lexer, `setLexer`,
+  `setFolding`, puis `Theme::applyToEditor`. `setLexer` réinitialise les styles prédéfinis
+  (numéros de ligne, accolades) et `setFolding` les couleurs des marqueurs de pliage.
+- **Commentaires dans config.json** : `Config::stripComments` remplace `//` et `/* */` hors
+  chaînes par des espaces avant `QJsonDocument` (positions d'erreur conservées). Le lexer
+  JSON a `setHighlightComments(true)`.
+- **Config invalide** : JSON illisible → valeurs en place gardées (défauts au démarrage),
+  message dans la barre d'état ; clé de mauvais type → défaut pour cette clé + avertissement.
+- **Style Qt** : Fusion (fixé dans `main`), qui suit la palette du thème ; thème clair =
+  palette standard de Fusion.
 - **Enregistrement** : QSaveFile (écriture atomique) ; il change l'inode, donc FileWatcher
   doit réarmer le chemin et ignorer l'événement causé par notre propre écriture.
 - **Validation** : `scripts/valider.sh` écrit `tests/local.valide` (date + empreinte sha256 des

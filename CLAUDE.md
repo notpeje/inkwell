@@ -1,4 +1,4 @@
-# Inkwell (`iw`) — consignes pour Claude
+# Inkwell (`ik`) — consignes pour Claude
 
 Éditeur de code graphique léger inspiré de Pulsar/Atom. C++20, Qt 6 Widgets,
 QScintilla (Qt 6), CMake. Linux (Debian 13 / Xubuntu). GPL-3.0.
@@ -33,7 +33,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 scripts/valider.sh                 # tout ce qui précède + démarrage à blanc + trace
-./build/iw [dossier | fichiers…]
+./build/ik [dossier | fichiers…]
 ```
 
 ## Panneau d'état

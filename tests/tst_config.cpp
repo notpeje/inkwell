@@ -1,0 +1,213 @@
+// Tests de Config : défauts, lecture, JSON invalide toléré, clés invalides.
+
+#include "config/Config.h"
+
+#include <QFile>
+#include <QJsonDocument>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+
+namespace {
+
+void writeFile(const QString &path, const QByteArray &data)
+{
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(data);
+}
+
+} // namespace
+
+class TestConfig : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void fichierAbsentDonneLesDefauts()
+    {
+        QTemporaryDir tmp;
+        Config config(tmp.filePath(QStringLiteral("absent.json")));
+        QSignalSpy spy(&config, &Config::changed);
+        QVERIFY(config.load());
+        QCOMPARE(spy.count(), 1);
+        QVERIFY(config.lastError().isEmpty());
+        QVERIFY(config.warnings().isEmpty());
+        QCOMPARE(config.editor(), EditorSettings());
+        QCOMPARE(config.themeName(), QStringLiteral("dark"));
+        QVERIFY(config.keymap().isEmpty());
+    }
+
+    void fichierParDefautRedonneLesDefauts()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("sous/dossier/config.json"));
+        Config config(path);
+        QVERIFY(config.ensureFileExists());
+        QVERIFY(QFile::exists(path));
+        QVERIFY(config.load());
+        QVERIFY2(config.warnings().isEmpty(), qPrintable(config.warnings().join('\n')));
+        QCOMPARE(config.editor(), EditorSettings());
+    }
+
+    void ensureFileExistsNEcrasePas()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        writeFile(path, R"({"theme": "light"})");
+        Config config(path);
+        QVERIFY(config.ensureFileExists());
+        QVERIFY(config.load());
+        QCOMPARE(config.themeName(), QStringLiteral("light"));
+    }
+
+    void litLesValeurs()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        writeFile(path, R"({
+            "theme": "light",
+            "editor": {"fontFamily": "DejaVu Sans Mono", "fontSize": 14, "tabWidth": 2,
+                       "softTabs": false, "showLineNumbers": false, "wordWrap": true,
+                       "inconnue": 3},
+            "keymap": {"core:save": "ctrl-s"}
+        })");
+        Config config(path);
+        QVERIFY(config.load());
+        QVERIFY(config.warnings().isEmpty());
+        QCOMPARE(config.themeName(), QStringLiteral("light"));
+        QCOMPARE(config.editor().fontFamily, QStringLiteral("DejaVu Sans Mono"));
+        QCOMPARE(config.editor().fontSize, 14);
+        QCOMPARE(config.editor().tabWidth, 2);
+        QCOMPARE(config.editor().softTabs, false);
+        QCOMPARE(config.editor().showLineNumbers, false);
+        QCOMPARE(config.editor().wordWrap, true);
+        QCOMPARE(config.editor().folding, true);   // clé absente : défaut
+        QCOMPARE(config.keymap().value(QStringLiteral("core:save")).toString(),
+                 QStringLiteral("ctrl-s"));
+    }
+
+    void jsonInvalideGardeLesValeursPrecedentes()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        writeFile(path, R"({"editor": {"tabWidth": 8}})");
+        Config config(path);
+        QVERIFY(config.load());
+        QCOMPARE(config.editor().tabWidth, 8);
+
+        QSignalSpy spy(&config, &Config::changed);
+        writeFile(path, R"({"editor": {"tabWidth": 2,}})");   // virgule en trop
+        QVERIFY(!config.load());
+        QVERIFY(!config.lastError().isEmpty());
+        QCOMPARE(spy.count(), 0);
+        QCOMPARE(config.editor().tabWidth, 8);
+
+        // Une fois corrigé, l'erreur disparaît.
+        writeFile(path, R"({"editor": {"tabWidth": 2}})");
+        QVERIFY(config.load());
+        QVERIFY(config.lastError().isEmpty());
+        QCOMPARE(config.editor().tabWidth, 2);
+    }
+
+    void jsonInvalideAuDemarrageDonneLesDefauts()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        writeFile(path, "pas du json");
+        Config config(path);
+        QVERIFY(!config.load());
+        QCOMPARE(config.editor(), EditorSettings());
+        QCOMPARE(config.themeName(), QStringLiteral("dark"));
+    }
+
+    void racineQuiNEstPasUnObjet()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        writeFile(path, "[1, 2]");
+        Config config(path);
+        QVERIFY(!config.load());
+        QVERIFY(!config.lastError().isEmpty());
+    }
+
+    void valeursInvalidesRemplaceesParLeDefaut()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        writeFile(path, R"({
+            "theme": "violet",
+            "editor": {"fontSize": 500, "tabWidth": 2.5, "softTabs": "oui",
+                       "fontFamily": 12, "folding": false},
+            "keymap": []
+        })");
+        Config config(path);
+        QVERIFY(config.load());
+        QCOMPARE(config.warnings().size(), 6);
+        const EditorSettings defaults;
+        QCOMPARE(config.themeName(), QStringLiteral("dark"));
+        QCOMPARE(config.editor().fontSize, defaults.fontSize);
+        QCOMPARE(config.editor().tabWidth, defaults.tabWidth);
+        QCOMPARE(config.editor().softTabs, defaults.softTabs);
+        QCOMPARE(config.editor().fontFamily, defaults.fontFamily);
+        QCOMPARE(config.editor().folding, false);   // la clé valide est prise
+    }
+
+    void cleRetireeRevientAuDefaut()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        writeFile(path, R"({"editor": {"wordWrap": true}})");
+        Config config(path);
+        QVERIFY(config.load());
+        QVERIFY(config.editor().wordWrap);
+        writeFile(path, R"({})");
+        QVERIFY(config.load());
+        QVERIFY(!config.editor().wordWrap);
+    }
+
+    void commentairesAcceptes()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        writeFile(path, "// en-tête\n{\n  /* bloc\n  sur deux lignes */\n"
+                        "  \"theme\": \"light\", // fin de ligne\n"
+                        "  \"editor\": {\"fontFamily\": \"a//b /* pas un commentaire */\"}\n}\n");
+        Config config(path);
+        QVERIFY2(config.load(), qPrintable(config.lastError()));
+        QCOMPARE(config.themeName(), QStringLiteral("light"));
+        QCOMPARE(config.editor().fontFamily, QStringLiteral("a//b /* pas un commentaire */"));
+    }
+
+    void stripCommentsGardeLesPositions()
+    {
+        const QByteArray in = "{\"a\": \"x\\\"//y\", // c\n\"b\": 1 /* d */}";
+        const QByteArray out = Config::stripComments(in);
+        QCOMPARE(out.size(), in.size());
+        QCOMPARE(out, QByteArray("{\"a\": \"x\\\"//y\",     \n\"b\": 1        }"));
+    }
+
+    void fichierParDefautCompletEtCommente()
+    {
+        const QByteArray json = Config::defaultJson();
+        QVERIFY(json.contains("//"));
+        QJsonParseError err;
+        const QJsonDocument doc = QJsonDocument::fromJson(Config::stripComments(json), &err);
+        QCOMPARE(err.error, QJsonParseError::NoError);
+        // Toutes les options y figurent (en ajouter une ici et dans defaultJson()).
+        const QStringList editorKeys = {
+            "fontFamily", "fontSize", "tabWidth", "softTabs", "showLineNumbers",
+            "highlightCurrentLine", "matchBraces", "folding", "indentGuides",
+            "showWhitespace", "wordWrap"};
+        QStringList keys = doc.object().value("editor").toObject().keys();
+        keys.sort();
+        QStringList expected = editorKeys;
+        expected.sort();
+        QCOMPARE(keys, expected);
+        QVERIFY(doc.object().contains("theme"));
+        QVERIFY(doc.object().contains("keymap"));
+    }
+};
+
+QTEST_GUILESS_MAIN(TestConfig)
+#include "tst_config.moc"

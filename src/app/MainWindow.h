@@ -4,6 +4,7 @@
 
 #include <QMainWindow>
 
+class Config;
 class EditorTab;
 class EditorTabs;
 class FileTree;
@@ -14,7 +15,8 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    explicit MainWindow(QWidget *parent = nullptr);
+    // config : chemin de config.json (vide : Config::defaultPath()).
+    explicit MainWindow(const QString &configPath = {}, QWidget *parent = nullptr);
 
     // Ouvre un dossier comme projet (racine de l'arborescence).
     void openProject(const QString &dir);
@@ -23,6 +25,7 @@ public:
 
     QString projectDir() const { return m_projectDir; }
     EditorTabs *editorTabs() const { return m_tabs; }
+    Config *config() const { return m_config; }
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -34,7 +37,13 @@ private:
     void chooseFile();
     void showError(const QString &title, const QString &message);
     void updateTitle();
+    // Crée config.json s'il manque, puis le relit (démarrage, enregistrement du fichier).
+    void reloadConfig();
+    // Thème et réglages de config.json appliqués à l'application et aux éditeurs.
+    void applyConfig();
+    void onFileSaved(const QString &path);
 
+    Config *m_config;   // enfant Qt de la fenêtre
     QSplitter *m_splitter;
     FileTree *m_fileTree;
     EditorTabs *m_tabs;

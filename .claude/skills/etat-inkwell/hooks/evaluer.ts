@@ -5,7 +5,7 @@ export type Mesures = {
   branche: string
   heure: string
   roadmap: string | null // contenu de docs/ROADMAP.md
-  apresBinaire: string | null // find … -newer build/iw : sources plus récentes que le binaire, null sans binaire
+  apresBinaire: string | null // find … -newer build/ik : sources plus récentes que le binaire, null sans binaire
   apresJournal: string | null // find src … -newer docs/JOURNAL.md, null sans journal
   statut: string // git status --porcelain --untracked-files=all
   avanceRetard: string | null // git rev-list --left-right --count @{u}...HEAD, null sans branche suivie
@@ -67,7 +67,7 @@ export function evaluer(m: Mesures): Etat {
     statut: apresBinaire === null || apresBinaire.length ? 'afaire' : 'fait',
     resume: apresBinaire === null ? 'jamais compilé'
       : apresBinaire.length ? pluriel(apresBinaire.length, 'source modifiée', 'sources modifiées')
-      : '✓ build/iw à jour',
+      : '✓ build/ik à jour',
     details: resumeListe(apresBinaire ?? []),
   }
 

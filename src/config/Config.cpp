@@ -1,0 +1,234 @@
+#include "config/Config.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QSaveFile>
+#include <QStandardPaths>
+
+namespace {
+
+// Lecture d'une clé avec repli sur la valeur courante (le défaut) si le type ne va pas.
+void readBool(const QJsonObject &obj, const QString &section, const char *key, bool &out,
+              QStringList &warnings)
+{
+    const QJsonValue v = obj.value(QLatin1String(key));
+    if (v.isUndefined())
+        return;
+    if (v.isBool())
+        out = v.toBool();
+    else
+        warnings << QObject::tr("%1.%2 : booléen attendu (true ou false)").arg(section, QLatin1String(key));
+}
+
+void readInt(const QJsonObject &obj, const QString &section, const char *key, int min, int max,
+             int &out, QStringList &warnings)
+{
+    const QJsonValue v = obj.value(QLatin1String(key));
+    if (v.isUndefined())
+        return;
+    const double d = v.toDouble(-1e9);
+    if (!v.isDouble() || d != static_cast<int>(d) || d < min || d > max) {
+        warnings << QObject::tr("%1.%2 : entier de %3 à %4 attendu")
+                        .arg(section, QLatin1String(key)).arg(min).arg(max);
+        return;
+    }
+    out = static_cast<int>(d);
+}
+
+void readString(const QJsonObject &obj, const QString &section, const char *key, QString &out,
+                QStringList &warnings)
+{
+    const QJsonValue v = obj.value(QLatin1String(key));
+    if (v.isUndefined())
+        return;
+    if (v.isString())
+        out = v.toString().trimmed();
+    else
+        warnings << QObject::tr("%1.%2 : texte attendu").arg(section, QLatin1String(key));
+}
+
+} // namespace
+
+Config::Config(const QString &path, QObject *parent)
+    : QObject(parent)
+    , m_path(path)
+{
+}
+
+QString Config::defaultPath()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+           + QStringLiteral("/inkwell/config.json");
+}
+
+QByteArray Config::defaultJson()
+{
+    // Écrit à la main pour l'ordre et les commentaires ; un test vérifie qu'il redonne
+    // exactement les défauts d'EditorSettings. Toute nouvelle option s'ajoute ici.
+    return QByteArrayLiteral(
+        "// Configuration d'Inkwell : seul endroit où régler l'éditeur.\n"
+        "// Enregistrer ce fichier dans Inkwell applique les changements aussitôt.\n"
+        "// Une clé absente ou invalide reprend sa valeur par défaut (celles écrites ici).\n"
+        "// JSON avec commentaires // et /* */ ; pas de virgule après le dernier élément.\n"
+        "{\n"
+        "  // Thème de l'éditeur et de la fenêtre : \"dark\" (sombre) ou \"light\" (clair).\n"
+        "  \"theme\": \"dark\",\n"
+        "\n"
+        "  \"editor\": {\n"
+        "    // Police ; \"\" = police à chasse fixe du système. Ex. : \"DejaVu Sans Mono\".\n"
+        "    \"fontFamily\": \"\",\n"
+        "    // Taille de la police en points, de 6 à 72.\n"
+        "    \"fontSize\": 11,\n"
+        "    // Largeur d'une tabulation et d'un niveau d'indentation, de 1 à 16.\n"
+        "    \"tabWidth\": 4,\n"
+        "    // true : la touche Tab insère des espaces ; false : un caractère tabulation.\n"
+        "    \"softTabs\": true,\n"
+        "    // Marge des numéros de ligne (true / false).\n"
+        "    \"showLineNumbers\": true,\n"
+        "    // Fond distinct pour la ligne du curseur (true / false).\n"
+        "    \"highlightCurrentLine\": true,\n"
+        "    // Surligne la parenthèse, l'accolade ou le crochet apparié (true / false).\n"
+        "    \"matchBraces\": true,\n"
+        "    // Marge de pliage des blocs, pour les fichiers colorés (true / false).\n"
+        "    \"folding\": true,\n"
+        "    // Guides verticaux d'indentation (true / false).\n"
+        "    \"indentGuides\": true,\n"
+        "    // Affiche espaces (·) et tabulations (→) (true / false).\n"
+        "    \"showWhitespace\": false,\n"
+        "    // Retour à la ligne automatique des lignes longues (true / false).\n"
+        "    \"wordWrap\": false\n"
+        "  },\n"
+        "\n"
+        "  // Raccourcis clavier : \"identifiant-de-commande\": \"ctrl-shift-x\".\n"
+        "  // Liste des commandes : à venir (étape 4).\n"
+        "  \"keymap\": {}\n"
+        "}\n");
+}
+
+QByteArray Config::stripComments(const QByteArray &json)
+{
+    QByteArray out = json;
+    const qsizetype n = out.size();
+    bool inString = false;
+    for (qsizetype i = 0; i < n; ++i) {
+        const char c = out[i];
+        if (inString) {
+            if (c == '\\')
+                ++i;                       // caractère échappé, y compris \"
+            else if (c == '"')
+                inString = false;
+        } else if (c == '"') {
+            inString = true;
+        } else if (c == '/' && i + 1 < n && out[i + 1] == '/') {
+            while (i < n && out[i] != '\n')
+                out[i++] = ' ';
+        } else if (c == '/' && i + 1 < n && out[i + 1] == '*') {
+            out[i] = out[i + 1] = ' ';
+            i += 2;
+            while (i < n && !(out[i] == '*' && i + 1 < n && out[i + 1] == '/')) {
+                if (out[i] != '\n')
+                    out[i] = ' ';
+                ++i;
+            }
+            if (i < n) {                   // « */ » trouvé ; sinon le JSON restera invalide
+                out[i] = out[i + 1] = ' ';
+                ++i;
+            }
+        }
+    }
+    return out;
+}
+
+bool Config::load()
+{
+    m_lastError.clear();
+    QFile file(m_path);
+    if (!file.exists()) {
+        apply(QJsonObject());   // tout par défaut
+        Q_EMIT changed();
+        return true;
+    }
+    if (!file.open(QIODevice::ReadOnly)) {
+        m_lastError = tr("%1 : %2").arg(m_path, file.errorString());
+        return false;
+    }
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(stripComments(file.readAll()), &parseError);
+    if (parseError.error != QJsonParseError::NoError) {
+        m_lastError = tr("%1 : JSON invalide à la position %2 (%3)")
+                          .arg(m_path).arg(parseError.offset).arg(parseError.errorString());
+        return false;
+    }
+    if (!doc.isObject()) {
+        m_lastError = tr("%1 : un objet JSON { … } est attendu").arg(m_path);
+        return false;
+    }
+    apply(doc.object());
+    Q_EMIT changed();
+    return true;
+}
+
+void Config::apply(const QJsonObject &root)
+{
+    // On repart des défauts : une clé retirée du fichier reprend sa valeur par défaut.
+    m_warnings.clear();
+    EditorSettings editor;
+    QString themeName = QStringLiteral("dark");
+
+    readString(root, QStringLiteral("(racine)"), "theme", themeName, m_warnings);
+    if (themeName != QLatin1String("dark") && themeName != QLatin1String("light")) {
+        m_warnings << tr("theme : « dark » ou « light » attendu");
+        themeName = QStringLiteral("dark");
+    }
+
+    const QJsonValue editorValue = root.value(QLatin1String("editor"));
+    if (editorValue.isObject()) {
+        const QJsonObject e = editorValue.toObject();
+        const QString s = QStringLiteral("editor");
+        readString(e, s, "fontFamily", editor.fontFamily, m_warnings);
+        readInt(e, s, "fontSize", 6, 72, editor.fontSize, m_warnings);
+        readInt(e, s, "tabWidth", 1, 16, editor.tabWidth, m_warnings);
+        readBool(e, s, "softTabs", editor.softTabs, m_warnings);
+        readBool(e, s, "showLineNumbers", editor.showLineNumbers, m_warnings);
+        readBool(e, s, "highlightCurrentLine", editor.highlightCurrentLine, m_warnings);
+        readBool(e, s, "matchBraces", editor.matchBraces, m_warnings);
+        readBool(e, s, "folding", editor.folding, m_warnings);
+        readBool(e, s, "indentGuides", editor.indentGuides, m_warnings);
+        readBool(e, s, "showWhitespace", editor.showWhitespace, m_warnings);
+        readBool(e, s, "wordWrap", editor.wordWrap, m_warnings);
+    } else if (!editorValue.isUndefined()) {
+        m_warnings << tr("editor : objet { … } attendu");
+    }
+
+    QJsonObject keymap;
+    const QJsonValue keymapValue = root.value(QLatin1String("keymap"));
+    if (keymapValue.isObject())
+        keymap = keymapValue.toObject();
+    else if (!keymapValue.isUndefined())
+        m_warnings << tr("keymap : objet { … } attendu");
+
+    m_editor = editor;
+    m_themeName = themeName;
+    m_keymap = keymap;
+}
+
+bool Config::ensureFileExists(QString *error)
+{
+    if (QFileInfo::exists(m_path))
+        return true;
+    if (!QDir().mkpath(QFileInfo(m_path).absolutePath())) {
+        if (error)
+            *error = tr("Impossible de créer le dossier de %1").arg(m_path);
+        return false;
+    }
+    QSaveFile file(m_path);
+    const QByteArray data = defaultJson();
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
+        if (error)
+            *error = file.errorString();
+        return false;
+    }
+    return true;
+}

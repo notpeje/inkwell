@@ -1,0 +1,61 @@
+#pragma once
+
+// Configuration utilisateur : ~/.config/inkwell/config.json, seul moyen de régler Inkwell
+// (aucun écran de configuration). Créé au premier lancement avec toutes les clés, chacune
+// commentée avec ses valeurs possibles : les commentaires // et /* */ sont acceptés.
+//
+// Fichier absent : valeurs par défaut. JSON invalide : l'erreur est gardée dans
+// lastError() et les valeurs précédentes restent en place (au démarrage, les défauts) ;
+// une faute de frappe pendant l'édition du fichier ne casse donc pas l'éditeur.
+// Clé de mauvais type ou hors bornes : défaut pour cette clé, avertissement dans warnings().
+
+#include "config/EditorSettings.h"
+
+#include <QJsonObject>
+#include <QObject>
+#include <QStringList>
+
+class Config : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit Config(const QString &path, QObject *parent = nullptr);
+
+    // ~/.config/inkwell/config.json (selon XDG_CONFIG_HOME).
+    static QString defaultPath();
+    // Contenu écrit à la création du fichier : toutes les clés, valeurs par défaut,
+    // commentaires qui décrivent chaque option.
+    static QByteArray defaultJson();
+    // Remplace les commentaires // et /* */ (hors chaînes) par des espaces ; les retours
+    // à la ligne et les positions sont conservés pour les messages d'erreur.
+    static QByteArray stripComments(const QByteArray &json);
+
+    QString path() const { return m_path; }
+
+    // Relit le fichier et émet changed(). false si le JSON est invalide ou illisible.
+    bool load();
+    // Crée le fichier avec defaultJson() s'il n'existe pas. false si l'écriture échoue.
+    bool ensureFileExists(QString *error = nullptr);
+
+    QString lastError() const { return m_lastError; }
+    QStringList warnings() const { return m_warnings; }
+
+    const EditorSettings &editor() const { return m_editor; }
+    QString themeName() const { return m_themeName; }
+    // Surcharges de raccourcis (utilisées à l'étape 4).
+    QJsonObject keymap() const { return m_keymap; }
+
+Q_SIGNALS:
+    void changed();
+
+private:
+    void apply(const QJsonObject &root);
+
+    QString m_path;
+    QString m_lastError;
+    QStringList m_warnings;
+    EditorSettings m_editor;
+    QString m_themeName = QStringLiteral("dark");
+    QJsonObject m_keymap;
+};

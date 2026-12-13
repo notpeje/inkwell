@@ -52,3 +52,42 @@ Une entrée par session, la plus récente en bas : fait, décisions, problèmes,
 **Reste à faire**
 - Étape 3 : config, thème, lexers.
 - Raccourcis posés en dur dans `MainWindow` : à passer par `CommandRegistry` à l'étape 4.
+
+## 2026-12-13 — Étape 3, config, thème, lexers
+**Fait**
+- `Config` + `EditorSettings` : config.json lu au démarrage, défauts, JSON invalide toléré
+  (valeurs en place gardées), clés invalides remplacées par le défaut avec avertissement,
+  `ensureFileExists` écrit le fichier par défaut. Section `keymap` lue, pour l'étape 4.
+- `Theme` : sombre (par défaut, tons One Dark) et clair (One Light) ; couleurs des lexers par
+  rôle déduit de la description des styles ; palette de l'application ; style Qt Fusion.
+- `LexerFactory` : 17 langages (les 10 demandés + JavaScript, XML, CMake, Makefile, C/TOML/INI
+  séparés pour leurs commentaires), détection par nom, extension, puis `#!` ; syntaxe de
+  commentaire de ligne et de bloc par langage (pour ctrl-/ à l'étape 5).
+- `EditorTab` : numéros de ligne (largeur selon le nombre de lignes, 3 chiffres minimum),
+  ligne courante, accolades appariées, pliage, guides, police, tabulations, retour à la ligne ;
+  lexer recalculé au chargement et après « enregistrer sous » ; signal `saved`.
+- `MainWindow` : config.json créé au premier lancement, rechargé quand on l'enregistre dans
+  Inkwell, erreurs de config dans la barre d'état.
+- Tests : `tst_config` (12), `tst_lexerfactory` (classement des styles, langages, shebang),
+  7 tests ajoutés à `tst_editortab`. Validation verte. Captures hors écran des deux thèmes
+  vérifiées.
+
+**Décisions**
+- Pas d'écran ni d'entrée de menu de configuration (demande de l'utilisateur : plus léger).
+  Le fichier généré contient toutes les options, chacune commentée avec ses valeurs
+  possibles ; d'où des commentaires `//` et `/* */` acceptés dans config.json.
+
+- Commande renommée `iw` → `ik` (`iw` est déjà la commande Linux de configuration Wi-Fi) :
+  cible CMake, installation, `.desktop`, `valider.sh`, panneau `etat-inkwell` (`build/ik`),
+  documentation. Le dossier du dépôt reste `iw`.
+
+**Problèmes trouvés**
+- `setLexer` réinitialise les styles prédéfinis (numéros de ligne, accolades) et `setFolding`
+  les couleurs des marqueurs de pliage : le thème de l'éditeur s'applique après les deux.
+- `setFoldMarkersColors` n'existe pas dans cette version de QScintilla : marqueurs 25–31
+  colorés par `SCI_MARKERSETFORE/BACK`.
+
+**Reste à faire**
+- Étape 4 : CommandRegistry, KeymapManager (la section `keymap` est déjà lue), menus.
+- Étape 4 : la liste des commandes devra aussi apparaître, commentée, dans la section
+  `keymap` du fichier généré.

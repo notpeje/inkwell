@@ -1,0 +1,48 @@
+#pragma once
+
+// Couleurs de l'éditeur : fond, marges, sélection, et une couleur par rôle syntaxique.
+//
+// Les styles des lexers QScintilla sont rangés par rôle d'après leur description
+// (« Comment », « Double-quoted string »…) : un seul jeu de règles colore tous les lexers.
+
+#include <QColor>
+#include <QPalette>
+#include <QString>
+
+class QFont;
+class QsciLexer;
+class QsciScintilla;
+
+class Theme
+{
+public:
+    enum class Role { Default, Comment, Keyword, String, Number, Operator, Preprocessor,
+                      Definition, Error };
+
+    static Theme dark();
+    static Theme light();
+    // « light » ou « dark » ; tout autre nom donne le thème sombre.
+    static Theme byName(const QString &name);
+
+    // Rôle syntaxique d'un style de lexer, d'après sa description.
+    static Role roleForStyle(const QString &description);
+    QColor colorFor(Role role) const;
+
+    // Couleurs et police de tous les styles du lexer (à faire avant setLexer).
+    void applyToLexer(QsciLexer *lexer, const QFont &font) const;
+    // Couleurs de l'éditeur : texte brut, marges, sélection, accolades… (après setLexer,
+    // qui réinitialise les styles prédéfinis comme celui des numéros de ligne).
+    void applyToEditor(QsciScintilla *editor) const;
+    // Palette de l'application (fenêtre, arbre, onglets) assortie au thème.
+    QPalette applicationPalette() const;
+
+    QString name;
+    bool isDark = true;
+
+    QColor background, foreground, caret, selection, currentLine;
+    QColor marginBackground, marginForeground, foldMargin;
+    QColor braceMatch, braceBad, guides, whitespace;
+    QColor windowBackground, panelBackground, highlight;
+
+    QColor comment, keyword, string, number, operatorColor, preprocessor, definition, error;
+};
