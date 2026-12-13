@@ -19,6 +19,7 @@ class FileFinder;
 class LanguageSelector;
 class FileSyncController;
 class FileTree;
+class FileWatcher;
 class FindBar;
 class EditorStatus;
 class BranchSelector;
@@ -148,6 +149,8 @@ private:
     // Thème et réglages de config.json appliqués à l'application et aux éditeurs.
     void applyConfig();
     void onFileSaved(const QString &path);
+    // config.json ou snippets.json modifié hors d'Inkwell (autre éditeur, script…).
+    void onSettingsFileChanged(const QString &path);
     // Relit snippets.json (démarrage, enregistrement du fichier) ; erreur dans la barre d'état.
     void reloadSnippets();
     // application:open-your-snippets : crée snippets.json s'il manque, puis l'ouvre.
@@ -180,4 +183,5 @@ private:
     GitGraphView *m_gitGraph = nullptr;    // créé au premier git:graph
     QString m_projectDir;
     std::unique_ptr<SnippetLibrary> m_snippets;
+    FileWatcher *m_settingsWatcher;   // config.json et snippets.json, relus s'ils changent
 };

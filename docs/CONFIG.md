@@ -7,7 +7,8 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 - Au premier lancement, le fichier est créé avec **toutes les options**, chacune précédée
   d'un commentaire qui donne ses valeurs possibles et son défaut.
 - Pour l'éditer : `ik ~/.config/inkwell/config.json`. Chaque enregistrement dans Inkwell
-  recharge la configuration aussitôt.
+  recharge la configuration aussitôt ; modifié avec un autre éditeur ou un script, le fichier
+  est surveillé et relu de lui-même (une fraction de seconde après).
 - JSON avec commentaires `//` et `/* */` (hors chaînes). Pas de virgule finale.
 - JSON invalide : le fichier est ignoré, les réglages en place sont gardés (les défauts au
   démarrage) et l'erreur s'affiche dans la barre d'état.
@@ -73,7 +74,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 ## Thèmes
 
 Le fichier généré liste ces thèmes en commentaire au-dessus de `"theme"` (texte produit par
-`ThemeCatalog::configHelp`). Défaut, et repli d'un nom inconnu : `dracula`. Enregistrer `config.json` applique le thème aussitôt.
+`ThemeCatalog::configHelp`). Défaut, et repli d'un nom inconnu : `dracula`. Enregistrer `config.json` (dans Inkwell ou ailleurs) applique le thème aussitôt.
 
 | `theme` | Nom | Genre | Exemple |
 |---|---|---|---|
@@ -118,7 +119,7 @@ Autres fichiers : texte brut, sans coloration.
 
 Fichier : `snippets.json` à côté de `config.json` (`~/.config/inkwell/snippets.json`).
 La commande `application:open-your-snippets` (Édition › Mes snippets) le crée avec un
-exemple commenté et l'ouvre ; chaque enregistrement dans Inkwell le relit.
+exemple commenté et l'ouvre ; chaque enregistrement, dans Inkwell ou ailleurs, le relit.
 
 ```json
 {

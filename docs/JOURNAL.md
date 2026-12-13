@@ -809,3 +809,16 @@ thèmes (fichier jamais réécrit) : elle est dans `docs/CONFIG.md`.
 
 **Reste à faire** : au passage en public, activer dans *Settings → Code security* le secret
 scanning (avec push protection) et le signalement privé des failles ; ajouter `SECURITY.md`.
+
+## 2026-12-13 — Correctif : config.json modifié hors d'Inkwell
+
+- Bug : changer `"theme"` dans `~/.config/inkwell/config.json` avec un autre éditeur ne
+  faisait rien ; seul l'enregistrement dans Inkwell relisait le fichier.
+- `MainWindow` suit `config.json` et `snippets.json` avec un `FileWatcher`
+  (`m_settingsWatcher`, `onSettingsFileChanged`) : écriture sur place, remplacement par
+  renommage et création (snippets) sont vus. Un enregistrement dans Inkwell refait la
+  référence du watcher : une seule relecture.
+- Tests : `tst_settingsreload` (thème appliqué après écriture et renommage externes,
+  enregistrement interne relu une seule fois, snippets.json créé au dehors).
+
+**Reste à faire** : rien.

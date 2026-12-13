@@ -14,6 +14,7 @@
 #include "editor/SnippetLibrary.h"
 #include "git/GitRepository.h"
 #include "project/FileTree.h"
+#include "project/FileWatcher.h"
 #include "project/ProjectIndex.h"
 #include "terminal/TerminalPanel.h"
 #include "ui/CommandPalette.h"
@@ -64,6 +65,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_editorStatus(new EditorStatus(statusBar(), this))
     , m_gitIndicator(new GitBranchIndicator(statusBar()))
     , m_snippets(std::make_unique<SnippetLibrary>(SnippetLibrary::pathNextTo(m_config->path())))
+    , m_settingsWatcher(new FileWatcher(this))
 {
     m_tabs->setSnippetLibrary(m_snippets.get());
     // Côté droit : les onglets et, à leur droite, la page de résultats (cachée tant
@@ -133,6 +135,11 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     flash(tr("Prêt"), MessageTime::Short);
     reloadConfig();
     reloadSnippets();
+    // Après reloadConfig, qui crée config.json : la référence est le fichier tel que lu.
+    // snippets.json peut manquer : sa création sera vue comme un changement.
+    m_settingsWatcher->watch(m_config->path());
+    m_settingsWatcher->watch(m_snippets->userPath());
+    connect(m_settingsWatcher, &FileWatcher::fileChanged, this, &MainWindow::onSettingsFileChanged);
     resize(1200, 800);
     updateTitle();
 }
@@ -706,9 +713,22 @@ void MainWindow::applyConfig()
 
 void MainWindow::onFileSaved(const QString &path)
 {
-    if (path == EditorTab::normalizedPath(m_config->path()))
+    // Relu tout de suite, et la référence du FileWatcher mise à jour : l'événement disque
+    // de ce même enregistrement, qui arrive ensuite, ne relit pas une seconde fois.
+    if (path == EditorTab::normalizedPath(m_config->path())) {
         reloadConfig();
-    else if (path == EditorTab::normalizedPath(m_snippets->userPath()))
+        m_settingsWatcher->watch(m_config->path());
+    } else if (path == EditorTab::normalizedPath(m_snippets->userPath())) {
+        reloadSnippets();
+        m_settingsWatcher->watch(m_snippets->userPath());
+    }
+}
+
+void MainWindow::onSettingsFileChanged(const QString &path)
+{
+    if (path == m_config->path())
+        reloadConfig();
+    else if (path == m_snippets->userPath())
         reloadSnippets();
 }
 

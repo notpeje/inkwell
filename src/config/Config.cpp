@@ -71,7 +71,7 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
     // exactement les défauts d'EditorSettings. Toute nouvelle option s'ajoute ici.
     return QByteArrayLiteral(
         "// Configuration d'Inkwell : seul endroit où régler l'éditeur.\n"
-        "// Enregistrer ce fichier dans Inkwell applique les changements aussitôt.\n"
+        "// Enregistrer ce fichier (dans Inkwell ou ailleurs) applique les changements aussitôt.\n"
         "// Une clé absente ou invalide reprend sa valeur par défaut (celles écrites ici).\n"
         "// JSON avec commentaires // et /* */ ; pas de virgule après le dernier élément.\n"
         "{\n"

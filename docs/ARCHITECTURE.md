@@ -183,6 +183,10 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   (`Q_INIT_RESOURCE` dans `SnippetLibrary`, bibliothèque statique) pour que les tests y aient
   accès. Snippets perso : `snippets.json` à côté de config.json, tenu par `MainWindow`
   (`std::unique_ptr`), relu au démarrage et à chaque enregistrement dans Inkwell.
+- **Relecture de config.json et snippets.json** : un `FileWatcher` de `MainWindow`
+  (`m_settingsWatcher`) suit les deux fichiers ; un changement fait hors d'Inkwell les relit.
+  Enregistrés dans Inkwell, ils sont relus aussitôt (`onFileSaved`) et la référence du
+  watcher est refaite, pour que l'événement disque qui suit ne relise pas une seconde fois.
 - **Champs d'un snippet** : positions suivies à la main sur `SCN_MODIFIED` (insertion,
   suppression), pas par indicateur Scintilla : un champ vide (`$1`, `$0`) n'a pas d'étendue
   à marquer. Règles : une insertion dans le champ courant (limites comprises) l'agrandit,
