@@ -6,6 +6,7 @@
 
 #include "app/CommandLine.h"
 #include "app/MainWindow.h"
+#include "ui/AppStyle.h"
 
 #include <QApplication>
 #include <QCommandLineParser>
@@ -19,8 +20,9 @@ int main(int argc, char *argv[])
     QApplication::setApplicationVersion(QStringLiteral(IW_VERSION));
     QApplication::setDesktopFileName(QStringLiteral("inkwell"));
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/inkwell.svg")));
-    // Fusion suit fidèlement la palette du thème (sombre par défaut).
-    QApplication::setStyle(QStringLiteral("Fusion"));
+    // Fusion, qui suit fidèlement la palette du thème (sombre par défaut), retouché par
+    // AppStyle (bouton de fermeture des onglets). QApplication prend le style en charge.
+    QApplication::setStyle(new AppStyle);
 
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("Inkwell — éditeur de code léger"));

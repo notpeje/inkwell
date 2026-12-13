@@ -24,9 +24,12 @@
 | | `MultiCursor` | un par éditeur : ctrl-d, ctrl-shift-l, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
 | | `LineOps` | commenter, supprimer, déplacer, dupliquer, joindre, sélectionner des lignes (toutes les sélections) | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
+| | `FileIconProvider` | icônes de l'arbre dessinées à la volée : dossier, étiquette colorée par langage, image, page | ✓ |
 | | `ProjectIndex` | liste des fichiers du projet, construite au premier ctrl-p | étape 7 |
 | | `FileWatcher` | QFileSystemWatcher, rechargement / conflit | étape 8 |
-| `src/ui` | `FuzzyPopup` | popup générique champ + liste + score flou | étape 7 |
+| `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : croix de fermeture des onglets sobre | ✓ |
+| | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
+| | `FuzzyPopup` | popup générique champ + liste + score flou | étape 7 |
 | | `FileFinder`, `CommandPalette` | ctrl-p, ctrl-shift-p, au-dessus de FuzzyPopup | étape 7 |
 | | `FindBar` | rechercher/remplacer sous l'éditeur | étape 6 |
 
@@ -122,8 +125,17 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   JSON a `setHighlightComments(true)`.
 - **Config invalide** : JSON illisible → valeurs en place gardées (défauts au démarrage),
   message dans la barre d'état ; clé de mauvais type → défaut pour cette clé + avertissement.
+- **Icônes de l'arborescence** : `FileIconProvider` (QAbstractFileIconProvider) ; type tiré
+  du nom seul (`LexerFactory::languageForFile`, aucun fichier lu), images avant XML (svg).
+  Un `QIconEngine` dessine chaque glyphe à la taille demandée (net en HiDPI) ; les gris
+  suivent la palette au moment du dessin. QFileSystemModel appelle le fournisseur depuis son
+  fil de collecte : cache sous QMutex, et le modèle (unique_ptr) est détruit avant le
+  fournisseur (ordre des membres de `FileTree`).
 - **Style Qt** : Fusion (fixé dans `main`), qui suit la palette du thème ; thème clair =
-  palette standard de Fusion.
+  palette standard de Fusion. Enveloppé par `AppStyle` (QProxyStyle) : Fusion prend la croix
+  des onglets dans le thème d'icônes du bureau (rouge vif sous Xubuntu) ; `AppStyle` la
+  dessine en couleur du texte, estompée (onglets d'arrière-plan plus encore), avec un fond
+  léger au survol.
 - **Enregistrement** : QSaveFile (écriture atomique) ; il change l'inode, donc FileWatcher
   doit réarmer le chemin et ignorer l'événement causé par notre propre écriture.
 - **Validation** : `scripts/valider.sh` écrit `tests/local.valide` (date + empreinte sha256 des

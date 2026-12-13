@@ -190,3 +190,34 @@ Une entrée par session, la plus récente en bas : fait, décisions, problèmes,
   ctrl-] / ctrl-[, pliage (ctrl-alt-[…), ctrl-k ctrl-u / ctrl-k ctrl-l (casse).
 - Étape 6 : rechercher / remplacer (FindBar). Échap devra fermer la barre avant de réduire
   les sélections.
+
+## 2026-12-13 — Croix de fermeture des onglets plus discrète
+**Fait**
+- La croix rouge vif (icône « window-close » du thème du bureau, reprise par Fusion) est
+  remplacée par une croix fine dessinée par `AppStyle` (nouveau, `src/ui`) : couleur du
+  texte estompée, plus pâle sur les onglets d'arrière-plan, fond léger au survol.
+- Test `tst_appstyle` : pas de rouge, discrète au repos, plus nette au survol (thèmes sombre
+  et clair). Validation verte.
+
+## 2026-12-13 — Empreinte mémoire dans la barre d'état
+**Fait**
+- `MemoryIndicator` (`src/ui`) : mémoire résidente (`/proc/self/statm`) affichée à droite de
+  la barre d'état (« 46 Mo »), texte réduit, couleur à mi-chemin entre texte et fond, recalculée
+  quand le thème change. Mesure toutes les 2 s, minuteur arrêté quand la fenêtre est cachée ;
+  masqué si la mesure est impossible (hors Linux). Infobulle d'explication.
+- Poignée de redimensionnement de la barre d'état retirée (inutile, et plus sobre).
+- Test `tst_memoryindicator` : mesure qui suit une allocation, format Mo/Go, couleur estompée,
+  présence dans la fenêtre. Validation verte.
+
+**Reste à faire**
+- Étape 9 : la mesure « < 50 Mo avec 5 fichiers » pourra s'appuyer sur `residentBytes()`.
+
+## 2026-12-13 — Icônes des types de fichiers dans l'arborescence
+**Fait**
+- `FileIconProvider` (`src/project`) : icônes dessinées à la volée, sans fichier ni thème du
+  bureau. Dossier : silhouette grise ; langage connu : étiquette colorée (`py`, `C`, `JS`,
+  `{}`, `$`, `md`, `cm`, `<>`…) ; image : page avec montagne ; autre : page grise.
+- `FileTree` : modèle et fournisseur en `unique_ptr`, modèle détruit le premier (son fil de
+  collecte appelle le fournisseur).
+- Test `tst_fileiconprovider` : clés par type, icônes non vides et de la bonne teinte, cache,
+  branchement sur l'arbre. Validation verte.

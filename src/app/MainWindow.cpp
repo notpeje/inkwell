@@ -9,6 +9,7 @@
 #include "editor/LineOps.h"
 #include "editor/MultiCursor.h"
 #include "project/FileTree.h"
+#include "ui/MemoryIndicator.h"
 
 #include <QAction>
 #include <QApplication>
@@ -52,6 +53,9 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     buildMenus();
     m_keymapWarnings = m_keymap->apply();   // défauts, même si config.json est illisible
     m_config->setKeymapHelp(m_keymap->configHelp());
+    // Empreinte mémoire, discrète, à droite de la barre d'état.
+    statusBar()->addPermanentWidget(new MemoryIndicator(statusBar()));
+    statusBar()->setSizeGripEnabled(false);
     statusBar()->showMessage(tr("Prêt"), 2000);
     reloadConfig();
     resize(1200, 800);

@@ -39,7 +39,10 @@ add_library(inkwell_core STATIC
     src/editor/LineOps.cpp      src/editor/LineOps.h
     src/editor/MultiCursor.cpp  src/editor/MultiCursor.h
     src/editor/Theme.cpp        src/editor/Theme.h
+    src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileTree.cpp    src/project/FileTree.h
+    src/ui/AppStyle.cpp         src/ui/AppStyle.h
+    src/ui/MemoryIndicator.cpp  src/ui/MemoryIndicator.h
 )
 target_include_directories(inkwell_core PUBLIC src)
 target_link_libraries(inkwell_core PUBLIC Qt6::Widgets QScintilla::QScintilla)

@@ -1,17 +1,21 @@
 #include "project/FileTree.h"
 
+#include "project/FileIconProvider.h"
+
 #include <QFileSystemModel>
 #include <QHeaderView>
 
 FileTree::FileTree(QWidget *parent)
     : QTreeView(parent)
-    , m_model(new QFileSystemModel(this))
+    , m_icons(std::make_unique<FileIconProvider>())
+    , m_model(std::make_unique<QFileSystemModel>())
 {
+    m_model->setIconProvider(m_icons.get());
     // Le modèle ne lit rien tant qu'aucune racine n'est posée.
     m_model->setReadOnly(true);
     m_model->setFilter(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden);
 
-    setModel(m_model);
+    setModel(m_model.get());
     setHeaderHidden(true);
     // Une seule colonne (le nom) : taille, type et date ne servent pas ici.
     for (int col = 1; col < m_model->columnCount(); ++col)
@@ -25,6 +29,8 @@ FileTree::FileTree(QWidget *parent)
 
     connect(this, &QTreeView::activated, this, &FileTree::onActivated);
 }
+
+FileTree::~FileTree() = default;
 
 void FileTree::setRootPath(const QString &path)
 {
