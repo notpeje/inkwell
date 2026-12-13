@@ -2,12 +2,13 @@
 
 // Empreinte mémoire d'Inkwell en direct (« 38 Mo »), discrète, dans la barre d'état.
 // Mémoire résidente lue dans /proc/self/statm toutes les 2 s, seulement quand le widget
-// est visible. Texte à mi-chemin entre la couleur du texte et celle du fond.
+// est visible. Style discret commun aux éléments de la barre d'état (StatusItem).
 
-#include <QLabel>
+#include "ui/StatusItem.h"
+
 #include <QTimer>
 
-class MemoryIndicator : public QLabel
+class MemoryIndicator : public StatusItem
 {
     Q_OBJECT
 
@@ -24,11 +25,7 @@ public:
 protected:
     void showEvent(QShowEvent *event) override;
     void hideEvent(QHideEvent *event) override;
-    void changeEvent(QEvent *event) override;
 
 private:
-    void updateColor();
-
     QTimer m_timer;   // membre : détruit avec le widget
-    bool m_updatingColor = false;
 };

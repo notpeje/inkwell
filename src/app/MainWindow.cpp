@@ -12,6 +12,7 @@
 #include "editor/LineOps.h"
 #include "editor/MultiCursor.h"
 #include "editor/SnippetLibrary.h"
+#include "git/GitRepository.h"
 #include "project/FileTree.h"
 #include "project/ProjectIndex.h"
 #include "terminal/TerminalPanel.h"
@@ -19,6 +20,8 @@
 #include "ui/FileFinder.h"
 #include "ui/LanguageSelector.h"
 #include "ui/DiskChangeBar.h"
+#include "ui/EditorStatus.h"
+#include "ui/GitBranchIndicator.h"
 #include "ui/FindBar.h"
 #include "ui/MemoryIndicator.h"
 #include "ui/SearchResultsView.h"
@@ -34,6 +37,7 @@
 #include <QSplitter>
 #include <QStatusBar>
 #include <QStyle>
+#include <QTimer>
 #include <QVBoxLayout>
 
 MainWindow::MainWindow(const QString &configPath, QWidget *parent)
@@ -53,6 +57,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_diskBar(new DiskChangeBar(m_editorArea))
     , m_fileSync(new FileSyncController(m_tabs, m_diskBar, this))
     , m_index(new ProjectIndex(this))
+    , m_editorStatus(new EditorStatus(statusBar(), this))
+    , m_gitIndicator(new GitBranchIndicator(statusBar()))
     , m_snippets(std::make_unique<SnippetLibrary>(SnippetLibrary::pathNextTo(m_config->path())))
 {
     m_tabs->setSnippetLibrary(m_snippets.get());
@@ -108,8 +114,15 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     buildMenus();
     m_keymapWarnings = m_keymap->apply();   // défauts, même si config.json est illisible
     m_config->setKeymapHelp(m_keymap->configHelp());
-    // Empreinte mémoire, discrète, à droite de la barre d'état.
+    // Barre d'état : éditeur courant (EditorStatus), puis branche Git et mémoire à droite.
+    statusBar()->addPermanentWidget(m_gitIndicator);
     statusBar()->addPermanentWidget(new MemoryIndicator(statusBar()));
+    connect(m_tabs, &EditorTabs::currentEditorChanged, m_editorStatus, &EditorStatus::setEditor);
+    connect(m_editorStatus, &EditorStatus::languageClicked, this, &MainWindow::toggleLanguageSelector);
+    connect(m_tabs, &EditorTabs::fileSaved, this, [this] {
+        if (m_git)
+            m_git->refresh();
+    });
     statusBar()->setSizeGripEnabled(false);
     statusBar()->showMessage(tr("Prêt"), 2000);
     reloadConfig();
@@ -139,7 +152,8 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("editor:toggle-line-comments"), QStringLiteral("-"), QStringLiteral("editor:move-line-up"),
           QStringLiteral("editor:move-line-down"), QStringLiteral("editor:duplicate-lines"),
           QStringLiteral("editor:delete-line"), QStringLiteral("editor:join-lines"), QStringLiteral("-"),
-          QStringLiteral("autocomplete-plus:activate"), QStringLiteral("snippets:available"),
+          QStringLiteral("line-ending-selector:convert-to-LF"), QStringLiteral("line-ending-selector:convert-to-CRLF"),
+          QStringLiteral("-"), QStringLiteral("autocomplete-plus:activate"), QStringLiteral("snippets:available"),
           QStringLiteral("application:open-your-snippets")}},
         {tr("&Sélection"),
          {QStringLiteral("find-and-replace:select-next"), QStringLiteral("find-and-replace:select-all"),
@@ -221,6 +235,11 @@ void MainWindow::registerCommands()
     lines("editor:duplicate-lines", tr("Dupliquer la ligne"), [](EditorTab *e) { LineOps::duplicateLines(e); });
     lines("editor:delete-line", tr("Supprimer la ligne"), [](EditorTab *e) { LineOps::deleteLines(e); });
     lines("editor:join-lines", tr("Joindre les lignes"), [](EditorTab *e) { LineOps::joinLines(e); });
+    // Fins de ligne (line-ending-selector de Pulsar ; aussi au clic dans la barre d'état).
+    lines("line-ending-selector:convert-to-LF", tr("Fins de ligne : LF (Unix)"),
+          [](EditorTab *e) { e->setLineEndings(QsciScintilla::EolUnix); });
+    lines("line-ending-selector:convert-to-CRLF", tr("Fins de ligne : CRLF (Windows)"),
+          [](EditorTab *e) { e->setLineEndings(QsciScintilla::EolWindows); });
 
     // Multi-curseur.
     lines("find-and-replace:select-next", tr("Sélectionner l'occurrence suivante"),
@@ -314,6 +333,13 @@ void MainWindow::openProject(const QString &dir)
     m_fileTree->show();
     m_tabs->setDefaultDir(m_projectDir);
     m_index->setRoot(m_projectDir);   // parcouru au premier ctrl-p
+    m_editorStatus->setProjectDir(m_projectDir);
+    // Dépôt Git cherché une fois la fenêtre affichée (git lancé hors du démarrage).
+    if (!m_git) {
+        m_git = new GitRepository(this);
+        m_gitIndicator->setRepository(m_git);
+    }
+    QTimer::singleShot(0, m_git, [git = m_git, dir = m_projectDir] { git->setRoot(dir); });
     // Un shell déjà lancé suit le dossier ouvert, s'il attend à l'invite.
     if (m_terminal && m_terminal->isRunning() && !m_terminal->changeDir(m_projectDir))
         statusBar()->showMessage(tr("Terminal occupé : il reste dans son dossier"), 5000);
@@ -331,6 +357,13 @@ void MainWindow::closeEvent(QCloseEvent *event)
         event->accept();
     else
         event->ignore();
+}
+
+void MainWindow::changeEvent(QEvent *event)
+{
+    QMainWindow::changeEvent(event);
+    if (event->type() == QEvent::ActivationChange && isActiveWindow() && m_git)
+        m_git->refresh();
 }
 
 void MainWindow::toggleFileTree()

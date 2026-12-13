@@ -32,6 +32,7 @@
 | | `Autocomplete` | un par éditeur : liste de complétion native de Scintilla (snippets puis mots des onglets), ctrl-space, alt-shift-s | ✓ |
 | | `SearchPattern` | même motif que TextSearch sur du texte brut (QRegularExpression), sans éditeur : recherche dans les fichiers | ✓ |
 | | `TextSearch` | recherche / remplacement sur la recherche native de Scintilla : casse, mot entier, regex, groupes `$1` | ✓ |
+| `src/git` | `GitRepository` | dépôt du projet via `git` (QProcess, sans verrou) : branche, amont ↑↓, état des fichiers ; relu sur changement de `.git`, enregistrement, retour dans la fenêtre | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
 | | `FileIconProvider` | icônes de l'arbre dessinées à la volée : dossier, étiquette colorée par langage, image, page | ✓ |
 | | `FileSearch` | recherche récursive dans un dossier, fil de fond ; remplacement sur le disque | ✓ |
@@ -41,6 +42,9 @@
 | `src/terminal` | `TerminalPanel` | panneau sous les éditeurs : un QTermWidget, shell lancé au premier ctrl-`, touches laissées au shell | ✓ |
 | `src/config` | `TerminalSettings` | struct de la section `terminal` (shell, police, taille, couleurs) | ✓ |
 | `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : croix de fermeture des onglets sobre | ✓ |
+| | `StatusItem` | élément de la barre d'état : texte réduit, couleur estompée suivant le thème, cliquable au besoin | ✓ |
+| | `EditorStatus` | barre d'état de l'éditeur courant : chemin, `ligne:colonne` (sélections), LF/CRLF (clic : conversion), encodage, langage (clic : ctrl-shift-l) | ✓ |
+| | `GitBranchIndicator` | branche Git (« ⎇ main ↑1 ↓2 ») dans la barre d'état, masquée hors dépôt | ✓ |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
 | | `FuzzyMatcher` | score flou à la fzy (sous-suite sans casse ni accents, bonus début de mot / consécutif, nom de fichier) | ✓ |
 | | `FuzzyPopup` | popup générique en haut de la fenêtre : champ + liste triée, touches, focus rendu | ✓ |
@@ -319,6 +323,21 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   5 fichiers ; RSS et PSS lues dans `/proc` après 3 s). L'objectif < 50 Mo se lit en PSS :
   la RSS compte en entier Qt et GTK (chargé d'office par Qt 6.8 sous Xfce via le thème de
   plateforme `gtk3`, même avec `QT_QPA_PLATFORMTHEME=generic`).
+- **Barre d'état** : à gauche le chemin (widget normal : la barre le cache pendant un message
+  temporaire ; jamais masqué à la main, sinon Qt ne le remontre plus), à droite des éléments
+  permanents dans l'ordre curseur, fins de ligne, encodage, langage, branche, mémoire.
+  Colonne en caractères (`SCI_COUNTCHARACTERS`), sélection « (lignes, caractères) » ou
+  « (n sélections) ».
+- **Encodage** : UTF-8 seulement. Le BOM est retiré du texte de l'éditeur (positions et
+  `text()` cohérents) et remis à l'enregistrement ; un fichier invalide est décodé avec
+  remplacement (U+FFFD) et signalé (« UTF-8 ⚠ ») jusqu'au prochain enregistrement.
+- **Fins de ligne** : conversion `convertEols` en une action annulable ; après ctrl-z le mode
+  des nouvelles lignes reste le dernier choisi.
+- **Git** : `git` en ligne de commande (pas de libgit2 : aucune dépendance). `rev-parse
+  --show-toplevel --absolute-git-dir` une fois, puis `--no-optional-locks status
+  --porcelain=v2 --branch -z` (sans verrou : rien n'est écrit dans `.git`, donc pas de boucle
+  avec la surveillance de `.git`, `HEAD` et `index`). Une commande à la fois, relances
+  regroupées sur 300 ms. Lancé seulement à l'ouverture d'un dossier, après l'affichage.
 
 ## Dépôt et publication
 - Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Privé, public plus tard.
@@ -338,8 +357,9 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **LSP** (`src/lsp/`) : `LspClient` JSON-RPC sur QProcess (QJsonDocument), un par langage ;
   branché sur un signal `EditorTab::textChangedDebounced` ; diagnostics en indicateurs Scintilla,
   complétion via QsciAbstractAPIs ou liste maison, aller à la définition = commande du registre.
-- **Git** (`src/git/`) : `git status --porcelain` via QProcess, décoration de FileTree
-  par un QIdentityProxyModel.
+- **Git** (`src/git/`) : `GitRepository` lit déjà l'état de chaque fichier
+  (`Status::files`, codes XY) ; reste la décoration de FileTree par un QIdentityProxyModel
+  branché sur `GitRepository::changed`, puis les lignes modifiées dans la marge (`git diff`).
 - **Outil IA externe** (`src/tools/`) : `ExternalTool` lance une commande configurée via QProcess,
   envoie sélection/fichier sur stdin, résultat dans un onglet ou en remplacement. Aucune
   dépendance IA dans l'éditeur.

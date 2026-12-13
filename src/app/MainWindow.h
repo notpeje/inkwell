@@ -20,6 +20,9 @@ class LanguageSelector;
 class FileSyncController;
 class FileTree;
 class FindBar;
+class EditorStatus;
+class GitBranchIndicator;
+class GitRepository;
 class SearchController;
 class SearchResultsView;
 class KeymapManager;
@@ -60,6 +63,11 @@ public:
     LanguageSelector *languageSelector() const { return m_languageSelector; }
     // Terminal : nullptr tant que ctrl-` n'a pas servi.
     TerminalPanel *terminalPanel() const { return m_terminal; }
+    // Barre d'état : éditeur courant, branche Git (dépôt : nullptr tant qu'aucun dossier
+    // n'est ouvert).
+    EditorStatus *editorStatus() const { return m_editorStatus; }
+    GitBranchIndicator *gitIndicator() const { return m_gitIndicator; }
+    GitRepository *gitRepository() const { return m_git; }
     // Snippets fournis et snippets.json de l'utilisateur (à côté de config.json).
     SnippetLibrary *snippets() const { return m_snippets.get(); }
 
@@ -68,6 +76,8 @@ public:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    // Fenêtre réactivée : l'état Git a pu changer ailleurs.
+    void changeEvent(QEvent *event) override;
 
 private:
     // Toutes les commandes de la fenêtre, dans le registre.
@@ -131,6 +141,9 @@ private:
     CommandPalette *m_palette = nullptr;
     LanguageSelector *m_languageSelector = nullptr;
     TerminalPanel *m_terminal = nullptr;   // créé au premier ctrl-`
+    EditorStatus *m_editorStatus;
+    GitBranchIndicator *m_gitIndicator;
+    GitRepository *m_git = nullptr;        // créé à l'ouverture d'un dossier
     QString m_projectDir;
     std::unique_ptr<SnippetLibrary> m_snippets;
 };

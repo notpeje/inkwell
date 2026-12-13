@@ -506,3 +506,37 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
   ne bascule plus les dossiers (il les aurait rebasculés). Les fichiers s'ouvrent toujours
   au double-clic ou à Entrée.
 - Test `tst_filetree` (clic sur le nom : ouvert puis refermé). Validation verte (30 tests).
+
+## 2026-12-13 — Étape 14 : barre d'état
+**Fait**
+- `EditorStatus` (`src/ui/`) : chemin relatif au projet (`*` si modifié), `ligne:colonne`
+  avec la sélection « (lignes, caractères) » ou « (n sélections) », `LF` / `CRLF` (clic : menu
+  de conversion), encodage, langage (clic : choix du langage, ctrl-shift-l).
+- `StatusItem` : style discret commun (texte réduit, couleur estompée suivant le thème),
+  cliquable au besoin ; `MemoryIndicator` en hérite.
+- `EditorTab` : `setLineEndings` (une action annulable), signaux `eolModeChanged` et
+  `encodingChanged`, `hasInvalidUtf8`, `hasBom`. Commandes
+  `line-ending-selector:convert-to-LF` / `-CRLF` (menu Édition, palette).
+- Git (demandé, pensé pour la suite) : `GitRepository` (`src/git/`, nouveau domaine) lit
+  branche, amont, avance / retard et état de chaque fichier ; `GitBranchIndicator` montre
+  « ⎇ main ↑1 ↓2 ». Suivi des changements de `.git` (branche changée dans le terminal),
+  relu à l'enregistrement et au retour dans la fenêtre.
+- Tests `tst_editorstatus` (9) et `tst_gitrepository` (7, dont un vrai dépôt temporaire) ;
+  `tst_editortab` étendu (fins de ligne, UTF-8 invalide, BOM).
+
+**Décisions**
+- Encodage en affichage seul (demandé) ; autres encodages notés dans « Plus tard ».
+- Git via la commande `git` plutôt que la lecture directe de `.git/HEAD` : une seule commande
+  donne aussi l'état des fichiers, réutilisable pour l'arborescence.
+
+**Problèmes**
+- Le BOM était perdu à l'enregistrement depuis le début (`QString::fromUtf8` et `text()`
+  l'écartent) : il est maintenant hors du texte et remis à l'écriture.
+- `QStringDecoder::decode` est paresseux : sans conversion en QString, rien n'est décodé
+  (ni erreur détectée).
+- Un `hide()` / `show()` explicite du chemin le faisait passer par-dessus les messages
+  temporaires : sa visibilité est laissée à QStatusBar.
+
+**Reste à faire**
+- Essai à la main : clic LF/CRLF, changement de branche, dossier hors dépôt, thème clair.
+- Passage du dépôt en public (étape 10), à la demande.

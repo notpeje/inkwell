@@ -51,6 +51,16 @@ public:
     // Nom affiché dans l'onglet : nom du fichier, ou « sans titre ».
     QString displayName() const;
 
+    // Fins de ligne de tout le document converties (une seule action annulable) ; les
+    // nouvelles lignes suivent. Comme line-ending-selector de Pulsar.
+    void setLineEndings(EolMode mode);
+
+    // Le fichier lu n'était pas de l'UTF-8 valide : octets remplacés par U+FFFD, perdus à
+    // l'enregistrement. Remis à faux après un enregistrement.
+    bool hasInvalidUtf8() const { return m_invalidUtf8; }
+    // Le fichier lu commençait par un BOM UTF-8 : hors du texte, remis à l'enregistrement.
+    bool hasBom() const { return m_bom; }
+
     DiskState diskState() const { return m_diskState; }
     void setDiskState(DiskState state);
 
@@ -97,6 +107,10 @@ Q_SIGNALS:
     void saved(const QString &path);
     void diskStateChanged(EditorTab::DiskState state);
     void languageChanged(const QString &id);
+    // Fins de ligne lues dans le fichier ou converties.
+    void eolModeChanged();
+    // hasInvalidUtf8 ou hasBom a changé (chargement, rechargement, enregistrement).
+    void encodingChanged();
 
 protected:
     // Échap pris par l'éditeur quand une liste ou un snippet est en cours.
@@ -108,6 +122,9 @@ protected:
 
 private:
     static bool readFile(const QString &path, QByteArray *data, QString *error);
+    // Décode data (BOM retiré) et note BOM et UTF-8 invalide ; encodingChanged si changé.
+    QString decode(const QByteArray &data);
+    void setEncodingState(bool invalidUtf8, bool bom);
     // Fin de ligne du fichier conservée pour les nouvelles lignes.
     void setEolModeFrom(const QByteArray &data);
     bool writeTo(const QString &path, QString *error);
@@ -123,6 +140,8 @@ private:
     QString m_language;
     QString m_forcedLanguage;
     bool m_languageForced = false;
+    bool m_invalidUtf8 = false;
+    bool m_bom = false;
     DiskState m_diskState = DiskState::Synced;
     QsciLexer *m_lexer = nullptr;   // enfant Qt de l'éditeur
     EditorSettings m_settings;

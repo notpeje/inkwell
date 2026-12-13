@@ -1,22 +1,16 @@
 #include "ui/MemoryIndicator.h"
 
-#include <QEvent>
 #include <QFile>
 #include <QLocale>
 
 #include <unistd.h>
 
 MemoryIndicator::MemoryIndicator(QWidget *parent)
-    : QLabel(parent)
+    : StatusItem(parent)
 {
     setToolTip(tr("Mémoire utilisée par Inkwell (résidente)"));
-    setContentsMargins(4, 0, 6, 0);
-    QFont f = font();
-    f.setPointSizeF(f.pointSizeF() * 0.9);
-    setFont(f);
     m_timer.setInterval(2000);
     connect(&m_timer, &QTimer::timeout, this, &MemoryIndicator::refresh);
-    updateColor();
     refresh();
 }
 
@@ -53,36 +47,13 @@ void MemoryIndicator::refresh()
 
 void MemoryIndicator::showEvent(QShowEvent *event)
 {
-    QLabel::showEvent(event);
+    StatusItem::showEvent(event);
     refresh();
     m_timer.start();
 }
 
 void MemoryIndicator::hideEvent(QHideEvent *event)
 {
-    QLabel::hideEvent(event);
+    StatusItem::hideEvent(event);
     m_timer.stop();   // fenêtre réduite ou cachée : plus de mesure
-}
-
-void MemoryIndicator::changeEvent(QEvent *event)
-{
-    QLabel::changeEvent(event);
-    const bool paletteChanged =
-        event->type() == QEvent::PaletteChange || event->type() == QEvent::ApplicationPaletteChange;
-    if (paletteChanged && !m_updatingColor)
-        updateColor();   // thème changé
-}
-
-void MemoryIndicator::updateColor()
-{
-    // Couleur estompée calculée depuis la palette de l'application (thème courant).
-    const QPalette app = QPalette();
-    const QColor text = app.color(QPalette::WindowText);
-    const QColor back = app.color(QPalette::Window);
-    QPalette pal = palette();
-    pal.setColor(QPalette::WindowText, QColor((text.red() + back.red()) / 2, (text.green() + back.green()) / 2,
-                                              (text.blue() + back.blue()) / 2));
-    m_updatingColor = true;
-    setPalette(pal);
-    m_updatingColor = false;
 }

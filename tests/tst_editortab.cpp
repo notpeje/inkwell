@@ -263,6 +263,76 @@ private Q_SLOTS:
         QCOMPARE(spy.count(), 1);
         QCOMPARE(spy.at(0).at(0).toString(), EditorTab::normalizedPath(path));
     }
+
+    void conversionDesFinsDeLigneAnnulable()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("w.txt"));
+        writeFile(path, "a\r\nb\r\n");
+        EditorTab tab;
+        QVERIFY(tab.load(path));
+        QCOMPARE(tab.eolMode(), QsciScintilla::EolWindows);
+        QSignalSpy spy(&tab, &EditorTab::eolModeChanged);
+        tab.setLineEndings(QsciScintilla::EolUnix);
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(tab.eolMode(), QsciScintilla::EolUnix);
+        QCOMPARE(tab.text(), QStringLiteral("a\nb\n"));
+        QVERIFY(tab.save());
+        QCOMPARE(readFile(path), QByteArray("a\nb\n"));
+        // Un seul ctrl-z rend tout le texte d'avant.
+        tab.undo();
+        QCOMPARE(tab.text(), QStringLiteral("a\r\nb\r\n"));
+        tab.redo();
+        tab.setLineEndings(QsciScintilla::EolWindows);
+        QCOMPARE(tab.text(), QStringLiteral("a\r\nb\r\n"));
+    }
+
+    void utf8InvalideSignale()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("latin1.txt"));
+        writeFile(path, "caf\xe9\n");   // « café » en Latin-1
+        EditorTab tab;
+        QSignalSpy spy(&tab, &EditorTab::encodingChanged);
+        QVERIFY(tab.load(path));
+        QVERIFY(tab.hasInvalidUtf8());
+        QCOMPARE(spy.count(), 1);
+        // Relu en UTF-8 valide : plus d'alerte.
+        writeFile(path, "café\n");
+        QVERIFY(tab.reload());
+        QVERIFY(!tab.hasInvalidUtf8());
+        // Relu invalide, puis enregistré : le texte écrit est valide.
+        writeFile(path, "caf\xe9\n");
+        QVERIFY(tab.reload());
+        QVERIFY(tab.hasInvalidUtf8());
+        QVERIFY(tab.save());
+        QVERIFY(!tab.hasInvalidUtf8());
+    }
+
+    void bomGarde()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("bom.txt"));
+        writeFile(path, "\xEF\xBB\xBF" "bonjour\n");
+        EditorTab tab;
+        QVERIFY(tab.load(path));
+        QVERIFY(tab.hasBom());
+        QVERIFY(!tab.hasInvalidUtf8());
+        // Hors du texte : rien d'invisible au début de la première ligne.
+        QCOMPARE(tab.text(), QStringLiteral("bonjour\n"));
+        QVERIFY(tab.reload());
+        QCOMPARE(tab.text(), QStringLiteral("bonjour\n"));
+        QVERIFY(tab.hasBom());
+        tab.setModified(true);
+        QVERIFY(tab.save());
+        QCOMPARE(readFile(path), QByteArray("\xEF\xBB\xBF" "bonjour\n"));
+        // Fichier sans BOM : aucun ajouté.
+        writeFile(path, "salut\n");
+        QVERIFY(tab.reload());
+        QVERIFY(!tab.hasBom());
+        QVERIFY(tab.save());
+        QCOMPARE(readFile(path), QByteArray("salut\n"));
+    }
 };
 
 QTEST_MAIN(TestEditorTab)

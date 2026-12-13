@@ -17,6 +17,7 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QSaveFile>
+#include <QStringDecoder>
 
 #include <algorithm>
 
@@ -291,18 +292,47 @@ void EditorTab::setEolModeFrom(const QByteArray &data)
         setEolMode(EolMac);
     else
         setEolMode(EolUnix);
+    Q_EMIT eolModeChanged();
+}
+
+void EditorTab::setLineEndings(EolMode mode)
+{
+    beginUndoAction();
+    convertEols(mode);
+    endUndoAction();
+    setEolMode(mode);
+    Q_EMIT eolModeChanged();
+}
+
+QString EditorTab::decode(const QByteArray &data)
+{
+    // Le décodeur retire le BOM initial ; il est remis à l'enregistrement.
+    QStringDecoder decoder(QStringDecoder::Utf8);
+    QString text = decoder(data);
+    setEncodingState(decoder.hasError(), data.startsWith("\xEF\xBB\xBF"));
+    return text;
+}
+
+void EditorTab::setEncodingState(bool invalidUtf8, bool bom)
+{
+    if (invalidUtf8 == m_invalidUtf8 && bom == m_bom)
+        return;
+    m_invalidUtf8 = invalidUtf8;
+    m_bom = bom;
+    Q_EMIT encodingChanged();
 }
 
 bool EditorTab::load(const QString &path, QString *error)
 {
     if (!QFile::exists(path)) {
         clear();
+        setEncodingState(false, false);
     } else {
         QByteArray data;
         if (!readFile(path, &data, error))
             return false;
         setEolModeFrom(data);
-        setText(QString::fromUtf8(data));
+        setText(decode(data));
     }
     // Le chargement ne doit pas pouvoir être annulé (ctrl-z viderait le fichier).
     SendScintilla(SCI_EMPTYUNDOBUFFER);
@@ -332,8 +362,9 @@ bool EditorTab::reload(QString *error)
     // Remplacement de tout le texte comme une seule modification : ctrl-z rend la
     // version d'avant le rechargement (comme Pulsar).
     setEolModeFrom(data);
+    const QByteArray utf8 = decode(data).toUtf8();   // octets invalides remplacés, sans BOM
     SendScintilla(SCI_TARGETWHOLEDOCUMENT);
-    SendScintilla(SCI_REPLACETARGET, static_cast<unsigned long>(data.size()), data.constData());
+    SendScintilla(SCI_REPLACETARGET, static_cast<unsigned long>(utf8.size()), utf8.constData());
     setModified(false);
 
     line = std::min(line, std::max(0, lines() - 1));
@@ -384,7 +415,9 @@ bool EditorTab::writeTo(const QString &path, QString *error)
             *error = file.errorString();
         return false;
     }
-    const QByteArray data = text().toUtf8();
+    QByteArray data = text().toUtf8();
+    if (m_bom)
+        data.prepend("\xEF\xBB\xBF");
     if (file.write(data) != data.size() || !file.commit()) {
         if (error)
             *error = file.errorString();
@@ -393,6 +426,7 @@ bool EditorTab::writeTo(const QString &path, QString *error)
     }
     setModified(false);
     setDiskState(DiskState::Synced);
+    setEncodingState(false, m_bom);   // le texte écrit est de l'UTF-8 valide
     Q_EMIT saved(normalizedPath(path));
     return true;
 }

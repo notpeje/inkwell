@@ -62,6 +62,7 @@ add_library(inkwell_core STATIC
     src/editor/SnippetSession.cpp src/editor/SnippetSession.h
     src/editor/TextSearch.cpp   src/editor/TextSearch.h
     src/editor/Theme.cpp        src/editor/Theme.h
+    src/git/GitRepository.cpp  src/git/GitRepository.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
     src/project/FileTree.cpp    src/project/FileTree.h
@@ -72,15 +73,18 @@ add_library(inkwell_core STATIC
     src/ui/AppStyle.cpp         src/ui/AppStyle.h
     src/ui/CommandPalette.cpp   src/ui/CommandPalette.h
     src/ui/DiskChangeBar.cpp    src/ui/DiskChangeBar.h
+    src/ui/EditorStatus.cpp     src/ui/EditorStatus.h
     src/ui/FileFinder.cpp       src/ui/FileFinder.h
     src/ui/FuzzyItemDelegate.cpp src/ui/FuzzyItemDelegate.h
     src/ui/FuzzyMatcher.cpp     src/ui/FuzzyMatcher.h
     src/ui/FuzzyPopup.cpp       src/ui/FuzzyPopup.h
     src/ui/FindBar.cpp          src/ui/FindBar.h
+    src/ui/GitBranchIndicator.cpp src/ui/GitBranchIndicator.h
     src/ui/LanguageSelector.cpp src/ui/LanguageSelector.h
     src/ui/MemoryIndicator.cpp  src/ui/MemoryIndicator.h
     src/ui/SearchResultDelegate.cpp src/ui/SearchResultDelegate.h
     src/ui/SearchResultsView.cpp src/ui/SearchResultsView.h
+    src/ui/StatusItem.cpp       src/ui/StatusItem.h
     resources/snippets.qrc
 )
 target_include_directories(inkwell_core PUBLIC src)

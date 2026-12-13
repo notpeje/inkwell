@@ -95,7 +95,16 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Config : section `terminal` (shell, police, taille, couleurs selon le thème)
 - [x] Tests TerminalPanel et Config
 
+## Étape 14 — Barre d'état
+- [x] Chemin du fichier (relatif au projet), position du curseur et sélections
+- [x] Fins de ligne LF / CRLF : affichage, conversion annulable (clic, commandes `line-ending-selector:*`)
+- [x] Encodage : UTF-8, BOM gardé à l'enregistrement, alerte si UTF-8 invalide
+- [x] Langage cliquable (choix du langage, ctrl-shift-l)
+- [x] `GitRepository` (`git status --porcelain=v2` via QProcess) et branche ↑↓ dans la barre
+- [x] Tests EditorStatus, GitRepository, EditorTab
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)
-- [ ] Statut Git dans l'arborescence
+- [ ] Statut Git dans l'arborescence (état des fichiers déjà lu par `GitRepository`)
+- [ ] Autres encodages (Latin-1, UTF-16…) : choix au clic dans la barre d'état
 - [ ] Outil IA externe en ligne de commande via QProcess
