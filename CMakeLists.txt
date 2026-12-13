@@ -129,3 +129,22 @@ install(FILES resources/inkwell.desktop
         DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES resources/icons/inkwell.svg
         DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+
+# --- Paquet .deb (cpack) ------------------------------------------------------
+# cpack --config build/CPackConfig.cmake -B build/paquet  →  inkwell_X.Y.Z_amd64.deb
+# Utilisé par le workflow de publication (.github/workflows/release.yml).
+set(CPACK_GENERATOR DEB)
+set(CPACK_PACKAGE_NAME inkwell)
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${PROJECT_DESCRIPTION}")
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/notpeje/inkwell")
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+set(CPACK_STRIP_FILES ON)
+set(CPACK_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS         # dossiers en 755 quel que soit le umask
+    OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "notpeje")
+set(CPACK_DEBIAN_PACKAGE_SECTION editors)
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)          # dépendances calculées par dpkg-shlibdeps
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-svg-plugins")
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+include(CPack)

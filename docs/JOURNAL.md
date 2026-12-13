@@ -713,3 +713,16 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
 
 **Décision** : un sous-module modifié sans nouveau commit n'est plus signalé (arborescence,
 graphe) ; un sous-module sur un autre commit l'est toujours.
+
+## 2026-12-13 — Publication : `.deb`, workflow GitHub sur tag, skill `/release`
+
+- `CMakeLists.txt` : `cpack` produit `inkwell_X.Y.Z_amd64.deb` (`/usr/bin/ik`, `.desktop`,
+  icône ; `Depends` calculées, `Recommends: qt6-svg-plugins`, dossiers en 755).
+- `.github/workflows/release.yml` : sur push d'un tag `v*` (ou à la main avec un tag),
+  conteneur `debian:trixie`, vérifie tag = version CMake, compile, teste hors écran,
+  construit le `.deb` et crée la Release GitHub (texte = section du tag dans
+  `docs/CHANGELOG.md`).
+- `docs/CHANGELOG.md` créé (vide de versions), skill `.claude/skills/release`.
+
+**Reste à faire** : première publication (`/release 0.1.0`) pour éprouver le workflow,
+non testé localement (ni docker ni `act` sur la machine).

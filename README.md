@@ -48,6 +48,14 @@ Options CMake :
 
 ## Installation
 
+Depuis une Release GitHub (Debian 13 / Ubuntu, amd64) :
+
+```
+sudo apt install ./inkwell_X.Y.Z_amd64.deb
+```
+
+Depuis les sources :
+
 Pour soi seul (aucun droit administrateur) :
 
 ```

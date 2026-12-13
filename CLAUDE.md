@@ -34,7 +34,10 @@ cmake --build build
 QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 scripts/valider.sh                 # tout ce qui précède + démarrage à blanc + trace
 ./build/ik [dossier | fichiers…]
+cpack --config build/CPackConfig.cmake -B build/paquet   # paquet .deb
 ```
+Publier une version : `/release [X.Y.Z|patch|minor|major]` (skill `.claude/skills/release`) ;
+le tag `vX.Y.Z` poussé déclenche `.github/workflows/release.yml` (build, tests, `.deb`, Release).
 
 ## Panneau d'état
 Le mod `.claude/skills/etat-inkwell` affiche l'avancement à côté de la conversation

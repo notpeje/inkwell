@@ -1,0 +1,74 @@
+# Publication d'Inkwell : déclenché par le push d'un tag vX.Y.Z (skill /release).
+# Compile, teste, construit le .deb et crée la Release GitHub avec le paquet attaché.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag existant à republier (ex. v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Paquets
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
+            libqscintilla2-qt6-dev libqtermwidget-dev libgl-dev \
+            desktop-file-utils dpkg-dev file git ca-certificates
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Le tag correspond à la version de CMakeLists.txt
+        run: |
+          version="$(sed -n '/^project(Inkwell/,/)/s/^ *VERSION \([0-9.]*\)$/\1/p' CMakeLists.txt)"
+          echo "Tag $TAG, CMakeLists.txt $version"
+          test "$TAG" = "v$version"
+
+      - name: Compilation
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+
+      - name: Tests et démarrage à blanc
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ctest --test-dir build --output-on-failure
+          timeout 20 build/ik --quit-after-start . >/dev/null
+
+      - name: Paquet .deb
+        run: |
+          cpack --config build/CPackConfig.cmake -B paquet
+          dpkg-deb -I paquet/*.deb
+
+      - name: Notes de version
+        run: |
+          awk -v t="## $TAG " 'index($0, t) == 1 { on = 1; next } /^## / { on = 0 } on' \
+            docs/CHANGELOG.md > notes.md
+          test -s notes.md || echo "Inkwell $TAG" > notes.md
+          cat notes.md
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: Inkwell ${{ env.TAG }}
+          body_path: notes.md
+          files: paquet/*.deb
+          fail_on_unmatched_files: true

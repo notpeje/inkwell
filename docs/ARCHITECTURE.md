@@ -420,6 +420,13 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
     une empreinte ;
   - avant chaque push et avant le passage en public : recherche dans tout l'historique
     (`git grep … $(git rev-list --all)`) et contrôle des auteurs (`git log --format='%an <%ae>'`).
+- Versions : skill `/release` (`.claude/skills/release`) → bump de `VERSION` dans
+  `CMakeLists.txt`, section `## vX.Y.Z — date` dans `docs/CHANGELOG.md`, validation, commit,
+  tag annoté `vX.Y.Z` poussé sur `origin`. Le push du tag lance
+  `.github/workflows/release.yml` (conteneur `debian:trixie`) : garde tag = version CMake,
+  compilation, tests hors écran, démarrage à blanc, `cpack` → `inkwell_X.Y.Z_amd64.deb`
+  (dépendances par `dpkg-shlibdeps`), Release GitHub avec le `.deb` et la section du CHANGELOG.
+  Un tag poussé n'est jamais déplacé : un échec se corrige par une version suivante.
 
 ## Points d'accroche pour plus tard
 - **LSP** (`src/lsp/`) : `LspClient` JSON-RPC sur QProcess (QJsonDocument), un par langage ;
