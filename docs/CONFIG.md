@@ -34,7 +34,9 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
     "folding": true,
     "indentGuides": true,
     "showWhitespace": false,
-    "wordWrap": false
+    "wordWrap": false,
+    "autocomplete": true,
+    "autocompleteMinLength": 3
   },
   "keymap": {}
 }
@@ -54,6 +56,8 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `editor.indentGuides` | booléen | `true` | guides verticaux d'indentation |
 | `editor.showWhitespace` | booléen | `false` | affiche espaces et tabulations |
 | `editor.wordWrap` | booléen | `false` | retour à la ligne automatique |
+| `editor.autocomplete` | booléen | `true` | liste de complétion pendant la frappe (ctrl-space l'ouvre dans tous les cas) |
+| `editor.autocompleteMinLength` | entier 1–10 | `3` | lettres tapées avant que la liste s'ouvre |
 | `keymap` | objet | `{}` | surcharges de raccourcis (voir plus bas) |
 
 ## Langages reconnus
@@ -67,6 +71,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | JavaScript | `.js .mjs .cjs`, `#!…node` |
 | JSON | `.json .jsonc .geojson` |
 | YAML | `.yml .yaml` |
+| Ansible | YAML sous `roles/*/{tasks,handlers,defaults,vars,meta}/`, `group_vars/`, `host_vars/`, un dossier `ansible/` ou `playbooks/`, et `playbook*.yml`, `site.yml` (coloration YAML, snippets Ansible) |
 | Markdown | `.md .markdown .mkd` |
 | SQL | `.sql` |
 | HTML / CSS / XML | `.html .htm .xhtml` / `.css` / `.xml .svg .xsd .xsl .ui .qrc` |
@@ -74,6 +79,58 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | CMake / Makefile | `CMakeLists.txt .cmake` / `Makefile makefile GNUmakefile` |
 
 Autres fichiers : texte brut, sans coloration.
+
+## Snippets (`snippets.json`)
+
+Fichier : `snippets.json` à côté de `config.json` (`~/.config/inkwell/snippets.json`).
+La commande `application:open-your-snippets` (Édition › Mes snippets) le crée avec un
+exemple commenté et l'ouvre ; chaque enregistrement dans Inkwell le relit.
+
+```json
+{
+  "python": {
+    "Fonction principale": {
+      "prefix": "main",
+      "body": "def main():\n\t${1:pass}\n\n\nif __name__ == \"__main__\":\n\tmain()\n"
+    }
+  },
+  "*": {
+    "Signature": { "prefix": "sig", "body": ["-- ", "${1:Moi}"] }
+  }
+}
+```
+
+- Clés : identifiant du langage (colonne « Langage » ci-dessus, en minuscules : `python`,
+  `ansible`, `bash`, `c`, `cpp`, `java`, `javascript`, `html`, `css`, `markdown`, `json`, `yaml`, `sql`,
+  `xml`, `toml`, `ini`, `cmake`, `makefile`), `text` pour le texte brut, `*` pour tous.
+- `prefix` (sans espace) et `body` (texte, ou liste de lignes comme VS Code) ;
+  `description` facultative. Un snippet perso remplace un snippet fourni de même préfixe.
+- Syntaxe du corps (celle de Pulsar / TextMate) : `$1`, `$2`… champs parcourus avec tab
+  (shift-tab : retour) ; `${1:défaut}` champ avec texte par défaut, qui peut en contenir
+  d'autres ; `$0` position finale ; `$1` répété = miroir (modifié en même temps) ; `\t`
+  = un niveau d'indentation (espaces si `softTabs`), `\n` = saut de ligne avec
+  l'indentation de la ligne ; dans une chaîne JSON, `\\$`, `\\}`, `\\\\` donnent `$`, `}`,
+  `\` littéraux.
+  Pas de transformations `${1/regex/format/}` (traitées comme un simple miroir) ni de
+  variables (`$TM_FILENAME`… : remplacées par leur défaut).
+- JSON invalide : les snippets perso précédents restent en place, erreur dans la barre
+  d'état. Snippet incomplet : ignoré ; langage inconnu : gardé ; avertissement dans les deux cas.
+- Snippets fournis : ceux des paquets de langage de Pulsar (Python, Bash, C, C++, Java,
+  JavaScript, HTML, CSS, Markdown, XML, et `lorem` / `legal` pour le texte brut et Markdown),
+  modernisés : `env` donne `#!/usr/bin/env python3`, `class` sans `(object)`, `bp` pour
+  `breakpoint()`, JUnit 5 en Java…
+- Snippets Ansible (écrits pour Inkwell, Pulsar n'en a pas) : modules en nom complet
+  `ansible.builtin.*`, indentation de 2 espaces, à taper en début de ligne de tâche :
+  `play`, `playroles`, `task`, `handler`, `block`, `apt`, `copy`, `copyc`, `template`, `file`,
+  `link`, `systemd`, `service`, `user`, `group`, `lineinfile`, `blockinfile`, `command`,
+  `shell`, `debug`, `git`, `pip`, `uri`, `get_url`, `unarchive`, `stat`, `set_fact`,
+  `assert`, `import`, `include_role`, `cron` ; et dans une tâche `when`, `loop`,
+  `register`, `notify`, `become`, `{{`.
+
+Utilisation : taper le préfixe puis tab, ou le choisir dans la liste de complétion
+(tab ou entrée). Dans la liste, les snippets (pastille `{}`) précèdent les mots des onglets
+ouverts. Pendant un snippet, tab / shift-tab passent d'un champ à l'autre ; échap ou un
+clic hors du snippet y met fin.
 
 ## Raccourcis (`keymap`)
 
@@ -130,6 +187,9 @@ Linux). La section `keymap` change ses raccourcis :
 | `editor:duplicate-lines` | `ctrl-shift-d` | Édition | dupliquer les lignes en dessous |
 | `editor:delete-line` | `ctrl-shift-k` | Édition | supprimer les lignes |
 | `editor:join-lines` | `ctrl-j` | Édition | joindre à la ligne suivante |
+| `autocomplete-plus:activate` | `ctrl-space` | Édition | ouvrir la liste de complétion (snippets et mots des onglets ouverts) |
+| `snippets:available` | `alt-shift-s` | Édition | liste des snippets du langage, insérés au curseur |
+| `application:open-your-snippets` | — | Édition | ouvrir `snippets.json` (créé avec un exemple s'il manque) |
 | `find-and-replace:select-next` | `ctrl-d` | Sélection | mot sous le curseur, puis occurrence suivante en plus |
 | `find-and-replace:select-all` | `alt-f3` | Sélection | toutes les occurrences |
 | `find-and-replace:select-skip` | `ctrl-k ctrl-d` | Sélection | passer l'occurrence (remplacée par la suivante) |
@@ -173,6 +233,11 @@ Regex : syntaxe ECMAScript (comme Pulsar) ; dans le remplacement, `$1`…`$9`, `
 et `\n`, `\t`, `\\`. ctrl-clic (hors config) ajoute un curseur, ou retire celui qui est sous la souris.
 Une touche donnée à une commande est retirée des raccourcis internes de l'éditeur
 (QScintilla) : ctrl-d ne duplique plus la ligne, ctrl-u ne met plus en minuscules, etc.
+
+Dans l'éditeur (touches fixes, hors config) : tab déploie le snippet dont le préfixe
+précède le curseur, puis passe au champ suivant ; shift-tab revient au précédent ; échap
+ferme la liste de complétion ou termine le snippet avant de réduire les sélections.
+Dans la liste de complétion : haut / bas, tab ou entrée = choisir, échap = fermer.
 
 Dans les popups de recherche floue (ctrl-p, ctrl-b, ctrl-shift-p ; touches fixes) :
 haut / bas (en boucle), page haut / bas, entrée ou clic = choisir, échap = fermer. Le motif

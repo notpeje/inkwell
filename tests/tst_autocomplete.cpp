@@ -1,0 +1,225 @@
+// Tests d'Autocomplete : mots des documents, candidats (snippets en tête, score flou),
+// liste ouverte pendant la frappe, choix d'un mot ou d'un snippet, réglages, échap.
+
+#include "app/MainWindow.h"
+#include "config/Config.h"
+#include "editor/Autocomplete.h"
+#include "editor/EditorTab.h"
+#include "editor/EditorTabs.h"
+#include "editor/MultiCursor.h"
+#include "editor/SnippetLibrary.h"
+#include "editor/SnippetSession.h"
+
+#include <QFile>
+#include <QTemporaryDir>
+#include <QTest>
+
+namespace {
+
+QStringList texts(const QList<Autocomplete::Candidate> &list)
+{
+    QStringList out;
+    for (const Autocomplete::Candidate &c : list)
+        out << c.text;
+    return out;
+}
+
+EditorSettings withMinLength(int n, bool enabled = true)
+{
+    EditorSettings s;
+    s.autocomplete = enabled;
+    s.autocompleteMinLength = n;
+    return s;
+}
+
+} // namespace
+
+class TestAutocomplete : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void motsDUnTexte()
+    {
+        const QStringList words = Autocomplete::extractWords(
+            QStringLiteral("foo_bar = fooBar(42, ab, été) + foo_bar + x123 + 123abc"));
+        QCOMPARE(words, (QStringList{QStringLiteral("foo_bar"), QStringLiteral("fooBar"), QStringLiteral("été"),
+                                     QStringLiteral("x123")}));
+        QCOMPARE(Autocomplete::extractWords(QStringLiteral("aaa bbb ccc ddd"), 2).size(), 2);   // plafond
+    }
+
+    void motsRelusSeulementApresModification()
+    {
+        EditorTab e;
+        e.setText(QStringLiteral("alpha beta"));
+        QCOMPARE(e.autocomplete()->words(), (QStringList{QStringLiteral("alpha"), QStringLiteral("beta")}));
+        e.append(QStringLiteral(" gamma"));
+        QVERIFY(e.autocomplete()->words().contains(QStringLiteral("gamma")));
+    }
+
+    void candidatsTries()
+    {
+        EditorTab e;
+        SnippetLibrary lib;
+        e.forceLanguage(QStringLiteral("python"));
+        e.setSnippetLibrary(&lib);
+        e.setText(QStringLiteral("whale = 1\nwhile_loop = 2\nnowhile = 3\nwhi"));
+        const QStringList list = texts(e.autocomplete()->candidates(QStringLiteral("whi")));
+        // Snippet « while » d'abord, puis les mots ; « nowhile » écarté (première lettre),
+        // le mot en cours de frappe aussi.
+        QCOMPARE(list.first(), QStringLiteral("while"));
+        QVERIFY(list.contains(QStringLiteral("while_loop")));
+        QVERIFY(!list.contains(QStringLiteral("nowhile")));
+        QVERIFY(!list.contains(QStringLiteral("whi")));
+        QVERIFY(!list.contains(QStringLiteral("whale")));   // pas de « i »
+        QVERIFY(e.autocomplete()->candidates(QStringLiteral("whi")).first().isSnippet);
+        // Sans casse.
+        QVERIFY(texts(e.autocomplete()->candidates(QStringLiteral("WHILE_L"))).contains(QStringLiteral("while_loop")));
+    }
+
+    void motsDesAutresOnglets()
+    {
+        EditorTabs tabs;
+        EditorTab *a = tabs.newFile();
+        EditorTab *b = tabs.newFile();
+        a->setText(QStringLiteral("parametre_global"));
+        b->setText(QStringLiteral("par"));
+        QVERIFY(texts(b->autocomplete()->candidates(QStringLiteral("par"))).contains(QStringLiteral("parametre_global")));
+    }
+
+    void listePendantLaFrappe()
+    {
+        EditorTab e;
+        e.applySettings(withMinLength(3), Theme::dark());
+        e.setText(QStringLiteral("variable_longue\n"));
+        e.setCursorPosition(1, 0);
+        QTest::keyClicks(&e, QStringLiteral("va"));
+        QVERIFY(!e.isListActive());   // 2 lettres : pas encore
+        QTest::keyClicks(&e, QStringLiteral("r"));
+        QVERIFY(e.isListActive());
+        QTest::keyClick(&e, Qt::Key_Backspace);   // la liste suit, même sous le minimum
+        QVERIFY(e.isListActive());
+        QTest::keyClicks(&e, QStringLiteral("r"));
+        QTest::keyClick(&e, Qt::Key_Return);      // Entrée : choix, pas de saut de ligne
+        QCOMPARE(e.text(), QStringLiteral("variable_longue\nvariable_longue"));
+        QVERIFY(!e.isListActive());
+        QTest::keyClicks(&e, QStringLiteral(" "));   // espace : rien
+        QVERIFY(!e.isListActive());
+    }
+
+    void espaceFermeLaListe()
+    {
+        EditorTab e;
+        e.setText(QStringLiteral("variable_longue\n"));
+        e.setCursorPosition(1, 0);
+        QTest::keyClicks(&e, QStringLiteral("var"));
+        QVERIFY(e.isListActive());
+        QTest::keyClicks(&e, QStringLiteral(" "));
+        QVERIFY(!e.isListActive());
+        QCOMPARE(e.text(), QStringLiteral("variable_longue\nvar "));
+    }
+
+    void choixDUnSnippetParTab()
+    {
+        EditorTab e;
+        SnippetLibrary lib;
+        e.forceLanguage(QStringLiteral("python"));
+        e.setSnippetLibrary(&lib);
+        QTest::keyClicks(&e, QStringLiteral("ifm"));   // « ifmain »
+        QVERIFY(e.isListActive());
+        QTest::keyClick(&e, Qt::Key_Tab);
+        QCOMPARE(e.text(), QStringLiteral("if __name__ == '__main__':\n    main()"));
+        QVERIFY(e.snippetSession()->isActive());
+        const MultiCursor::Range r = MultiCursor::ranges(&e).first();
+        QCOMPARE(e.text(static_cast<int>(r.start()), static_cast<int>(r.end())), QStringLiteral("main()"));
+    }
+
+    void reglages()
+    {
+        EditorTab e;
+        e.applySettings(withMinLength(3, false), Theme::dark());
+        e.setText(QStringLiteral("variable_longue\n"));
+        e.setCursorPosition(1, 0);
+        QTest::keyClicks(&e, QStringLiteral("var"));
+        QVERIFY(!e.isListActive());   // désactivée
+        e.autocomplete()->activate();   // ctrl-space : quand même
+        QVERIFY(e.isListActive());
+        e.cancelList();
+
+        EditorTab f;
+        f.applySettings(withMinLength(1), Theme::dark());
+        f.setText(QStringLiteral("variable_longue\n"));
+        f.setCursorPosition(1, 0);
+        QTest::keyClicks(&f, QStringLiteral("v"));
+        QVERIFY(f.isListActive());
+    }
+
+    void plusieursCurseursPasDeListe()
+    {
+        EditorTab e;
+        e.setText(QStringLiteral("variable_longue\n\n"));
+        MultiCursor::setRanges(&e, {MultiCursor::Range{16, 16}, MultiCursor::Range{17, 17}}, 0);
+        QTest::keyClicks(&e, QStringLiteral("var"));
+        QVERIFY(!e.isListActive());
+    }
+
+    void listeDesSnippets()
+    {
+        EditorTab e;
+        SnippetLibrary lib;
+        e.forceLanguage(QStringLiteral("bash"));
+        e.setSnippetLibrary(&lib);
+        e.setText(QStringLiteral("x "));
+        e.setCursorPosition(0, 2);
+        e.autocomplete()->showSnippets();
+        QVERIFY(e.isListActive());
+        // Le premier par ordre de préfixe : « alias ».
+        QTest::keyClick(&e, Qt::Key_Return);
+        QCOMPARE(e.text(), QStringLiteral("x alias name=\"#statement\""));
+    }
+
+    // Dans la fenêtre : échap ferme la liste sans réduire les sélections ; ctrl-space l'ouvre.
+    void dansLaFenetre()
+    {
+        QTemporaryDir tmp;
+        MainWindow window(tmp.filePath(QStringLiteral("config.json")));
+        EditorTab *e = window.editorTabs()->newFile();
+        e->setText(QStringLiteral("variable_longue\n"));
+        window.show();
+        window.activateWindow();
+        if (!QTest::qWaitForWindowActive(&window))
+            QSKIP("fenêtre non activable sur cette plateforme");
+        e->setFocus();
+        e->setCursorPosition(1, 0);
+        QTest::keyClicks(e, QStringLiteral("var"));
+        QVERIFY(e->isListActive());
+        QTest::keyClick(e, Qt::Key_Escape);
+        QVERIFY(!e->isListActive());
+        QCOMPARE(e->text(), QStringLiteral("variable_longue\nvar"));
+        QTest::keyClick(e, Qt::Key_Space, Qt::ControlModifier);
+        QVERIFY(e->isListActive());
+        QTest::keyClick(e, Qt::Key_Tab);
+        QCOMPARE(e->text(), QStringLiteral("variable_longue\nvariable_longue"));
+    }
+
+    // snippets.json enregistré dans Inkwell : relu aussitôt.
+    void fichierPersoRelu()
+    {
+        QTemporaryDir tmp;
+        MainWindow window(tmp.filePath(QStringLiteral("config.json")));
+        const QString path = window.snippets()->userPath();
+        QCOMPARE(path, tmp.filePath(QStringLiteral("snippets.json")));
+        QVERIFY(window.snippets()->ensureUserFile());
+        window.openFile(path);
+        EditorTab *e = window.editorTabs()->currentEditor();
+        e->setText(QStringLiteral(R"({"*": {"S": {"prefix": "sigx", "body": "-- moi"}}})"));
+        QVERIFY(window.editorTabs()->save(e));
+        bool found = false;
+        for (const auto &s : window.snippets()->snippets(QStringLiteral("yaml")))
+            found = found || s.prefix == QLatin1String("sigx");
+        QVERIFY(found);
+    }
+};
+
+QTEST_MAIN(TestAutocomplete)
+#include "tst_autocomplete.moc"

@@ -18,6 +18,8 @@ struct EditorSettings
     bool indentGuides = true;
     bool showWhitespace = false;
     bool wordWrap = false;
+    bool autocomplete = true;        // liste de complétion pendant la frappe
+    int autocompleteMinLength = 3;   // lettres tapées avant la liste, borné à [1, 10]
 
     bool operator==(const EditorSettings &) const = default;
 };

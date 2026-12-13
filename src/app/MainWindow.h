@@ -6,6 +6,7 @@
 #include <QStringList>
 
 #include <functional>
+#include <memory>
 #include <utility>
 
 class CommandPalette;
@@ -24,6 +25,7 @@ class SearchResultsView;
 class KeymapManager;
 class ProjectIndex;
 class QSplitter;
+class SnippetLibrary;
 
 class MainWindow : public QMainWindow
 {
@@ -32,6 +34,7 @@ class MainWindow : public QMainWindow
 public:
     // config : chemin de config.json (vide : Config::defaultPath()).
     explicit MainWindow(const QString &configPath = {}, QWidget *parent = nullptr);
+    ~MainWindow() override;
 
     // Ouvre un dossier comme projet (racine de l'arborescence).
     void openProject(const QString &dir);
@@ -54,6 +57,8 @@ public:
     FileFinder *fileFinder() const { return m_fileFinder; }
     CommandPalette *commandPalette() const { return m_palette; }
     LanguageSelector *languageSelector() const { return m_languageSelector; }
+    // Snippets fournis et snippets.json de l'utilisateur (à côté de config.json).
+    SnippetLibrary *snippets() const { return m_snippets.get(); }
 
     // Menus de la fenêtre : titre, puis identifiants de commande (« - » : séparateur).
     static const QList<std::pair<QString, QStringList>> &menuLayout();
@@ -88,6 +93,10 @@ private:
     // Thème et réglages de config.json appliqués à l'application et aux éditeurs.
     void applyConfig();
     void onFileSaved(const QString &path);
+    // Relit snippets.json (démarrage, enregistrement du fichier) ; erreur dans la barre d'état.
+    void reloadSnippets();
+    // application:open-your-snippets : crée snippets.json s'il manque, puis l'ouvre.
+    void openUserSnippets();
 
     Config *m_config;   // enfants Qt de la fenêtre
     CommandRegistry *m_commands;
@@ -108,4 +117,5 @@ private:
     CommandPalette *m_palette = nullptr;
     LanguageSelector *m_languageSelector = nullptr;
     QString m_projectDir;
+    std::unique_ptr<SnippetLibrary> m_snippets;
 };

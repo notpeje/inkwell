@@ -32,6 +32,18 @@ private Q_SLOTS:
         QTest::newRow("json") << "package.json" << "json";
         QTest::newRow("yaml") << "ci.yml" << "yaml";
         QTest::newRow("yaml long") << "ci.yaml" << "yaml";
+        QTest::newRow("ansible rôle") << "/p/roles/sshd/tasks/main.yml" << "ansible";
+        QTest::newRow("ansible handlers") << "roles/x/handlers/main.yaml" << "ansible";
+        QTest::newRow("ansible defaults") << "roles/x/defaults/main.yml" << "ansible";
+        QTest::newRow("ansible group_vars") << "inventaire/group_vars/all.yml" << "ansible";
+        QTest::newRow("ansible host_vars") << "host_vars/web1.yml" << "ansible";
+        QTest::newRow("ansible playbook") << "/p/playbook.yml" << "ansible";
+        QTest::newRow("ansible playbook nommé") << "playbook-web.yaml" << "ansible";
+        QTest::newRow("ansible site") << "site.yml" << "ansible";
+        QTest::newRow("ansible dossier") << "/p/ansible/deploy.yml" << "ansible";
+        QTest::newRow("yaml dans un rôle") << "roles/x/files/data.yml" << "yaml";
+        QTest::newRow("yaml docker") << "/p/roles-docs/docker-compose.yml" << "yaml";
+        QTest::newRow("jinja d'un rôle") << "roles/x/tasks/notes.txt" << "";
         QTest::newRow("markdown") << "README.md" << "markdown";
         QTest::newRow("sql") << "schema.sql" << "sql";
         QTest::newRow("html") << "index.html" << "html";

@@ -420,3 +420,48 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
 
 **Reste à faire**
 - Passage du dépôt en public (étape 10), à la demande.
+
+## 2026-12-13 — Étape 12 : snippets et autocomplétion
+**Fait**
+- Snippets de Pulsar : les `.cson` des paquets `language-*` (dans `/opt/Pulsar/resources/app.asar`)
+  convertis une fois en JSON, un fichier par langage d'Inkwell (`resources/snippets/`,
+  python, bash, c, cpp, java, javascript, html, css, markdown, xml, text), mention MIT dans
+  `resources/snippets/LICENSE-pulsar.md`. Sections propres à un contexte écartées (balise
+  HTML, classe JS, liste de propriétés CSS).
+- Modernisation : Python `env` → python3 (`env3`, `enc`, `as`/`assert_`, `rpdb` retirés),
+  `class` sans `(object)` et avec miroir `self.arg = arg` correct, `property` en `@property`,
+  `bp` → `breakpoint()` ; C : `#pragma mark` retiré, `sp` en `using … = std::shared_ptr` (C++
+  seulement) ; Java : JUnit 5 (`imt`, `t`, `tc`), `serialVersionUID` en `42L`. Noms des
+  snippets décodés (échappements CSON).
+- `Snippet` (analyse + texte), `SnippetLibrary` (fournis à la demande + `snippets.json`),
+  `SnippetSession` (champs, tab / shift-tab, miroirs, fin), `Autocomplete` (liste native de
+  Scintilla, snippets puis mots des onglets ouverts, score flou).
+- `EditorTab` : tab / shift-tab / échap, complétion après chaque frappe ; `EditorTabs`
+  transmet la bibliothèque et la liste des onglets. Commandes `autocomplete-plus:activate`
+  (ctrl-space), `snippets:available` (alt-shift-s), `application:open-your-snippets`
+  (menu Édition). Options `editor.autocomplete`, `editor.autocompleteMinLength`.
+- Tests `tst_snippet` (11), `tst_snippetlibrary` (9), `tst_snippetsession` (12),
+  `tst_autocomplete` (14) ; `tst_config` étendu. Validation verte (28 tests).
+
+**Décisions**
+- Les deux mécanismes de Pulsar (demandé) : préfixe + tab, et liste pendant la frappe dès
+  3 lettres, comme autocomplete-plus. Dans la liste, tab et entrée choisissent (défaut de
+  Pulsar) : une liste ouverte dans un champ de snippet prend donc le tab.
+- Positions des champs suivies à la main (pas d'indicateur Scintilla, inutilisable pour un
+  champ vide) ; parenté des champs gardée pour les défauts imbriqués.
+- Pas de transformations regex ni de variables `$TM_*` (absentes des snippets repris).
+- Rien en multi-curseur (ni liste, ni déploiement), pour rester simple.
+
+**Ajout : Ansible (même jour, demandé)**
+- Pulsar n'a pas de snippets Ansible : 37 snippets écrits pour Inkwell d'après les rôles de
+  l'utilisateur (`ansible.builtin.*`, noms de tâches en français, `mode: "0644"`,
+  `become: true`), indentation de 2 espaces en clair.
+- Langage `ansible` (lexer YAML, icône « A ») reconnu au chemin : rôles, group_vars,
+  host_vars, dossiers `ansible/` / `playbooks/`, `playbook*.yml`, `site.yml` ; choix de
+  l'utilisateur, pour ne pas proposer ces snippets dans les autres YAML.
+- Tests : 12 chemins dans `tst_lexerfactory`, `tacheAnsible` dans `tst_snippetsession`.
+
+**Reste à faire**
+- Essai à la main : `env` / `class` en Python, `apt` / `handler` dans un rôle Ansible, tab
+  entre les champs, liste de complétion, « Mes snippets ».
+- Passage du dépôt en public (étape 10), à la demande.

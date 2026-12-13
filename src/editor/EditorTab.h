@@ -15,7 +15,10 @@
 #include <memory>
 #include <utility>
 
+class Autocomplete;
 class MultiCursor;
+class SnippetLibrary;
+class SnippetSession;
 
 class EditorTab : public QsciScintilla
 {
@@ -70,6 +73,16 @@ public:
 
     // Multi-curseur de cet éditeur (ctrl-d, ctrl-u, échap…).
     MultiCursor *multiCursor() const { return m_multiCursor.get(); }
+    // Snippet déployé (Tab / shift-Tab entre les champs) et complétion pendant la frappe.
+    SnippetSession *snippetSession() const { return m_snippets.get(); }
+    Autocomplete *autocomplete() const { return m_autocomplete.get(); }
+    // Snippets disponibles (non propriétaire, tenue par la fenêtre) ; nullptr : aucun.
+    void setSnippetLibrary(const SnippetLibrary *library) { m_library = library; }
+    const SnippetLibrary *snippetLibrary() const { return m_library; }
+    // Tab sans liste ni snippet en cours : déploie le snippet dont le préfixe finit au
+    // curseur (un seul curseur, rien de sélectionné). false si aucun.
+    bool expandSnippet();
+
     // Syntaxe de commentaire du langage courant (vide pour du texte brut).
     LineOps::CommentSyntax commentSyntax() const;
 
@@ -86,6 +99,10 @@ Q_SIGNALS:
     void languageChanged(const QString &id);
 
 protected:
+    // Échap pris par l'éditeur quand une liste ou un snippet est en cours.
+    bool event(QEvent *event) override;
+    // Tab / shift-Tab (snippets), échap, et complétion après la frappe.
+    void keyPressEvent(QKeyEvent *event) override;
     // ctrl-clic : curseur ajouté (ou retiré). Le Scintilla de QScintilla 2.14 ne le fait pas.
     void mousePressEvent(QMouseEvent *event) override;
 
@@ -112,5 +129,8 @@ private:
     Theme m_theme = Theme::dark();
     int m_lineNumberDigits = 0;
     std::unique_ptr<MultiCursor> m_multiCursor;
+    std::unique_ptr<SnippetSession> m_snippets;
+    std::unique_ptr<Autocomplete> m_autocomplete;
+    const SnippetLibrary *m_library = nullptr;
     QList<std::pair<int, int>> m_defaultCommandKeys;   // touche, touche alternative
 };

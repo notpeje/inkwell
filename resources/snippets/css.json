@@ -1,0 +1,36 @@
+{
+  "!important": {
+    "prefix": "!",
+    "body": "!important${1:;}$0"
+  },
+  "@charset": {
+    "prefix": "charset",
+    "body": "@charset \"${1:UTF-8}\";$0",
+    "description": "Specifies the character encoding used in the style sheet."
+  },
+  "@font-face": {
+    "prefix": "fontface",
+    "body": "@font-face {\n\t$1\n}$0",
+    "description": "Specify online fonts to display text on their web pages."
+  },
+  "@import": {
+    "prefix": "import",
+    "body": "@import \"$0\";",
+    "description": "Import style rules from other style sheets."
+  },
+  "@keyframes": {
+    "prefix": "keyframes",
+    "body": "@keyframes ${1:identifier} {\n\t$2\n}$0",
+    "description": "Specifies a CSS animation."
+  },
+  "@media": {
+    "prefix": "media",
+    "body": "@media ${1:query} {\n\t$2\n}$0",
+    "description": "A set of nested statements with a condition defined by a media query."
+  },
+  "@supports": {
+    "prefix": "supports",
+    "body": "@supports ${1:condition} {\n\t$2\n}$0",
+    "description": "A set of nested statements with a condition defined by a supports condition."
+  }
+}

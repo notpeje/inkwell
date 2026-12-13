@@ -1,0 +1,150 @@
+{
+  "Playbook": {
+    "prefix": "play",
+    "body": "---\n- name: ${1:Description du play}\n  hosts: ${2:all}\n  become: ${3:true}\n\n  tasks:\n    - name: ${4:Première tâche}\n      $0"
+  },
+  "Playbook avec rôles": {
+    "prefix": "playroles",
+    "body": "---\n- name: ${1:Description du play}\n  hosts: ${2:localhost}\n  connection: ${3:local}\n  roles:\n    - ${0:role}"
+  },
+  "Tâche": {
+    "prefix": "task",
+    "body": "- name: ${1:Description}\n  ${2:ansible.builtin.module}:\n    $0"
+  },
+  "Handler (redémarrer un service)": {
+    "prefix": "handler",
+    "body": "- name: ${1:Redémarrer ${2:service}}\n  ansible.builtin.systemd:\n    name: ${3:$2}\n    state: restarted\n  become: true$0"
+  },
+  "Bloc avec rescue": {
+    "prefix": "block",
+    "body": "- name: ${1:Description}\n  block:\n    - $2\n  rescue:\n    - $3\n  always:\n    - $0"
+  },
+  "apt": {
+    "prefix": "apt",
+    "body": "- name: ${1:Installer les paquets}\n  ansible.builtin.apt:\n    name:\n      - ${2:paquet}\n    state: ${3:present}\n    update_cache: ${4:true}\n  become: true$0"
+  },
+  "copy": {
+    "prefix": "copy",
+    "body": "- name: ${1:Copier le fichier}\n  ansible.builtin.copy:\n    src: ${2:fichier}\n    dest: ${3:/chemin/destination}\n    owner: ${4:root}\n    group: ${5:root}\n    mode: \"${6:0644}\"\n  become: true$0"
+  },
+  "copy (contenu)": {
+    "prefix": "copyc",
+    "body": "- name: ${1:Écrire le fichier}\n  ansible.builtin.copy:\n    dest: ${2:/chemin/destination}\n    content: |\n      ${3:contenu}\n    mode: \"${4:0644}\"$0"
+  },
+  "template": {
+    "prefix": "template",
+    "body": "- name: ${1:Installer la configuration}\n  ansible.builtin.template:\n    src: ${2:fichier}.j2\n    dest: ${3:/chemin/destination}\n    owner: ${4:root}\n    group: ${5:root}\n    mode: \"${6:0644}\"\n  become: true\n  notify: ${7:Redémarrer le service}$0"
+  },
+  "file (dossier)": {
+    "prefix": "file",
+    "body": "- name: ${1:Créer le dossier}\n  ansible.builtin.file:\n    path: ${2:/chemin}\n    state: ${3:directory}\n    owner: ${4:root}\n    group: ${5:root}\n    mode: \"${6:0755}\"$0"
+  },
+  "file (lien)": {
+    "prefix": "link",
+    "body": "- name: ${1:Créer le lien}\n  ansible.builtin.file:\n    src: ${2:/cible}\n    dest: ${3:/lien}\n    state: link$0"
+  },
+  "systemd": {
+    "prefix": "systemd",
+    "body": "- name: ${1:Activer et démarrer le service}\n  ansible.builtin.systemd:\n    name: ${2:service}\n    state: ${3:started}\n    enabled: ${4:true}\n    daemon_reload: ${5:false}\n  become: true$0"
+  },
+  "service": {
+    "prefix": "service",
+    "body": "- name: ${1:Démarrer le service}\n  ansible.builtin.service:\n    name: ${2:service}\n    state: ${3:started}\n    enabled: ${4:true}\n  become: true$0"
+  },
+  "user": {
+    "prefix": "user",
+    "body": "- name: ${1:Créer l'utilisateur}\n  ansible.builtin.user:\n    name: ${2:nom}\n    groups: ${3:sudo}\n    append: true\n    shell: ${4:/bin/bash}\n  become: true$0"
+  },
+  "group": {
+    "prefix": "group",
+    "body": "- name: ${1:Créer le groupe}\n  ansible.builtin.group:\n    name: ${2:nom}\n    state: present\n  become: true$0"
+  },
+  "lineinfile": {
+    "prefix": "lineinfile",
+    "body": "- name: ${1:Régler la ligne}\n  ansible.builtin.lineinfile:\n    path: ${2:/etc/fichier}\n    regexp: '${3:^option=}'\n    line: ${4:option=valeur}\n  become: true$0"
+  },
+  "blockinfile": {
+    "prefix": "blockinfile",
+    "body": "- name: ${1:Ajouter le bloc}\n  ansible.builtin.blockinfile:\n    path: ${2:/etc/fichier}\n    block: |\n      ${3:contenu}\n  become: true$0"
+  },
+  "command": {
+    "prefix": "command",
+    "body": "- name: ${1:Lancer la commande}\n  ansible.builtin.command:\n    cmd: ${2:commande}\n  changed_when: ${3:false}$0"
+  },
+  "shell": {
+    "prefix": "shell",
+    "body": "- name: ${1:Lancer le script}\n  ansible.builtin.shell:\n    cmd: ${2:commande}\n  changed_when: ${3:false}$0"
+  },
+  "debug": {
+    "prefix": "debug",
+    "body": "- name: ${1:Afficher}\n  ansible.builtin.debug:\n    msg: \"{{ ${2:variable} }}\"$0"
+  },
+  "git": {
+    "prefix": "git",
+    "body": "- name: ${1:Cloner le dépôt}\n  ansible.builtin.git:\n    repo: ${2:https://}\n    dest: ${3:/chemin}\n    version: ${4:main}$0"
+  },
+  "pip": {
+    "prefix": "pip",
+    "body": "- name: ${1:Installer les paquets Python}\n  ansible.builtin.pip:\n    name:\n      - ${2:paquet}\n    virtualenv: ${3:/opt/venv}$0"
+  },
+  "uri": {
+    "prefix": "uri",
+    "body": "- name: ${1:Appeler l'URL}\n  ansible.builtin.uri:\n    url: ${2:https://}\n    method: ${3:GET}\n    status_code: ${4:200}\n  register: ${5:reponse}$0"
+  },
+  "get_url": {
+    "prefix": "get_url",
+    "body": "- name: ${1:Télécharger le fichier}\n  ansible.builtin.get_url:\n    url: ${2:https://}\n    dest: ${3:/chemin}\n    mode: \"${4:0644}\"$0"
+  },
+  "unarchive": {
+    "prefix": "unarchive",
+    "body": "- name: ${1:Extraire l'archive}\n  ansible.builtin.unarchive:\n    src: ${2:archive.tar.gz}\n    dest: ${3:/chemin}\n    remote_src: ${4:false}$0"
+  },
+  "stat": {
+    "prefix": "stat",
+    "body": "- name: ${1:Tester le fichier}\n  ansible.builtin.stat:\n    path: ${2:/chemin}\n  register: ${3:fichier}$0"
+  },
+  "set_fact": {
+    "prefix": "set_fact",
+    "body": "- name: ${1:Définir la variable}\n  ansible.builtin.set_fact:\n    ${2:nom}: ${3:valeur}$0"
+  },
+  "assert": {
+    "prefix": "assert",
+    "body": "- name: ${1:Vérifier}\n  ansible.builtin.assert:\n    that:\n      - ${2:condition}\n    fail_msg: ${3:message}$0"
+  },
+  "import_tasks": {
+    "prefix": "import",
+    "body": "- name: ${1:Tâches}\n  ansible.builtin.import_tasks: ${2:fichier}.yml$0"
+  },
+  "include_role": {
+    "prefix": "include_role",
+    "body": "- name: ${1:Rôle}\n  ansible.builtin.include_role:\n    name: ${2:role}$0"
+  },
+  "cron": {
+    "prefix": "cron",
+    "body": "- name: ${1:Tâche planifiée}\n  ansible.builtin.cron:\n    name: ${2:nom}\n    minute: \"${3:0}\"\n    hour: \"${4:3}\"\n    job: ${5:commande}$0"
+  },
+  "when": {
+    "prefix": "when",
+    "body": "when: ${1:condition}$0"
+  },
+  "loop": {
+    "prefix": "loop",
+    "body": "loop:\n  - ${1:élément}$0"
+  },
+  "register": {
+    "prefix": "register",
+    "body": "register: ${1:resultat}$0"
+  },
+  "notify": {
+    "prefix": "notify",
+    "body": "notify: ${1:Redémarrer le service}$0"
+  },
+  "become": {
+    "prefix": "become",
+    "body": "become: true$0"
+  },
+  "Variable Jinja": {
+    "prefix": "{{",
+    "body": "{{ ${1:variable} }}$0"
+  }
+}

@@ -25,6 +25,10 @@
 | | `Theme` | thèmes sombre et clair : lexers, marges, palette de l'application | ✓ |
 | | `MultiCursor` | un par éditeur : ctrl-d, alt-f3, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
 | | `LineOps` | commenter, supprimer, déplacer, dupliquer, joindre, sélectionner des lignes (toutes les sélections) | ✓ |
+| | `Snippet` | corps d'un snippet (syntaxe TextMate de Pulsar) → texte + champs (imbriqués, miroirs) ; indentation et fins de ligne de l'éditeur | ✓ |
+| | `SnippetLibrary` | snippets fournis (`:/snippets/<langage>.json`, repris de Pulsar, lus au premier besoin) + `snippets.json` de l'utilisateur ; préfixe avant le curseur | ✓ |
+| | `SnippetSession` | un par éditeur : snippet déployé, champs suivis pendant l'édition, tab / shift-tab, fin | ✓ |
+| | `Autocomplete` | un par éditeur : liste de complétion native de Scintilla (snippets puis mots des onglets), ctrl-space, alt-shift-s | ✓ |
 | | `SearchPattern` | même motif que TextSearch sur du texte brut (QRegularExpression), sans éditeur : recherche dans les fichiers | ✓ |
 | | `TextSearch` | recherche / remplacement sur la recherche native de Scintilla : casse, mot entier, regex, groupes `$1` | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
@@ -139,6 +143,39 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **Chargement** : UTF-8, fin de ligne du fichier détectée (`\r\n`, `\r`, `\n`) et conservée ;
   l'historique d'annulation est vidé après chargement (sinon ctrl-z viderait le fichier).
   Attention en test : `QsciScintilla::append()` vide aussi l'historique.
+- **Snippets** : contenu repris des paquets `language-*` de Pulsar (MIT), converti une fois
+  de CSON en JSON (un fichier par langage, `resources/snippets/`, mention MIT à côté) et
+  modernisé ; seuls les langages qu'Inkwell reconnaît. Les sections de Pulsar propres à un
+  contexte (dans une balise HTML, dans une classe JS…) sont écartées : Inkwell ne connaît
+  que le langage du fichier. `resources/snippets.qrc` est compilé dans `inkwell_core`
+  (`Q_INIT_RESOURCE` dans `SnippetLibrary`, bibliothèque statique) pour que les tests y aient
+  accès. Snippets perso : `snippets.json` à côté de config.json, tenu par `MainWindow`
+  (`std::unique_ptr`), relu au démarrage et à chaque enregistrement dans Inkwell.
+- **Champs d'un snippet** : positions suivies à la main sur `SCN_MODIFIED` (insertion,
+  suppression), pas par indicateur Scintilla : un champ vide (`$1`, `$0`) n'a pas d'étendue
+  à marquer. Règles : une insertion dans le champ courant (limites comprises) l'agrandit,
+  ainsi que les champs qui le contiennent (parenté gardée par `Snippet`) ; une insertion à la
+  limite d'un autre champ le décale ; un champ effacé avec celui qui le contenait est sauté.
+  Les miroirs sont des sélections multiples natives (saisie sur toutes). Annuler / rétablir,
+  échap, $0 ou le curseur hors du snippet (vu à `cursorPositionChanged`, donc au dessin)
+  terminent la session. Le déploiement est une seule action d'annulation.
+- **Complétion** : liste « utilisateur » de Scintilla (`showUserList`, `userListActivated`),
+  ordre `SC_ORDER_CUSTOM` (le tri est le nôtre : snippets puis mots, score de
+  `FuzzyMatcher`, première lettre imposée), séparateur de type `\x1e` (des noms de snippets
+  contiennent « ? »). La liste est recalculée après chaque frappe dans
+  `EditorTab::keyPressEvent` (après Scintilla, qui sinon refiltrerait à sa façon).
+  Mots d'un document gardés en cache, relus seulement s'il a changé, au plus 5000, sur les
+  2 premiers millions de caractères. Échap : `EditorTab::event` prend le ShortcutOverride
+  quand une liste ou un snippet est en cours, sinon il va à `editor:consolidate-selections`.
+  Attention en test : `QsciScintilla::selectedText()` et `cursorPositionChanged` dépendent de
+  `SCN_UPDATEUI`, émis au dessin ; lire les sélections avec `MultiCursor::ranges`.
+- **Ansible** : langage à part (lexer YAML) pour que ses snippets (`copy`, `file`, `user`…)
+  n'apparaissent pas dans les autres YAML. Reconnu au chemin seulement (pas de lecture du
+  contenu) : un `.yml`/`.yaml` sous `roles/*/{tasks,handlers,defaults,vars,meta}/`,
+  `group_vars/`, `host_vars/`, `ansible/`, `playbooks/`, ou nommé `playbook*`, `site`.
+  Ailleurs : ctrl-shift-l. L'icône de l'arborescence passe donc le chemin entier à
+  `LexerFactory::languageForFile`. Snippets écrits pour Inkwell (`resources/snippets/ansible.json`),
+  indentation de 2 espaces en clair (un `\t` vaudrait la largeur de tabulation de l'éditeur).
 - **TOML/INI** : QsciLexerProperties (pas de lexer TOML dans QScintilla).
 - **Langage d'un fichier** : nom complet (`CMakeLists.txt`, `Makefile`, `.bashrc`…), puis
   extension, puis ligne `#!` (scripts sans extension). Recalculé au chargement et après

@@ -1,7 +1,10 @@
 #include "editor/EditorTab.h"
 
+#include "editor/Autocomplete.h"
 #include "editor/LexerFactory.h"
 #include "editor/MultiCursor.h"
+#include "editor/SnippetLibrary.h"
+#include "editor/SnippetSession.h"
 
 #include <Qsci/qscicommand.h>
 #include <Qsci/qscicommandset.h>
@@ -11,6 +14,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QSaveFile>
 
@@ -31,6 +35,24 @@ EditorTab::EditorTab(QWidget *parent)
 
     MultiCursor::enable(this);
     m_multiCursor = std::make_unique<MultiCursor>(this);
+    m_snippets = std::make_unique<SnippetSession>(this);
+    m_autocomplete = std::make_unique<Autocomplete>(this);
+    // Les champs d'un snippet suivent le texte ; annuler / rétablir met fin au snippet.
+    connect(this, &QsciScintillaBase::SCN_MODIFIED, this,
+            [this](int position, int type, const char *, int length, int, int, int, int, int, int) {
+                if (!(type & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT)))
+                    return;
+                m_autocomplete->markDirty();
+                if (type & (SC_PERFORMED_UNDO | SC_PERFORMED_REDO))
+                    m_snippets->end();
+                else if (type & SC_MOD_INSERTTEXT)
+                    m_snippets->textInserted(position, length);
+                else
+                    m_snippets->textDeleted(position, length);
+            });
+    connect(this, &QsciScintilla::cursorPositionChanged, this, [this] { m_snippets->caretMoved(); });
+    connect(this, &QsciScintilla::userListActivated, this,
+            [this](int id, const QString &text) { m_autocomplete->choose(id, text); });
     for (const QsciCommand *cmd : standardCommands()->commands())
         m_defaultCommandKeys << std::pair{cmd->key(), cmd->alternateKey()};
 }
@@ -53,6 +75,68 @@ void EditorTab::mousePressEvent(QMouseEvent *event)
         return;
     }
     QsciScintilla::mousePressEvent(event);
+}
+
+bool EditorTab::event(QEvent *event)
+{
+    if (event->type() == QEvent::ShortcutOverride) {
+        const auto *key = static_cast<QKeyEvent *>(event);
+        if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier
+            && (isListActive() || m_snippets->isActive())) {
+            event->accept();
+            return true;
+        }
+    }
+    return QsciScintilla::event(event);
+}
+
+void EditorTab::keyPressEvent(QKeyEvent *event)
+{
+    const int key = event->key();
+    const Qt::KeyboardModifiers mods = event->modifiers() & ~Qt::KeypadModifier;
+    const bool listOpen = isListActive();
+    if (key == Qt::Key_Escape && mods == Qt::NoModifier && (listOpen || m_snippets->isActive())) {
+        if (listOpen)
+            cancelList();
+        else
+            m_snippets->end();
+        event->accept();
+        return;
+    }
+    // Tab : la liste ouverte la reçoit (choix) ; sinon champ suivant, sinon snippet.
+    if (key == Qt::Key_Tab && mods == Qt::NoModifier && !listOpen
+        && (m_snippets->nextField() || expandSnippet())) {
+        event->accept();
+        return;
+    }
+    if (key == Qt::Key_Backtab && !listOpen && m_snippets->previousField()) {
+        event->accept();
+        return;
+    }
+
+    QsciScintilla::keyPressEvent(event);
+
+    const QString typed = event->text();
+    if (!typed.isEmpty() && typed.front().isPrint() && !(mods & (Qt::ControlModifier | Qt::AltModifier)))
+        m_autocomplete->textTyped(typed);
+    else if (listOpen && (key == Qt::Key_Backspace || key == Qt::Key_Delete))
+        m_autocomplete->textErased();
+}
+
+bool EditorTab::expandSnippet()
+{
+    if (!m_library || SendScintilla(SCI_GETSELECTIONS) != 1 || !SendScintilla(SCI_GETSELECTIONEMPTY))
+        return false;
+    int line = 0;
+    int index = 0;
+    getCursorPosition(&line, &index);
+    const QString before = text(line).left(index);
+    const auto entry = m_library->matchBefore(m_language, before);
+    if (!entry)
+        return false;
+    const long caret = SendScintilla(SCI_GETCURRENTPOS);
+    m_snippets->insert(entry->body, caret - entry->prefix.toUtf8().size(), caret);
+    return true;
 }
 
 LineOps::CommentSyntax EditorTab::commentSyntax() const

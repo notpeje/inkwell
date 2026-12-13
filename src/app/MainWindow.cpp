@@ -6,10 +6,12 @@
 #include "app/SearchController.h"
 
 #include "config/Config.h"
+#include "editor/Autocomplete.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
 #include "editor/LineOps.h"
 #include "editor/MultiCursor.h"
+#include "editor/SnippetLibrary.h"
 #include "project/FileTree.h"
 #include "project/ProjectIndex.h"
 #include "ui/CommandPalette.h"
@@ -49,7 +51,9 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_diskBar(new DiskChangeBar(m_editorArea))
     , m_fileSync(new FileSyncController(m_tabs, m_diskBar, this))
     , m_index(new ProjectIndex(this))
+    , m_snippets(std::make_unique<SnippetLibrary>(SnippetLibrary::pathNextTo(m_config->path())))
 {
+    m_tabs->setSnippetLibrary(m_snippets.get());
     // Côté droit : les onglets et, à leur droite, la page de résultats (cachée tant
     // qu'il n'y a rien à montrer) ; la barre de recherche dessous.
     m_editorSplitter->addWidget(m_tabs);
@@ -103,9 +107,14 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     statusBar()->setSizeGripEnabled(false);
     statusBar()->showMessage(tr("Prêt"), 2000);
     reloadConfig();
+    reloadSnippets();
     resize(1200, 800);
     updateTitle();
 }
+
+// Les onglets (enfants Qt) disparaissent avec la fenêtre, après la bibliothèque de
+// snippets : ils ne s'en servent plus à ce moment-là.
+MainWindow::~MainWindow() = default;
 
 const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
 {
@@ -123,7 +132,9 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("-"), QStringLiteral("core:select-all"), QStringLiteral("-"),
           QStringLiteral("editor:toggle-line-comments"), QStringLiteral("-"), QStringLiteral("editor:move-line-up"),
           QStringLiteral("editor:move-line-down"), QStringLiteral("editor:duplicate-lines"),
-          QStringLiteral("editor:delete-line"), QStringLiteral("editor:join-lines")}},
+          QStringLiteral("editor:delete-line"), QStringLiteral("editor:join-lines"), QStringLiteral("-"),
+          QStringLiteral("autocomplete-plus:activate"), QStringLiteral("snippets:available"),
+          QStringLiteral("application:open-your-snippets")}},
         {tr("&Sélection"),
          {QStringLiteral("find-and-replace:select-next"), QStringLiteral("find-and-replace:select-all"),
           QStringLiteral("find-and-replace:select-skip"), QStringLiteral("find-and-replace:select-undo"),
@@ -217,6 +228,11 @@ void MainWindow::registerCommands()
         else
             withEditor([](EditorTab *e) { e->multiCursor()->consolidate(); });
     });
+
+    // Complétion et snippets (autocomplete-plus et snippets de Pulsar).
+    lines("autocomplete-plus:activate", tr("Compléter le mot"), [](EditorTab *e) { e->autocomplete()->activate(); });
+    lines("snippets:available", tr("Insérer un snippet…"), [](EditorTab *e) { e->autocomplete()->showSnippets(); });
+    c->add(QStringLiteral("application:open-your-snippets"), tr("Mes snippets"), [this] { openUserSnippets(); });
 
     // Rechercher / remplacer (FindBar), identifiants du paquet find-and-replace de Pulsar.
     auto find = [c](const char *id, const QString &title, std::function<void()> fn) {
@@ -420,4 +436,24 @@ void MainWindow::onFileSaved(const QString &path)
 {
     if (path == EditorTab::normalizedPath(m_config->path()))
         reloadConfig();
+    else if (path == EditorTab::normalizedPath(m_snippets->userPath()))
+        reloadSnippets();
+}
+
+void MainWindow::reloadSnippets()
+{
+    if (!m_snippets->loadUser())
+        statusBar()->showMessage(tr("Snippets ignorés : %1").arg(m_snippets->lastError()), 10000);
+    else if (!m_snippets->warnings().isEmpty())
+        statusBar()->showMessage(tr("Snippets : %1").arg(m_snippets->warnings().join(QStringLiteral(" ; "))), 10000);
+}
+
+void MainWindow::openUserSnippets()
+{
+    QString error;
+    if (!m_snippets->ensureUserFile(&error)) {
+        showError(tr("Snippets"), tr("Fichier non créé : %1").arg(error));
+        return;
+    }
+    openFile(m_snippets->userPath());
 }

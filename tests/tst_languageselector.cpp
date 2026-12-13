@@ -123,7 +123,7 @@ private Q_SLOTS:
         QCOMPARE(detailOf(selector, 0), QStringLiteral("JSON"));
         QCOMPARE(shortcutOf(selector, 0), QStringLiteral("actuel"));
         QCOMPARE(selector->rowText(1), QStringLiteral("Texte brut"));
-        QCOMPARE(selector->rowText(2), QStringLiteral("Bash"));
+        QCOMPARE(selector->rowText(2), QStringLiteral("Ansible"));
 
         QTest::keyClicks(selector->field(), QStringLiteral("yaml"));
         QCOMPARE(selector->rowText(0), QStringLiteral("YAML"));

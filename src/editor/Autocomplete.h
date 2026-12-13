@@ -1,0 +1,79 @@
+#pragma once
+
+// Complétion pendant la frappe, comme autocomplete-plus de Pulsar : dès que le mot sous
+// le curseur atteint la longueur minimale (réglage autocompleteMinLength), une liste
+// propose les snippets du langage (icône, en tête) puis les mots des onglets ouverts,
+// triés par score flou (FuzzyMatcher, première lettre imposée). Tab ou Entrée valide,
+// échap ferme. ctrl-space ouvre la liste à la demande, alt-shift-s liste tous les snippets.
+//
+// Liste native de Scintilla (liste « utilisateur ») : rien à créer, rien à dessiner.
+// Mots d'un document : relus seulement s'il a changé depuis, au plus MaxWords.
+
+#include "editor/SnippetLibrary.h"
+
+#include <QHash>
+#include <QList>
+#include <QString>
+#include <QStringList>
+
+#include <functional>
+
+class EditorTab;
+
+class Autocomplete
+{
+public:
+    static constexpr int ListId = 1;          // identifiant de la liste Scintilla
+    static constexpr int MaxItems = 50;
+    static constexpr int MinWordLength = 3;   // mots plus courts jamais proposés
+    static constexpr int MaxWords = 5000;     // par document
+    static constexpr int MaxScannedChars = 2 * 1024 * 1024;
+
+    struct Candidate
+    {
+        QString text;     // mot, ou préfixe du snippet
+        QString label;    // ligne de la liste
+        bool isSnippet = false;
+        QString body;     // snippet
+    };
+
+    // Éditeurs dont les mots sont proposés (les onglets ouverts, lui compris).
+    using Peers = std::function<QList<EditorTab *>()>;
+
+    explicit Autocomplete(EditorTab *editor);
+
+    void setPeers(Peers peers) { m_peers = std::move(peers); }
+
+    // Après une frappe de texte : ouvre, filtre ou ferme la liste.
+    void textTyped(const QString &text);
+    // Après retour arrière / suppr quand la liste était ouverte : la refiltre.
+    void textErased();
+    // ctrl-space : la liste, quelle que soit la longueur du mot.
+    void activate();
+    // alt-shift-s : tous les snippets du langage, insérés au curseur.
+    void showSnippets();
+    // Choix dans la liste (signal userListActivated de l'éditeur).
+    void choose(int id, const QString &label);
+
+    // Mot (lettres, chiffres, « _ ») qui finit au curseur.
+    QString prefixAtCaret() const;
+    QList<Candidate> candidates(const QString &prefix) const;
+    // Mots du document, relus s'il a changé (markDirty).
+    const QStringList &words() const;
+    void markDirty() { m_dirty = true; }
+    static QStringList extractWords(const QString &text, int maxCount = MaxWords);
+
+private:
+    // Montre la liste pour ce préfixe ; force : même sous la longueur minimale.
+    void show(const QString &prefix, bool force);
+    void showList(const QList<Candidate> &list, long replaceFrom);
+    bool hasSingleSelection() const;
+
+    EditorTab *m_editor;   // non propriétaire : l'éditeur possède cet objet
+    Peers m_peers;
+    mutable QStringList m_words;
+    mutable bool m_dirty = true;
+    QHash<QString, Candidate> m_shown;   // ligne de la liste → candidat
+    long m_replaceFrom = -1;             // début du texte remplacé par le choix
+    bool m_imageRegistered = false;
+};

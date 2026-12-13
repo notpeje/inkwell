@@ -1,5 +1,6 @@
 #include "editor/EditorTabs.h"
 
+#include "editor/Autocomplete.h"
 #include "editor/EditorTab.h"
 
 #include <QApplication>
@@ -99,9 +100,19 @@ void EditorTabs::setReservedKeys(const QList<QKeySequence> &keys)
         e->setReservedKeys(keys);
 }
 
+void EditorTabs::setSnippetLibrary(const SnippetLibrary *library)
+{
+    m_library = library;
+    for (EditorTab *e : editors())
+        e->setSnippetLibrary(library);
+}
+
 EditorTab *EditorTabs::addEditor(EditorTab *editor)
 {
     editor->setReservedKeys(m_reservedKeys);
+    editor->setSnippetLibrary(m_library);
+    // Complétion : mots de tous les onglets ouverts.
+    editor->autocomplete()->setPeers([this] { return editors(); });
     const int index = addTab(editor, QString());
     updateTabText(editor);
 

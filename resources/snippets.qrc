@@ -1,0 +1,17 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+  <qresource prefix="/">
+    <file>snippets/ansible.json</file>
+    <file>snippets/bash.json</file>
+    <file>snippets/c.json</file>
+    <file>snippets/cpp.json</file>
+    <file>snippets/css.json</file>
+    <file>snippets/html.json</file>
+    <file>snippets/java.json</file>
+    <file>snippets/javascript.json</file>
+    <file>snippets/markdown.json</file>
+    <file>snippets/python.json</file>
+    <file>snippets/text.json</file>
+    <file>snippets/xml.json</file>
+  </qresource>
+</RCC>

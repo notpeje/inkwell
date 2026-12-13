@@ -6,13 +6,16 @@ QScintilla. Exécutable : `ik`. Licence GPL-3.0.
 Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xrdp, X forwarding).
 
 - Onglets, arborescence du projet avec icônes, thème sombre ou clair.
-- Coloration de Python, Java, C/C++, Bash, JavaScript, JSON, YAML, Markdown, SQL, HTML,
+- Coloration de Python, Java, C/C++, Bash, JavaScript, JSON, YAML (et Ansible), Markdown, SQL, HTML,
   CSS, XML, TOML, INI, CMake, Makefile.
 - Multi-curseur, opérations de ligne, commentaires, raccourcis de Pulsar (modifiables).
 - Rechercher / remplacer (regex), recherche dans les fichiers du projet avec aperçu du
   remplacement.
 - Recherche floue de fichiers (ctrl-p), d'onglets (ctrl-b), palette de commandes
   (ctrl-shift-p).
+- Snippets de Pulsar (préfixe puis Tab : `env`, `class`, `def`…, Tab entre les champs)
+  et liste de complétion pendant la frappe (snippets et mots des onglets ouverts) ;
+  snippets personnels dans `~/.config/inkwell/snippets.json`.
 - Fichiers surveillés : rechargés s'ils changent sur le disque, bandeau en cas de conflit.
 - Mémoire utilisée affichée dans la barre d'état.
 
@@ -113,6 +116,14 @@ palette de commandes (ctrl-shift-p) les montre aussi.
 | ctrl-shift-k | supprimer les lignes |
 | ctrl-j | joindre à la ligne suivante |
 
+| Snippets et complétion | |
+|---|---|
+| préfixe puis tab | déployer le snippet (`env`, `class`, `def`, `for`…) |
+| tab / shift-tab | dans un snippet : champ suivant / précédent ; échap : fin |
+| tab ou entrée | dans la liste de complétion : choisir ; échap : fermer |
+| ctrl-space | ouvrir la liste de complétion |
+| alt-shift-s | liste des snippets du langage |
+
 | Sélection et multi-curseur | |
 |---|---|
 | ctrl-d | mot sous le curseur, puis occurrence suivante en plus |
@@ -153,6 +164,11 @@ raccourcis :
 ```
 
 Détail des options, des langages reconnus et des commandes : [`docs/CONFIG.md`](docs/CONFIG.md).
+
+Snippets personnels : `~/.config/inkwell/snippets.json` (commande « Mes snippets » du menu
+Édition, qui le crée avec un exemple), même forme que les snippets de Pulsar. Les snippets
+fournis viennent des paquets de langage de Pulsar (sauf ceux d'Ansible, écrits pour Inkwell) (licence MIT,
+[`resources/snippets/LICENSE-pulsar.md`](resources/snippets/LICENSE-pulsar.md)).
 
 ## Mesures
 

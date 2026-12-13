@@ -32,6 +32,7 @@ Glyph glyphFor(const QString &key)
         {QStringLiteral("javascript"), {"JS", 0xd9bd3c}},
         {QStringLiteral("json"), {"{}", 0xd6a93e}},
         {QStringLiteral("yaml"), {"Y", 0xd45f5f}},
+        {QStringLiteral("ansible"), {"A", 0xc8505a}},
         {QStringLiteral("toml"), {"T", 0xc4824f}},
         {QStringLiteral("ini"), {"≡", 0x9aa3ad}},
         {QStringLiteral("bash"), {"$", 0x7fbf5a}},
@@ -179,7 +180,8 @@ QString FileIconProvider::iconKey(const QFileInfo &info)
         return QStringLiteral("folder");
     if (isImage(info.suffix().toLower()))
         return QStringLiteral("image");
-    const QString language = LexerFactory::languageForFile(info.fileName());
+    // Chemin entier : un YAML d'Ansible se reconnaît à ses dossiers (roles/x/tasks…).
+    const QString language = LexerFactory::languageForFile(info.filePath());
     if (!language.isEmpty())
         return language;
     return QStringLiteral("file");

@@ -32,6 +32,10 @@ ik_add_test(tst_projectindex)
 ik_add_test(tst_fuzzyfinder)
 ik_add_test(tst_languageselector)
 ik_add_test(tst_filewatcher)
+ik_add_test(tst_snippet)
+ik_add_test(tst_snippetlibrary)
+ik_add_test(tst_snippetsession)
+ik_add_test(tst_autocomplete)
 ik_add_test(tst_install)
 # L'installation testée est celle du dossier de compilation courant.
 target_compile_definitions(tst_install PRIVATE

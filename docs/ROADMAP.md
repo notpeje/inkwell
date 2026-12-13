@@ -78,6 +78,15 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] ctrl-shift-l (grammar-selector de Pulsar) : langage forcé sur l'onglet, détection automatique
 - [x] Tests du langage forcé et de la popup
 
+## Étape 12 — Snippets et autocomplétion
+- [x] Snippet : syntaxe TextMate de Pulsar (champs, défauts imbriqués, miroirs, $0)
+- [x] SnippetLibrary : snippets de Pulsar modernisés (JSON par langage) + snippets.json perso
+- [x] SnippetSession : préfixe + tab, tab / shift-tab entre les champs, échap, une annulation
+- [x] Autocomplete : liste pendant la frappe (snippets, mots des onglets), ctrl-space, alt-shift-s
+- [x] Config : autocomplete, autocompleteMinLength ; commande « Mes snippets »
+- [x] Tests Snippet, SnippetLibrary, SnippetSession, Autocomplete
+- [x] Langage Ansible (YAML reconnu au chemin) et ses snippets
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)
 - [ ] Terminal intégré

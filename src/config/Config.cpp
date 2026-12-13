@@ -98,7 +98,12 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "    // Affiche espaces (·) et tabulations (→) (true / false).\n"
         "    \"showWhitespace\": false,\n"
         "    // Retour à la ligne automatique des lignes longues (true / false).\n"
-        "    \"wordWrap\": false\n"
+        "    \"wordWrap\": false,\n"
+        "    // Liste de complétion pendant la frappe : snippets et mots des onglets ouverts\n"
+        "    // (true / false). ctrl-space l'ouvre à la demande dans tous les cas.\n"
+        "    \"autocomplete\": true,\n"
+        "    // Nombre de lettres tapées avant que la liste s'ouvre, de 1 à 10.\n"
+        "    \"autocompleteMinLength\": 3\n"
         "  },\n"
         "\n")
         + (keymapHelp.isEmpty()
@@ -200,6 +205,8 @@ void Config::apply(const QJsonObject &root)
         readBool(e, s, "indentGuides", editor.indentGuides, m_warnings);
         readBool(e, s, "showWhitespace", editor.showWhitespace, m_warnings);
         readBool(e, s, "wordWrap", editor.wordWrap, m_warnings);
+        readBool(e, s, "autocomplete", editor.autocomplete, m_warnings);
+        readInt(e, s, "autocompleteMinLength", 1, 10, editor.autocompleteMinLength, m_warnings);
     } else if (!editorValue.isUndefined()) {
         m_warnings << tr("editor : objet { … } attendu");
     }

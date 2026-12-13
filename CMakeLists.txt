@@ -35,12 +35,16 @@ add_library(inkwell_core STATIC
     src/app/SearchController.cpp src/app/SearchController.h
     src/config/Config.cpp       src/config/Config.h
     src/config/EditorSettings.h
+    src/editor/Autocomplete.cpp src/editor/Autocomplete.h
     src/editor/EditorTab.cpp    src/editor/EditorTab.h
     src/editor/EditorTabs.cpp   src/editor/EditorTabs.h
     src/editor/LexerFactory.cpp src/editor/LexerFactory.h
     src/editor/LineOps.cpp      src/editor/LineOps.h
     src/editor/MultiCursor.cpp  src/editor/MultiCursor.h
     src/editor/SearchPattern.cpp src/editor/SearchPattern.h
+    src/editor/Snippet.cpp      src/editor/Snippet.h
+    src/editor/SnippetLibrary.cpp src/editor/SnippetLibrary.h
+    src/editor/SnippetSession.cpp src/editor/SnippetSession.h
     src/editor/TextSearch.cpp   src/editor/TextSearch.h
     src/editor/Theme.cpp        src/editor/Theme.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
@@ -61,6 +65,7 @@ add_library(inkwell_core STATIC
     src/ui/MemoryIndicator.cpp  src/ui/MemoryIndicator.h
     src/ui/SearchResultDelegate.cpp src/ui/SearchResultDelegate.h
     src/ui/SearchResultsView.cpp src/ui/SearchResultsView.h
+    resources/snippets.qrc
 )
 target_include_directories(inkwell_core PUBLIC src)
 target_link_libraries(inkwell_core PUBLIC Qt6::Widgets QScintilla::QScintilla)

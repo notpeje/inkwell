@@ -16,6 +16,7 @@
 #include <functional>
 
 class EditorTab;
+class SnippetLibrary;
 
 class EditorTabs : public QTabWidget
 {
@@ -67,6 +68,9 @@ public:
     // Touches des commandes de la fenêtre, retirées de Scintilla (EditorTab::setReservedKeys).
     void setReservedKeys(const QList<QKeySequence> &keys);
 
+    // Snippets des éditeurs ouverts et à venir (non propriétaire, tenue par la fenêtre).
+    void setSnippetLibrary(const SnippetLibrary *library);
+
     // Dossier proposé par « Enregistrer sous » pour un fichier sans titre.
     void setDefaultDir(const QString &dir) { m_defaultDir = dir; }
     void setCloseAsker(CloseAsker asker) { m_askClose = std::move(asker); }
@@ -101,6 +105,7 @@ private:
     int m_cyclePos = -1;                   // -1 : pas de parcours en cours
     EditorSettings m_settings;
     QList<QKeySequence> m_reservedKeys;
+    const SnippetLibrary *m_library = nullptr;
     Theme m_theme = Theme::dark();
     QString m_defaultDir;
     CloseAsker m_askClose;

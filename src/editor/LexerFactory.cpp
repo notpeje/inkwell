@@ -16,6 +16,7 @@
 #include <Qsci/qscilexerxml.h>
 #include <Qsci/qscilexeryaml.h>
 
+#include <QDir>
 #include <QFileInfo>
 #include <QHash>
 #include <QRegularExpression>
@@ -28,6 +29,7 @@ const std::vector<LexerFactory::Language> &languages()
 {
     using S = QString;
     static const std::vector<LexerFactory::Language> list = {
+        {S("ansible"), S("Ansible"), S("#"), {}, {}},
         {S("bash"), S("Bash"), S("#"), {}, {}},
         {S("c"), S("C"), S("//"), S("/*"), S("*/")},
         {S("cmake"), S("CMake"), S("#"), {}, {}},
@@ -123,6 +125,16 @@ QString languageForShebang(const QString &firstLine)
     return {};
 }
 
+// Fichier YAML d'Ansible, reconnu à son chemin : rôle (tasks, handlers, defaults, vars,
+// meta), group_vars / host_vars, playbook*.yml, site.yml, ou dossier ansible / playbooks.
+bool isAnsiblePath(const QString &path)
+{
+    static const QRegularExpression re(QStringLiteral(
+        R"((^|/)(roles/[^/]+/(tasks|handlers|defaults|vars|meta)|group_vars|host_vars|ansible|playbooks)/)"
+        R"(|(^|/)(playbook[^/]*|site)\.ya?ml$)"));
+    return re.match(QDir::fromNativeSeparators(path)).hasMatch();
+}
+
 } // namespace
 
 QString LexerFactory::languageForFile(const QString &path, const QString &firstLine)
@@ -134,6 +146,8 @@ QString LexerFactory::languageForFile(const QString &path, const QString &firstL
     const QString suffix = info.suffix().toLower();
     if (!suffix.isEmpty()) {
         const QString byExt = extensions().value(suffix);
+        if (byExt == QLatin1String("yaml") && isAnsiblePath(path))
+            return QStringLiteral("ansible");
         if (!byExt.isEmpty())
             return byExt;
     }
@@ -190,7 +204,7 @@ QsciLexer *LexerFactory::createLexer(const QString &id, QObject *parent)
         return new QsciLexerSQL(parent);
     if (id == QLatin1String("xml"))
         return new QsciLexerXML(parent);
-    if (id == QLatin1String("yaml"))
+    if (id == QLatin1String("yaml") || id == QLatin1String("ansible"))
         return new QsciLexerYAML(parent);
     return nullptr;
 }

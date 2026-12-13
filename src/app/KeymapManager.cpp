@@ -143,6 +143,10 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("editor:duplicate-lines"), {QStringLiteral("ctrl-shift-d")}},
         {QStringLiteral("editor:delete-line"), {QStringLiteral("ctrl-shift-k")}},
         {QStringLiteral("editor:join-lines"), {QStringLiteral("ctrl-j")}},
+        // Complétion et snippets : autocomplete-plus et snippets de Pulsar. Tab et shift-Tab
+        // (déployer, champ suivant / précédent) sont propres à l'éditeur.
+        {QStringLiteral("autocomplete-plus:activate"), {QStringLiteral("ctrl-space")}},
+        {QStringLiteral("snippets:available"), {QStringLiteral("alt-shift-s")}},
         // Rechercher / remplacer : find-and-replace de Pulsar ; ctrl-h en plus (VS Code).
         // Entrée, maj-entrée, alt-entrée et ctrl-entrée sont propres aux champs de la barre.
         {QStringLiteral("find-and-replace:show"), {QStringLiteral("ctrl-f")}},

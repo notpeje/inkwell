@@ -69,7 +69,7 @@ private Q_SLOTS:
             "theme": "light",
             "editor": {"fontFamily": "DejaVu Sans Mono", "fontSize": 14, "tabWidth": 2,
                        "softTabs": false, "showLineNumbers": false, "wordWrap": true,
-                       "inconnue": 3},
+                       "autocomplete": false, "autocompleteMinLength": 2, "inconnue": 3},
             "keymap": {"core:save": "ctrl-s"}
         })");
         Config config(path);
@@ -82,6 +82,8 @@ private Q_SLOTS:
         QCOMPARE(config.editor().softTabs, false);
         QCOMPARE(config.editor().showLineNumbers, false);
         QCOMPARE(config.editor().wordWrap, true);
+        QCOMPARE(config.editor().autocomplete, false);
+        QCOMPARE(config.editor().autocompleteMinLength, 2);
         QCOMPARE(config.editor().folding, true);   // clé absente : défaut
         QCOMPARE(config.keymap().value(QStringLiteral("core:save")).toString(),
                  QStringLiteral("ctrl-s"));
@@ -198,7 +200,7 @@ private Q_SLOTS:
         const QStringList editorKeys = {
             "fontFamily", "fontSize", "tabWidth", "softTabs", "showLineNumbers",
             "highlightCurrentLine", "matchBraces", "folding", "indentGuides",
-            "showWhitespace", "wordWrap"};
+            "showWhitespace", "wordWrap", "autocomplete", "autocompleteMinLength"};
         QStringList keys = doc.object().value("editor").toObject().keys();
         keys.sort();
         QStringList expected = editorKeys;
