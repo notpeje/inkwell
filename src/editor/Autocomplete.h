@@ -68,6 +68,9 @@ private:
     void show(const QString &prefix, bool force);
     void showList(const QList<Candidate> &list, long replaceFrom);
     bool hasSingleSelection() const;
+    // Préfixe exact d'un snippet du langage (« if », « bp ») : liste ouverte même sous la
+    // longueur minimale.
+    bool isSnippetPrefix(const QString &prefix) const;
 
     EditorTab *m_editor;   // non propriétaire : l'éditeur possède cet objet
     Peers m_peers;

@@ -134,6 +134,30 @@ private Q_SLOTS:
         QCOMPARE(e.text(static_cast<int>(r.start()), static_cast<int>(r.end())), QStringLiteral("main()"));
     }
 
+    void prefixeCourtDeSnippet()
+    {
+        // « if » : 2 lettres, sous le minimum (3), mais préfixe exact d'un snippet python.
+        EditorTab e;
+        SnippetLibrary lib;
+        e.forceLanguage(QStringLiteral("python"));
+        e.setSnippetLibrary(&lib);
+        e.applySettings(withMinLength(3), Theme::dark());
+        QTest::keyClicks(&e, QStringLiteral("i"));
+        QVERIFY(!e.isListActive());
+        QTest::keyClicks(&e, QStringLiteral("f"));
+        QVERIFY(e.isListActive());
+        const QStringList shown = texts(e.autocomplete()->candidates(QStringLiteral("if")));
+        QVERIFY(shown.contains(QStringLiteral("if")));
+        QVERIFY(shown.contains(QStringLiteral("ifmain")));
+        // Pas de snippet « va » : la longueur minimale reste la règle.
+        EditorTab f;
+        f.forceLanguage(QStringLiteral("python"));
+        f.setSnippetLibrary(&lib);
+        f.applySettings(withMinLength(3), Theme::dark());
+        QTest::keyClicks(&f, QStringLiteral("va"));
+        QVERIFY(!f.isListActive());
+    }
+
     void reglages()
     {
         EditorTab e;

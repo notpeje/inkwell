@@ -168,6 +168,16 @@ bool Autocomplete::hasSingleSelection() const
     return m_editor->SendScintilla(Sci::SCI_GETSELECTIONS) == 1;
 }
 
+bool Autocomplete::isSnippetPrefix(const QString &prefix) const
+{
+    const SnippetLibrary *library = m_editor->snippetLibrary();
+    if (!library)
+        return false;
+    const QList<SnippetLibrary::Entry> entries = library->snippets(m_editor->language());
+    return std::any_of(entries.cbegin(), entries.cend(),
+                       [&prefix](const SnippetLibrary::Entry &e) { return e.prefix == prefix; });
+}
+
 void Autocomplete::showList(const QList<Candidate> &list, long replaceFrom)
 {
     if (list.isEmpty()) {
@@ -194,7 +204,8 @@ void Autocomplete::showList(const QList<Candidate> &list, long replaceFrom)
 
 void Autocomplete::show(const QString &prefix, bool force)
 {
-    if (!hasSingleSelection() || prefix.isEmpty() || (!force && prefix.size() < m_editor->settings().autocompleteMinLength)) {
+    const bool tooShort = prefix.size() < m_editor->settings().autocompleteMinLength && !isSnippetPrefix(prefix);
+    if (!hasSingleSelection() || prefix.isEmpty() || (!force && tooShort)) {
         m_editor->cancelList();
         return;
     }

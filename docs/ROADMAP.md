@@ -124,6 +124,12 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Clic ou flèches : diff du commit ; ctrl-c copie le commit
 - [x] Tests GitShow, GitGraphView
 
+## Étape 18 — Changer de branche
+- [x] `GitBranches` : branches locales et distantes (`git for-each-ref`), `git switch`, `--track`, `-c`
+- [x] `BranchSelector` : popup au clic sur la branche de la barre d'état, création d'une branche
+- [x] Commande `git:switch-branch`, erreur de git dans la barre d'état
+- [x] Tests GitBranches, BranchSelector
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)
 - [ ] Autres encodages (Latin-1, UTF-16…) : choix au clic dans la barre d'état

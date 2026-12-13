@@ -36,6 +36,7 @@
 | | `GitLog` | historique pour le graphe : `git log --all --topo-order --decorate=full -z` (2000 commits au plus), lu à la demande, une commande à la fois | ✓ |
 | | `GitGraphLayout` | placement des voies du graphe (colonne, segments entrant / sortant / traversant, couleur par voie) ; pur, sans widgets | ✓ |
 | | `GitLogModel` | modèle table du graphe : description, auteur, date, commit court ; ligne « Modifications en cours » en tête ; voies recalculées à chaque historique | ✓ |
+| | `GitBranches` | branches pour la barre d'état : `git for-each-ref refs/heads refs/remotes`, `git switch` (`--track` pour une distante, `-c` pour en créer une) ; à la demande, une commande à la fois | ✓ |
 | | `GitShow` | modifications sous le graphe : `git show --stat --patch <oid>`, ou `git diff HEAD` + fichiers non suivis ; à la demande, une lecture à la fois, coupée au-delà de 2 Mo | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
 | | `GitStatusProxy` | QIdentityProxyModel entre le modèle de fichiers et FileTree : noms colorés d'après l'état Git (modifié, nouveau, conflit, ignoré), dossiers parents compris | ✓ |
@@ -50,6 +51,7 @@
 | | `StatusItem` | élément de la barre d'état : texte réduit, couleur estompée suivant le thème, cliquable au besoin | ✓ |
 | | `EditorStatus` | barre d'état de l'éditeur courant : chemin, `ligne:colonne` (sélections), LF/CRLF (clic : conversion), encodage, langage (clic : ctrl-shift-l) | ✓ |
 | | `GitBranchIndicator` | branche Git (« ⎇ main ↑1 ↓2 ») dans la barre d'état, masquée hors dépôt | ✓ |
+| | `BranchSelector` | popup floue au clic sur la branche (ou `git:switch-branch`) : branches locales (actuelle en tête), distantes non suivies, « Créer la branche « nom » » en dernier ; erreur de git dans la barre d'état | ✓ |
 | | `GitGraphView` | page du graphe Git à droite des éditeurs (place des résultats de recherche, l'un ou l'autre) : en-tête, liste des commits, et dessous le diff de la ligne choisie (QsciScintilla en lecture seule, QsciLexerDiff) ; ctrl-c copie le commit, échap ferme | ✓ |
 | | `GitGraphDelegate` | dessin des voies (QPainter), des badges (branche, distante, étiquette, HEAD) et du sujet | ✓ |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
@@ -345,6 +347,12 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   --porcelain=v2 --branch --ignored=matching -z` (sans verrou : rien n'est écrit dans
   `.git`, donc pas de boucle avec la surveillance de `.git`, `HEAD` et `index`). Une commande à la fois, relances
   regroupées sur 300 ms. Lancé seulement à l'ouverture d'un dossier, après l'affichage.
+- **Changer de branche** : `BranchSelector` (créé au premier clic sur la branche) lit les
+  branches à chaque ouverture, puis lance `git switch` ; il ne touche pas à
+  `GitRepository`, qui voit le nouveau `HEAD` par sa surveillance (relance en plus à la fin).
+  Les fichiers changés sur le disque passent par `FileSyncController`, comme pour un
+  `git switch` fait dans le terminal. Les erreurs de git (modifications locales qui seraient
+  écrasées, nom refusé) sont montrées telles quelles, réduites à leur première ligne.
 - **Statut Git dans l'arbre** : `GitStatusProxy` ne lance aucune commande, il relit
   `GitRepository::status()` à chaque `changed`. Chemins absolus précalculés : fichiers et
   dossiers nommés, dossiers parents (couleur la plus forte : conflit > modifié > nouveau ;

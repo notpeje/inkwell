@@ -21,6 +21,7 @@ class FileSyncController;
 class FileTree;
 class FindBar;
 class EditorStatus;
+class BranchSelector;
 class GitBranchIndicator;
 class GitGraphView;
 class GitRepository;
@@ -62,6 +63,7 @@ public:
     FileFinder *fileFinder() const { return m_fileFinder; }
     CommandPalette *commandPalette() const { return m_palette; }
     LanguageSelector *languageSelector() const { return m_languageSelector; }
+    BranchSelector *branchSelector() const { return m_branchSelector; }
     // Terminal : nullptr tant que ctrl-` n'a pas servi.
     TerminalPanel *terminalPanel() const { return m_terminal; }
     // Barre d'état : éditeur courant, branche Git (dépôt : nullptr tant qu'aucun dossier
@@ -100,6 +102,8 @@ private:
     void toggleCommandPalette();
     // ctrl-shift-l : langage de l'onglet courant.
     void toggleLanguageSelector();
+    // Clic sur la branche ou git:switch-branch : changer de branche du dépôt.
+    void toggleBranchSelector();
     // Une seule popup à la fois : ferme les autres (le focus revient d'abord à l'éditeur).
     void dismissPopupsExcept(const QWidget *keep);
     // terminal:toggle : montre le terminal et lui donne le focus ; s'il est visible, le
@@ -154,6 +158,7 @@ private:
     FileFinder *m_fileFinder = nullptr; // créées à la demande
     CommandPalette *m_palette = nullptr;
     LanguageSelector *m_languageSelector = nullptr;
+    BranchSelector *m_branchSelector = nullptr;
     TerminalPanel *m_terminal = nullptr;   // créé au premier ctrl-`
     EditorStatus *m_editorStatus;
     GitBranchIndicator *m_gitIndicator;

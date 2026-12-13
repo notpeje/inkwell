@@ -5,6 +5,7 @@
 GitBranchIndicator::GitBranchIndicator(QWidget *parent)
     : StatusItem(parent)
 {
+    setClickable(true);   // choix de la branche (BranchSelector)
     hide();
 }
 
@@ -48,6 +49,7 @@ void GitBranchIndicator::refresh()
             ++changed;
     }
     tip << tr("%n fichier(s) modifié(s) ou non suivi(s)", nullptr, changed);
+    tip << tr("Cliquer pour changer de branche");
     setToolTip(tip.join(QLatin1Char('\n')));
     show();
 }

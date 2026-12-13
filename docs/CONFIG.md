@@ -63,7 +63,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `editor.showWhitespace` | booléen | `false` | affiche espaces et tabulations |
 | `editor.wordWrap` | booléen | `false` | retour à la ligne automatique |
 | `editor.autocomplete` | booléen | `true` | liste de complétion pendant la frappe (ctrl-space l'ouvre dans tous les cas) |
-| `editor.autocompleteMinLength` | entier 1–10 | `3` | lettres tapées avant que la liste s'ouvre |
+| `editor.autocompleteMinLength` | entier 1–10 | `3` | lettres tapées avant que la liste s'ouvre (sauf préfixe exact d'un snippet, comme `if`) |
 | `terminal.shell` | texte | `""` | programme du terminal ; vide = `$SHELL`, sinon `/bin/bash` (vaut au prochain lancement) |
 | `terminal.fontFamily` | texte | `""` | police du terminal ; vide = celle de l'éditeur |
 | `terminal.fontSize` | entier 0 ou 6–72 | `0` | taille en points ; 0 = celle de l'éditeur |

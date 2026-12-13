@@ -21,6 +21,7 @@
 #include "ui/LanguageSelector.h"
 #include "ui/DiskChangeBar.h"
 #include "ui/EditorStatus.h"
+#include "ui/BranchSelector.h"
 #include "ui/GitBranchIndicator.h"
 #include "ui/GitGraphView.h"
 #include "ui/FindBar.h"
@@ -123,6 +124,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     statusBar()->addPermanentWidget(new MemoryIndicator(statusBar()));
     connect(m_tabs, &EditorTabs::currentEditorChanged, m_editorStatus, &EditorStatus::setEditor);
     connect(m_editorStatus, &EditorStatus::languageClicked, this, &MainWindow::toggleLanguageSelector);
+    connect(m_gitIndicator, &StatusItem::clicked, this, &MainWindow::toggleBranchSelector);
     connect(m_tabs, &EditorTabs::fileSaved, this, [this] {
         if (m_git)
             m_git->refresh();
@@ -181,7 +183,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
         {tr("&Affichage"),
          {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"), QStringLiteral("-"),
           QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
-          QStringLiteral("git:graph"),
+          QStringLiteral("git:graph"), QStringLiteral("git:switch-branch"),
           QStringLiteral("-"), QStringLiteral("pane:show-next-item"),
           QStringLiteral("pane:show-previous-item"), QStringLiteral("pane:show-next-recently-used-item"),
           QStringLiteral("pane:show-previous-recently-used-item")}},
@@ -308,6 +310,7 @@ void MainWindow::registerCommands()
     c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { toggleTerminal(); });
     c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"), [this] { toggleTerminalFocus(); });
     c->add(QStringLiteral("git:graph"), tr("Afficher/masquer le graphe Git"), [this] { toggleGitGraph(); });
+    c->add(QStringLiteral("git:switch-branch"), tr("Changer de branche…"), [this] { toggleBranchSelector(); });
     // Recherche floue.
     c->add(QStringLiteral("fuzzy-finder:toggle-file-finder"), tr("Trouver un fichier…"),
            [this] { showFileFinder(false); });
@@ -593,10 +596,31 @@ void MainWindow::toggleLanguageSelector()
     m_languageSelector->toggle(editor);
 }
 
+void MainWindow::toggleBranchSelector()
+{
+    const bool open = m_branchSelector && m_branchSelector->isOpen();
+    if (!open && (!m_git || !m_git->isRepository())) {
+        statusBar()->showMessage(tr("Pas de dépôt Git dans le dossier ouvert"), 3000);
+        return;
+    }
+    if (!m_branchSelector) {
+        m_branchSelector = new BranchSelector(this);
+        connect(m_branchSelector, &BranchSelector::message, this,
+                [this](const QString &text) { statusBar()->showMessage(text, 5000); });
+        connect(m_branchSelector, &BranchSelector::switched, this, [this] {
+            if (m_git)
+                m_git->refresh();
+        });
+    }
+    dismissPopupsExcept(m_branchSelector);
+    m_branchSelector->toggle(m_git ? m_git->topLevel() : QString());
+}
+
 void MainWindow::dismissPopupsExcept(const QWidget *keep)
 {
     for (FuzzyPopup *popup : {static_cast<FuzzyPopup *>(m_fileFinder), static_cast<FuzzyPopup *>(m_palette),
-                              static_cast<FuzzyPopup *>(m_languageSelector)}) {
+                              static_cast<FuzzyPopup *>(m_languageSelector),
+                              static_cast<FuzzyPopup *>(m_branchSelector)}) {
         if (popup && popup != keep && popup->isOpen())
             popup->dismiss();
     }

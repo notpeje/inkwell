@@ -2,7 +2,7 @@
 
 // Branche Git du projet dans la barre d'état (« ⎇ main ↑1 ↓2 »), comme Pulsar : avance et
 // retard sur la branche amont, commit court si HEAD est détaché. Masqué hors dépôt.
-// Infobulle : amont et nombre de fichiers modifiés.
+// Infobulle : amont et nombre de fichiers modifiés. Cliquable : changer de branche.
 
 #include "ui/StatusItem.h"
 

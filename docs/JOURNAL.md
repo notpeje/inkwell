@@ -630,3 +630,29 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
 **Décisions**
 - Ni le dossier personnel ni la racine : lancé depuis le menu du bureau (`Exec=ik %F`),
   le répertoire courant est ~, et l'ouvrir comme projet indexerait tout le dossier personnel.
+
+## 2026-12-13 — Étape 18 : changer de branche depuis la barre d'état
+**Fait**
+- `GitBranches` (`src/git/`) : `git for-each-ref` (actuelle, amont ; `origin/HEAD` et
+  distantes déjà suivies écartées), `git switch`, `git switch --track` pour une distante,
+  `git switch -c` pour une nouvelle branche. Une commande à la fois.
+- `BranchSelector` (`src/ui/`, FuzzyPopup) : clic sur « ⎇ main » ; branche actuelle en tête
+  marquée « actuelle », amont en détail, distantes ; un nom tapé inconnu propose
+  « Créer la branche « nom » » en dernière ligne. Résultat ou erreur de git dans la barre.
+- `GitBranchIndicator` cliquable ; commande `git:switch-branch` (menu Affichage, palette).
+- Tests `tst_gitbranches` (4) et `tst_branchselector` (2).
+
+**Décisions**
+- Pas de raccourci clavier : la palette et le clic suffisent.
+- Modifications locales : on laisse `git switch` décider (il les emporte s'il peut, refuse
+  sinon) ; pas de remisage automatique.
+
+**Reste à faire**
+- Essai à la main dans le vrai bureau.
+- Passage du dépôt en public (étape 10), à la demande.
+
+## 2026-12-13 — Snippets courts dans la liste de complétion
+**Fait**
+- La liste s'ouvre aussi sous `autocompleteMinLength` quand le mot tapé est exactement le
+  préfixe d'un snippet du langage : `if` en Python montre `if` et `ifmain` (avant, il
+  fallait 3 lettres, et seul Tab marchait). Test `tst_autocomplete::prefixeCourtDeSnippet`.
