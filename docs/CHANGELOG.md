@@ -4,6 +4,24 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.1.1 — 2026-12-13
+
+**Nouveau**
+- 11 thèmes intégrés : Dracula (nouveau thème par défaut), One Dark, One Light, Monokai,
+  Nord, Gruvbox (sombre et clair), Solarized (sombre et clair), Tokyo Night, GitHub Light.
+  Se choisit par `"theme"` dans config.json ; la liste figure dans le fichier généré et
+  dans la documentation de la configuration.
+- Le terminal intégré prend les couleurs du thème et suit son changement
+  (`terminal.colorScheme` reste prioritaire).
+- Les thèmes clairs teintent aussi toute la fenêtre, pas seulement l'éditeur.
+- Un nom de thème inconnu donne un avertissement qui le nomme, puis le thème par défaut.
+
+**Correctifs**
+- Plus de gel de l'interface pendant les commandes git (statut, historique, branches)
+  sur un disque lent : elles ne bloquent plus jamais la fenêtre.
+- Plus de message « QProcess: Destroyed while process is still running » en quittant
+  pendant un rafraîchissement git.
+
 ## v0.1.0 — 2026-12-13
 
 Première version publiée.

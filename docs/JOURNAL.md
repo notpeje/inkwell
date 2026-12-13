@@ -792,3 +792,8 @@ contrôlés par `tst_commandregistry::commandesDeLaFenetre` ; `GitLogModel`,
 
 **Reste à faire** : rien pour l'étape. Les config.json existants n'ont pas la liste des
 thèmes (fichier jamais réécrit) : elle est dans `docs/CONFIG.md`.
+
+## 2026-12-13 — Publication de la version 0.1.1
+
+- Version 0.1.1 (`/release`) : thèmes intégrés (étape 19) et commandes git sans blocage ;
+  section `v0.1.1` dans `docs/CHANGELOG.md`, tag `v0.1.1`.
