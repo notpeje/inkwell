@@ -71,7 +71,7 @@ const PANE = {
 // Le vrai enchaînement du panneau : seules ses entrées sont simulées (fichiers, processus, réseau)
 const demarre = async ($: any, on: any, sortieGit: (args: string[]) => string, publiee: string | null = null) => {
   const contenus: Record<string, string> = { 'local.valide': trace('abc'), 'ROADMAP.md': ROADMAP_FINIE }
-  on('session.root', () => ({ value: '/maison/iw' }))
+  on('session.root', () => ({ value: '/maison/ik' }))
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
   on('command.register', () => ({ value: { command: 'etat' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
@@ -93,7 +93,7 @@ const demarre = async ($: any, on: any, sortieGit: (args: string[]) => string, p
   on('http.fetch', () => (publiee
     ? { value: { ok: true, status: 200, text: JSON.stringify({ version: publiee }) } }
     : { value: { ok: false, status: 503, text: '' } }))
-  await $.session.start({ cwd: '/maison/iw', surface: 'terminal', isInteractive: true })
+  await $.session.start({ cwd: '/maison/ik', surface: 'terminal', isInteractive: true })
 }
 const propre = (args: string[]) =>
   args[0] === 'rev-parse' ? 'main\n' : args[0] === 'rev-list' ? '0\t0\n' : ''

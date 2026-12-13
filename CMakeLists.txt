@@ -17,8 +17,8 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
-option(IW_BUILD_TESTS "Compiler les tests (Qt Test)" ON)
-option(IW_LTO "Optimisation à l'édition de liens" OFF)
+option(IK_BUILD_TESTS "Compiler les tests (Qt Test)" ON)
+option(IK_LTO "Optimisation à l'édition de liens" OFF)
 
 find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets)
 find_package(QScintilla REQUIRED)
@@ -64,7 +64,7 @@ add_library(inkwell_core STATIC
 target_include_directories(inkwell_core PUBLIC src)
 target_link_libraries(inkwell_core PUBLIC Qt6::Widgets QScintilla::QScintilla)
 target_compile_definitions(inkwell_core PUBLIC
-    IW_VERSION="${PROJECT_VERSION}"
+    IK_VERSION="${PROJECT_VERSION}"
     QT_USE_QSTRINGBUILDER)
 target_compile_options(inkwell_core PUBLIC -Wall -Wextra -Wpedantic)
 
@@ -72,7 +72,7 @@ target_compile_options(inkwell_core PUBLIC -Wall -Wextra -Wpedantic)
 add_executable(ik src/main.cpp resources/inkwell.qrc)
 target_link_libraries(ik PRIVATE inkwell_core)
 
-if(IW_LTO)
+if(IK_LTO)
     include(CheckIPOSupported)
     check_ipo_supported(RESULT _ipo_ok)
     if(_ipo_ok)
@@ -81,7 +81,7 @@ if(IW_LTO)
 endif()
 
 # --- Tests --------------------------------------------------------------------
-if(IW_BUILD_TESTS)
+if(IK_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()

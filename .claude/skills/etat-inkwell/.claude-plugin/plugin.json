@@ -1,1 +1,1 @@
-{ "name": "etat-inkwell", "version": "0.1.0", "description": "iw : panneau « État d'Inkwell » des étapes du travail en cours", "types": "./types/index.d.ts" }
+{ "name": "etat-inkwell", "version": "0.1.0", "description": "ik : panneau « État d'Inkwell » des étapes du travail en cours", "types": "./types/index.d.ts" }

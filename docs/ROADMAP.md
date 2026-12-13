@@ -69,9 +69,9 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests FileWatcher
 
 ## Étape 10 — Finitions
-- [ ] README complet (apt, compilation, installation, raccourcis, config)
-- [ ] Mesure RAM (< 50 Mo avec 5 fichiers) et temps de démarrage
-- [ ] `cmake --install` vérifié (binaire, .desktop, icône)
+- [x] README complet (apt, compilation, installation, raccourcis, config)
+- [x] Mesure RAM (< 50 Mo avec 5 fichiers) et temps de démarrage
+- [x] `cmake --install` vérifié (binaire, .desktop, icône)
 - [ ] Passage du dépôt en public : audit de l'historique, adresses e-mail masquées
 
 ## Plus tard (hors MVP, architecture prévue)

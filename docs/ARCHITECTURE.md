@@ -51,6 +51,12 @@
 - `cmake/FindQScintilla.cmake` : `find_path(Qsci/qsciscintilla.h)` sous les dossiers d'en-têtes
   de Qt 6, `find_library(qscintilla2_qt6 …)`, cible importée `QScintilla::QScintilla`.
   `QScintilla_ROOT` permet d'indiquer une installation maison.
+- Préfixe `IK_` pour les options CMake (`IK_BUILD_TESTS`, `IK_LTO`) et les définitions
+  (`IK_VERSION`), `ik_add_test` dans `tests/` (plus aucun `IW`/`iw` de l'ancien nom).
+- Installation : `bin/ik`, `share/applications/inkwell.desktop`,
+  `share/icons/hicolor/scalable/apps/inkwell.svg`. Le nom du `.desktop` est celui passé à
+  `QApplication::setDesktopFileName` : la classe de fenêtre X11 est `ik`, `inkwell`
+  (`StartupWMClass=inkwell`). `tst_install` installe dans un préfixe temporaire.
 
 ## Propriété des objets
 Tout widget a un parent Qt (le séparateur, la fenêtre…). Ce qui n'est pas dans l'arbre
@@ -241,6 +247,10 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   est posée après ouverture (bornée à la dernière). Au plus 100 000 fichiers indexés.
 - **Validation** : `scripts/valider.sh` écrit `tests/local.valide` (date + empreinte sha256 des
   sources). L'empreinte ne dépend pas du commit : commiter n'invalide pas la validation.
+- **Mesures** : `scripts/mesurer.sh` (démarrage = médiane de 10 `--quit-after-start` avec
+  5 fichiers ; RSS et PSS lues dans `/proc` après 3 s). L'objectif < 50 Mo se lit en PSS :
+  la RSS compte en entier Qt et GTK (chargé d'office par Qt 6.8 sous Xfce via le thème de
+  plateforme `gtk3`, même avec `QT_QPA_PLATFORMTHEME=generic`).
 
 ## Dépôt et publication
 - Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Privé, public plus tard.

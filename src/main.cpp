@@ -17,7 +17,7 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("inkwell"));
     QApplication::setApplicationDisplayName(QStringLiteral("Inkwell"));
-    QApplication::setApplicationVersion(QStringLiteral(IW_VERSION));
+    QApplication::setApplicationVersion(QStringLiteral(IK_VERSION));
     QApplication::setDesktopFileName(QStringLiteral("inkwell"));
     QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/inkwell.svg")));
     // Fusion, qui suit fidèlement la palette du thème (sombre par défaut), retouché par

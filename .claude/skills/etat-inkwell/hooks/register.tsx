@@ -86,7 +86,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const r = await next(e)
     const root = (await $.session.root()).replace(/\/$/, '')
-    if (!root.endsWith('/iw')) return r
+    if (!root.endsWith('/ik')) return r
     racine = root
     await $.command.register({ name: 'etat', description: `Ouvre le panneau « ${TITRE} »` })
     await rafraichir($)
@@ -148,7 +148,7 @@ export const register: Register = on => {
       <Box flexDirection="column" width={largeur}>
         <Box justifyContent="space-between">
           <Text bold>{TITRE.toUpperCase()}</Text>
-          <Text dimColor>iw · {s.branche}</Text>
+          <Text dimColor>ik · {s.branche}</Text>
         </Box>
         <Box>
           <Text color={faits === s.etapes.length ? '#1f7a4d' : '#2e9e66'}>{'█'.repeat(plein)}</Text>

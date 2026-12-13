@@ -5,6 +5,17 @@ QScintilla. Exécutable : `ik`. Licence GPL-3.0.
 
 Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xrdp, X forwarding).
 
+- Onglets, arborescence du projet avec icônes, thème sombre ou clair.
+- Coloration de Python, Java, C/C++, Bash, JavaScript, JSON, YAML, Markdown, SQL, HTML,
+  CSS, XML, TOML, INI, CMake, Makefile.
+- Multi-curseur, opérations de ligne, commentaires, raccourcis de Pulsar (modifiables).
+- Rechercher / remplacer (regex), recherche dans les fichiers du projet avec aperçu du
+  remplacement.
+- Recherche floue de fichiers (ctrl-p), d'onglets (ctrl-b), palette de commandes
+  (ctrl-shift-p).
+- Fichiers surveillés : rechargés s'ils changent sur le disque, bandeau en cas de conflit.
+- Mémoire utilisée affichée dans la barre d'état.
+
 ## Paquets à installer (Debian 13 / Ubuntu)
 
 ```
@@ -12,7 +23,9 @@ sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-base-dev-too
                  libqscintilla2-qt6-dev libgl-dev
 ```
 
-Facultatif, pour l'icône SVG dans la fenêtre : `qt6-svg-plugins`.
+Facultatif :
+- `qt6-svg-plugins` : icône d'Inkwell dans la barre de titre et la barre des tâches ;
+- `desktop-file-utils` : validation du fichier `.desktop` par les tests.
 
 ## Compilation
 
@@ -22,13 +35,42 @@ cmake --build build
 QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 ```
 
-QScintilla installé ailleurs : `-DQScintilla_ROOT=/chemin/prefixe`.
+Options CMake :
+- `-DIW_BUILD_TESTS=OFF` : sans les tests (compilation plus rapide) ;
+- `-DIW_LTO=ON` : optimisation à l'édition de liens ;
+- `-DQScintilla_ROOT=/chemin/prefixe` : QScintilla installé hors des chemins standard.
+
+`scripts/valider.sh` enchaîne configuration, compilation, tests et un démarrage à blanc.
 
 ## Installation
 
+Pour soi seul (aucun droit administrateur) :
+
 ```
-cmake --install build --prefix ~/.local     # ou sudo cmake --install build
+cmake --install build --prefix ~/.local --strip
 ```
+
+Pour tout le système (`/usr/local`) :
+
+```
+sudo cmake --install build --strip
+```
+
+Fichiers installés :
+
+| Fichier | Rôle |
+|---|---|
+| `bin/ik` | l'exécutable |
+| `share/applications/inkwell.desktop` | entrée « Inkwell » du menu (Développement), « Ouvrir avec » |
+| `share/icons/hicolor/scalable/apps/inkwell.svg` | icône |
+
+`--strip` retire les symboles de débogage (binaire plus petit). Avec `~/.local`, le dossier
+`~/.local/bin` doit être dans le `PATH` (c'est le cas sous Debian/Ubuntu dès qu'il existe,
+à la connexion suivante). Si l'entrée n'apparaît pas tout de suite dans le menu :
+`update-desktop-database ~/.local/share/applications`.
+
+Désinstallation : `xargs rm -v < build/install_manifest.txt` (préfixer `sudo` pour une
+installation système).
 
 ## Utilisation
 
@@ -36,25 +78,104 @@ cmake --install build --prefix ~/.local     # ou sudo cmake --install build
 ik                    # ouvre l'éditeur
 ik <dossier>          # ouvre le dossier comme projet
 ik <fichier> [...]    # ouvre les fichiers ; leur dossier devient le projet
+ik --version
 ```
 
-## Raccourcis
+## Raccourcis principaux
 
-| Raccourci | Action |
+Ce sont ceux de Pulsar sous Linux. La liste complète (avec l'identifiant de chaque
+commande, pour les changer) est dans [`docs/CONFIG.md`](docs/CONFIG.md#commandes) ; la
+palette de commandes (ctrl-shift-p) les montre aussi.
+
+| Fichiers | |
 |---|---|
-| ctrl-o | ouvrir un fichier |
-| ctrl-shift-o | ouvrir un dossier |
-| ctrl-\ | afficher/masquer l'arborescence |
+| ctrl-n / ctrl-o / ctrl-shift-o | nouveau / ouvrir des fichiers / ouvrir un dossier |
+| ctrl-s / ctrl-shift-s | enregistrer / enregistrer sous |
+| ctrl-w | fermer l'onglet |
+| ctrl-p (ou ctrl-t) | trouver un fichier du projet ; `nom:42` ouvre à la ligne 42 |
+| ctrl-b | trouver un onglet ouvert |
 | ctrl-q | quitter |
 
-(La liste complète arrive avec les étapes suivantes, voir `docs/ROADMAP.md`.)
+| Affichage | |
+|---|---|
+| ctrl-shift-p | palette de commandes |
+| ctrl-\ | afficher / masquer l'arborescence |
+| ctrl-tab / ctrl-shift-tab | onglet utilisé juste avant / parcours inverse |
+| ctrl-pagedown / ctrl-pageup | onglet suivant / précédent |
+
+| Édition | |
+|---|---|
+| ctrl-z / ctrl-y | annuler / rétablir |
+| ctrl-/ | commenter / décommenter |
+| ctrl-up / ctrl-down | monter / descendre les lignes |
+| ctrl-shift-d | dupliquer les lignes |
+| ctrl-shift-k | supprimer les lignes |
+| ctrl-j | joindre à la ligne suivante |
+
+| Sélection et multi-curseur | |
+|---|---|
+| ctrl-d | mot sous le curseur, puis occurrence suivante en plus |
+| ctrl-k ctrl-d | passer l'occurrence |
+| ctrl-u | retirer la dernière sélection ajoutée |
+| alt-f3 (ou ctrl-shift-l) | toutes les occurrences |
+| alt-shift-up / alt-shift-down | curseur en plus au-dessus / en dessous |
+| ctrl-clic | ajouter / retirer un curseur |
+| ctrl-l | sélectionner la ligne |
+| échap | une seule sélection (ou fermer la barre de recherche) |
+
+| Recherche | |
+|---|---|
+| ctrl-f / ctrl-h | rechercher / remplacer |
+| f3 / shift-f3 | suivant / précédent |
+| ctrl-e | la sélection devient le motif |
+| ctrl-shift-f | rechercher dans les fichiers du projet |
+| ctrl-alt-c / ctrl-alt-w / ctrl-alt-/ | options casse / mot entier / regex |
+
+## Configuration
+
+Un seul fichier, sans écran de réglages : `~/.config/inkwell/config.json`. Il est créé au
+premier lancement avec toutes les options commentées (valeurs possibles et défaut).
+
+```
+ik ~/.config/inkwell/config.json
+```
+
+Chaque enregistrement dans Inkwell applique la configuration aussitôt. On y règle le thème
+(`dark` / `light`), la police, la tabulation, les marges, le retour à la ligne… et les
+raccourcis :
+
+```json
+"keymap": {
+  "core:save": "f2",
+  "tree-view:toggle": ""
+}
+```
+
+Détail des options, des langages reconnus et des commandes : [`docs/CONFIG.md`](docs/CONFIG.md).
+
+## Mesures
+
+`scripts/mesurer.sh` donne le temps de démarrage et la mémoire avec 5 fichiers ouverts.
+Relevé du 2026-12-13 (version 0.1.0, Debian 13, Xfce, Qt 6.8) :
+
+| | Écran X11 | Hors écran |
+|---|---|---|
+| Démarrage avec 5 fichiers (médiane) | 240 ms | 77 ms |
+| Mémoire résidente (RSS) | 76 Mo | 55 Mo |
+| Part propre (PSS) | 46 Mo | 41 Mo |
+
+La RSS compte en entier les bibliothèques partagées (Qt, GTK chargé par le thème de
+plateforme de Qt, polices) : une fenêtre Qt minimale avec une zone de texte en occupe déjà
+64 Mo sur le même bureau, Inkwell ajoute environ 12 Mo. La PSS partage ces bibliothèques
+entre les processus qui les utilisent ; c'est elle qui passe sous l'objectif de 50 Mo.
+L'indicateur de la barre d'état affiche la RSS.
 
 ## Documentation
 
 - `docs/ARCHITECTURE.md` : classes, flux, décisions
 - `docs/ROADMAP.md` : avancement
 - `docs/JOURNAL.md` : journal des sessions
-- `docs/CONFIG.md` : configuration
+- `docs/CONFIG.md` : configuration, langages, commandes et raccourcis
 
 ## Mod Claude Code « État d'Inkwell »
 

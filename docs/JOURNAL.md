@@ -367,3 +367,35 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
   (seul l'enregistrement dans Inkwell la relit).
 - Étape 10 : finitions (README, mesures, installation, passage en public).
 
+
+## 2026-12-13 — Étape 10 : finitions (sauf passage en public)
+**Fait**
+- README complet : fonctions, paquets, options CMake, installation (`~/.local` ou système,
+  `--strip`, désinstallation par `install_manifest.txt`), raccourcis principaux par thème,
+  configuration, mesures.
+- `scripts/mesurer.sh` : démarrage (médiane de 10 lancements, 5 fichiers) et mémoire (RSS,
+  PSS). Relevé sur Xfce / Qt 6.8 : 240 ms ; RSS 76 Mo, PSS 46 Mo. Hors écran : 77 ms ;
+  RSS 55 Mo, PSS 41 Mo. Une fenêtre Qt minimale (QPlainTextEdit) fait déjà 64 Mo de RSS
+  (PSS 36) : Inkwell ajoute ~8 Mo à vide, ~12 Mo avec 5 fichiers.
+- `cmake --install` vérifié : binaire, `.desktop`, icône. `.desktop` complété (types MIME de
+  tous les langages reconnus, mots-clés, `StartupWMClass=inkwell` = classe réelle de la
+  fenêtre), validé par `desktop-file-validate`.
+- Test `tst_install` (6) : installation `--strip` dans un préfixe temporaire, binaire installé
+  qui répond à `--version`, `.desktop` cohérent (Exec, icône installée, classe, catégories),
+  validation `desktop-file-validate` (sautée s'il manque), SVG bien formé.
+- Plus aucune référence à l'ancien nom : `IW_*` → `IK_*` (options CMake, `IK_VERSION`),
+  `iw_add_test` → `ik_add_test`. Anciennes entrées `IW_*` retirées du cache de `build/`.
+  Validation verte (23 tests).
+
+**Décisions**
+- Objectif mémoire lu en PSS : la RSS dépasse 50 Mo avant même la première ligne d'Inkwell.
+  Le GTK chargé par Qt (thème `gtk3`) ne peut pas être évité proprement : Qt 6.8 essaie les
+  greffons de thème avant « generic », quel que soit `QT_QPA_PLATFORMTHEME`.
+- Une seule catégorie principale (Development) dans le `.desktop`, pour ne pas apparaître
+  deux fois dans le menu (l'indication « ajouter Utility » de desktop-file-validate est ignorée).
+
+**Reste à faire**
+- Passage du dépôt en public (audit de l'historique, adresses masquées) : plus tard, après
+  usage réel, à la demande de l'utilisateur.
+- Essais à la main de l'étape 9 (`git checkout`/`stash`, vim) et config.json modifié hors
+  d'Inkwell non relu.
