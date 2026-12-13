@@ -399,3 +399,24 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
   usage réel, à la demande de l'utilisateur.
 - Essais à la main de l'étape 9 (`git checkout`/`stash`, vim) et config.json modifié hors
   d'Inkwell non relu.
+
+## 2026-12-13 — Étape 11 : choix du langage (ctrl-shift-l)
+**Fait**
+- `EditorTab::forceLanguage` / `clearForcedLanguage` / `isLanguageForced`, signal
+  `languageChanged` : le langage forcé passe avant le nom, l'extension et la ligne `#!`, et
+  reste après rechargement et « enregistrer sous ». Texte brut forcé possible, identifiant
+  inconnu ignoré, onglet sans titre accepté. La syntaxe de commentaire suit.
+- `LanguageSelector` (`src/ui`, FuzzyPopup) : « Détection automatique » (avec le langage
+  qu'elle donne), « Texte brut », puis les langages par nom ; « actuel » à droite.
+- Commande `grammar-selector:show` (menu Affichage, palette), ctrl-shift-l par défaut.
+  `MainWindow::dismissPopupsExcept` : une seule popup ouverte parmi les trois.
+- Test `tst_languageselector` (5) ; `tst_multicursor` passe à alt-f3.
+
+**Décisions**
+- ctrl-shift-l quitte « toutes les occurrences » (qui garde alt-f3) pour le choix du langage,
+  comme dans Pulsar. Pas de détection par le contenu ni d'affichage du langage dans la barre
+  d'état (demandé : juste le raccourci).
+- Le choix n'est pas mémorisé d'une session à l'autre (Pulsar non plus, par défaut).
+
+**Reste à faire**
+- Passage du dépôt en public (étape 10), à la demande.

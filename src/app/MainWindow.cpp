@@ -14,6 +14,7 @@
 #include "project/ProjectIndex.h"
 #include "ui/CommandPalette.h"
 #include "ui/FileFinder.h"
+#include "ui/LanguageSelector.h"
 #include "ui/DiskChangeBar.h"
 #include "ui/FindBar.h"
 #include "ui/MemoryIndicator.h"
@@ -143,7 +144,8 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("find-and-replace:toggle-whole-word-option"),
           QStringLiteral("find-and-replace:toggle-regex-option")}},
         {tr("&Affichage"),
-         {QStringLiteral("command-palette:toggle"), QStringLiteral("-"), QStringLiteral("tree-view:toggle"),
+         {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"), QStringLiteral("-"),
+          QStringLiteral("tree-view:toggle"),
           QStringLiteral("-"), QStringLiteral("pane:show-next-item"),
           QStringLiteral("pane:show-previous-item"), QStringLiteral("pane:show-next-recently-used-item"),
           QStringLiteral("pane:show-previous-recently-used-item")}},
@@ -254,6 +256,7 @@ void MainWindow::registerCommands()
     c->add(QStringLiteral("fuzzy-finder:toggle-buffer-finder"), tr("Trouver un onglet ouvert…"),
            [this] { showFileFinder(true); });
     c->add(QLatin1String(CommandPalette::ToggleId), tr("Palette de commandes…"), [this] { toggleCommandPalette(); });
+    c->add(QStringLiteral("grammar-selector:show"), tr("Choisir le langage…"), [this] { toggleLanguageSelector(); });
     c->add(QStringLiteral("pane:show-next-item"), tr("Onglet suivant"), [this] { m_tabs->showNextTab(); });
     c->add(QStringLiteral("pane:show-previous-item"), tr("Onglet précédent"), [this] { m_tabs->showPreviousTab(); });
     c->add(QStringLiteral("pane:show-next-recently-used-item"), tr("Onglet utilisé avant"),
@@ -334,9 +337,7 @@ void MainWindow::showFileFinder(bool openFilesOnly)
     }
     if (!m_fileFinder)
         m_fileFinder = new FileFinder(m_tabs, m_index, this);
-    // Une seule popup à la fois ; fermer l'autre rend d'abord le focus à l'éditeur.
-    if (m_palette && m_palette->isOpen())
-        m_palette->dismiss();
+    dismissPopupsExcept(m_fileFinder);
     m_fileFinder->toggle(openFilesOnly ? FileFinder::Source::OpenFiles : FileFinder::Source::Project);
 }
 
@@ -344,9 +345,28 @@ void MainWindow::toggleCommandPalette()
 {
     if (!m_palette)
         m_palette = new CommandPalette(m_commands, m_keymap, this);
-    if (m_fileFinder && m_fileFinder->isOpen())
-        m_fileFinder->dismiss();
+    dismissPopupsExcept(m_palette);
     m_palette->toggle();
+}
+
+void MainWindow::toggleLanguageSelector()
+{
+    EditorTab *editor = m_tabs->currentEditor();
+    if (!editor && !(m_languageSelector && m_languageSelector->isOpen()))
+        return;
+    if (!m_languageSelector)
+        m_languageSelector = new LanguageSelector(this);
+    dismissPopupsExcept(m_languageSelector);
+    m_languageSelector->toggle(editor);
+}
+
+void MainWindow::dismissPopupsExcept(const QWidget *keep)
+{
+    for (FuzzyPopup *popup : {static_cast<FuzzyPopup *>(m_fileFinder), static_cast<FuzzyPopup *>(m_palette),
+                              static_cast<FuzzyPopup *>(m_languageSelector)}) {
+        if (popup && popup != keep && popup->isOpen())
+            popup->dismiss();
+    }
 }
 
 void MainWindow::showError(const QString &title, const QString &message)

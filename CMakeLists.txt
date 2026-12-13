@@ -57,6 +57,7 @@ add_library(inkwell_core STATIC
     src/ui/FuzzyMatcher.cpp     src/ui/FuzzyMatcher.h
     src/ui/FuzzyPopup.cpp       src/ui/FuzzyPopup.h
     src/ui/FindBar.cpp          src/ui/FindBar.h
+    src/ui/LanguageSelector.cpp src/ui/LanguageSelector.h
     src/ui/MemoryIndicator.cpp  src/ui/MemoryIndicator.h
     src/ui/SearchResultDelegate.cpp src/ui/SearchResultDelegate.h
     src/ui/SearchResultsView.cpp src/ui/SearchResultsView.h

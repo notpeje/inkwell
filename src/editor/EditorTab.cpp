@@ -139,10 +139,31 @@ void EditorTab::updateLineNumberWidth()
     setMarginWidth(0, QString(digits + 1, QLatin1Char('9')));
 }
 
+void EditorTab::forceLanguage(const QString &id)
+{
+    if (!id.isEmpty() && !LexerFactory::language(id))
+        return;
+    m_forcedLanguage = id;
+    m_languageForced = true;
+    updateLanguage();
+}
+
+void EditorTab::clearForcedLanguage()
+{
+    if (!m_languageForced)
+        return;
+    m_forcedLanguage.clear();
+    m_languageForced = false;
+    updateLanguage();
+}
+
 void EditorTab::updateLanguage()
 {
-    const QString id = isUntitled() ? QString()
-                                    : LexerFactory::languageForFile(m_filePath, text(0).trimmed());
+    QString id;
+    if (m_languageForced)
+        id = m_forcedLanguage;
+    else if (!isUntitled())
+        id = LexerFactory::languageForFile(m_filePath, text(0).trimmed());
     if (id == m_language && (m_lexer != nullptr) == !id.isEmpty())
         return;
     m_language = id;
@@ -151,6 +172,7 @@ void EditorTab::updateLanguage()
     applyStyle();          // détache l'ancien lexer
     if (old)
         old->deleteLater();
+    Q_EMIT languageChanged(id);
 }
 
 QString EditorTab::normalizedPath(const QString &path)

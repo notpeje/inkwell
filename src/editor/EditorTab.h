@@ -53,6 +53,13 @@ public:
 
     // Identifiant du langage (LexerFactory) ; vide pour du texte brut.
     QString language() const { return m_language; }
+    // Langage choisi à la main (ctrl-shift-l, comme grammar-selector de Pulsar) : prioritaire
+    // sur la détection, gardé après rechargement et « enregistrer sous », jusqu'à la fermeture
+    // de l'onglet. Identifiant vide = texte brut forcé ; inconnu = ignoré.
+    void forceLanguage(const QString &id);
+    // Retour à la détection (nom, extension, ligne #!).
+    void clearForcedLanguage();
+    bool isLanguageForced() const { return m_languageForced; }
 
     // Réglages et thème ; réappliqués aussitôt (changement de config.json).
     void applySettings(const EditorSettings &settings, const Theme &theme);
@@ -76,6 +83,7 @@ Q_SIGNALS:
     // Fichier écrit sur le disque (enregistrer, enregistrer sous).
     void saved(const QString &path);
     void diskStateChanged(EditorTab::DiskState state);
+    void languageChanged(const QString &id);
 
 protected:
     // ctrl-clic : curseur ajouté (ou retiré). Le Scintilla de QScintilla 2.14 ne le fait pas.
@@ -87,7 +95,8 @@ private:
     void setEolModeFrom(const QByteArray &data);
     bool writeTo(const QString &path, QString *error);
     void setFilePath(const QString &path);
-    // Choisit le lexer d'après le chemin et la première ligne, puis réapplique le style.
+    // Choisit le lexer (langage forcé, sinon d'après le chemin et la première ligne), puis
+    // réapplique le style.
     void updateLanguage();
     void applyStyle();
     void updateLineNumberWidth();
@@ -95,6 +104,8 @@ private:
 
     QString m_filePath;
     QString m_language;
+    QString m_forcedLanguage;
+    bool m_languageForced = false;
     DiskState m_diskState = DiskState::Synced;
     QsciLexer *m_lexer = nullptr;   // enfant Qt de l'éditeur
     EditorSettings m_settings;

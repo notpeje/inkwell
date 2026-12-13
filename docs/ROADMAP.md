@@ -74,6 +74,10 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] `cmake --install` vérifié (binaire, .desktop, icône)
 - [ ] Passage du dépôt en public : audit de l'historique, adresses e-mail masquées
 
+## Étape 11 — Choix du langage
+- [x] ctrl-shift-l (grammar-selector de Pulsar) : langage forcé sur l'onglet, détection automatique
+- [x] Tests du langage forcé et de la popup
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)
 - [ ] Terminal intégré

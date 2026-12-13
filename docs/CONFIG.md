@@ -117,6 +117,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `fuzzy-finder:toggle-file-finder` | `ctrl-p`, `ctrl-t` | Fichier | trouver un fichier du projet (recherche floue) ; `nom:42` ouvre à la ligne 42 |
 | `fuzzy-finder:toggle-buffer-finder` | `ctrl-b` | Fichier | trouver un onglet ouvert (le précédent en tête) |
 | `command-palette:toggle` | `ctrl-shift-p` | Affichage | palette de commandes : titre, identifiant et raccourci de chaque commande |
+| `grammar-selector:show` | `ctrl-shift-l` | Affichage | choisir le langage de l'onglet (forcé jusqu'à sa fermeture ; « Détection automatique » pour revenir) |
 | `core:undo` | `ctrl-z` | Édition | annuler |
 | `core:redo` | `ctrl-y`, `ctrl-shift-z` | Édition | rétablir |
 | `core:cut` | `ctrl-x` | Édition | couper |
@@ -130,7 +131,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `editor:delete-line` | `ctrl-shift-k` | Édition | supprimer les lignes |
 | `editor:join-lines` | `ctrl-j` | Édition | joindre à la ligne suivante |
 | `find-and-replace:select-next` | `ctrl-d` | Sélection | mot sous le curseur, puis occurrence suivante en plus |
-| `find-and-replace:select-all` | `alt-f3`, `ctrl-shift-l` | Sélection | toutes les occurrences |
+| `find-and-replace:select-all` | `alt-f3` | Sélection | toutes les occurrences |
 | `find-and-replace:select-skip` | `ctrl-k ctrl-d` | Sélection | passer l'occurrence (remplacée par la suivante) |
 | `find-and-replace:select-undo` | `ctrl-u` | Sélection | retirer la dernière sélection ajoutée |
 | `editor:add-selection-above` | `alt-shift-up`, `ctrl-alt-up` | Sélection | curseur en plus sur la ligne au-dessus |
@@ -159,7 +160,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `pane:show-previous-recently-used-item` | `ctrl-shift-tab` | Affichage | même parcours, en partant du plus ancien |
 
 Les touches de la colonne « Défaut » sont celles de Pulsar sous Linux ; s'y ajoutent
-`ctrl-shift-l`, `ctrl-alt-up/down` (Sublime, VS Code), `alt-up/down` et `ctrl-h` (VS Code),
+`ctrl-alt-up/down` (Sublime, VS Code), `alt-up/down` et `ctrl-h` (VS Code),
 libres dans Inkwell.
 
 Dans les champs de la barre de recherche (touches fixes, hors config) : entrée = suivant

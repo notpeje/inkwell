@@ -99,6 +99,7 @@ palette de commandes (ctrl-shift-p) les montre aussi.
 | Affichage | |
 |---|---|
 | ctrl-shift-p | palette de commandes |
+| ctrl-shift-l | choisir le langage de l'onglet |
 | ctrl-\ | afficher / masquer l'arborescence |
 | ctrl-tab / ctrl-shift-tab | onglet utilisé juste avant / parcours inverse |
 | ctrl-pagedown / ctrl-pageup | onglet suivant / précédent |
@@ -117,7 +118,7 @@ palette de commandes (ctrl-shift-p) les montre aussi.
 | ctrl-d | mot sous le curseur, puis occurrence suivante en plus |
 | ctrl-k ctrl-d | passer l'occurrence |
 | ctrl-u | retirer la dernière sélection ajoutée |
-| alt-f3 (ou ctrl-shift-l) | toutes les occurrences |
+| alt-f3 | toutes les occurrences |
 | alt-shift-up / alt-shift-down | curseur en plus au-dessus / en dessous |
 | ctrl-clic | ajouter / retirer un curseur |
 | ctrl-l | sélectionner la ligne |

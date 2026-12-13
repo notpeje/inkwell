@@ -1,7 +1,7 @@
 #pragma once
 
 // Multi-curseur d'un éditeur, sur les sélections multiples natives de Scintilla :
-// ctrl-d (occurrence suivante), ctrl-shift-l / alt-f3 (toutes les occurrences),
+// ctrl-d (occurrence suivante), alt-f3 (toutes les occurrences),
 // ctrl-k ctrl-d (passer l'occurrence), ctrl-u (annuler le dernier ajout),
 // alt-shift-↑/↓ et ctrl-alt-↑/↓ (curseur sur la ligne voisine), échap (une seule
 // sélection), et copier / couper / coller sur plusieurs sélections.

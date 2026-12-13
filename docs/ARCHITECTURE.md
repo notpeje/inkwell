@@ -23,7 +23,7 @@
 | | `EditorTabs` | QTabWidget, ouverture sans doublon, `●`, confirmations, ordre d'utilisation (ctrl-tab) | ✓ |
 | | `LexerFactory` | nom, extension ou `#!` → langage → QsciLexer, + syntaxe de commentaire | ✓ |
 | | `Theme` | thèmes sombre et clair : lexers, marges, palette de l'application | ✓ |
-| | `MultiCursor` | un par éditeur : ctrl-d, ctrl-shift-l, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
+| | `MultiCursor` | un par éditeur : ctrl-d, alt-f3, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
 | | `LineOps` | commenter, supprimer, déplacer, dupliquer, joindre, sélectionner des lignes (toutes les sélections) | ✓ |
 | | `SearchPattern` | même motif que TextSearch sur du texte brut (QRegularExpression), sans éditeur : recherche dans les fichiers | ✓ |
 | | `TextSearch` | recherche / remplacement sur la recherche native de Scintilla : casse, mot entier, regex, groupes `$1` | ✓ |
@@ -39,6 +39,7 @@
 | | `FuzzyPopup` | popup générique en haut de la fenêtre : champ + liste triée, touches, focus rendu | ✓ |
 | | `FuzzyItemDelegate` | dessin d'une ligne : lettres trouvées en gras, raccourci à droite, détail dessous | ✓ |
 | | `FileFinder` | ctrl-p (projet) et ctrl-b (onglets ouverts), « nom:ligne » | ✓ |
+| | `LanguageSelector` | ctrl-shift-l : langage de l'onglet courant (détection automatique, texte brut, langages) | ✓ |
 | | `CommandPalette` | ctrl-shift-p : commandes du registre, titre + identifiant + raccourci | ✓ |
 | | `SearchResultsView` | page de résultats à droite des éditeurs : par fichier, aperçu des remplacements, clic | ✓ |
 | | `SearchResultDelegate` | dessin d'une ligne de résultat : numéro, occurrence, ancien barré / nouveau en vert | ✓ |
@@ -97,7 +98,7 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   `SCI_SETADDITIONALSELECTIONTYPING`, `SCI_SETMULTIPASTE` = chaque sélection). ctrl-d =
   `SCI_MULTIPLESELECTADDNEXT` après `SCI_TARGETWHOLEDOCUMENT` : parti d'un simple curseur, mot
   entier ensuite (comme Pulsar), parti d'une sélection, n'importe quelle occurrence.
-  ctrl-shift-l = `SCI_MULTIPLESELECTADDEACH`. Curseurs voisins : `SCI_ADDSELECTION` à la même
+  alt-f3 = `SCI_MULTIPLESELECTADDEACH`. Curseurs voisins : `SCI_ADDSELECTION` à la même
   colonne visuelle (`SCI_GETCOLUMN` / `SCI_FINDCOLUMN`), lignes trop courtes sautées comme
   Pulsar. ctrl-u : pile des sélections ajoutées + `SCI_DROPSELECTIONN` ; une entrée devenue
   introuvable (texte modifié depuis) est sautée. Échap garde la sélection 0 (la plus ancienne).
@@ -142,6 +143,10 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **Langage d'un fichier** : nom complet (`CMakeLists.txt`, `Makefile`, `.bashrc`…), puis
   extension, puis ligne `#!` (scripts sans extension). Recalculé au chargement et après
   « enregistrer sous ». Le lexer est créé par l'éditeur qui en a besoin, enfant de celui-ci.
+  Un langage choisi à la main (ctrl-shift-l, `EditorTab::forceLanguage`) passe avant tout et
+  reste jusqu'à la fermeture de l'onglet (rechargement et « enregistrer sous » compris), comme
+  dans Pulsar ; « Détection automatique » (`clearForcedLanguage`) revient aux règles ci-dessus.
+  Rien n'est mémorisé entre deux sessions.
 - **Couleurs des lexers** : pas de table par lexer. `Theme::roleForStyle` range chaque style
   d'après sa description QScintilla (« Comment », « Double-quoted string »…) dans un rôle
   (commentaire, mot-clé, chaîne…), qui a une couleur. Un nouveau lexer est coloré sans code.

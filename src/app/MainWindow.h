@@ -15,6 +15,7 @@ class EditorTab;
 class EditorTabs;
 class DiskChangeBar;
 class FileFinder;
+class LanguageSelector;
 class FileSyncController;
 class FileTree;
 class FindBar;
@@ -52,6 +53,7 @@ public:
     // Popups de recherche floue : nullptr tant qu'elles n'ont pas servi.
     FileFinder *fileFinder() const { return m_fileFinder; }
     CommandPalette *commandPalette() const { return m_palette; }
+    LanguageSelector *languageSelector() const { return m_languageSelector; }
 
     // Menus de la fenêtre : titre, puis identifiants de commande (« - » : séparateur).
     static const QList<std::pair<QString, QStringList>> &menuLayout();
@@ -75,6 +77,10 @@ private:
     // dossier du fichier courant.
     void showFileFinder(bool openFilesOnly);
     void toggleCommandPalette();
+    // ctrl-shift-l : langage de l'onglet courant.
+    void toggleLanguageSelector();
+    // Une seule popup à la fois : ferme les autres (le focus revient d'abord à l'éditeur).
+    void dismissPopupsExcept(const QWidget *keep);
     void showError(const QString &title, const QString &message);
     void updateTitle();
     // Crée config.json s'il manque, puis le relit (démarrage, enregistrement du fichier).
@@ -100,5 +106,6 @@ private:
     ProjectIndex *m_index;              // parcouru au premier ctrl-p seulement
     FileFinder *m_fileFinder = nullptr; // créées à la demande
     CommandPalette *m_palette = nullptr;
+    LanguageSelector *m_languageSelector = nullptr;
     QString m_projectDir;
 };

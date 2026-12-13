@@ -1,4 +1,4 @@
-// Tests de MultiCursor : occurrences (ctrl-d, ctrl-shift-l, ctrl-k ctrl-d, ctrl-u),
+// Tests de MultiCursor : occurrences (ctrl-d, alt-f3, ctrl-k ctrl-d, ctrl-u),
 // curseurs sur les lignes voisines, échap, saisie et collage sur plusieurs sélections,
 // ctrl-clic, et vraies frappes dans la fenêtre (touches retirées de Scintilla).
 
@@ -287,7 +287,7 @@ private Q_SLOTS:
         QTest::keyClick(e, Qt::Key_U, Qt::ControlModifier);
         QCOMPARE(MultiCursor::ranges(e).size(), 1);
         QCOMPARE(e->text(), QStringLiteral("foo foo foo\nbar"));   // pas de minuscules
-        QTest::keyClick(e, Qt::Key_L, Qt::ControlModifier | Qt::ShiftModifier);
+        QTest::keyClick(e, Qt::Key_F3, Qt::AltModifier);
         QCOMPARE(MultiCursor::ranges(e).size(), 3);
         QTest::keyClick(e, Qt::Key_Escape);
         QCOMPARE(MultiCursor::ranges(e).size(), 1);

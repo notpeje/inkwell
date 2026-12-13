@@ -30,6 +30,7 @@ ik_add_test(tst_searchcontroller)
 ik_add_test(tst_fuzzymatcher)
 ik_add_test(tst_projectindex)
 ik_add_test(tst_fuzzyfinder)
+ik_add_test(tst_languageselector)
 ik_add_test(tst_filewatcher)
 ik_add_test(tst_install)
 # L'installation testée est celle du dossier de compilation courant.

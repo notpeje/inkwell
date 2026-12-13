@@ -113,6 +113,7 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("fuzzy-finder:toggle-file-finder"), {QStringLiteral("ctrl-p"), QStringLiteral("ctrl-t")}},
         {QStringLiteral("fuzzy-finder:toggle-buffer-finder"), {QStringLiteral("ctrl-b")}},
         {QStringLiteral("command-palette:toggle"), {QStringLiteral("ctrl-shift-p")}},
+        {QStringLiteral("grammar-selector:show"), {QStringLiteral("ctrl-shift-l")}},
         {QStringLiteral("core:undo"), {QStringLiteral("ctrl-z")}},
         {QStringLiteral("core:redo"), {QStringLiteral("ctrl-y"), QStringLiteral("ctrl-shift-z")}},
         {QStringLiteral("core:cut"), {QStringLiteral("ctrl-x")}},
@@ -124,10 +125,10 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("pane:show-previous-item"), {QStringLiteral("ctrl-pageup")}},
         {QStringLiteral("pane:show-next-recently-used-item"), {QStringLiteral("ctrl-tab")}},
         {QStringLiteral("pane:show-previous-recently-used-item"), {QStringLiteral("ctrl-shift-tab")}},
-        // Multi-curseur : find-and-replace et éditeur de Pulsar ; ctrl-shift-l et ctrl-alt-↑/↓
-        // en plus (Sublime, VS Code).
+        // Multi-curseur : find-and-replace et éditeur de Pulsar ; ctrl-alt-↑/↓ en plus
+        // (Sublime, VS Code). ctrl-shift-l est au choix du langage, comme dans Pulsar.
         {QStringLiteral("find-and-replace:select-next"), {QStringLiteral("ctrl-d")}},
-        {QStringLiteral("find-and-replace:select-all"), {QStringLiteral("alt-f3"), QStringLiteral("ctrl-shift-l")}},
+        {QStringLiteral("find-and-replace:select-all"), {QStringLiteral("alt-f3")}},
         {QStringLiteral("find-and-replace:select-skip"), {QStringLiteral("ctrl-k ctrl-d")}},
         {QStringLiteral("find-and-replace:select-undo"), {QStringLiteral("ctrl-u")}},
         {QStringLiteral("editor:add-selection-above"), {QStringLiteral("alt-shift-up"), QStringLiteral("ctrl-alt-up")}},
