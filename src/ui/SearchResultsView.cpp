@@ -2,6 +2,7 @@
 
 #include "editor/TextSearch.h"
 #include "ui/SearchResultDelegate.h"
+#include "ui/ToolTip.h"
 
 #include <QFontDatabase>
 #include <QHBoxLayout>
@@ -123,7 +124,7 @@ QTreeWidgetItem *SearchResultsView::makeFileItem(const FileHits &file, int fileI
 {
     auto *item = new QTreeWidgetItem;
     item->setText(0, QStringLiteral("%1 (%2)").arg(file.displayName).arg(file.hits.size()));
-    item->setToolTip(0, file.path);
+    item->setToolTip(0, ToolTip::plain(file.path));
     QFont bold = m_tree->font();
     bold.setBold(true);
     item->setFont(0, bold);
@@ -154,7 +155,7 @@ void SearchResultsView::fillHitItem(QTreeWidgetItem *item, const SearchHit &hit)
     item->setData(0, SearchResultDelegate::BeforeRole, before);
     item->setData(0, SearchResultDelegate::MatchRole, line.mid(hit.column, hit.length));
     item->setData(0, SearchResultDelegate::AfterRole, after);
-    item->setToolTip(0, line.trimmed().left(500));
+    item->setToolTip(0, ToolTip::plain(line.trimmed().left(500)));
 }
 
 void SearchResultsView::setSummary(const QString &summary)

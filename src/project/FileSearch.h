@@ -57,7 +57,8 @@ public:
 
     // Noms de dossiers jamais parcourus.
     static const QStringList &ignoredNames();
-    // Fichiers où chercher, dans l'ordre des chemins (dossiers ignorés écartés).
+    // Fichiers où chercher, dans l'ordre des chemins (dossiers ignorés écartés ; liens :
+    // ni vers un dossier, ni vers un fichier hors de la racine).
     // limit >= 0 : le parcours s'arrête à ce nombre de fichiers.
     static QStringList collectFiles(const QString &root, const std::atomic<bool> *cancel = nullptr,
                                     int limit = -1);
@@ -69,7 +70,7 @@ public:
     static Summary run(const Request &request, const std::atomic<bool> &cancel,
                        const std::function<void(const FileHits &)> &onFile);
     // Remplace dans un fichier du disque (écriture atomique) ; renvoie le nombre de
-    // remplacements, -1 en cas d'erreur.
+    // remplacements, -1 en cas d'erreur (lien symbolique refusé).
     static int replaceInFile(const QString &path, const SearchPattern &pattern, const QString &replacement,
                              QString *error = nullptr);
 

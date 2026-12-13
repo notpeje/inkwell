@@ -2,6 +2,7 @@
 
 #include "project/FileIconProvider.h"
 #include "project/GitStatusProxy.h"
+#include "ui/ToolTip.h"
 
 #include <QContextMenuEvent>
 #include <QFileInfo>
@@ -101,7 +102,7 @@ std::unique_ptr<QMenu> FileTree::contextMenuFor(const QModelIndex &index)
     if (dir.isEmpty())
         return menu;
     QAction *search = menu->addAction(tr("Rechercher dans le dossier…"));
-    search->setToolTip(dir);
+    search->setToolTip(ToolTip::plain(dir));
     connect(search, &QAction::triggered, this, [this, dir] { Q_EMIT searchInFolderRequested(dir); });
     return menu;
 }

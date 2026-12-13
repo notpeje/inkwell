@@ -1,6 +1,7 @@
 #include "git/GitLog.h"
 
 #include "git/GitRepository.h"
+#include "git/GitSafety.h"
 
 #include <QProcess>
 
@@ -104,7 +105,7 @@ void GitLog::reload()
             finish();
     });
     process->setWorkingDirectory(m_dir);
-    process->start(program, arguments());
+    process->start(program, GitSafety::options(m_dir) + arguments());
 }
 
 void GitLog::onFinished(QProcess *process)

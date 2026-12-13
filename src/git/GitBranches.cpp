@@ -1,6 +1,7 @@
 #include "git/GitBranches.h"
 
 #include "git/GitRepository.h"
+#include "git/GitSafety.h"
 
 #include <QProcess>
 
@@ -76,7 +77,8 @@ QStringList GitBranches::switchArguments(const Branch &branch)
     QStringList args = common() << QStringLiteral("switch");
     if (branch.remote)
         args << QStringLiteral("--track");
-    return args << branch.name;
+    // Un nom venu du dépôt (« --detach », « -f »…) n'est jamais lu comme une option.
+    return args << QStringLiteral("--end-of-options") << branch.name;
 }
 
 QStringList GitBranches::createArguments(const QString &name)
@@ -145,7 +147,7 @@ void GitBranches::start(Kind kind, const QStringList &args)
         }
     });
     process->setWorkingDirectory(m_dir);
-    process->start(GitRepository::gitProgram(), args);
+    process->start(GitRepository::gitProgram(), GitSafety::options(m_dir) + args);
 }
 
 void GitBranches::onFinished()

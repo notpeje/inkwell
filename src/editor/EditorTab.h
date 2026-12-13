@@ -120,7 +120,12 @@ protected:
     // ctrl-clic : curseur ajouté (ou retiré). Le Scintilla de QScintilla 2.14 ne le fait pas.
     void mousePressEvent(QMouseEvent *event) override;
 
+public:
+    // Taille au-delà de laquelle un fichier n'est pas ouvert.
+    static constexpr qint64 MaxFileSize = 128 * 1024 * 1024;
+
 private:
+    // Faux (et message) si path n'est pas un fichier ordinaire ou dépasse MaxFileSize.
     static bool readFile(const QString &path, QByteArray *data, QString *error);
     // Décode data (BOM retiré) et note BOM et UTF-8 invalide ; encodingChanged si changé.
     QString decode(const QByteArray &data);

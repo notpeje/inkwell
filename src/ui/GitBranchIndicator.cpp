@@ -1,6 +1,7 @@
 #include "ui/GitBranchIndicator.h"
 
 #include "git/GitRepository.h"
+#include "ui/ToolTip.h"
 
 GitBranchIndicator::GitBranchIndicator(QWidget *parent)
     : StatusItem(parent)
@@ -50,6 +51,6 @@ void GitBranchIndicator::refresh()
     }
     tip << tr("%n fichier(s) modifié(s) ou non suivi(s)", nullptr, changed);
     tip << tr("Cliquer pour changer de branche");
-    setToolTip(tip.join(QLatin1Char('\n')));
+    setToolTip(ToolTip::plain(tip.join(QLatin1Char('\n'))));
     show();
 }

@@ -656,3 +656,38 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
 - La liste s'ouvre aussi sous `autocompleteMinLength` quand le mot tapé est exactement le
   préfixe d'un snippet du langage : `if` en Python montre `if` et `ifmain` (avant, il
   fallait 3 lettres, et seul Tab marchait). Test `tst_autocomplete::prefixeCourtDeSnippet`.
+
+## 2026-12-13 — Audit de sécurité : dossier ou dépôt piégé
+**Fait**
+- Skills `/chasse-bugs` et `/audit-securite` (`.claude/skills/`).
+- Audit (dossier piégé ouvert dans ik), failles confirmées par des pièges puis corrigées :
+  - critique : `core.fsmonitor` d'un `.git/config` exécuté par `git status` dès
+    l'ouverture ; haute : filtres `clean` / `smudge` / `process` et `textconv` (graphe),
+    hook `post-checkout` (changer de branche) ;
+  - haute : « Remplacer » réécrivait un fichier hors du projet à travers un lien
+    symbolique (transmissible par un simple `git clone`) ;
+  - moyenne : un lien vers `/dev/zero` faisait planter ik (`bad_alloc`), un tube nommé le
+    gelait ;
+  - basse : nom de branche lu comme une option (`--detach`), infobulles interprétées en HTML.
+- `GitSafety` (`src/git/`) pour toutes les commandes git, `ToolTip` (`src/ui/`),
+  `EditorTab::MaxFileSize`. Tests `tst_gitsafety` (3), `tst_tooltip` (1),
+  `tst_filesearch::liensSymboliques`, `tst_editortab::fichierSpecialRefuse`.
+
+**Décisions**
+- Filtres : seuls ceux définis par le dépôt (portées `local`, `worktree`) sont neutralisés,
+  pour garder git-lfs de l'utilisateur. Les hooks sont tous coupés (aussi ceux de
+  l'utilisateur) : ik ne lance que des commandes de lecture et `switch`.
+- Fichier trop gros ou spécial : refusé avec un message, sans demander confirmation.
+- Lien symbolique interne au projet : parcouru par la recherche, mais « Remplacer » ne
+  passe que par la cible.
+
+**Reste à faire**
+- Terminal : séquences d'échappement piégées (OSC 52, titre) non testées.
+- Trouvé par `/chasse-bugs` sur ces correctifs, pas encore corrigé :
+  - un filtre dont le nom contient « = » échappe à la neutralisation (`-c filter.x=y.clean=`
+    se lit `filter.x` = `y.clean=`) : passer par `GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_n` ;
+  - les filtres d'un sous-module s'exécutent pendant `status` et `diff` :
+    `--ignore-submodules=dirty`, et `-c submodule.recurse=false` pour `switch` ;
+  - « Remplacer » avec un lien interne au projet : fausse alerte « Remplacement
+    incomplet », et onglet de la cible remplacé deux fois s'il est ouvert (dédoublonner
+    par chemin canonique dans `SearchController`).

@@ -37,6 +37,7 @@
 | | `GitGraphLayout` | placement des voies du graphe (colonne, segments entrant / sortant / traversant, couleur par voie) ; pur, sans widgets | ✓ |
 | | `GitLogModel` | modèle table du graphe : description, auteur, date, commit court ; ligne « Modifications en cours » en tête ; voies recalculées à chaque historique | ✓ |
 | | `GitBranches` | branches pour la barre d'état : `git for-each-ref refs/heads refs/remotes`, `git switch` (`--track` pour une distante, `-c` pour en créer une) ; à la demande, une commande à la fois | ✓ |
+| | `GitSafety` | garde-fous de toute commande git face à un dépôt piégé : `core.fsmonitor` et hooks coupés, filtres définis par le dépôt neutralisés | ✓ |
 | | `GitShow` | modifications sous le graphe : `git show --stat --patch <oid>`, ou `git diff HEAD` + fichiers non suivis ; à la demande, une lecture à la fois, coupée au-delà de 2 Mo | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
 | | `GitStatusProxy` | QIdentityProxyModel entre le modèle de fichiers et FileTree : noms colorés d'après l'état Git (modifié, nouveau, conflit, ignoré), dossiers parents compris | ✓ |
@@ -54,6 +55,7 @@
 | | `BranchSelector` | popup floue au clic sur la branche (ou `git:switch-branch`) : branches locales (actuelle en tête), distantes non suivies, « Créer la branche « nom » » en dernier ; erreur de git dans la barre d'état | ✓ |
 | | `GitGraphView` | page du graphe Git à droite des éditeurs (place des résultats de recherche, l'un ou l'autre) : en-tête, liste des commits, et dessous le diff de la ligne choisie (QsciScintilla en lecture seule, QsciLexerDiff) ; ctrl-c copie le commit, échap ferme | ✓ |
 | | `GitGraphDelegate` | dessin des voies (QPainter), des badges (branche, distante, étiquette, HEAD) et du sujet | ✓ |
+| | `ToolTip` | infobulle en texte brut (HTML échappé) pour tout texte venu du projet : chemins, lignes, branches | ✓ |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
 | | `FuzzyMatcher` | score flou à la fzy (sous-suite sans casse ni accents, bonus début de mot / consécutif, nom de fichier) | ✓ |
 | | `FuzzyPopup` | popup générique en haut de la fenêtre : champ + liste triée, touches, focus rendu | ✓ |
@@ -347,6 +349,25 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   --porcelain=v2 --branch --ignored=matching -z` (sans verrou : rien n'est écrit dans
   `.git`, donc pas de boucle avec la surveillance de `.git`, `HEAD` et `index`). Une commande à la fois, relances
   regroupées sur 300 ms. Lancé seulement à l'ouverture d'un dossier, après l'affichage.
+- **Sécurité face à un dossier piégé** : un dossier ouvert (archive, copie) peut venir de
+  n'importe qui. Règles :
+  - toute commande git commence par `GitSafety::options(dir)` : `-c core.fsmonitor=false`
+    (commande lancée par `status`), `-c core.hooksPath=/dev/null` (hooks, dont
+    `post-checkout` au `switch`), et pour chaque filtre de portée `local` ou `worktree`
+    (`git config -z --show-scope --get-regexp ^filter\.`, lecture synchrone ~2 ms)
+    `clean=`, `smudge=`, `process=` vides et `required=false`. Les filtres de
+    l'utilisateur (git-lfs dans `~/.gitconfig`) restent actifs ;
+  - `show` / `diff` : `--no-ext-diff --no-textconv` ; nom de branche ou commit précédé de
+    `--end-of-options` ;
+  - recherche dans les fichiers : un lien vers un fichier hors du projet n'est pas parcouru,
+    et « Remplacer » n'écrit jamais à travers un lien (la cible interne est traitée pour
+    elle-même) ;
+  - un éditeur n'ouvre qu'un fichier ordinaire de 128 Mo au plus (ni tube, ni
+    périphérique comme `/dev/zero`) ;
+  - infobulle montrant du texte du projet : `ToolTip::plain`.
+  Tests : `tst_gitsafety` (dépôt piégé, témoins), `tst_filesearch::liensSymboliques`,
+  `tst_editortab::fichierSpecialRefuse`, `tst_tooltip`. Skill `/audit-securite` pour
+  rejouer l'audit.
 - **Changer de branche** : `BranchSelector` (créé au premier clic sur la branche) lit les
   branches à chaque ouverture, puis lance `git switch` ; il ne touche pas à
   `GitRepository`, qui voit le nouveau `HEAD` par sa surveillance (relance en plus à la fin).

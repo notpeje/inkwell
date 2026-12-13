@@ -1,5 +1,7 @@
 #include "git/GitRepository.h"
 
+#include "git/GitSafety.h"
+
 #include <QDir>
 #include <QFile>
 #include <QStandardPaths>
@@ -146,7 +148,7 @@ void GitRepository::run(const QString &dir, const QStringList &args,
             finish();
     });
     process->setWorkingDirectory(dir);
-    process->start(gitProgram(), args);
+    process->start(gitProgram(), GitSafety::options(dir) + args);
 }
 
 void GitRepository::startLocate()

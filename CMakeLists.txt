@@ -68,6 +68,7 @@ add_library(inkwell_core STATIC
     src/git/GitLogModel.cpp    src/git/GitLogModel.h
     src/git/GitShow.cpp        src/git/GitShow.h
     src/git/GitRepository.cpp  src/git/GitRepository.h
+    src/git/GitSafety.cpp      src/git/GitSafety.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
     src/project/FileTree.cpp    src/project/FileTree.h
@@ -94,6 +95,7 @@ add_library(inkwell_core STATIC
     src/ui/SearchResultDelegate.cpp src/ui/SearchResultDelegate.h
     src/ui/SearchResultsView.cpp src/ui/SearchResultsView.h
     src/ui/StatusItem.cpp       src/ui/StatusItem.h
+    src/ui/ToolTip.cpp          src/ui/ToolTip.h
     resources/snippets.qrc
 )
 target_include_directories(inkwell_core PUBLIC src)

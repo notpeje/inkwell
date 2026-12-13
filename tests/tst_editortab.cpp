@@ -9,6 +9,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <sys/stat.h>
+
 namespace {
 
 void writeFile(const QString &path, const QByteArray &data)
@@ -72,6 +74,24 @@ private Q_SLOTS:
         QVERIFY(!tab.load(tmp.path(), &error));
         QVERIFY(!error.isEmpty());
         QVERIFY(tab.isUntitled());
+    }
+
+    void fichierSpecialRefuse()
+    {
+        // Projet piégé : un tube nommé bloquerait l'ouverture, un lien vers /dev/zero se
+        // lirait jusqu'à épuiser la mémoire. Les deux sont refusés tout de suite.
+        QTemporaryDir tmp;
+        const QString fifo = tmp.filePath(QStringLiteral("tube"));
+        QCOMPARE(::mkfifo(QFile::encodeName(fifo).constData(), 0600), 0);
+        const QString zero = tmp.filePath(QStringLiteral("zero"));
+        QVERIFY(QFile::link(QStringLiteral("/dev/zero"), zero));
+        for (const QString &path : {fifo, zero}) {
+            EditorTab tab;
+            QString error;
+            QVERIFY(!tab.load(path, &error));
+            QVERIFY(!error.isEmpty());
+            QVERIFY(tab.isUntitled());
+        }
     }
 
     void modificationPuisEnregistrement()

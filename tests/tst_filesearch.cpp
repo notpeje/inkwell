@@ -1,6 +1,7 @@
 // Tests de FileSearch : fichiers parcourus (dossiers ignorés, binaires, trop gros, pas
 // UTF-8), lignes et colonnes, texte des éditeurs ouverts, limite, fil de fond,
-// annulation, remplacement dans un fichier (BOM gardé).
+// annulation, remplacement dans un fichier (BOM gardé), liens symboliques (sortants
+// écartés, jamais réécrits).
 
 #include "project/FileSearch.h"
 
@@ -183,6 +184,31 @@ private Q_SLOTS:
         QCOMPARE(FileSearch::replaceInFile(dir.filePath(QStringLiteral("b.bin")), sp, QStringLiteral("x"), &error), -1);
         QVERIFY(!error.isEmpty());
         QCOMPARE(read(dir, QStringLiteral("b.bin")), QByteArray("k=v\0", 4));
+    }
+
+    void liensSymboliques()
+    {
+        // Projet piégé : un lien vers un fichier hors du projet n'est ni parcouru ni
+        // réécrit ; un lien interne est parcouru, mais seule sa cible est remplacée.
+        QTemporaryDir tmp;
+        QDir dir(tmp.path());
+        write(dir, QStringLiteral("dehors/secret.txt"), "SECRET\n");
+        write(dir, QStringLiteral("projet/vrai.txt"), "SECRET\n");
+        QVERIFY(QFile::link(QStringLiteral("../dehors/secret.txt"), dir.filePath(QStringLiteral("projet/sortant.txt"))));
+        QVERIFY(QFile::link(QStringLiteral("vrai.txt"), dir.filePath(QStringLiteral("projet/interne.txt"))));
+        const QDir projet(dir.filePath(QStringLiteral("projet")));
+        QStringList names;
+        for (const QString &path : FileSearch::collectFiles(projet.path()))
+            names << projet.relativeFilePath(path);
+        QCOMPARE(names, (QStringList{QStringLiteral("interne.txt"), QStringLiteral("vrai.txt")}));
+
+        const SearchPattern sp(options(QStringLiteral("SECRET")));
+        QString error;
+        QCOMPARE(FileSearch::replaceInFile(projet.filePath(QStringLiteral("sortant.txt")), sp, QStringLiteral("X"), &error), -1);
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(FileSearch::replaceInFile(projet.filePath(QStringLiteral("interne.txt")), sp, QStringLiteral("X"), &error), -1);
+        QCOMPARE(read(dir, QStringLiteral("dehors/secret.txt")), QByteArray("SECRET\n"));
+        QCOMPARE(read(dir, QStringLiteral("projet/vrai.txt")), QByteArray("SECRET\n"));
     }
 };
 

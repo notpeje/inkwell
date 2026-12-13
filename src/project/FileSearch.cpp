@@ -48,7 +48,17 @@ bool decode(const QByteArray &bytes, QString *text, QString *error)
     return true;
 }
 
-void collect(const QString &dir, QStringList *files, const std::atomic<bool> *cancel, int limit)
+// Vrai si le lien pointe vers un fichier du projet (canonicalRoot : chemin canonique de
+// la racine). Un lien vers l'extérieur (~/.ssh, /etc…) n'est ni lu ni réécrit.
+bool linksInside(const QFileInfo &fi, const QString &canonicalRoot)
+{
+    const QString target = fi.canonicalFilePath();
+    return !target.isEmpty() && !canonicalRoot.isEmpty()
+           && target.startsWith(canonicalRoot + QLatin1Char('/'));
+}
+
+void collect(const QString &dir, const QString &canonicalRoot, QStringList *files,
+             const std::atomic<bool> *cancel, int limit)
 {
     const QFileInfoList entries = QDir(dir).entryInfoList(
         QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden, QDir::Name);
@@ -58,8 +68,8 @@ void collect(const QString &dir, QStringList *files, const std::atomic<bool> *ca
         if (fi.isDir()) {
             // Lien vers un dossier : pas suivi (boucles, doublons).
             if (!fi.isSymLink() && !FileSearch::ignoredNames().contains(fi.fileName()))
-                collect(fi.filePath(), files, cancel, limit);
-        } else if (fi.isFile()) {
+                collect(fi.filePath(), canonicalRoot, files, cancel, limit);
+        } else if (fi.isFile() && (!fi.isSymLink() || linksInside(fi, canonicalRoot))) {
             *files << fi.filePath();
         }
     }
@@ -96,7 +106,8 @@ const QStringList &FileSearch::ignoredNames()
 QStringList FileSearch::collectFiles(const QString &root, const std::atomic<bool> *cancel, int limit)
 {
     QStringList files;
-    collect(QDir(root).absolutePath(), &files, cancel, limit);
+    const QString absolute = QDir(root).absolutePath();
+    collect(absolute, QFileInfo(absolute).canonicalFilePath(), &files, cancel, limit);
     return files;
 }
 
@@ -218,6 +229,13 @@ bool FileSearch::isRunning() const
 int FileSearch::replaceInFile(const QString &path, const SearchPattern &pattern, const QString &replacement,
                               QString *error)
 {
+    // Lien : le fichier cible est remplacé pour lui-même s'il est dans le projet ; écrire
+    // à travers le lien le traiterait deux fois, ou toucherait un fichier hors du projet.
+    if (QFileInfo(path).isSymLink()) {
+        if (error)
+            *error = QObject::tr("lien symbolique, laissé tel quel");
+        return -1;
+    }
     QByteArray bytes;
     QString text;
     if (!readBytes(path, &bytes, error) || !decode(bytes, &text, error))

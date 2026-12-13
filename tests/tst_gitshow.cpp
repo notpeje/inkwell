@@ -69,6 +69,11 @@ private Q_SLOTS:
         QVERIFY(commit.contains(QStringLiteral("show")));
         QVERIFY(commit.contains(QStringLiteral("--no-optional-locks")));
         QVERIFY(commit.contains(QStringLiteral("--diff-merges=first-parent")));
+        // Dépôt piégé : ni diff externe ni textconv, et le hash jamais lu comme une option.
+        QVERIFY(commit.contains(QStringLiteral("--no-ext-diff")));
+        QVERIFY(commit.contains(QStringLiteral("--no-textconv")));
+        QVERIFY(GitShow::workingArguments(true).contains(QStringLiteral("--no-textconv")));
+        QCOMPARE(commit.at(commit.size() - 3), QStringLiteral("--end-of-options"));
         QCOMPARE(commit.mid(commit.size() - 2), (QStringList{QStringLiteral("abc"), QStringLiteral("--")}));
         QVERIFY(GitShow::workingArguments(true).contains(QStringLiteral("HEAD")));
         QVERIFY(GitShow::workingArguments(false).contains(QStringLiteral("--cached")));

@@ -1,6 +1,7 @@
 #include "git/GitShow.h"
 
 #include "git/GitRepository.h"
+#include "git/GitSafety.h"
 
 #include <QProcess>
 
@@ -30,16 +31,17 @@ QStringList GitShow::commitArguments(const QString &oid)
 {
     return common()
            + QStringList{QStringLiteral("show"), QStringLiteral("--no-color"), QStringLiteral("--no-ext-diff"),
-                         QStringLiteral("--stat"), QStringLiteral("--patch"),
+                         QStringLiteral("--no-textconv"), QStringLiteral("--stat"), QStringLiteral("--patch"),
                          QStringLiteral("--diff-merges=first-parent"),
-                         QStringLiteral("--date=format-local:%Y-%m-%d %H:%M"), oid, QStringLiteral("--")};
+                         QStringLiteral("--date=format-local:%Y-%m-%d %H:%M"),
+                         QStringLiteral("--end-of-options"), oid, QStringLiteral("--")};
 }
 
 QStringList GitShow::workingArguments(bool hasHead)
 {
     return common()
            + QStringList{QStringLiteral("diff"), QStringLiteral("--no-color"), QStringLiteral("--no-ext-diff"),
-                         QStringLiteral("--stat"), QStringLiteral("--patch"),
+                         QStringLiteral("--no-textconv"), QStringLiteral("--stat"), QStringLiteral("--patch"),
                          hasHead ? QStringLiteral("HEAD") : QStringLiteral("--cached"), QStringLiteral("--")};
 }
 
@@ -104,7 +106,7 @@ void GitShow::start(Step step, const QStringList &args)
         }
     });
     process->setWorkingDirectory(m_dir);
-    process->start(GitRepository::gitProgram(), args);
+    process->start(GitRepository::gitProgram(), GitSafety::options(m_dir) + args);
 }
 
 void GitShow::onReadyRead()

@@ -274,6 +274,19 @@ QString EditorTab::displayName() const
 
 bool EditorTab::readFile(const QString &path, QByteArray *data, QString *error)
 {
+    // Fichier ordinaire seulement (lien suivi) : un tube nommé bloquerait l'ouverture, un
+    // périphérique (/dev/zero) se lirait sans fin. Au-delà de MaxFileSize, refusé aussi.
+    const QFileInfo info(path);
+    if (!info.isFile()) {
+        if (error)
+            *error = tr("Ce n'est pas un fichier ordinaire");
+        return false;
+    }
+    if (info.size() > MaxFileSize) {
+        if (error)
+            *error = tr("Fichier trop gros (plus de %1 Mo)").arg(MaxFileSize / (1024 * 1024));
+        return false;
+    }
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) {
         if (error)

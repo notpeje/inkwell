@@ -3,6 +3,7 @@
 #include "editor/EditorTab.h"
 #include "editor/LexerFactory.h"
 #include "ui/StatusItem.h"
+#include "ui/ToolTip.h"
 
 #include <QDir>
 #include <QMenu>
@@ -160,7 +161,7 @@ void EditorStatus::refreshPath()
     if (m_editor->isModified())
         text += QStringLiteral(" *");
     m_path->setText(text);
-    m_path->setToolTip(m_editor->filePath());
+    m_path->setToolTip(ToolTip::plain(m_editor->filePath()));
 }
 
 void EditorStatus::refreshCursor()
