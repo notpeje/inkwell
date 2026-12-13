@@ -53,8 +53,12 @@ bool decode(const QByteArray &bytes, QString *text, QString *error)
 bool linksInside(const QFileInfo &fi, const QString &canonicalRoot)
 {
     const QString target = fi.canonicalFilePath();
-    return !target.isEmpty() && !canonicalRoot.isEmpty()
-           && target.startsWith(canonicalRoot + QLatin1Char('/'));
+    if (target.isEmpty() || canonicalRoot.isEmpty())
+        return false;
+    // Racine « / » : déjà terminée par la barre.
+    const QString prefix = canonicalRoot.endsWith(QLatin1Char('/')) ? canonicalRoot
+                                                                    : canonicalRoot + QLatin1Char('/');
+    return target.startsWith(prefix);
 }
 
 void collect(const QString &dir, const QString &canonicalRoot, QStringList *files,
@@ -165,8 +169,13 @@ FileSearch::Summary FileSearch::run(const Request &request, const std::atomic<bo
             summary.cancelled = true;
             break;
         }
+        // Lien (forcément vers un fichier du projet) : sa cible est cherchée pour elle-même ;
+        // le compter en double fausserait « Tout remplacer », qui n'écrit pas à travers.
+        const QFileInfo info(path);
+        if (info.isSymLink())
+            continue;
         QString text;
-        const QString canonical = QFileInfo(path).canonicalFilePath();
+        const QString canonical = info.canonicalFilePath();
         if (request.openTexts.contains(canonical))
             text = request.openTexts.value(canonical);
         else if (!readText(path, &text))

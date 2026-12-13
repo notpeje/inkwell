@@ -147,8 +147,7 @@ void GitRepository::run(const QString &dir, const QStringList &args,
         if (error == QProcess::FailedToStart)
             finish();
     });
-    process->setWorkingDirectory(dir);
-    process->start(gitProgram(), GitSafety::options(dir) + args);
+    GitSafety::start(process, dir, args);
 }
 
 void GitRepository::startLocate()
@@ -183,8 +182,11 @@ void GitRepository::startStatus()
     }
     m_pending = false;
     run(m_topLevel,
+        // --ignore-submodules=dirty : git n'entre pas dans un sous-module (sa config, ses
+        // filtres) ; un sous-module sur un autre commit reste signalé.
         {QStringLiteral("--no-optional-locks"), QStringLiteral("status"), QStringLiteral("--porcelain=v2"),
-         QStringLiteral("--branch"), QStringLiteral("--ignored=matching"), QStringLiteral("-z")},
+         QStringLiteral("--branch"), QStringLiteral("--ignored=matching"),
+         QStringLiteral("--ignore-submodules=dirty"), QStringLiteral("-z")},
         &GitRepository::onStatusFinished);
 }
 

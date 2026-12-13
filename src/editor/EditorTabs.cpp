@@ -2,6 +2,7 @@
 
 #include "editor/Autocomplete.h"
 #include "editor/EditorTab.h"
+#include "ui/ToolTip.h"
 
 #include <QApplication>
 #include <QDir>
@@ -145,8 +146,8 @@ void EditorTabs::updateTabText(EditorTab *editor)
     if (editor->diskState() == EditorTab::DiskState::Removed)
         text += tr(" (supprimé)");
     setTabText(index, text);
-    setTabToolTip(index, editor->isUntitled() ? editor->displayName()
-                                              : QDir::toNativeSeparators(editor->filePath()));
+    setTabToolTip(index, ToolTip::plain(editor->isUntitled() ? editor->displayName()
+                                                             : QDir::toNativeSeparators(editor->filePath())));
 }
 
 bool EditorTabs::save(EditorTab *editor)

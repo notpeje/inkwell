@@ -104,8 +104,7 @@ void GitLog::reload()
         if (error == QProcess::FailedToStart)
             finish();
     });
-    process->setWorkingDirectory(m_dir);
-    process->start(program, GitSafety::options(m_dir) + arguments());
+    GitSafety::start(process, m_dir, arguments());
 }
 
 void GitLog::onFinished(QProcess *process)

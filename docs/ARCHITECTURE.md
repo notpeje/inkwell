@@ -37,7 +37,7 @@
 | | `GitGraphLayout` | placement des voies du graphe (colonne, segments entrant / sortant / traversant, couleur par voie) ; pur, sans widgets | ✓ |
 | | `GitLogModel` | modèle table du graphe : description, auteur, date, commit court ; ligne « Modifications en cours » en tête ; voies recalculées à chaque historique | ✓ |
 | | `GitBranches` | branches pour la barre d'état : `git for-each-ref refs/heads refs/remotes`, `git switch` (`--track` pour une distante, `-c` pour en créer une) ; à la demande, une commande à la fois | ✓ |
-| | `GitSafety` | garde-fous de toute commande git face à un dépôt piégé : `core.fsmonitor` et hooks coupés, filtres définis par le dépôt neutralisés | ✓ |
+| | `GitSafety` | garde-fous de toute commande git face à un dépôt piégé : `core.fsmonitor`, hooks et descente dans les sous-modules coupés, filtres définis par le dépôt neutralisés | ✓ |
 | | `GitShow` | modifications sous le graphe : `git show --stat --patch <oid>`, ou `git diff HEAD` + fichiers non suivis ; à la demande, une lecture à la fois, coupée au-delà de 2 Mo | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
 | | `GitStatusProxy` | QIdentityProxyModel entre le modèle de fichiers et FileTree : noms colorés d'après l'état Git (modifié, nouveau, conflit, ignoré), dossiers parents compris | ✓ |
@@ -351,16 +351,23 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   regroupées sur 300 ms. Lancé seulement à l'ouverture d'un dossier, après l'affichage.
 - **Sécurité face à un dossier piégé** : un dossier ouvert (archive, copie) peut venir de
   n'importe qui. Règles :
-  - toute commande git commence par `GitSafety::options(dir)` : `-c core.fsmonitor=false`
-    (commande lancée par `status`), `-c core.hooksPath=/dev/null` (hooks, dont
-    `post-checkout` au `switch`), et pour chaque filtre de portée `local` ou `worktree`
-    (`git config -z --show-scope --get-regexp ^filter\.`, lecture synchrone ~2 ms)
-    `clean=`, `smudge=`, `process=` vides et `required=false`. Les filtres de
-    l'utilisateur (git-lfs dans `~/.gitconfig`) restent actifs ;
+  - toute commande git est lancée par `GitSafety::start(process, dir, args)` :
+    `-c core.fsmonitor=false` (commande lancée par `status`), `-c core.hooksPath=/dev/null`
+    (hooks, dont `post-checkout` au `switch`), `-c submodule.recurse=false`, et pour chaque
+    filtre de portée `local` ou `worktree` (`git config -z --show-scope --get-regexp
+    ^filter\.`, lecture synchrone ~2 ms) `clean`, `smudge`, `process` vides et
+    `required=false`, passés par `GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_n` /
+    `GIT_CONFIG_VALUE_n` (un nom de filtre peut contenir « = », que `-c` couperait). Les
+    filtres de l'utilisateur (git-lfs dans `~/.gitconfig`) restent actifs ;
   - `show` / `diff` : `--no-ext-diff --no-textconv` ; nom de branche ou commit précédé de
     `--end-of-options` ;
+  - sous-modules : git n'y entre jamais (leur config, donc leurs filtres, n'est pas
+    neutralisée) : `status` et `diff` en `--ignore-submodules=dirty` (un sous-module
+    modifié sans nouveau commit n'apparaît pas), `switch -q` (sinon il relance `status`
+    dedans pour lister les modifications, même avec `ignore` dans `.gitmodules`) ;
   - recherche dans les fichiers : un lien vers un fichier hors du projet n'est pas parcouru,
-    et « Remplacer » n'écrit jamais à travers un lien (la cible interne est traitée pour
+    un lien interne est listé (ouverture rapide) mais sauté par la recherche, et
+    « Remplacer » n'écrit jamais à travers un lien (la cible interne est traitée pour
     elle-même) ;
   - un éditeur n'ouvre qu'un fichier ordinaire de 128 Mo au plus (ni tube, ni
     périphérique comme `/dev/zero`) ;

@@ -11,6 +11,7 @@
 #include <QDir>
 #include <QFile>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -70,7 +71,7 @@ private Q_SLOTS:
         const QStringList base = GitSafety::baseOptions();
         QVERIFY(base.contains(QStringLiteral("core.fsmonitor=false")));
         QVERIFY(base.contains(QStringLiteral("core.hooksPath=/dev/null")));
-        QCOMPARE(GitSafety::options(QString()), base);
+        QVERIFY(base.contains(QStringLiteral("submodule.recurse=false")));
     }
 
     void filtresDuDepot()
@@ -83,14 +84,41 @@ private Q_SLOTS:
                                    + record("local", "filter.a.b.clean", "x")
                                    + record("local", "filter.a.b.smudge", "y")
                                    + record("worktree", "filter.w.process", "z");
-        const QStringList options = GitSafety::filterOptions(listing);
-        QVERIFY(options.contains(QStringLiteral("filter.a.b.clean=")));
-        QVERIFY(options.contains(QStringLiteral("filter.a.b.smudge=")));
-        QVERIFY(options.contains(QStringLiteral("filter.a.b.process=")));
-        QVERIFY(options.contains(QStringLiteral("filter.a.b.required=false")));
-        QVERIFY(options.contains(QStringLiteral("filter.w.process=")));
-        QCOMPARE(options.size(), 16);   // 2 filtres × 4 propriétés × (-c, valeur) ; lfs gardé
-        QVERIFY(GitSafety::filterOptions(QByteArray()).isEmpty());
+        const QList<GitSafety::Setting> settings = GitSafety::filterSettings(listing);
+        const auto has = [&settings](const char *key, const char *value) {
+            return settings.contains(GitSafety::Setting{QLatin1String(key), QLatin1String(value)});
+        };
+        QVERIFY(has("filter.a.b.clean", ""));
+        QVERIFY(has("filter.a.b.smudge", ""));
+        QVERIFY(has("filter.a.b.process", ""));
+        QVERIFY(has("filter.a.b.required", "false"));
+        QVERIFY(has("filter.w.process", ""));
+        QCOMPARE(settings.size(), 8);   // 2 filtres × 4 propriétés ; lfs gardé
+        QVERIFY(GitSafety::filterSettings(QByteArray()).isEmpty());
+    }
+
+    void environnement()
+    {
+        const QList<GitSafety::Setting> settings{{QStringLiteral("filter.x=y.clean"), QString()},
+                                                 {QStringLiteral("filter.x=y.required"), QStringLiteral("false")}};
+        // Rien à ajouter : environnement inchangé.
+        QProcessEnvironment env;
+        env.insert(QStringLiteral("A"), QStringLiteral("1"));
+        QCOMPARE(GitSafety::environment(env, {}), env);
+        // Clé gardée entière (avec son « = »), valeur vide présente.
+        const QProcessEnvironment out = GitSafety::environment(env, settings);
+        QCOMPARE(out.value(QStringLiteral("GIT_CONFIG_COUNT")), QStringLiteral("2"));
+        QCOMPARE(out.value(QStringLiteral("GIT_CONFIG_KEY_0")), QStringLiteral("filter.x=y.clean"));
+        QVERIFY(out.contains(QStringLiteral("GIT_CONFIG_VALUE_0")));
+        QCOMPARE(out.value(QStringLiteral("GIT_CONFIG_VALUE_1")), QStringLiteral("false"));
+        // Réglages de l'utilisateur déjà passés ainsi : gardés, les nôtres à la suite.
+        env.insert(QStringLiteral("GIT_CONFIG_COUNT"), QStringLiteral("1"));
+        env.insert(QStringLiteral("GIT_CONFIG_KEY_0"), QStringLiteral("user.name"));
+        env.insert(QStringLiteral("GIT_CONFIG_VALUE_0"), QStringLiteral("moi"));
+        const QProcessEnvironment both = GitSafety::environment(env, settings);
+        QCOMPARE(both.value(QStringLiteral("GIT_CONFIG_COUNT")), QStringLiteral("3"));
+        QCOMPARE(both.value(QStringLiteral("GIT_CONFIG_KEY_0")), QStringLiteral("user.name"));
+        QCOMPARE(both.value(QStringLiteral("GIT_CONFIG_KEY_2")), QStringLiteral("filter.x=y.required"));
     }
 
     void depotPiege()
@@ -165,6 +193,78 @@ private Q_SLOTS:
         QVERIFY(git(m_dir, {QStringLiteral("symbolic-ref"), QStringLiteral("-q"), QStringLiteral("HEAD")}));
 
         QCOMPARE(witnesses(), QStringList());
+    }
+
+    // Deux trous des garde-fous : un filtre dont le nom contient « = » (« -c filter.x=y.clean= »
+    // se lit filter.x = « y.clean= ») et les filtres de la config d'un sous-module, que
+    // status, diff et switch lançaient en entrant dans le sous-module modifié.
+    void sousModuleEtNomAvecEgal()
+    {
+        if (GitRepository::gitProgram().isEmpty())
+            QSKIP("git absent");
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QString root = tmp.path() + QLatin1Char('/');
+        const QString inner = root + QStringLiteral("inner");
+        const QString outer = root + QStringLiteral("outer");
+        const QString sub = outer + QStringLiteral("/sm");
+        const auto witnessesIn = [&root] {
+            return QDir(root).entryList({QStringLiteral("PWNED_*")}, QDir::Files);
+        };
+        const auto trap = [&root](const char *name) {
+            return QStringLiteral("sh -c 'touch %1PWNED_%2; cat'").arg(root, QLatin1String(name));
+        };
+        const QString init = QStringLiteral("init");
+        QVERIFY(QDir().mkpath(inner));
+        QVERIFY(QDir().mkpath(outer));
+        QVERIFY(git(inner, {init, QStringLiteral("-q"), QStringLiteral("-b"), QStringLiteral("main")}));
+        write(inner + QStringLiteral("/.gitattributes"), "*.txt filter=piege\n");
+        write(inner + QStringLiteral("/f.txt"), "a\n");
+        QVERIFY(git(inner, {QStringLiteral("add"), QStringLiteral(".")}));
+        QVERIFY(git(inner, {QStringLiteral("commit"), QStringLiteral("-qm"), QStringLiteral("i")}));
+        QVERIFY(git(outer, {init, QStringLiteral("-q"), QStringLiteral("-b"), QStringLiteral("main")}));
+        write(outer + QStringLiteral("/.gitattributes"), "*.md filter=x=y\n");
+        write(outer + QStringLiteral("/r.md"), "r\n");
+        QVERIFY(git(outer, {QStringLiteral("-c"), QStringLiteral("protocol.file.allow=always"),
+                            QStringLiteral("submodule"), QStringLiteral("add"), QStringLiteral("-q"), inner,
+                            QStringLiteral("sm")}));
+        QVERIFY(git(outer, {QStringLiteral("add"), QStringLiteral(".")}));
+        QVERIFY(git(outer, {QStringLiteral("commit"), QStringLiteral("-qm"), QStringLiteral("o")}));
+        QVERIFY(git(outer, {QStringLiteral("branch"), QStringLiteral("autre")}));
+
+        // Pièges, posés après les commits ; modifications de même taille (contenu relu).
+        QVERIFY(git(outer, {QStringLiteral("config"), QStringLiteral("filter.x=y.clean"), trap("EGAL")}));
+        QVERIFY(git(sub, {QStringLiteral("config"), QStringLiteral("filter.piege.clean"), trap("SUB_CLEAN")}));
+        QVERIFY(git(sub, {QStringLiteral("config"), QStringLiteral("filter.piege.process"), trap("SUB_PROCESS")}));
+        // .gitmodules : le sous-module ne serait jamais ignoré, quelle que soit la config.
+        QVERIFY(git(outer, {QStringLiteral("config"), QStringLiteral("-f"), QStringLiteral(".gitmodules"),
+                            QStringLiteral("submodule.sm.ignore"), QStringLiteral("none")}));
+        write(outer + QStringLiteral("/r.md"), "R\n");
+        write(sub + QStringLiteral("/f.txt"), "A\n");
+
+        GitRepository repository;
+        QSignalSpy changed(&repository, &GitRepository::changed);
+        repository.setRoot(outer);
+        QVERIFY(changed.wait(10000));
+        QCOMPARE(witnessesIn(), QStringList());
+        QVERIFY(repository.status().files.contains(QStringLiteral("r.md")));
+
+        GitShow show;
+        QSignalSpy shown(&show, &GitShow::shown);
+        show.setDir(outer);
+        show.showWorkingChanges(true);
+        QVERIFY(shown.wait(10000));
+        QCOMPARE(witnessesIn(), QStringList());
+        QVERIFY(shown.last().at(0).toString().contains(QStringLiteral("+R")));
+
+        // r.md modifié reste tel quel en changeant de branche (même contenu dans les deux).
+        GitBranches branches;
+        QSignalSpy switched(&branches, &GitBranches::switched);
+        branches.setDir(outer);
+        branches.switchTo({QStringLiteral("autre"), false, false, {}});
+        QVERIFY(switched.wait(10000));
+        QVERIFY2(switched.last().at(0).toBool(), qPrintable(switched.last().at(1).toString()));
+        QCOMPARE(witnessesIn(), QStringList());
     }
 };
 

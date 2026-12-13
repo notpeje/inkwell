@@ -201,6 +201,12 @@ private Q_SLOTS:
         for (const QString &path : FileSearch::collectFiles(projet.path()))
             names << projet.relativeFilePath(path);
         QCOMPARE(names, (QStringList{QStringLiteral("interne.txt"), QStringLiteral("vrai.txt")}));
+        // La recherche saute le lien interne : sa cible n'est comptée qu'une fois.
+        std::atomic<bool> cancel{false};
+        QStringList found;
+        FileSearch::run({projet.path(), options(QStringLiteral("SECRET")), {}}, cancel,
+                        [&found](const FileHits &f) { found << f.displayName; });
+        QCOMPARE(found, QStringList{QStringLiteral("vrai.txt")});
 
         const SearchPattern sp(options(QStringLiteral("SECRET")));
         QString error;

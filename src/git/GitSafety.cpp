@@ -8,15 +8,18 @@
 QStringList GitSafety::baseOptions()
 {
     // core.fsmonitor : commande lancée par status, ls-files… ; core.hooksPath vers un
-    // dossier vide : ni hooks du dépôt (post-checkout lors d'un switch) ni autres.
+    // dossier vide : ni hooks du dépôt (post-checkout lors d'un switch) ni autres ;
+    // submodule.recurse : un switch ne touche pas aux sous-modules, même si l'utilisateur
+    // l'a demandé dans sa config.
     return {QStringLiteral("-c"), QStringLiteral("core.fsmonitor=false"),
-            QStringLiteral("-c"), QStringLiteral("core.hooksPath=/dev/null")};
+            QStringLiteral("-c"), QStringLiteral("core.hooksPath=/dev/null"),
+            QStringLiteral("-c"), QStringLiteral("submodule.recurse=false")};
 }
 
-QStringList GitSafety::filterOptions(const QByteArray &listing)
+QList<GitSafety::Setting> GitSafety::filterSettings(const QByteArray &listing)
 {
     // Enregistrements : portée \0 clé \n valeur \0 (clé : filter.<nom>.<propriété>,
-    // le nom pouvant contenir des points).
+    // le nom pouvant contenir des points et des « = »).
     QStringList names;
     QSet<QString> seen;
     const QList<QByteArray> fields = listing.split('\0');
@@ -36,29 +39,51 @@ QStringList GitSafety::filterOptions(const QByteArray &listing)
         }
     }
     // Valeur vide : git n'exécute pas le filtre ; required=false : pas d'échec pour autant.
-    QStringList options;
+    QList<Setting> settings;
     for (const QString &name : std::as_const(names)) {
-        for (const char *property : {"clean=", "smudge=", "process=", "required=false"}) {
-            options << QStringLiteral("-c")
-                    << QStringLiteral("filter.") + name + QLatin1Char('.') + QLatin1String(property);
-        }
+        const QString prefix = QStringLiteral("filter.") + name + QLatin1Char('.');
+        settings << Setting{prefix + QStringLiteral("clean"), QString()}
+                 << Setting{prefix + QStringLiteral("smudge"), QString()}
+                 << Setting{prefix + QStringLiteral("process"), QString()}
+                 << Setting{prefix + QStringLiteral("required"), QStringLiteral("false")};
     }
-    return options;
+    return settings;
 }
 
-QStringList GitSafety::options(const QString &dir)
+QProcessEnvironment GitSafety::environment(QProcessEnvironment env, const QList<Setting> &settings)
 {
-    QStringList options = baseOptions();
+    if (settings.isEmpty())
+        return env;
+    // Réglages déjà passés ainsi par l'utilisateur : gardés, les nôtres viennent après
+    // (donc l'emportent). Compte illisible : git le refuserait, on le remplace.
+    bool ok = false;
+    int count = env.value(QStringLiteral("GIT_CONFIG_COUNT")).toInt(&ok);
+    if (!ok || count < 0)
+        count = 0;
+    for (const Setting &setting : settings) {
+        env.insert(QStringLiteral("GIT_CONFIG_KEY_%1").arg(count), setting.first);
+        env.insert(QStringLiteral("GIT_CONFIG_VALUE_%1").arg(count), setting.second);
+        ++count;
+    }
+    env.insert(QStringLiteral("GIT_CONFIG_COUNT"), QString::number(count));
+    return env;
+}
+
+void GitSafety::start(QProcess *process, const QString &dir, const QStringList &args)
+{
     const QString program = GitRepository::gitProgram();
-    if (program.isEmpty() || dir.isEmpty())
-        return options;
-    // Lire la config n'exécute rien. Sortie 1 : aucun filtre.
-    QProcess process;
-    process.setWorkingDirectory(dir);
-    process.start(program, {QStringLiteral("config"), QStringLiteral("-z"), QStringLiteral("--show-scope"),
-                            QStringLiteral("--get-regexp"), QStringLiteral("^filter\\.")});
-    if (process.waitForFinished(2000) && process.exitStatus() == QProcess::NormalExit
-        && process.exitCode() == 0)
-        options += filterOptions(process.readAllStandardOutput());
-    return options;
+    QList<Setting> settings;
+    if (!program.isEmpty() && !dir.isEmpty()) {
+        // Lire la config n'exécute rien. Sortie 1 : aucun filtre.
+        QProcess config;
+        config.setWorkingDirectory(dir);
+        config.start(program, {QStringLiteral("config"), QStringLiteral("-z"), QStringLiteral("--show-scope"),
+                               QStringLiteral("--get-regexp"), QStringLiteral("^filter\\.")});
+        if (config.waitForFinished(2000) && config.exitStatus() == QProcess::NormalExit
+            && config.exitCode() == 0)
+            settings = filterSettings(config.readAllStandardOutput());
+    }
+    process->setWorkingDirectory(dir);
+    process->setProcessEnvironment(environment(QProcessEnvironment::systemEnvironment(), settings));
+    process->start(program, baseOptions() + args);
 }

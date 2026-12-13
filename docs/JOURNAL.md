@@ -678,16 +678,38 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
   pour garder git-lfs de l'utilisateur. Les hooks sont tous coupés (aussi ceux de
   l'utilisateur) : ik ne lance que des commandes de lecture et `switch`.
 - Fichier trop gros ou spécial : refusé avec un message, sans demander confirmation.
-- Lien symbolique interne au projet : parcouru par la recherche, mais « Remplacer » ne
-  passe que par la cible.
+- Lien symbolique interne au projet : listé par `collectFiles` (ouverture rapide), sauté
+  par la recherche, qui trouve sa cible pour elle-même ; « Remplacer » ne passe que par
+  la cible.
 
 **Reste à faire**
 - Terminal : séquences d'échappement piégées (OSC 52, titre) non testées.
 - Trouvé par `/chasse-bugs` sur ces correctifs, pas encore corrigé :
-  - un filtre dont le nom contient « = » échappe à la neutralisation (`-c filter.x=y.clean=`
-    se lit `filter.x` = `y.clean=`) : passer par `GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_n` ;
-  - les filtres d'un sous-module s'exécutent pendant `status` et `diff` :
-    `--ignore-submodules=dirty`, et `-c submodule.recurse=false` pour `switch` ;
-  - « Remplacer » avec un lien interne au projet : fausse alerte « Remplacement
-    incomplet », et onglet de la cible remplacé deux fois s'il est ouvert (dédoublonner
-    par chemin canonique dans `SearchController`).
+  - ~~filtre dont le nom contient « = »~~, ~~filtres d'un sous-module~~ (corrigés, voir
+    l'entrée suivante) ;
+  - ~~« Remplacer » avec un lien interne au projet : fausse alerte~~ (corrigé, voir
+    l'entrée suivante).
+
+## 2026-12-13 — Correctifs trouvés par `/chasse-bugs` sur l'audit de sécurité
+
+- Correctif : un lien interne au projet comptait en double dans la recherche (confirmation
+  « 2 occurrences dans 2 fichiers » pour une seule) et « Tout remplacer » affichait
+  « Remplacement incomplet » alors que la cible était remplacée. `FileSearch::run` saute
+  les liens. Test `tst_searchcontroller::toutRemplacerAvecUnLien`, et
+  `tst_filesearch::liensSymboliques` complété.
+- Correctif : l'infobulle d'un onglet (chemin du fichier) était lue comme du HTML ; elle
+  passe par `ToolTip::plain`. Test `tst_editortabs::infobulleEnTexteBrut`.
+- Correctif : projet ouvert à la racine `/` : tous les liens étaient écartés (préfixe `//`).
+
+- Correctif (sécurité) : un filtre du dépôt nommé avec « = » échappait à la neutralisation
+  (`-c filter.x=y.clean=` se lit `filter.x` = `y.clean=`) : réglages passés par
+  `GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_n` / `GIT_CONFIG_VALUE_n`. `GitSafety::start()`
+  remplace `options()` (répertoire, environnement, options fixes).
+- Correctif (sécurité) : les filtres de la config d'un sous-module s'exécutaient pendant
+  `status`, `diff` et `switch` (git relance `status` dans un sous-module modifié) :
+  `--ignore-submodules=dirty` pour `status` / `diff`, `switch -q`, `-c submodule.recurse=false`.
+  Vérifié aussi avec `submodule.<nom>.ignore=none` dans `.gitmodules`.
+  Tests `tst_gitsafety::sousModuleEtNomAvecEgal`, `tst_gitsafety::environnement`.
+
+**Décision** : un sous-module modifié sans nouveau commit n'est plus signalé (arborescence,
+graphe) ; un sous-module sur un autre commit l'est toujours.

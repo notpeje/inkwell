@@ -72,11 +72,11 @@ private Q_SLOTS:
     {
         QVERIFY(GitBranches::listArguments().contains(QStringLiteral("for-each-ref")));
         const QStringList local = GitBranches::switchArguments({QStringLiteral("dev"), false, false, {}});
-        QCOMPARE(local.mid(local.indexOf(QStringLiteral("switch"))), (QStringList{"switch", "--end-of-options", "dev"}));
+        QCOMPARE(local.mid(local.indexOf(QStringLiteral("switch"))), (QStringList{"switch", "-q", "--end-of-options", "dev"}));
         const QStringList remote = GitBranches::switchArguments({QStringLiteral("origin/x"), true, false, {}});
-        QCOMPARE(remote.mid(remote.indexOf(QStringLiteral("switch"))), (QStringList{"switch", "--track", "--end-of-options", "origin/x"}));
+        QCOMPARE(remote.mid(remote.indexOf(QStringLiteral("switch"))), (QStringList{"switch", "-q", "--track", "--end-of-options", "origin/x"}));
         const QStringList create = GitBranches::createArguments(QStringLiteral("neuve"));
-        QCOMPARE(create.mid(create.indexOf(QStringLiteral("switch"))), (QStringList{"switch", "-c", "neuve"}));
+        QCOMPARE(create.mid(create.indexOf(QStringLiteral("switch"))), (QStringList{"switch", "-q", "-c", "neuve"}));
     }
 
     void messageErreur()

@@ -9,6 +9,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTextDocument>
 
 namespace {
 
@@ -75,6 +76,17 @@ private Q_SLOTS:
         QVERIFY(!f.tabs.openFile(tmp.path()));   // un dossier
         QCOMPARE(spy.count(), 1);
         QCOMPARE(f.tabs.count(), 0);
+    }
+
+    // Nom de fichier qui ressemble à du HTML : infobulle de l'onglet en texte brut.
+    void infobulleEnTexteBrut()
+    {
+        QTemporaryDir tmp;
+        const QString path = makeFile(tmp, QStringLiteral("<img src=x.png>.txt"));
+        Fixture f;
+        QVERIFY(f.tabs.openFile(path));
+        const QString tip = f.tabs.tabToolTip(0);
+        QVERIFY2(!Qt::mightBeRichText(tip) || tip.contains(QStringLiteral("&lt;img")), qPrintable(tip));
     }
 
     void indicateurDeModification()

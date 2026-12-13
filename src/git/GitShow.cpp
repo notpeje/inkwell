@@ -41,8 +41,8 @@ QStringList GitShow::workingArguments(bool hasHead)
 {
     return common()
            + QStringList{QStringLiteral("diff"), QStringLiteral("--no-color"), QStringLiteral("--no-ext-diff"),
-                         QStringLiteral("--no-textconv"), QStringLiteral("--stat"), QStringLiteral("--patch"),
-                         hasHead ? QStringLiteral("HEAD") : QStringLiteral("--cached"), QStringLiteral("--")};
+                         QStringLiteral("--no-textconv"), QStringLiteral("--ignore-submodules=dirty"),
+                         QStringLiteral("--stat"), QStringLiteral("--patch"), hasHead ? QStringLiteral("HEAD") : QStringLiteral("--cached"), QStringLiteral("--")};
 }
 
 QString GitShow::untrackedText(const QByteArray &output)
@@ -105,8 +105,7 @@ void GitShow::start(Step step, const QStringList &args)
             finish(tr("Git ne démarre pas"));
         }
     });
-    process->setWorkingDirectory(m_dir);
-    process->start(GitRepository::gitProgram(), GitSafety::options(m_dir) + args);
+    GitSafety::start(process, m_dir, args);
 }
 
 void GitShow::onReadyRead()

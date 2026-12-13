@@ -74,7 +74,8 @@ QList<GitBranches::Branch> GitBranches::parse(const QByteArray &output)
 
 QStringList GitBranches::switchArguments(const Branch &branch)
 {
-    QStringList args = common() << QStringLiteral("switch");
+    // -q : sans lui, switch relance status dans un sous-module modifié pour le signaler.
+    QStringList args = common() << QStringLiteral("switch") << QStringLiteral("-q");
     if (branch.remote)
         args << QStringLiteral("--track");
     // Un nom venu du dépôt (« --detach », « -f »…) n'est jamais lu comme une option.
@@ -83,7 +84,7 @@ QStringList GitBranches::switchArguments(const Branch &branch)
 
 QStringList GitBranches::createArguments(const QString &name)
 {
-    return common() << QStringLiteral("switch") << QStringLiteral("-c") << name;
+    return common() << QStringLiteral("switch") << QStringLiteral("-q") << QStringLiteral("-c") << name;
 }
 
 QString GitBranches::errorMessage(const QByteArray &stderrOutput)
@@ -146,8 +147,7 @@ void GitBranches::start(Kind kind, const QStringList &args)
             fail(tr("Git ne démarre pas"));
         }
     });
-    process->setWorkingDirectory(m_dir);
-    process->start(GitRepository::gitProgram(), GitSafety::options(m_dir) + args);
+    GitSafety::start(process, m_dir, args);
 }
 
 void GitBranches::onFinished()

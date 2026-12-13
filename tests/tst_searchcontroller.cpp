@@ -13,6 +13,7 @@
 #include "ui/SearchResultsView.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileSystemModel>
@@ -21,6 +22,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 
 namespace {
 
@@ -229,6 +231,38 @@ private Q_SLOTS:
         QCOMPARE(messages.last().at(0).toString(), QStringLiteral("Rien à remplacer : aucune occurrence"));
         QCOMPARE(bar->statusText(), QStringLiteral("Rien à remplacer : aucune occurrence"));
         QCOMPARE(asked, 2);
+    }
+
+    // Lien vers un fichier du projet : sa cible est remplacée pour elle-même ; le lien
+    // n'est pas une erreur (pas de « Remplacement incomplet »).
+    void toutRemplacerAvecUnLien()
+    {
+        QTemporaryDir tmp;
+        QDir dir(tmp.path());
+        write(dir, QStringLiteral("a.txt"), "un\n");
+        QVERIFY(QFile::link(QStringLiteral("a.txt"), dir.filePath(QStringLiteral("lien.txt"))));
+        MainWindow window(m_config.filePath(QStringLiteral("config.json")));
+        QList<std::pair<int, int>> confirmed;
+        window.search()->setReplaceConfirm([&](int hits, int files) {
+            confirmed << std::pair{hits, files};
+            return true;
+        });
+        QSignalSpy errors(window.search(), &SearchController::errorOccurred);
+        QTimer closer;   // une boîte d'erreur modale ne bloque pas le test
+        connect(&closer, &QTimer::timeout, [] {
+            if (QWidget *modal = QApplication::activeModalWidget())
+                modal->close();
+        });
+        closer.start(50);
+        FindBar *bar = window.findBar();
+        bar->showFindInFolder(dir.path());
+        bar->setPattern(QStringLiteral("un"));
+        bar->setReplacement(QStringLiteral("1"));
+        window.search()->replaceInFolder();
+        QTRY_COMPARE(read(dir, QStringLiteral("a.txt")), QByteArray("1\n"));
+        QVERIFY(QFileInfo(dir.filePath(QStringLiteral("lien.txt"))).isSymLink());
+        QCOMPARE(confirmed, (QList<std::pair<int, int>>{{1, 1}}));   // le lien n'est pas compté
+        QCOMPARE(errors.count(), 0);
     }
 
     // Régression : avec l'aperçu ctrl-f ouvert, « Tout remplacer » en portée dossier

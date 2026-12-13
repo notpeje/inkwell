@@ -66,7 +66,8 @@ public:
     static bool readText(const QString &path, QString *text, QString *error = nullptr);
     // Occurrences d'un texte (au plus limit) avec ligne, colonne et texte de la ligne.
     static QList<SearchHit> hitsIn(const QString &text, const SearchPattern &pattern, int limit);
-    // Recherche complète, sans fil : onFile reçoit chaque fichier qui a des occurrences.
+    // Recherche complète, sans fil : onFile reçoit chaque fichier qui a des occurrences
+    // (liens symboliques sautés : leur cible est cherchée pour elle-même).
     static Summary run(const Request &request, const std::atomic<bool> &cancel,
                        const std::function<void(const FileHits &)> &onFile);
     // Remplace dans un fichier du disque (écriture atomique) ; renvoie le nombre de
