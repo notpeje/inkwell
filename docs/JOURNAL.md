@@ -499,3 +499,10 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
 - Essai à la main : ctrl-² dans le vrai bureau, `vim`, `htop`, ctrl-c, ctrl-shift-c/v,
   ctrl-shift-p depuis le terminal, `exit`, changement de thème dans config.json.
 - Passage du dépôt en public (étape 10), à la demande.
+
+## 2026-12-13 — Arborescence : dossiers au simple clic
+**Fait**
+- `FileTree` : un simple clic sur un dossier l'ouvre ou le ferme (demandé) ; le double-clic
+  ne bascule plus les dossiers (il les aurait rebasculés). Les fichiers s'ouvrent toujours
+  au double-clic ou à Entrée.
+- Test `tst_filetree` (clic sur le nom : ouvert puis refermé). Validation verte (30 tests).

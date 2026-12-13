@@ -28,7 +28,8 @@ public:
     std::unique_ptr<QMenu> contextMenuFor(const QModelIndex &index);
 
 Q_SIGNALS:
-    // Émis quand l'utilisateur active (double-clic, Entrée) un fichier.
+    // Émis quand l'utilisateur active (double-clic, Entrée) un fichier. Un dossier, lui,
+    // s'ouvre et se ferme d'un simple clic.
     void fileActivated(const QString &path);
     // « Rechercher dans le dossier… » du clic droit.
     void searchInFolderRequested(const QString &dir);
@@ -38,6 +39,8 @@ protected:
 
 private:
     void onActivated(const QModelIndex &index);
+    // Simple clic sur un dossier : l'ouvre ou le ferme.
+    void onClicked(const QModelIndex &index);
 
     // Ordre voulu : le modèle (et son fil de collecte, qui appelle le fournisseur d'icônes)
     // est détruit avant le fournisseur. D'où des unique_ptr plutôt qu'un parent Qt.

@@ -28,8 +28,12 @@ FileTree::FileTree(QWidget *parent)
     sortByColumn(0, Qt::AscendingOrder);
     setEditTriggers(QAbstractItemView::NoEditTriggers);
     setRootIsDecorated(true);
+    // Un dossier s'ouvre et se ferme d'un simple clic (voir onClicked) : le double-clic
+    // n'a plus à le faire, sinon il le basculerait une fois de trop.
+    setExpandsOnDoubleClick(false);
 
     connect(this, &QTreeView::activated, this, &FileTree::onActivated);
+    connect(this, &QTreeView::clicked, this, &FileTree::onClicked);
 }
 
 FileTree::~FileTree() = default;
@@ -49,6 +53,13 @@ void FileTree::onActivated(const QModelIndex &index)
     if (!index.isValid() || m_model->isDir(index))
         return;
     Q_EMIT fileActivated(m_model->filePath(index));
+}
+
+void FileTree::onClicked(const QModelIndex &index)
+{
+    // Clic sur la flèche : QTreeView a déjà basculé et n'émet pas clicked.
+    if (index.isValid() && m_model->isDir(index))
+        setExpanded(index, !isExpanded(index));
 }
 
 std::unique_ptr<QMenu> FileTree::contextMenuFor(const QModelIndex &index)
