@@ -1,6 +1,6 @@
 // Point d'entrée d'Inkwell (exécutable « ik »).
 //
-//   ik                    ouvre l'éditeur
+//   ik                    ouvre le répertoire courant comme projet (sauf ~ et /)
 //   ik <dossier>          ouvre le dossier comme projet
 //   ik <fichier> [...]    ouvre les fichiers ; le dossier parent du premier devient le projet
 
@@ -10,6 +10,7 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QDir>
 #include <QIcon>
 
 int main(int argc, char *argv[])
@@ -37,7 +38,7 @@ int main(int argc, char *argv[])
     parser.addOption(quitOption);
     parser.process(app);
 
-    const OpenRequest req = parseOpenRequest(parser.positionalArguments());
+    const OpenRequest req = parseOpenRequest(parser.positionalArguments(), QDir::currentPath());
 
     MainWindow window;
     if (!req.projectDir.isEmpty())

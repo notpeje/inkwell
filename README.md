@@ -79,7 +79,7 @@ installation système).
 ## Utilisation
 
 ```
-ik                    # ouvre l'éditeur
+ik                    # ouvre le répertoire courant comme projet (sauf ~ et /)
 ik <dossier>          # ouvre le dossier comme projet
 ik <fichier> [...]    # ouvre les fichiers ; leur dossier devient le projet
 ik --version

@@ -18,6 +18,28 @@ private Q_SLOTS:
         QVERIFY(req.files.isEmpty());
     }
 
+    void sansArgumentRepertoireCourant()
+    {
+        QTemporaryDir tmp;
+        const OpenRequest req = parseOpenRequest({}, tmp.path());
+        QCOMPARE(req.projectDir, QDir(tmp.path()).absolutePath());
+        QVERIFY(req.files.isEmpty());
+    }
+
+    void sansArgumentDossierPersonnelOuRacine()
+    {
+        // Lancement depuis le menu du bureau : pas de projet.
+        QVERIFY(parseOpenRequest({}, QDir::homePath()).projectDir.isEmpty());
+        QVERIFY(parseOpenRequest({}, QDir::rootPath()).projectDir.isEmpty());
+    }
+
+    void argumentsIgnorentRepertoireCourant()
+    {
+        QTemporaryDir cwd, tmp;
+        const OpenRequest req = parseOpenRequest({tmp.path()}, cwd.path());
+        QCOMPARE(req.projectDir, QDir(tmp.path()).absolutePath());
+    }
+
     void dossierSeul()
     {
         QTemporaryDir tmp;

@@ -1,10 +1,19 @@
 #include "app/CommandLine.h"
 
+#include <QDir>
 #include <QFileInfo>
 
-OpenRequest parseOpenRequest(const QStringList &args)
+OpenRequest parseOpenRequest(const QStringList &args, const QString &currentDir)
 {
     OpenRequest req;
+    if (args.isEmpty()) {
+        if (currentDir.isEmpty())
+            return req;
+        const QString dir = QDir(currentDir).absolutePath();
+        if (dir != QDir::homePath() && dir != QDir::rootPath() && QFileInfo(dir).isDir())
+            req.projectDir = dir;
+        return req;
+    }
     for (const QString &arg : args) {
         const QFileInfo info(arg);
         if (info.isDir()) {

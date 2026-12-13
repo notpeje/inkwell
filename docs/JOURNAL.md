@@ -619,3 +619,14 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
 - Avertissement « QProcess: Destroyed while process is still running » à la fermeture,
   quand une commande git tourne encore (déjà là avant ces étapes, sans conséquence).
 - Passage du dépôt en public (étape 10), à la demande.
+
+## 2026-12-13 — `ik` sans argument ouvre le répertoire courant
+**Fait**
+- `parseOpenRequest(args, currentDir)` : sans argument, le répertoire courant devient le
+  projet ; `main.cpp` passe `QDir::currentPath()`. README mis à jour.
+- Tests `tst_commandline` étendus (répertoire courant, ~ et / ignorés, arguments
+  prioritaires). Validation verte (37 tests).
+
+**Décisions**
+- Ni le dossier personnel ni la racine : lancé depuis le menu du bureau (`Exec=ik %F`),
+  le répertoire courant est ~, et l'ouvrir comme projet indexerait tout le dossier personnel.
