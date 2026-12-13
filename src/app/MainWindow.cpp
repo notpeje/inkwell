@@ -14,6 +14,7 @@
 #include "editor/SnippetLibrary.h"
 #include "project/FileTree.h"
 #include "project/ProjectIndex.h"
+#include "terminal/TerminalPanel.h"
 #include "ui/CommandPalette.h"
 #include "ui/FileFinder.h"
 #include "ui/LanguageSelector.h"
@@ -42,7 +43,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_keymap(new KeymapManager(m_commands, this))
     , m_splitter(new QSplitter(Qt::Horizontal, this))
     , m_fileTree(new FileTree(m_splitter))
-    , m_editorArea(new QWidget(m_splitter))
+    , m_vSplitter(new QSplitter(Qt::Vertical, m_splitter))
+    , m_editorArea(new QWidget(m_vSplitter))
     , m_editorSplitter(new QSplitter(Qt::Horizontal, m_editorArea))
     , m_tabs(new EditorTabs(m_editorSplitter))
     , m_results(new SearchResultsView(m_editorSplitter))
@@ -69,7 +71,9 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     editorLayout->addWidget(m_editorSplitter, 1);
     editorLayout->addWidget(m_findBar);
     m_splitter->addWidget(m_fileTree);
-    m_splitter->addWidget(m_editorArea);
+    m_vSplitter->addWidget(m_editorArea);
+    m_vSplitter->setChildrenCollapsible(false);
+    m_splitter->addWidget(m_vSplitter);
     m_splitter->setStretchFactor(0, 0);   // l'arbre garde sa largeur
     m_splitter->setStretchFactor(1, 1);   // les éditeurs prennent la place restante
     m_splitter->setSizes({250, 950});
@@ -95,8 +99,10 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     connect(m_fileSync, &FileSyncController::message, this, [this](const QString &text) { statusBar()->showMessage(text, 5000); });
     connect(m_tabs, &EditorTabs::fileSaved, this, &MainWindow::onFileSaved);
     connect(m_config, &Config::changed, this, &MainWindow::applyConfig);
-    connect(m_keymap, &KeymapManager::shortcutsApplied, this,
-            [this] { m_tabs->setReservedKeys(m_keymap->allShortcuts()); });
+    connect(m_keymap, &KeymapManager::shortcutsApplied, this, [this] {
+        m_tabs->setReservedKeys(m_keymap->allShortcuts());
+        applyTerminalSettings();
+    });
 
     registerCommands();
     buildMenus();
@@ -156,7 +162,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("find-and-replace:toggle-regex-option")}},
         {tr("&Affichage"),
          {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"), QStringLiteral("-"),
-          QStringLiteral("tree-view:toggle"),
+          QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
           QStringLiteral("-"), QStringLiteral("pane:show-next-item"),
           QStringLiteral("pane:show-previous-item"), QStringLiteral("pane:show-next-recently-used-item"),
           QStringLiteral("pane:show-previous-recently-used-item")}},
@@ -188,10 +194,19 @@ void MainWindow::registerCommands()
     // Couper / copier / coller passent par le multi-curseur : une ligne par sélection.
     c->add(QStringLiteral("core:cut"), tr("Couper"),
            [this] { withEditor([](EditorTab *e) { e->multiCursor()->cut(); }); });
-    c->add(QStringLiteral("core:copy"), tr("Copier"),
-           [this] { withEditor([](EditorTab *e) { e->multiCursor()->copy(); }); });
-    c->add(QStringLiteral("core:paste"), tr("Coller"),
-           [this] { withEditor([](EditorTab *e) { e->multiCursor()->paste(); }); });
+    // Depuis le menu, le focus peut être dans le terminal.
+    c->add(QStringLiteral("core:copy"), tr("Copier"), [this] {
+        if (m_terminal && m_terminal->hasTerminalFocus())
+            m_terminal->copy();
+        else
+            withEditor([](EditorTab *e) { e->multiCursor()->copy(); });
+    });
+    c->add(QStringLiteral("core:paste"), tr("Coller"), [this] {
+        if (m_terminal && m_terminal->hasTerminalFocus())
+            m_terminal->paste();
+        else
+            withEditor([](EditorTab *e) { e->multiCursor()->paste(); });
+    });
     c->add(QStringLiteral("core:select-all"), tr("Tout sélectionner"),
            [this] { withEditor([](EditorTab *e) { e->selectAll(); }); });
 
@@ -266,6 +281,8 @@ void MainWindow::registerCommands()
     find("find-and-replace:toggle-regex-option", tr("Option : expression régulière"), [f] { f->toggleRegex(); });
 
     c->add(QStringLiteral("tree-view:toggle"), tr("Afficher/masquer l'arborescence"), [this] { toggleFileTree(); });
+    c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { toggleTerminal(); });
+    c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"), [this] { toggleTerminalFocus(); });
     // Recherche floue.
     c->add(QStringLiteral("fuzzy-finder:toggle-file-finder"), tr("Trouver un fichier…"),
            [this] { showFileFinder(false); });
@@ -297,6 +314,9 @@ void MainWindow::openProject(const QString &dir)
     m_fileTree->show();
     m_tabs->setDefaultDir(m_projectDir);
     m_index->setRoot(m_projectDir);   // parcouru au premier ctrl-p
+    // Un shell déjà lancé suit le dossier ouvert, s'il attend à l'invite.
+    if (m_terminal && m_terminal->isRunning() && !m_terminal->changeDir(m_projectDir))
+        statusBar()->showMessage(tr("Terminal occupé : il reste dans son dossier"), 5000);
     updateTitle();
 }
 
@@ -316,6 +336,84 @@ void MainWindow::closeEvent(QCloseEvent *event)
 void MainWindow::toggleFileTree()
 {
     m_fileTree->setVisible(!m_fileTree->isVisible());
+}
+
+TerminalPanel *MainWindow::ensureTerminal()
+{
+    if (m_terminal)
+        return m_terminal;
+    m_terminal = new TerminalPanel(m_vSplitter);
+    m_vSplitter->addWidget(m_terminal);
+    m_vSplitter->setStretchFactor(0, 2);
+    m_vSplitter->setStretchFactor(1, 1);
+    m_terminal->hide();
+    applyTerminalSettings();
+    // exit ou ctrl-d : le panneau se ferme, le prochain ctrl-` relance un shell.
+    connect(m_terminal, &TerminalPanel::shellFinished, this, [this] {
+        const bool hadFocus = m_terminal->isAncestorOf(QApplication::focusWidget());
+        m_terminal->hide();
+        if (hadFocus || !QApplication::focusWidget())
+            focusEditor();
+    });
+    // Un tiers de la hauteur à la première ouverture ; ensuite le séparateur garde sa place.
+    const int height = m_vSplitter->height();
+    m_vSplitter->setSizes({height - height / 3, height / 3});
+    return m_terminal;
+}
+
+void MainWindow::applyTerminalSettings()
+{
+    if (!m_terminal)
+        return;
+    m_terminal->applySettings(m_config->terminal(), m_config->editor(),
+                              Theme::byName(m_config->themeName()).isDark);
+    m_terminal->setReservedKeys(m_keymap->shortcuts(QStringLiteral("terminal:toggle"))
+                                + m_keymap->shortcuts(QStringLiteral("terminal:focus")));
+}
+
+void MainWindow::showTerminal()
+{
+    TerminalPanel *terminal = ensureTerminal();
+    if (!terminal->isRunning()) {
+        // Projet, sinon dossier du fichier courant, sinon le dossier personnel.
+        QString dir = m_projectDir;
+        EditorTab *editor = m_tabs->currentEditor();
+        if (dir.isEmpty() && editor && !editor->isUntitled())
+            dir = QFileInfo(editor->filePath()).absolutePath();
+        if (dir.isEmpty())
+            dir = QDir::homePath();
+        terminal->start(dir);
+    }
+    terminal->show();
+    terminal->focusTerminal();
+}
+
+void MainWindow::toggleTerminal()
+{
+    if (m_terminal && m_terminal->isVisible()) {
+        const bool hadFocus = m_terminal->hasTerminalFocus();
+        m_terminal->hide();
+        if (hadFocus)
+            focusEditor();
+    } else {
+        showTerminal();
+    }
+}
+
+void MainWindow::toggleTerminalFocus()
+{
+    if (m_terminal && m_terminal->isVisible() && m_terminal->hasTerminalFocus())
+        focusEditor();
+    else
+        showTerminal();
+}
+
+void MainWindow::focusEditor()
+{
+    if (EditorTab *editor = m_tabs->currentEditor())
+        editor->setFocus(Qt::ShortcutFocusReason);
+    else
+        m_tabs->setFocus(Qt::ShortcutFocusReason);
 }
 
 void MainWindow::chooseProject()
@@ -429,7 +527,7 @@ void MainWindow::applyConfig()
     m_tabs->applySettings(m_config->editor(), theme);
     m_findBar->setTheme(theme);
     m_results->setTheme(theme);
-    m_keymapWarnings = m_keymap->apply(m_config->keymap());
+    m_keymapWarnings = m_keymap->apply(m_config->keymap());   // puis applyTerminalSettings
 }
 
 void MainWindow::onFileSaved(const QString &path)

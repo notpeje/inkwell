@@ -48,6 +48,7 @@ private Q_SLOTS:
         QVERIFY(config.load());
         QVERIFY2(config.warnings().isEmpty(), qPrintable(config.warnings().join('\n')));
         QCOMPARE(config.editor(), EditorSettings());
+        QCOMPARE(config.terminal(), TerminalSettings());
     }
 
     void ensureFileExistsNEcrasePas()
@@ -206,6 +207,9 @@ private Q_SLOTS:
         QStringList expected = editorKeys;
         expected.sort();
         QCOMPARE(keys, expected);
+        QStringList terminalKeys = doc.object().value("terminal").toObject().keys();
+        terminalKeys.sort();
+        QCOMPARE(terminalKeys, (QStringList{"colorScheme", "fontFamily", "fontSize", "shell"}));
         QVERIFY(doc.object().contains("theme"));
         QVERIFY(doc.object().contains("keymap"));
     }

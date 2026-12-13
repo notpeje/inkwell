@@ -15,7 +15,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
   la barre d'état. Les clés inconnues sont ignorées.
 - Un fichier déjà créé n'est jamais réécrit : une option ajoutée par une version ultérieure
   n'y apparaît pas d'elle-même (la supprimer pour la régénérer).
-- Ajouter une option = `EditorSettings`, `Config::apply`, `Config::defaultJson` (avec son
+- Ajouter une option = `EditorSettings` (ou `TerminalSettings`), `Config::apply`, `Config::defaultJson` (avec son
   commentaire), ce tableau, et la liste du test `fichierParDefautCompletEtCommente`.
 
 ## Format (sans les commentaires du fichier généré)
@@ -38,6 +38,12 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
     "autocomplete": true,
     "autocompleteMinLength": 3
   },
+  "terminal": {
+    "shell": "",
+    "fontFamily": "",
+    "fontSize": 0,
+    "colorScheme": ""
+  },
   "keymap": {}
 }
 ```
@@ -58,6 +64,10 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `editor.wordWrap` | booléen | `false` | retour à la ligne automatique |
 | `editor.autocomplete` | booléen | `true` | liste de complétion pendant la frappe (ctrl-space l'ouvre dans tous les cas) |
 | `editor.autocompleteMinLength` | entier 1–10 | `3` | lettres tapées avant que la liste s'ouvre |
+| `terminal.shell` | texte | `""` | programme du terminal ; vide = `$SHELL`, sinon `/bin/bash` (vaut au prochain lancement) |
+| `terminal.fontFamily` | texte | `""` | police du terminal ; vide = celle de l'éditeur |
+| `terminal.fontSize` | entier 0 ou 6–72 | `0` | taille en points ; 0 = celle de l'éditeur |
+| `terminal.colorScheme` | texte | `""` | schéma de QTermWidget (`/usr/share/qtermwidget6/color-schemes/`) ; vide = `DarkPastels` en sombre, `BlackOnWhite` en clair |
 | `keymap` | objet | `{}` | surcharges de raccourcis (voir plus bas) |
 
 ## Langages reconnus
@@ -214,6 +224,8 @@ Linux). La section `keymap` change ses raccourcis :
 | `find-and-replace:toggle-whole-word-option` | `ctrl-alt-w` | Rechercher | option : mot entier |
 | `find-and-replace:toggle-regex-option` | `ctrl-alt-/` | Rechercher | option : expression régulière |
 | `tree-view:toggle` | `ctrl-\`, `ctrl-k ctrl-b` | Affichage | afficher/masquer l'arborescence |
+| `terminal:toggle` | `ctrl-shift-t`, `ctrl-\``, `ctrl-²` | Affichage | montrer le terminal et y aller ; s'il est visible, le cacher |
+| `terminal:focus` | `alt-\``, `alt-²` | Affichage | passer de l'éditeur au terminal (montré au besoin) et retour |
 | `pane:show-next-item` | `ctrl-pagedown` | Affichage | onglet suivant (ordre des onglets) |
 | `pane:show-previous-item` | `ctrl-pageup` | Affichage | onglet précédent (ordre des onglets) |
 | `pane:show-next-recently-used-item` | `ctrl-tab` | Affichage | onglet utilisé juste avant ; ctrl tenu, chaque tab remonte plus loin |
@@ -244,6 +256,13 @@ haut / bas (en boucle), page haut / bas, entrée ou clic = choisir, échap = fer
 ignore casse, accents et espaces ; les lettres n'ont pas à se suivre (`edtab` trouve
 `EditorTabs.cpp`). Le projet est indexé au premier ctrl-p (sans `.git`, `build`,
 `node_modules`…), puis réindexé en fond à chaque ouverture.
+
+Dans le terminal (touches fixes, hors config) : toute frappe sans ctrl+shift va au shell
+(ctrl-c, ctrl-d, ctrl-w, ctrl-p, échap, tab…), sauf les touches de `terminal:toggle` et
+`terminal:focus` ; les combinaisons ctrl-shift restent à Inkwell (ctrl-shift-p, ctrl-shift-f…).
+ctrl-shift-c / ctrl-shift-v : copier / coller. Ouvrir un autre dossier y emmène le shell (`cd`), s'il attend à l'invite.
+`exit` ou ctrl-d ferme le panneau ; le
+ctrl-shift-t suivant lance un nouveau shell. ctrl-² est la touche de ctrl-` en AZERTY.
 
 Ajouter une commande = `MainWindow::registerCommands`, son raccourci dans
 `KeymapManager::defaultBindings`, sa place dans `MainWindow::menuLayout`, et ce tableau.

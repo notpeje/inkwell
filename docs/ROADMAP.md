@@ -87,8 +87,15 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests Snippet, SnippetLibrary, SnippetSession, Autocomplete
 - [x] Langage Ansible (YAML reconnu au chemin) et ses snippets
 
+## Étape 13 — Terminal intégré
+- [x] QTermWidget (`libqtermwidget-dev`), lien CMake (chemin utf8proc absent écarté)
+- [x] TerminalPanel sous les éditeurs, créé au premier ctrl-shift-t (ou ctrl-`, ctrl-²), un seul shell
+- [x] Touches : frappes sans ctrl+shift au shell, ctrl-shift-c/v, alt-` éditeur ↔ terminal
+- [x] Le shell suit le dossier ouvert (`cd` s'il est à l'invite)
+- [x] Config : section `terminal` (shell, police, taille, couleurs selon le thème)
+- [x] Tests TerminalPanel et Config
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)
-- [ ] Terminal intégré
 - [ ] Statut Git dans l'arborescence
 - [ ] Outil IA externe en ligne de commande via QProcess

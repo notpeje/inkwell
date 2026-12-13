@@ -10,6 +10,7 @@ function(ik_add_test name)
 endfunction()
 
 ik_add_test(tst_commandline)
+ik_add_test(tst_terminalpanel)
 ik_add_test(tst_editortab)
 ik_add_test(tst_editortabs)
 ik_add_test(tst_config)

@@ -22,6 +22,20 @@ option(IK_LTO "Optimisation à l'édition de liens" OFF)
 
 find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets)
 find_package(QScintilla REQUIRED)
+# Terminal intégré (paquet Debian libqtermwidget-dev).
+find_package(qtermwidget6 REQUIRED)
+# La cible exportée par Debian réclame libutf8proc.so (paquet -dev non tiré en
+# dépendance) ; inutile pour lier une bibliothèque partagée : chemin absent écarté.
+get_target_property(_qtw_links qtermwidget6 INTERFACE_LINK_LIBRARIES)
+if(_qtw_links)
+    set(_qtw_kept)
+    foreach(_lib IN LISTS _qtw_links)
+        if(TARGET "${_lib}" OR NOT IS_ABSOLUTE "${_lib}" OR EXISTS "${_lib}")
+            list(APPEND _qtw_kept "${_lib}")
+        endif()
+    endforeach()
+    set_target_properties(qtermwidget6 PROPERTIES INTERFACE_LINK_LIBRARIES "${_qtw_kept}")
+endif()
 
 include(GNUInstallDirs)
 
@@ -35,6 +49,7 @@ add_library(inkwell_core STATIC
     src/app/SearchController.cpp src/app/SearchController.h
     src/config/Config.cpp       src/config/Config.h
     src/config/EditorSettings.h
+    src/config/TerminalSettings.h
     src/editor/Autocomplete.cpp src/editor/Autocomplete.h
     src/editor/EditorTab.cpp    src/editor/EditorTab.h
     src/editor/EditorTabs.cpp   src/editor/EditorTabs.h
@@ -53,6 +68,7 @@ add_library(inkwell_core STATIC
     src/project/FileWatcher.cpp src/project/FileWatcher.h
     src/project/ProjectIndex.cpp src/project/ProjectIndex.h
     src/project/SearchHits.h
+    src/terminal/TerminalPanel.cpp src/terminal/TerminalPanel.h
     src/ui/AppStyle.cpp         src/ui/AppStyle.h
     src/ui/CommandPalette.cpp   src/ui/CommandPalette.h
     src/ui/DiskChangeBar.cpp    src/ui/DiskChangeBar.h
@@ -68,7 +84,7 @@ add_library(inkwell_core STATIC
     resources/snippets.qrc
 )
 target_include_directories(inkwell_core PUBLIC src)
-target_link_libraries(inkwell_core PUBLIC Qt6::Widgets QScintilla::QScintilla)
+target_link_libraries(inkwell_core PUBLIC Qt6::Widgets QScintilla::QScintilla qtermwidget6)
 target_compile_definitions(inkwell_core PUBLIC
     IK_VERSION="${PROJECT_VERSION}"
     QT_USE_QSTRINGBUILDER)

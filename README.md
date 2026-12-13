@@ -16,6 +16,7 @@ Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xr
 - Snippets de Pulsar (préfixe puis Tab : `env`, `class`, `def`…, Tab entre les champs)
   et liste de complétion pendant la frappe (snippets et mots des onglets ouverts) ;
   snippets personnels dans `~/.config/inkwell/snippets.json`.
+- Terminal intégré sous les éditeurs (ctrl-shift-t), dans le dossier du projet.
 - Fichiers surveillés : rechargés s'ils changent sur le disque, bandeau en cas de conflit.
 - Mémoire utilisée affichée dans la barre d'état.
 
@@ -23,7 +24,7 @@ Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xr
 
 ```
 sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
-                 libqscintilla2-qt6-dev libgl-dev
+                 libqscintilla2-qt6-dev libqtermwidget-dev libgl-dev
 ```
 
 Facultatif :
@@ -39,8 +40,8 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 ```
 
 Options CMake :
-- `-DIW_BUILD_TESTS=OFF` : sans les tests (compilation plus rapide) ;
-- `-DIW_LTO=ON` : optimisation à l'édition de liens ;
+- `-DIK_BUILD_TESTS=OFF` : sans les tests (compilation plus rapide) ;
+- `-DIK_LTO=ON` : optimisation à l'édition de liens ;
 - `-DQScintilla_ROOT=/chemin/prefixe` : QScintilla installé hors des chemins standard.
 
 `scripts/valider.sh` enchaîne configuration, compilation, tests et un démarrage à blanc.
@@ -104,6 +105,8 @@ palette de commandes (ctrl-shift-p) les montre aussi.
 | ctrl-shift-p | palette de commandes |
 | ctrl-shift-l | choisir le langage de l'onglet |
 | ctrl-\ | afficher / masquer l'arborescence |
+| ctrl-shift-t (ou ctrl-`, ctrl-²) | afficher / masquer le terminal |
+| alt-` (alt-²) | passer de l'éditeur au terminal et retour |
 | ctrl-tab / ctrl-shift-tab | onglet utilisé juste avant / parcours inverse |
 | ctrl-pagedown / ctrl-pageup | onglet suivant / précédent |
 
@@ -186,6 +189,9 @@ plateforme de Qt, polices) : une fenêtre Qt minimale avec une zone de texte en 
 64 Mo sur le même bureau, Inkwell ajoute environ 12 Mo. La PSS partage ces bibliothèques
 entre les processus qui les utilisent ; c'est elle qui passe sous l'objectif de 50 Mo.
 L'indicateur de la barre d'état affiche la RSS.
+
+Le terminal (QTermWidget) n'est créé qu'au premier ctrl-` : sa bibliothèque, chargée au
+démarrage, ajoute 0,3 Mo de PSS et rien de mesurable au temps de démarrage.
 
 ## Documentation
 

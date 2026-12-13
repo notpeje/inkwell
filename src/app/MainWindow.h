@@ -26,6 +26,7 @@ class KeymapManager;
 class ProjectIndex;
 class QSplitter;
 class SnippetLibrary;
+class TerminalPanel;
 
 class MainWindow : public QMainWindow
 {
@@ -57,6 +58,8 @@ public:
     FileFinder *fileFinder() const { return m_fileFinder; }
     CommandPalette *commandPalette() const { return m_palette; }
     LanguageSelector *languageSelector() const { return m_languageSelector; }
+    // Terminal : nullptr tant que ctrl-` n'a pas servi.
+    TerminalPanel *terminalPanel() const { return m_terminal; }
     // Snippets fournis et snippets.json de l'utilisateur (à côté de config.json).
     SnippetLibrary *snippets() const { return m_snippets.get(); }
 
@@ -86,6 +89,16 @@ private:
     void toggleLanguageSelector();
     // Une seule popup à la fois : ferme les autres (le focus revient d'abord à l'éditeur).
     void dismissPopupsExcept(const QWidget *keep);
+    // terminal:toggle : montre le terminal et lui donne le focus ; s'il est visible, le
+    // cache (focus rendu à l'éditeur s'il était dans le terminal).
+    void toggleTerminal();
+    // terminal:focus : passe le focus de l'éditeur au terminal (montré au besoin) et retour.
+    void toggleTerminalFocus();
+    void showTerminal();
+    void focusEditor();
+    // Terminal créé au premier usage, dans le séparateur vertical sous les éditeurs.
+    TerminalPanel *ensureTerminal();
+    void applyTerminalSettings();
     void showError(const QString &title, const QString &message);
     void updateTitle();
     // Crée config.json s'il manque, puis le relit (démarrage, enregistrement du fichier).
@@ -104,6 +117,7 @@ private:
     QStringList m_keymapWarnings;   // dernier KeymapManager::apply
     QSplitter *m_splitter;
     FileTree *m_fileTree;
+    QSplitter *m_vSplitter;       // éditeurs en haut, terminal dessous
     QWidget *m_editorArea;        // éditeurs et résultats, barre de recherche dessous
     QSplitter *m_editorSplitter;  // onglets | page de résultats
     EditorTabs *m_tabs;
@@ -116,6 +130,7 @@ private:
     FileFinder *m_fileFinder = nullptr; // créées à la demande
     CommandPalette *m_palette = nullptr;
     LanguageSelector *m_languageSelector = nullptr;
+    TerminalPanel *m_terminal = nullptr;   // créé au premier ctrl-`
     QString m_projectDir;
     std::unique_ptr<SnippetLibrary> m_snippets;
 };

@@ -105,6 +105,20 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "    // Nombre de lettres tapées avant que la liste s'ouvre, de 1 à 10.\n"
         "    \"autocompleteMinLength\": 3\n"
         "  },\n"
+        "\n"
+        "  // Terminal intégré (ctrl-shift-t).\n"
+        "  \"terminal\": {\n"
+        "    // Programme lancé ; \"\" = $SHELL, sinon /bin/bash. Ex. : \"/usr/bin/zsh\".\n"
+        "    \"shell\": \"\",\n"
+        "    // Police ; \"\" = celle de l'éditeur.\n"
+        "    \"fontFamily\": \"\",\n"
+        "    // Taille en points, de 6 à 72 ; 0 = celle de l'éditeur.\n"
+        "    \"fontSize\": 0,\n"
+        "    // Couleurs (schéma de QTermWidget) : \"\" = selon le thème (DarkPastels en\n"
+        "    // sombre, BlackOnWhite en clair). Autres : Linux, Solarized, SolarizedLight,\n"
+        "    // Tango, Ubuntu, WhiteOnBlack, BreezeModified, Falcon, GreenOnBlack…\n"
+        "    \"colorScheme\": \"\"\n"
+        "  },\n"
         "\n")
         + (keymapHelp.isEmpty()
                ? QByteArrayLiteral("  // Raccourcis clavier : \"identifiant-de-commande\": \"ctrl-shift-x\" (voir CONFIG.md).\n")
@@ -211,6 +225,24 @@ void Config::apply(const QJsonObject &root)
         m_warnings << tr("editor : objet { … } attendu");
     }
 
+    TerminalSettings terminal;
+    const QJsonValue terminalValue = root.value(QLatin1String("terminal"));
+    if (terminalValue.isObject()) {
+        const QJsonObject t = terminalValue.toObject();
+        const QString s = QStringLiteral("terminal");
+        readString(t, s, "shell", terminal.shell, m_warnings);
+        readString(t, s, "fontFamily", terminal.fontFamily, m_warnings);
+        const int fontSize = terminal.fontSize;
+        readInt(t, s, "fontSize", 0, 72, terminal.fontSize, m_warnings);
+        if (terminal.fontSize > 0 && terminal.fontSize < 6) {
+            m_warnings << tr("terminal.fontSize : 0 ou un entier de 6 à 72 attendu");
+            terminal.fontSize = fontSize;
+        }
+        readString(t, s, "colorScheme", terminal.colorScheme, m_warnings);
+    } else if (!terminalValue.isUndefined()) {
+        m_warnings << tr("terminal : objet { … } attendu");
+    }
+
     QJsonObject keymap;
     const QJsonValue keymapValue = root.value(QLatin1String("keymap"));
     if (keymapValue.isObject())
@@ -219,6 +251,7 @@ void Config::apply(const QJsonObject &root)
         m_warnings << tr("keymap : objet { … } attendu");
 
     m_editor = editor;
+    m_terminal = terminal;
     m_themeName = themeName;
     m_keymap = keymap;
 }

@@ -3,7 +3,8 @@
 ## Objectifs qui guident les choix
 - Léger : < 50 Mo de RAM avec quelques fichiers, démarrage quasi instantané.
 - Rendu logiciel Qt Widgets : fonctionne en xrdp / X forwarding.
-- Dépendances : Qt 6 (Widgets ; Test pour les tests) et QScintilla, rien d'autre.
+- Dépendances : Qt 6 (Widgets ; Test pour les tests), QScintilla et QTermWidget (terminal),
+  rien d'autre.
   Qt fournit le JSON, les processus (QProcess) et la surveillance de fichiers.
 
 ## Découpage
@@ -37,6 +38,8 @@
 | | `SearchHits` | structures des résultats (occurrences par fichier) | ✓ |
 | | `ProjectIndex` | liste des fichiers du projet, construite en fond au premier ctrl-p, reparcourue à chaque ouverture | ✓ |
 | | `FileWatcher` | QFileSystemWatcher + dossiers parents, empreinte du contenu connu, événements regroupés | ✓ |
+| `src/terminal` | `TerminalPanel` | panneau sous les éditeurs : un QTermWidget, shell lancé au premier ctrl-`, touches laissées au shell | ✓ |
+| `src/config` | `TerminalSettings` | struct de la section `terminal` (shell, police, taille, couleurs) | ✓ |
 | `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : croix de fermeture des onglets sobre | ✓ |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
 | | `FuzzyMatcher` | score flou à la fzy (sous-suite sans casse ni accents, bonus début de mot / consécutif, nom de fichier) | ✓ |
@@ -92,6 +95,15 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   `unwatch`. `FileWatcher::fileChanged` → rechargement si l'éditeur n'est pas modifié, sinon
   `DiskState::Changed` ; `fileRemoved` → `Removed` (onglet « (supprimé) ») ; `fileRestored`
   → `Synced`. `DiskChangeBar` suit l'onglet courant et se montre hors de `Synced`.
+- **Terminal** : `m_editorArea` est dans un QSplitter vertical (`m_vSplitter`). Premier
+  ctrl-` → `MainWindow::ensureTerminal` crée le `TerminalPanel` (un tiers de la hauteur)
+  puis `start` lance le shell dans le projet, sinon le dossier du fichier courant, sinon
+  `$HOME`. `QTermWidget::finished` (exit) → le QTermWidget est jeté (`deleteLater`), le
+  panneau caché, le focus rendu à l'éditeur ; le ctrl-` suivant relance un shell.
+  `Config::changed` et `KeymapManager::shortcutsApplied` → `applyTerminalSettings`.
+  `openProject` avec un shell lancé → `TerminalPanel::changeDir` : ` cd -- '<dossier>'`
+  envoyé seulement si le shell est à l'invite (`getForegroundProcessId() == getShellPID()`),
+  espace devant pour rester hors de l'historique ; occupé : message dans la barre d'état.
 - **Recherche floue** : ctrl-p / ctrl-b / ctrl-shift-p → `MainWindow` crée la popup au premier
   usage (enfant de la fenêtre, rien au démarrage). ctrl-p fixe la racine de `ProjectIndex`
   (projet, sinon dossier du fichier courant) et le reparcourt en fond ; la liste précédente
@@ -176,6 +188,20 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   Ailleurs : ctrl-shift-l. L'icône de l'arborescence passe donc le chemin entier à
   `LexerFactory::languageForFile`. Snippets écrits pour Inkwell (`resources/snippets/ansible.json`),
   indentation de 2 espaces en clair (un `\t` vaudrait la largeur de tabulation de l'éditeur).
+- **Terminal (QTermWidget)** : seule dépendance hors Qt et QScintilla, choisie (demandé)
+  plutôt qu'un émulateur VT maison. Bibliothèque liée (0,3 Mo de PSS au démarrage) mais
+  widget créé au premier usage. La cible CMake de Debian cite `libutf8proc.so`, que
+  `libqtermwidget-dev` n'installe pas : le `CMakeLists.txt` écarte les chemins absents de
+  `INTERFACE_LINK_LIBRARIES` (inutiles pour lier une bibliothèque partagée). Touches : les
+  raccourcis sont de portée fenêtre ; un filtre sur l'affichage du terminal (focus proxy du
+  QTermWidget) accepte le `ShortcutOverride` de toute frappe sans ctrl+shift
+  (`TerminalPanel::keyGoesToShell`), sauf les touches de `terminal:toggle` / `terminal:focus`
+  (`setReservedKeys`). ctrl-shift-c / v sont pris au KeyPress. `core:copy` / `core:paste`
+  (menu) visent le terminal s'il a le focus. Couleurs : `DarkPastels` / `BlackOnWhite`
+  selon le thème. `TERM=xterm-256color` et `COLORTERM=truecolor` ajoutés à l'environnement.
+  Raccourci : ctrl-shift-t (choix de l'utilisateur, libre dans Inkwell, et pris par
+  Inkwell même depuis le terminal puisqu'il est en ctrl+shift) ; aussi ctrl-` comme Pulsar et VS Code, plus ctrl-² (même touche en AZERTY, où ` est
+  une touche morte).
 - **TOML/INI** : QsciLexerProperties (pas de lexer TOML dans QScintilla).
 - **Langage d'un fichier** : nom complet (`CMakeLists.txt`, `Makefile`, `.bashrc`…), puis
   extension, puis ligne `#!` (scripts sans extension). Recalculé au chargement et après
@@ -312,7 +338,6 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **LSP** (`src/lsp/`) : `LspClient` JSON-RPC sur QProcess (QJsonDocument), un par langage ;
   branché sur un signal `EditorTab::textChangedDebounced` ; diagnostics en indicateurs Scintilla,
   complétion via QsciAbstractAPIs ou liste maison, aller à la définition = commande du registre.
-- **Terminal** (`src/terminal/`) : panneau sous les éditeurs dans un QSplitter vertical.
 - **Git** (`src/git/`) : `git status --porcelain` via QProcess, décoration de FileTree
   par un QIdentityProxyModel.
 - **Outil IA externe** (`src/tools/`) : `ExternalTool` lance une commande configurée via QProcess,

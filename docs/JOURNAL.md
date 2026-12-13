@@ -465,3 +465,37 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
 - Essai à la main : `env` / `class` en Python, `apt` / `handler` dans un rôle Ansible, tab
   entre les champs, liste de complétion, « Mes snippets ».
 - Passage du dépôt en public (étape 10), à la demande.
+
+## 2026-12-13 — Étape 13 : terminal intégré
+**Fait**
+- `TerminalPanel` (`src/terminal/`) : un QTermWidget sous les éditeurs (QSplitter vertical),
+  créé au premier ctrl-`, shell lancé dans le projet (sinon dossier du fichier, sinon `$HOME`).
+  `exit` / ctrl-d : panneau caché, terminal jeté, ctrl-` suivant en relance un.
+- Commandes `terminal:toggle` (ctrl-shift-t, demandé ; aussi ctrl-`, ctrl-²) : ferme le
+  terminal dès qu'il est visible, même si le focus est dans l'éditeur (demandé) et `terminal:focus` (alt-`, alt-²), menu
+  Affichage et palette ; `core:copy` / `core:paste` agissent sur le terminal s'il a le focus.
+- Le shell suit le dossier ouvert (demandé) : ouvrir un autre dossier lui envoie
+  ` cd -- '<dossier>'` s'il est à l'invite ; occupé (vim, commande en cours), rien n'est
+  envoyé et la barre d'état le dit.
+- Touches : frappes sans ctrl+shift au shell (ctrl-c, ctrl-w, ctrl-p, échap…), ctrl-shift-*
+  à Inkwell, ctrl-shift-c / ctrl-shift-v copier / coller.
+- Config : section `terminal` (`shell`, `fontFamily`, `fontSize`, `colorScheme`), couleurs
+  `DarkPastels` / `BlackOnWhite` selon le thème.
+- Test `tst_terminalpanel` (11 : dossier suivi, apostrophes, paresse, raccourcis, shell dans le projet puis exit et
+  relance, vraies frappes ctrl-` / alt-` / ctrl-w, règle des touches, réglages, config) ;
+  `tst_config` étendu. Validation verte (29 tests).
+- Mesure : +0,3 Mo de PSS au démarrage (46,2 contre 45,9), temps inchangé (~240 ms).
+- README : options `IK_BUILD_TESTS` / `IK_LTO` (restaient en `IW_`).
+
+**Décisions**
+- QTermWidget (paquet `libqtermwidget-dev`) plutôt qu'un émulateur maison : exception
+  assumée à la règle des dépendances (demandé), notée dans CLAUDE.md.
+- Un seul terminal, en panneau bas (demandé).
+- ctrl-² en plus de ctrl-` : clavier AZERTY, où ` est une touche morte (AltGr-7).
+- Paquet Debian incomplet (la cible CMake cite `libutf8proc.so` sans tirer `libutf8proc-dev`) :
+  chemin absent écarté dans le CMakeLists plutôt qu'un paquet de plus à installer.
+
+**Reste à faire**
+- Essai à la main : ctrl-² dans le vrai bureau, `vim`, `htop`, ctrl-c, ctrl-shift-c/v,
+  ctrl-shift-p depuis le terminal, `exit`, changement de thème dans config.json.
+- Passage du dépôt en public (étape 10), à la demande.

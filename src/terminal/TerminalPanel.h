@@ -1,0 +1,82 @@
+#pragma once
+
+// Panneau du terminal intégré, sous les éditeurs : un seul shell, dans un QTermWidget
+// (bibliothèque de QTerminal / LXQt).
+//
+// Créé au premier ctrl-` par MainWindow, jamais au démarrage. Le shell n'est lancé que
+// par start() ; quand il se termine (exit, ctrl-d), le QTermWidget est jeté et
+// shellFinished() émis : le start() suivant en lance un neuf.
+//
+// Touches : les raccourcis de la fenêtre sont de portée fenêtre et voleraient ctrl-c,
+// ctrl-w, ctrl-p… au shell. Un filtre sur l'affichage du terminal réclame donc
+// (ShortcutOverride) toute frappe sans ctrl+shift, sauf les touches réservées (celles des
+// commandes du terminal) : ctrl-shift-* reste à Inkwell (palette, ctrl-shift-f…).
+// ctrl-shift-c / ctrl-shift-v copient et collent dans le terminal.
+
+#include "config/EditorSettings.h"
+#include "config/TerminalSettings.h"
+
+#include <QKeySequence>
+#include <QList>
+#include <QWidget>
+
+class QFont;
+class QKeyEvent;
+class QTermWidget;
+
+class TerminalPanel : public QWidget
+{
+    Q_OBJECT
+
+public:
+    explicit TerminalPanel(QWidget *parent = nullptr);
+    ~TerminalPanel() override;
+
+    // Lance le shell dans dir s'il ne tourne pas déjà (sinon ne fait rien).
+    void start(const QString &dir);
+    bool isRunning() const { return m_term != nullptr; }
+    // nullptr quand aucun shell ne tourne.
+    QTermWidget *terminal() const { return m_term; }
+
+    // Police, couleurs et shell (le shell vaut pour le prochain lancement).
+    void applySettings(const TerminalSettings &terminal, const EditorSettings &editor, bool darkTheme);
+    // Touches laissées à la fenêtre même sans ctrl+shift (terminal:toggle…).
+    void setReservedKeys(const QList<QKeySequence> &keys) { m_reserved = keys; }
+
+    // Envoie « cd dir » au shell s'il attend à l'invite (aucune commande au premier plan).
+    // false s'il ne tourne pas ou s'il est occupé : rien n'est envoyé.
+    bool changeDir(const QString &dir);
+    // Chemin entre apostrophes pour le shell (' → '\'').
+    static QString shellQuote(const QString &path);
+
+    void focusTerminal();
+    // Vrai si le focus clavier est dans le terminal.
+    bool hasTerminalFocus() const;
+    void copy();
+    void paste();
+
+    // Programme lancé : réglage, sinon $SHELL, sinon /bin/bash.
+    static QString shellProgram(const TerminalSettings &settings);
+    // Schéma de couleurs : réglage, sinon DarkPastels (sombre) / BlackOnWhite (clair).
+    static QString colorScheme(const TerminalSettings &settings, bool darkTheme);
+    static QFont font(const TerminalSettings &terminal, const EditorSettings &editor);
+    // Vrai si la frappe doit aller au shell plutôt qu'aux raccourcis de la fenêtre.
+    static bool keyGoesToShell(const QKeyEvent *event, const QList<QKeySequence> &reserved);
+
+Q_SIGNALS:
+    void shellFinished();
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    void applyLook();
+    void onFinished();
+
+    QTermWidget *m_term = nullptr;   // enfant Qt du panneau
+    QWidget *m_display = nullptr;    // affichage du terminal (focus, filtre des touches)
+    QList<QKeySequence> m_reserved;
+    TerminalSettings m_settings;
+    EditorSettings m_editorSettings;
+    bool m_dark = true;
+};

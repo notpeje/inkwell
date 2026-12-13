@@ -121,6 +121,11 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("core:paste"), {QStringLiteral("ctrl-v")}},
         {QStringLiteral("core:select-all"), {QStringLiteral("ctrl-a")}},
         {QStringLiteral("tree-view:toggle"), {QStringLiteral("ctrl-\\"), QStringLiteral("ctrl-k ctrl-b")}},
+        // Terminal : ctrl-shift-t (choix de l'utilisateur, libre dans Inkwell) ; ctrl-` comme
+        // Pulsar et VS Code, ctrl-² étant la même touche en AZERTY.
+        {QStringLiteral("terminal:toggle"),
+         {QStringLiteral("ctrl-shift-t"), QStringLiteral("ctrl-`"), QStringLiteral("ctrl-²")}},
+        {QStringLiteral("terminal:focus"), {QStringLiteral("alt-`"), QStringLiteral("alt-²")}},
         {QStringLiteral("pane:show-next-item"), {QStringLiteral("ctrl-pagedown")}},
         {QStringLiteral("pane:show-previous-item"), {QStringLiteral("ctrl-pageup")}},
         {QStringLiteral("pane:show-next-recently-used-item"), {QStringLiteral("ctrl-tab")}},

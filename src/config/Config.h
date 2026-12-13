@@ -10,6 +10,7 @@
 // Clé de mauvais type ou hors bornes : défaut pour cette clé, avertissement dans warnings().
 
 #include "config/EditorSettings.h"
+#include "config/TerminalSettings.h"
 
 #include <QJsonObject>
 #include <QObject>
@@ -45,6 +46,7 @@ public:
     QStringList warnings() const { return m_warnings; }
 
     const EditorSettings &editor() const { return m_editor; }
+    const TerminalSettings &terminal() const { return m_terminal; }
     QString themeName() const { return m_themeName; }
     // Surcharges de raccourcis, appliquées par KeymapManager.
     QJsonObject keymap() const { return m_keymap; }
@@ -59,6 +61,7 @@ private:
     QString m_lastError;
     QStringList m_warnings;
     EditorSettings m_editor;
+    TerminalSettings m_terminal;
     QString m_themeName = QStringLiteral("dark");
     QJsonObject m_keymap;
     QByteArray m_keymapHelp;
