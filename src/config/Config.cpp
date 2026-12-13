@@ -1,5 +1,7 @@
 #include "config/Config.h"
 
+#include "editor/ThemeCatalog.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -73,8 +75,11 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "// Une clé absente ou invalide reprend sa valeur par défaut (celles écrites ici).\n"
         "// JSON avec commentaires // et /* */ ; pas de virgule après le dernier élément.\n"
         "{\n"
-        "  // Thème de l'éditeur et de la fenêtre : \"dark\" (sombre) ou \"light\" (clair).\n"
-        "  \"theme\": \"dark\",\n"
+        "  // Thème de l'éditeur, de la fenêtre et du terminal. Enregistrer ce fichier\n"
+        "  // l'applique aussitôt : essaie-les ! Chaque lien montre le thème d'origine.\n")
+        + ThemeCatalog::configHelp()
+        + "  \"theme\": \"" + ThemeCatalog::defaultId().toLatin1() + "\",\n"
+        + QByteArrayLiteral(
         "\n"
         "  \"editor\": {\n"
         "    // Police ; \"\" = police à chasse fixe du système. Ex. : \"DejaVu Sans Mono\".\n"
@@ -114,9 +119,9 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "    \"fontFamily\": \"\",\n"
         "    // Taille en points, de 6 à 72 ; 0 = celle de l'éditeur.\n"
         "    \"fontSize\": 0,\n"
-        "    // Couleurs (schéma de QTermWidget) : \"\" = selon le thème (DarkPastels en\n"
-        "    // sombre, BlackOnWhite en clair). Autres : Linux, Solarized, SolarizedLight,\n"
-        "    // Tango, Ubuntu, WhiteOnBlack, BreezeModified, Falcon, GreenOnBlack…\n"
+        "    // Couleurs : \"\" = celles du thème. Sinon un schéma de QTermWidget : Linux,\n"
+        "    // Solarized, SolarizedLight, Tango, Ubuntu, WhiteOnBlack, DarkPastels,\n"
+        "    // BlackOnWhite, BreezeModified, Falcon, GreenOnBlack…\n"
         "    \"colorScheme\": \"\"\n"
         "  },\n"
         "\n")
@@ -196,12 +201,12 @@ void Config::apply(const QJsonObject &root)
     // On repart des défauts : une clé retirée du fichier reprend sa valeur par défaut.
     m_warnings.clear();
     EditorSettings editor;
-    QString themeName = QStringLiteral("dark");
+    QString themeName = ThemeCatalog::defaultId();
 
     readString(root, QStringLiteral("(racine)"), "theme", themeName, m_warnings);
-    if (themeName != QLatin1String("dark") && themeName != QLatin1String("light")) {
-        m_warnings << tr("theme : « dark » ou « light » attendu");
-        themeName = QStringLiteral("dark");
+    if (!ThemeCatalog::contains(themeName)) {
+        m_warnings << tr("theme : « %1 » inconnu, voir la liste en tête de config.json").arg(themeName);
+        themeName = ThemeCatalog::defaultId();
     }
 
     const QJsonValue editorValue = root.value(QLatin1String("editor"));

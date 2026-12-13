@@ -11,6 +11,7 @@
 
 #include "config/EditorSettings.h"
 #include "config/TerminalSettings.h"
+#include "editor/ThemeCatalog.h"
 
 #include <QJsonObject>
 #include <QObject>
@@ -62,7 +63,7 @@ private:
     QStringList m_warnings;
     EditorSettings m_editor;
     TerminalSettings m_terminal;
-    QString m_themeName = QStringLiteral("dark");
+    QString m_themeName = ThemeCatalog::defaultId();
     QJsonObject m_keymap;
     QByteArray m_keymapHelp;
 };

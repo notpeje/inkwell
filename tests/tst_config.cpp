@@ -1,6 +1,7 @@
 // Tests de Config : défauts, lecture, JSON invalide toléré, clés invalides.
 
 #include "config/Config.h"
+#include "editor/ThemeCatalog.h"
 
 #include <QFile>
 #include <QJsonDocument>
@@ -34,7 +35,7 @@ private Q_SLOTS:
         QVERIFY(config.lastError().isEmpty());
         QVERIFY(config.warnings().isEmpty());
         QCOMPARE(config.editor(), EditorSettings());
-        QCOMPARE(config.themeName(), QStringLiteral("dark"));
+        QCOMPARE(config.themeName(), QStringLiteral("dracula"));
         QVERIFY(config.keymap().isEmpty());
     }
 
@@ -121,7 +122,7 @@ private Q_SLOTS:
         Config config(path);
         QVERIFY(!config.load());
         QCOMPARE(config.editor(), EditorSettings());
-        QCOMPARE(config.themeName(), QStringLiteral("dark"));
+        QCOMPARE(config.themeName(), QStringLiteral("dracula"));
     }
 
     void racineQuiNEstPasUnObjet()
@@ -148,7 +149,7 @@ private Q_SLOTS:
         QVERIFY(config.load());
         QCOMPARE(config.warnings().size(), 6);
         const EditorSettings defaults;
-        QCOMPARE(config.themeName(), QStringLiteral("dark"));
+        QCOMPARE(config.themeName(), QStringLiteral("dracula"));
         QCOMPARE(config.editor().fontSize, defaults.fontSize);
         QCOMPARE(config.editor().tabWidth, defaults.tabWidth);
         QCOMPARE(config.editor().softTabs, defaults.softTabs);
@@ -190,6 +191,26 @@ private Q_SLOTS:
         QCOMPARE(out, QByteArray("{\"a\": \"x\\\"//y\",     \n\"b\": 1        }"));
     }
 
+    void tousLesThemesAcceptes()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        for (const QString &id : ThemeCatalog::ids()) {
+            writeFile(path, QStringLiteral(R"({"theme": "%1"})").arg(id).toUtf8());
+            Config config(path);
+            QVERIFY(config.load());
+            QVERIFY2(config.warnings().isEmpty(), qPrintable(config.warnings().join(';')));
+            QCOMPARE(config.themeName(), id);
+        }
+        // Inconnu : avertissement qui le nomme, thème par défaut.
+        writeFile(path, R"({"theme": "Dracula"})");
+        Config config(path);
+        QVERIFY(config.load());
+        QCOMPARE(config.warnings().size(), 1);
+        QVERIFY(config.warnings().first().contains(QLatin1String("Dracula")));
+        QCOMPARE(config.themeName(), QStringLiteral("dracula"));
+    }
+
     void fichierParDefautCompletEtCommente()
     {
         const QByteArray json = Config::defaultJson();
@@ -212,6 +233,8 @@ private Q_SLOTS:
         QCOMPARE(terminalKeys, (QStringList{"colorScheme", "fontFamily", "fontSize", "shell"}));
         QVERIFY(doc.object().contains("theme"));
         QVERIFY(doc.object().contains("keymap"));
+        // Liste des thèmes, avec leur lien, juste au-dessus de la clé.
+        QVERIFY(json.contains(QByteArray(ThemeCatalog::configHelp() + "  \"theme\": \"dracula\",\n")));
     }
 };
 

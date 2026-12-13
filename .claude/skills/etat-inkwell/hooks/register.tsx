@@ -8,8 +8,19 @@ const PANE = 'etat-inkwell'
 const TITRE = 'État d\'Inkwell'
 // Changer le shape dès que le type Etat change : l'état gardé d'une version précédente est alors ignoré
 const etat = atom({ plugin: 'etat-inkwell', key: 'etat' } as const, null, { shape: 'etat-1' })
-// Sources suivies par BUILD et DOCS (la trace de validation n'en fait pas partie)
+// Sources suivies par DOCS (la trace de validation n'en fait pas partie)
 const SOURCES = ['src', 'tests', 'cmake', 'resources', 'CMakeLists.txt']
+// Sources de build/ik ; tests/ est suivi à part (TESTS_PERIMES)
+const SOURCES_BINAIRE = ['src', 'cmake', 'resources', 'CMakeLists.txt']
+// Chaque tests/tst_X.cpp face à son binaire build/tests/tst_X (absent : à compiler), et
+// tests/CMakeLists.txt face à build/build.ninja (régénéré par cmake quand il change)
+const TESTS_PERIMES = [
+  'for f in tests/tst_*.cpp; do',
+  '  [ -e "$f" ] && [ "$f" -nt "build/tests/$(basename "$f" .cpp)" ] && echo "$f"',
+  'done',
+  '[ tests/CMakeLists.txt -nt build/build.ninja ] && echo tests/CMakeLists.txt',
+  'true',
+].join('\n')
 
 // Palette : fond, texte
 const COULEURS = {
@@ -33,8 +44,8 @@ const sortie = async ($: EngineInterface, cmd: string[]) => {
 }
 const git = ($: EngineInterface, ...args: string[]) => sortie($, ['git', ...args])
 // Fichiers sources plus récents que la référence ; null si la référence n'existe pas
-const plusRecents = ($: EngineInterface, reference: string) =>
-  sortie($, ['find', ...SOURCES, '-type', 'f', '!', '-name', '*.valide', '-newer', reference])
+const plusRecents = ($: EngineInterface, reference: string, sources = SOURCES) =>
+  sortie($, ['find', ...sources, '-type', 'f', '!', '-name', '*.valide', '-newer', reference])
 
 async function rafraichir($: EngineInterface) {
   if (!racine) return
@@ -42,7 +53,7 @@ async function rafraichir($: EngineInterface) {
   enCalcul = true
   aRefaire = false
   try {
-    const [branche, statut, avanceRetard, sujets, empreinte, trace, roadmap, apresBinaire, apresJournal, now] =
+    const [branche, statut, avanceRetard, sujets, empreinte, trace, roadmap, apresBinaire, testsPerimes, apresJournal, now] =
       await Promise.all([
         git($, 'rev-parse', '--abbrev-ref', 'HEAD'),
         git($, 'status', '--porcelain', '--untracked-files=all'),
@@ -51,7 +62,8 @@ async function rafraichir($: EngineInterface) {
         sortie($, ['scripts/empreinte.sh']),
         $.fs.read(`${racine}/tests/local.valide`).catch(() => null),
         $.fs.read(`${racine}/docs/ROADMAP.md`).catch(() => null),
-        plusRecents($, 'build/ik'),
+        plusRecents($, 'build/ik', SOURCES_BINAIRE),
+        sortie($, ['sh', '-c', TESTS_PERIMES]),
         plusRecents($, 'docs/JOURNAL.md'),
         $.clock.now(),
       ])
@@ -60,7 +72,7 @@ async function rafraichir($: EngineInterface) {
       branche: (branche ?? 'pas de dépôt').trim(),
       heure: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
       statut: statut ?? '', avanceRetard, sujetsAPousser: sujets ?? '',
-      empreinte: empreinte?.trim() || null, trace, roadmap, apresBinaire, apresJournal,
+      empreinte: empreinte?.trim() || null, trace, roadmap, apresBinaire, testsPerimes: testsPerimes ?? '', apresJournal,
     })
     await update($, etat, () => nouvel)
   } finally {

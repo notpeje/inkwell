@@ -164,7 +164,7 @@ private Q_SLOTS:
     {
         QCOMPARE(Theme::byName(QStringLiteral("light")).name, QStringLiteral("light"));
         QCOMPARE(Theme::byName(QStringLiteral("dark")).name, QStringLiteral("dark"));
-        QCOMPARE(Theme::byName(QStringLiteral("?")).name, QStringLiteral("dark"));
+        QCOMPARE(Theme::byName(QStringLiteral("?")).name, QStringLiteral("dracula"));   // nom inconnu : thème par défaut
         QVERIFY(Theme::dark().isDark);
         QVERIFY(!Theme::light().isDark);
     }

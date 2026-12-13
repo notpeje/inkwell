@@ -9,6 +9,8 @@
 #include <QPalette>
 #include <QString>
 
+#include <array>
+
 class QFont;
 class QsciLexer;
 class QsciScintilla;
@@ -19,9 +21,10 @@ public:
     enum class Role { Default, Comment, Keyword, String, Number, Operator, Preprocessor,
                       Definition, Error };
 
+    // Thèmes du catalogue (ThemeCatalog) : One Dark, One Light, ou par identifiant
+    // (« dracula »…) ; un identifiant inconnu donne le thème par défaut (Dracula).
     static Theme dark();
     static Theme light();
-    // « light » ou « dark » ; tout autre nom donne le thème sombre.
     static Theme byName(const QString &name);
 
     // Rôle syntaxique d'un style de lexer, d'après sa description.
@@ -36,7 +39,9 @@ public:
     // Palette de l'application (fenêtre, arbre, onglets) assortie au thème.
     QPalette applicationPalette() const;
 
-    QString name;
+    QString name;          // identifiant de la config (« gruvbox-dark »)
+    QString displayName;   // nom affiché (« Gruvbox Dark »)
+    QString url;           // page qui montre le thème d'origine
     bool isDark = true;
 
     QColor background, foreground, caret, selection, currentLine;
@@ -48,4 +53,6 @@ public:
     QColor gitAdded, gitModified, gitConflict, gitIgnored;
 
     QColor comment, keyword, string, number, operatorColor, preprocessor, definition, error;
+    // Terminal intégré : 8 couleurs ANSI (noir … blanc) puis leurs versions vives.
+    std::array<QColor, 16> ansi;
 };

@@ -22,7 +22,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 
 ```json
 {
-  "theme": "dark",
+  "theme": "dracula",
   "editor": {
     "fontFamily": "",
     "fontSize": 11,
@@ -50,7 +50,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 
 | Clé | Type | Défaut | Effet |
 |---|---|---|---|
-| `theme` | `"dark"` \| `"light"` | `"dark"` | thème de l'éditeur et de la fenêtre |
+| `theme` | identifiant (voir « Thèmes ») | `"dracula"` | thème de l'éditeur, de la fenêtre et du terminal |
 | `editor.fontFamily` | texte | `""` | police ; vide = police à chasse fixe du système |
 | `editor.fontSize` | entier 6–72 | `11` | taille en points |
 | `editor.tabWidth` | entier 1–16 | `4` | largeur d'une tabulation et d'un niveau d'indentation |
@@ -67,8 +67,32 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `terminal.shell` | texte | `""` | programme du terminal ; vide = `$SHELL`, sinon `/bin/bash` (vaut au prochain lancement) |
 | `terminal.fontFamily` | texte | `""` | police du terminal ; vide = celle de l'éditeur |
 | `terminal.fontSize` | entier 0 ou 6–72 | `0` | taille en points ; 0 = celle de l'éditeur |
-| `terminal.colorScheme` | texte | `""` | schéma de QTermWidget (`/usr/share/qtermwidget6/color-schemes/`) ; vide = `DarkPastels` en sombre, `BlackOnWhite` en clair |
+| `terminal.colorScheme` | texte | `""` | vide = couleurs du thème ; sinon un schéma de QTermWidget (`/usr/share/qtermwidget6/color-schemes/`) |
 | `keymap` | objet | `{}` | surcharges de raccourcis (voir plus bas) |
+
+## Thèmes
+
+Le fichier généré liste ces thèmes en commentaire au-dessus de `"theme"` (texte produit par
+`ThemeCatalog::configHelp`). Défaut, et repli d'un nom inconnu : `dracula`. Enregistrer `config.json` applique le thème aussitôt.
+
+| `theme` | Nom | Genre | Exemple |
+|---|---|---|---|
+| `dark` | One Dark | sombre | https://github.com/atom/one-dark-syntax |
+| `light` | One Light | clair | https://github.com/atom/one-light-syntax |
+| `dracula` | Dracula | sombre | https://draculatheme.com |
+| `monokai` | Monokai | sombre | https://github.com/ku1ik/vim-monokai |
+| `nord` | Nord | sombre | https://www.nordtheme.com |
+| `gruvbox-dark` | Gruvbox Dark | sombre | https://github.com/morhetz/gruvbox |
+| `solarized-dark` | Solarized Dark | sombre | https://ethanschoonover.com/solarized/ |
+| `tokyo-night` | Tokyo Night | sombre | https://github.com/tokyo-night/tokyo-night-vscode-theme |
+| `github-light` | GitHub Light | clair | https://github.com/primer/github-vscode-theme |
+| `gruvbox-light` | Gruvbox Light | clair | https://github.com/morhetz/gruvbox |
+| `solarized-light` | Solarized Light | clair | https://ethanschoonover.com/solarized/ |
+
+Le terminal prend les couleurs du thème (fond, texte, 16 couleurs ANSI) : Inkwell écrit le
+schéma dans `~/.cache/inkwell/terminal/<thème>.colorscheme` à l'ouverture du terminal.
+Un fichier `config.json` créé par une version antérieure n'a pas cette liste : supprimer le
+fichier pour le régénérer, ou la reprendre ici.
 
 ## Langages reconnus
 

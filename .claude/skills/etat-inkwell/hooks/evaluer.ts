@@ -5,7 +5,8 @@ export type Mesures = {
   branche: string
   heure: string
   roadmap: string | null // contenu de docs/ROADMAP.md
-  apresBinaire: string | null // find … -newer build/ik : sources plus récentes que le binaire, null sans binaire
+  apresBinaire: string | null // find src … -newer build/ik : sources plus récentes que le binaire, null sans binaire
+  testsPerimes: string // tests/tst_X.cpp plus récents que build/tests/tst_X (ou sans binaire), tests/CMakeLists.txt
   apresJournal: string | null // find src … -newer docs/JOURNAL.md, null sans journal
   statut: string // git status --porcelain --untracked-files=all
   avanceRetard: string | null // git rev-list --left-right --count @{u}...HEAD, null sans branche suivie
@@ -60,8 +61,9 @@ export const lireRoadmap = (texte: string): EtapeRoadmap[] => {
 export function evaluer(m: Mesures): Etat {
   const attente = lignes(m.statut).map(chemin)
 
-  // BUILD : le binaire doit être plus récent que toutes les sources
-  const apresBinaire = m.apresBinaire === null ? null : lignes(m.apresBinaire)
+  // BUILD : build/ik plus récent que ses sources, chaque test plus récent que le sien
+  // (un test modifié ne recrée pas build/ik : le comparer à build/ik donnerait une fausse alerte)
+  const apresBinaire = m.apresBinaire === null ? null : [...lignes(m.apresBinaire), ...lignes(m.testsPerimes)]
   const build: Etape = {
     id: 'build', titre: 'BUILD', icone: '⚙',
     statut: apresBinaire === null || apresBinaire.length ? 'afaire' : 'fait',

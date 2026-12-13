@@ -62,6 +62,7 @@ add_library(inkwell_core STATIC
     src/editor/SnippetSession.cpp src/editor/SnippetSession.h
     src/editor/TextSearch.cpp   src/editor/TextSearch.h
     src/editor/Theme.cpp        src/editor/Theme.h
+    src/editor/ThemeCatalog.cpp src/editor/ThemeCatalog.h
     src/git/GitBranches.cpp    src/git/GitBranches.h
     src/git/GitCommand.cpp     src/git/GitCommand.h
     src/git/GitGraphLayout.cpp src/git/GitGraphLayout.h
@@ -77,6 +78,7 @@ add_library(inkwell_core STATIC
     src/project/FileWatcher.cpp src/project/FileWatcher.h
     src/project/ProjectIndex.cpp src/project/ProjectIndex.h
     src/project/SearchHits.h
+    src/terminal/TerminalColorScheme.cpp src/terminal/TerminalColorScheme.h
     src/terminal/TerminalPanel.cpp src/terminal/TerminalPanel.h
     src/ui/AppStyle.cpp         src/ui/AppStyle.h
     src/ui/BranchSelector.cpp   src/ui/BranchSelector.h

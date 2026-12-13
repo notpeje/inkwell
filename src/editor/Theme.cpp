@@ -1,6 +1,7 @@
 #include "editor/Theme.h"
 
 #include "editor/TextSearch.h"
+#include "editor/ThemeCatalog.h"
 
 #include <Qsci/qscilexer.h>
 #include <Qsci/qsciscintilla.h>
@@ -9,83 +10,17 @@
 
 Theme Theme::dark()
 {
-    // Tons proches du thème « One Dark » d'Atom.
-    Theme t;
-    t.name = QStringLiteral("dark");
-    t.isDark = true;
-    t.background = QColor(0x28, 0x2c, 0x34);
-    t.foreground = QColor(0xab, 0xb2, 0xbf);
-    t.caret = QColor(0x52, 0x8b, 0xff);
-    t.selection = QColor(0x3e, 0x44, 0x51);
-    t.currentLine = QColor(0x2f, 0x33, 0x3d);
-    t.marginBackground = t.background;
-    t.marginForeground = QColor(0x63, 0x6d, 0x83);
-    t.foldMargin = t.background;
-    t.braceMatch = QColor(0x51, 0x5a, 0x6b);
-    t.braceBad = QColor(0xe0, 0x6c, 0x75);
-    t.guides = QColor(0x3b, 0x40, 0x48);
-    t.whitespace = QColor(0x4b, 0x52, 0x63);
-    t.findMatch = QColor(0xe5, 0xc0, 0x7b);
-    t.windowBackground = QColor(0x21, 0x25, 0x2b);
-    t.panelBackground = QColor(0x21, 0x25, 0x2b);
-    t.highlight = QColor(0x2c, 0x51, 0x8f);
-    t.gitAdded = QColor(0x73, 0xc9, 0x90);
-    t.gitModified = QColor(0xe2, 0xc0, 0x8d);
-    t.gitConflict = QColor(0xe0, 0x6c, 0x75);
-    t.gitIgnored = QColor(0x5c, 0x63, 0x70);
-
-    t.comment = QColor(0x5c, 0x63, 0x70);
-    t.keyword = QColor(0xc6, 0x78, 0xdd);
-    t.string = QColor(0x98, 0xc3, 0x79);
-    t.number = QColor(0xd1, 0x9a, 0x66);
-    t.operatorColor = QColor(0x56, 0xb6, 0xc2);
-    t.preprocessor = QColor(0xe5, 0xc0, 0x7b);
-    t.definition = QColor(0x61, 0xaf, 0xef);
-    t.error = QColor(0xe0, 0x6c, 0x75);
-    return t;
+    return ThemeCatalog::byId(QStringLiteral("dark"));
 }
 
 Theme Theme::light()
 {
-    // Tons proches du thème « One Light » d'Atom.
-    Theme t;
-    t.name = QStringLiteral("light");
-    t.isDark = false;
-    t.background = QColor(0xfa, 0xfa, 0xfa);
-    t.foreground = QColor(0x38, 0x3a, 0x42);
-    t.caret = QColor(0x52, 0x6f, 0xff);
-    t.selection = QColor(0xe5, 0xe5, 0xe6);
-    t.currentLine = QColor(0xf0, 0xf0, 0xf1);
-    t.marginBackground = t.background;
-    t.marginForeground = QColor(0x9d, 0x9d, 0x9f);
-    t.foldMargin = t.background;
-    t.braceMatch = QColor(0xd0, 0xd0, 0xd4);
-    t.braceBad = QColor(0xe4, 0x56, 0x49);
-    t.guides = QColor(0xe6, 0xe6, 0xe8);
-    t.whitespace = QColor(0xc8, 0xc8, 0xcc);
-    t.findMatch = QColor(0xc1, 0x84, 0x01);
-    t.windowBackground = QColor(0xea, 0xea, 0xeb);
-    t.panelBackground = QColor(0xf0, 0xf0, 0xf1);
-    t.highlight = QColor(0xc6, 0xd6, 0xf7);
-    t.gitAdded = QColor(0x2d, 0xb4, 0x48);
-    t.gitModified = QColor(0xc1, 0x84, 0x01);
-    t.gitConflict = QColor(0xe4, 0x56, 0x49);
-    t.gitIgnored = QColor(0xa0, 0xa1, 0xa7);
-
-    t.comment = QColor(0xa0, 0xa1, 0xa7);
-    t.keyword = QColor(0xa6, 0x26, 0xa4);
-    t.string = QColor(0x50, 0xa1, 0x4f);
-    t.number = QColor(0x98, 0x68, 0x01);
-    t.operatorColor = QColor(0x01, 0x84, 0xbc);
-    t.preprocessor = QColor(0xc1, 0x84, 0x01);
-    t.definition = QColor(0x40, 0x78, 0xf2);
-    t.error = QColor(0xe4, 0x56, 0x49);
-    return t;
+    return ThemeCatalog::byId(QStringLiteral("light"));
 }
 
 Theme Theme::byName(const QString &name)
 {
-    return name == QLatin1String("light") ? light() : dark();
+    return ThemeCatalog::byId(name);
 }
 
 Theme::Role Theme::roleForStyle(const QString &description)

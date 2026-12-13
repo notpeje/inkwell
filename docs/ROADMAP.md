@@ -130,6 +130,13 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Commande `git:switch-branch`, erreur de git dans la barre d'état
 - [x] Tests GitBranches, BranchSelector
 
+## Étape 19 — Thèmes
+- [x] `ThemeCatalog` : One Dark, One Light, Dracula, Monokai, Nord, Gruvbox (sombre, clair), Solarized (sombre, clair), Tokyo Night, GitHub Light
+- [x] Dracula par défaut ; choix par la clé `theme` de config.json, liste commentée avec un lien d'exemple par thème
+- [x] Palette de la fenêtre du thème pour tous les thèmes, clairs compris
+- [x] Terminal assorti : schéma `.colorscheme` généré (fond, texte, 16 couleurs ANSI)
+- [x] Tests Theme, TerminalColorScheme, Config, TerminalPanel, AppStyle
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)
 - [ ] Autres encodages (Latin-1, UTF-16…) : choix au clic dans la barre d'état

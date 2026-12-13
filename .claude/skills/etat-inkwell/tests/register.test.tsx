@@ -7,7 +7,7 @@ const ROADMAP_FINIE = '## Étape 1 — Squelette\n- [x] a\n- [x] b\n\n## Plus ta
 const ROADMAP_EN_COURS = '## Étape 1 — Squelette\n- [x] a\n\n## Étape 2 — Onglets\n- [x] b\n- [ ] c\n- [ ] d\n'
 const base: Mesures = {
   branche: 'main', heure: '12:00', statut: '', avanceRetard: '0\t0', sujetsAPousser: '',
-  empreinte: 'abc', trace: trace('abc'), roadmap: ROADMAP_FINIE, apresBinaire: '', apresJournal: '',
+  empreinte: 'abc', trace: trace('abc'), roadmap: ROADMAP_FINIE, apresBinaire: '', testsPerimes: '', apresJournal: '',
 }
 const statuts = (m: Mesures) => Object.fromEntries(evaluer(m).etapes.map(x => [x.id, x.statut]))
 const etape = (m: Mesures, id: string) => evaluer(m).etapes.find(x => x.id === id)!
@@ -35,6 +35,16 @@ test('build : à faire sans binaire ou avec des sources plus récentes', () => {
   expect(statuts({ ...base, apresBinaire: null }).build).toBe('afaire')
   expect(statuts({ ...base, apresBinaire: 'src/main.cpp\n' }).build).toBe('afaire')
   expect(statuts(base).build).toBe('fait')
+})
+
+test('build : un test plus récent que son binaire, compté avec les sources', () => {
+  const b = etape({ ...base, testsPerimes: 'tests/tst_theme.cpp\n' }, 'build')
+  expect(b.statut).toBe('afaire')
+  expect(b.resume).toBe('1 source modifiée')
+  const deux = etape({ ...base, apresBinaire: 'src/main.cpp\n', testsPerimes: 'tests/tst_theme.cpp\n' }, 'build')
+  expect(deux.resume).toBe('2 sources modifiées')
+  // Sans binaire : jamais compilé, même si les tests sont à jour
+  expect(etape({ ...base, apresBinaire: null }, 'build').resume).toBe('jamais compilé')
 })
 
 test('docs : à faire si le journal est antérieur aux sources ou absent', () => {

@@ -763,3 +763,32 @@ non testé localement (ni docker ni `act` sur la machine).
 contrôlés par `tst_commandregistry::commandesDeLaFenetre` ; `GitLogModel`,
 `FileSyncController` et `DiskChangeBar` déjà testés (`tst_gitgraphview::modele`,
 `tst_filewatcher`).
+
+## 2026-12-13 — Étape 19 : thèmes
+
+- `ThemeCatalog` (nouveau, `src/editor`) : 11 thèmes intégrés dans une table (`specs`) —
+  One Dark (`dark`) et One Light (`light`) déplacés depuis `Theme`, plus `dracula`, `monokai`,
+  `nord`, `gruvbox-dark`, `solarized-dark`, `tokyo-night`, `github-light`, `gruvbox-light`,
+  `solarized-light`. Chacun a un nom, un lien d'exemple et 16 couleurs ANSI.
+  `Theme::dark()` / `light()` / `byName()` passent par le catalogue (inconnu → thème par défaut).
+- Choix de l'utilisateur : pas de popup ni de raccourci (on choisit une fois). Le thème se
+  règle par `"theme"` dans config.json ; le fichier généré liste les thèmes en commentaire,
+  avec leur lien (`ThemeCatalog::configHelp`). Thème inconnu : avertissement qui le nomme.
+- Palette de l'application : celle du thème pour tous (avant : palette standard de Fusion pour
+  `light`), pour que Solarized Light et Gruvbox Light teintent aussi la fenêtre. One Light
+  vérifié à l'œil, sans changement visible notable.
+- Terminal : `TerminalColorScheme` (nouveau, `src/terminal`) écrit
+  `~/.cache/inkwell/terminal/<thème>.colorscheme` (format Konsole) à l'ouverture du terminal
+  ou au changement de thème, seulement si le contenu change ; `setColorScheme` reçoit le chemin.
+  `terminal.colorScheme` reste prioritaire ; repli sur `DarkPastels` / `BlackOnWhite` si le
+  cache n'est pas inscriptible. `TerminalPanel::applySettings` prend le `Theme`.
+- Tests : `tst_theme` (catalogue, contrastes WCAG, sombre/clair d'après le fond, application à
+  tous les lexers, fichier du terminal, liste de config), `tst_config` (tous les ids, inconnu,
+  liste dans le fichier par défaut), `tst_terminalpanel` (fond du terminal = fond du thème,
+  suit le changement), `tst_appstyle` (croix des onglets sur les 11 thèmes),
+  `tst_lexerfactory` (repli d'un nom inconnu sur le thème par défaut).
+- Thème par défaut : Dracula (choix de l'utilisateur), `ThemeCatalog::defaultId()` ; il sert
+  aussi de repli pour une clé absente ou un nom inconnu, et figure dans le fichier généré.
+
+**Reste à faire** : rien pour l'étape. Les config.json existants n'ont pas la liste des
+thèmes (fichier jamais réécrit) : elle est dans `docs/CONFIG.md`.

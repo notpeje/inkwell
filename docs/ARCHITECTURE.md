@@ -23,7 +23,8 @@
 | `src/editor` | `EditorTab` | hérite de QsciScintilla, un par fichier : chargement, QSaveFile, état modifié | ✓ |
 | | `EditorTabs` | QTabWidget, ouverture sans doublon, `●`, confirmations, ordre d'utilisation (ctrl-tab) | ✓ |
 | | `LexerFactory` | nom, extension ou `#!` → langage → QsciLexer, + syntaxe de commentaire | ✓ |
-| | `Theme` | thèmes sombre et clair : lexers, marges, palette de l'application | ✓ |
+| | `Theme` | couleurs d'un thème appliquées aux lexers, aux marges et à la palette de l'application | ✓ |
+| | `ThemeCatalog` | les 11 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
 | | `MultiCursor` | un par éditeur : ctrl-d, alt-f3, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
 | | `LineOps` | commenter, supprimer, déplacer, dupliquer, joindre, sélectionner des lignes (toutes les sélections) | ✓ |
 | | `Snippet` | corps d'un snippet (syntaxe TextMate de Pulsar) → texte + champs (imbriqués, miroirs) ; indentation et fins de ligne de l'éditeur | ✓ |
@@ -47,7 +48,8 @@
 | | `SearchHits` | structures des résultats (occurrences par fichier) | ✓ |
 | | `ProjectIndex` | liste des fichiers du projet, construite en fond au premier ctrl-p, reparcourue à chaque ouverture | ✓ |
 | | `FileWatcher` | QFileSystemWatcher + dossiers parents, empreinte du contenu connu, événements regroupés | ✓ |
-| `src/terminal` | `TerminalPanel` | panneau sous les éditeurs : un QTermWidget, shell lancé au premier ctrl-`, touches laissées au shell | ✓ |
+| `src/terminal` | `TerminalColorScheme` | schéma .colorscheme assorti au thème, écrit dans ~/.cache/inkwell/terminal à l'ouverture du terminal | ✓ |
+| | `TerminalPanel` | panneau sous les éditeurs : un QTermWidget, shell lancé au premier ctrl-`, touches laissées au shell | ✓ |
 | `src/config` | `TerminalSettings` | struct de la section `terminal` (shell, police, taille, couleurs) | ✓ |
 | `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : croix de fermeture des onglets sobre | ✓ |
 | | `StatusItem` | élément de la barre d'état : texte réduit, couleur estompée suivant le thème, cliquable au besoin | ✓ |
@@ -215,8 +217,10 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   QTermWidget) accepte le `ShortcutOverride` de toute frappe sans ctrl+shift
   (`TerminalPanel::keyGoesToShell`), sauf les touches de `terminal:toggle` / `terminal:focus`
   (`setReservedKeys`). ctrl-shift-c / v sont pris au KeyPress. `core:copy` / `core:paste`
-  (menu) visent le terminal s'il a le focus. Couleurs : `DarkPastels` / `BlackOnWhite`
-  selon le thème. `TERM=xterm-256color` et `COLORTERM=truecolor` ajoutés à l'environnement.
+  (menu) visent le terminal s'il a le focus. Couleurs : schéma assorti au thème
+  (`TerminalColorScheme`, passé par son chemin complet à `setColorScheme`) ; `DarkPastels` /
+  `BlackOnWhite` si le cache n'est pas inscriptible. `TERM=xterm-256color` et
+  `COLORTERM=truecolor` ajoutés à l'environnement.
   Raccourci : ctrl-shift-t (choix de l'utilisateur, libre dans Inkwell, et pris par
   Inkwell même depuis le terminal puisqu'il est en ctrl+shift) ; aussi ctrl-` comme Pulsar et VS Code, plus ctrl-² (même touche en AZERTY, où ` est
   une touche morte).
@@ -231,6 +235,12 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **Couleurs des lexers** : pas de table par lexer. `Theme::roleForStyle` range chaque style
   d'après sa description QScintilla (« Comment », « Double-quoted string »…) dans un rôle
   (commentaire, mot-clé, chaîne…), qui a une couleur. Un nouveau lexer est coloré sans code.
+- **Thèmes** (`ThemeCatalog`) : une table de couleurs par thème, en C++ (pas de fichier à
+  lire au démarrage, pas de thème perso : choix de l'utilisateur). Pas d'écran de choix :
+  la clé `theme` de config.json, dont le commentaire liste les thèmes avec un lien d'exemple,
+  généré depuis la table (`configHelp`) pour ne jamais diverger. Thème par défaut (et repli
+  d'un nom inconnu) : `ThemeCatalog::defaultId()` = `dracula`, choix de l'utilisateur.
+  Ajouter un thème = une entrée de `specs` ; `tst_theme` vérifie contrastes et cohérence sombre/clair.
 - **Ordre d'application du style** (`EditorTab::applyStyle`) : thème sur le lexer, `setLexer`,
   `setFolding`, puis `Theme::applyToEditor`. `setLexer` réinitialise les styles prédéfinis
   (numéros de ligne, accolades) et `setFolding` les couleurs des marqueurs de pliage.
@@ -245,8 +255,9 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   suivent la palette au moment du dessin. QFileSystemModel appelle le fournisseur depuis son
   fil de collecte : cache sous QMutex, et le modèle (unique_ptr) est détruit avant le
   fournisseur (ordre des membres de `FileTree`).
-- **Style Qt** : Fusion (fixé dans `main`), qui suit la palette du thème ; thème clair =
-  palette standard de Fusion. Enveloppé par `AppStyle` (QProxyStyle) : Fusion prend la croix
+- **Style Qt** : Fusion (fixé dans `main`), qui suit la palette du thème (tous les thèmes,
+  clairs compris depuis l'étape 19 : Solarized Light ou Gruvbox Light teintent la fenêtre).
+  Enveloppé par `AppStyle` (QProxyStyle) : Fusion prend la croix
   des onglets dans le thème d'icônes du bureau (rouge vif sous Xubuntu) ; `AppStyle` la
   dessine en couleur du texte, estompée (onglets d'arrière-plan plus encore), avec un fond
   léger au survol.

@@ -1,6 +1,7 @@
 // Tests d'AppStyle : bouton de fermeture des onglets sobre (pas de rouge), plus net au survol.
 
 #include "editor/Theme.h"
+#include "editor/ThemeCatalog.h"
 #include "ui/AppStyle.h"
 
 #include <QImage>
@@ -17,7 +18,7 @@ QImage drawClose(const AppStyle &style, const Theme &theme, QStyle::State state)
     image.fill(theme.windowBackground);
     QStyleOption opt;
     opt.rect = image.rect();
-    opt.palette = theme.isDark ? theme.applicationPalette() : style.standardPalette();
+    opt.palette = theme.applicationPalette();
     opt.state = QStyle::State_Enabled | state;
     QPainter p(&image);
     style.drawPrimitive(QStyle::PE_IndicatorTabClose, &opt, &p);
@@ -49,15 +50,15 @@ class TestAppStyle : public QObject
 private Q_SLOTS:
     void boutonDeFermetureSobre_data()
     {
-        QTest::addColumn<bool>("dark");
-        QTest::newRow("sombre") << true;
-        QTest::newRow("clair") << false;
+        QTest::addColumn<QString>("id");
+        for (const QString &id : ThemeCatalog::ids())
+            QTest::newRow(qPrintable(id)) << id;
     }
     void boutonDeFermetureSobre()
     {
-        QFETCH(bool, dark);
+        QFETCH(QString, id);
         AppStyle style;
-        const Theme theme = dark ? Theme::dark() : Theme::light();
+        const Theme theme = Theme::byName(id);
         bool red = false;
         const int idle = maxContrast(drawClose(style, theme, QStyle::State_Selected), theme.windowBackground, &red);
         QVERIFY(!red);

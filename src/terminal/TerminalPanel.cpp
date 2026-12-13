@@ -25,11 +25,14 @@ QString TerminalPanel::shellProgram(const TerminalSettings &settings)
     return shell.isEmpty() ? QStringLiteral("/bin/bash") : shell;
 }
 
-QString TerminalPanel::colorScheme(const TerminalSettings &settings, bool darkTheme)
+QString TerminalPanel::colorScheme(const TerminalSettings &settings, const Theme &theme, const QString &dir)
 {
     if (!settings.colorScheme.isEmpty())
         return settings.colorScheme;
-    return darkTheme ? QStringLiteral("DarkPastels") : QStringLiteral("BlackOnWhite");
+    const QString path = TerminalColorScheme::ensureFile(theme, dir);
+    if (!path.isEmpty())
+        return path;
+    return theme.isDark ? QStringLiteral("DarkPastels") : QStringLiteral("BlackOnWhite");
 }
 
 QFont TerminalPanel::font(const TerminalSettings &terminal, const EditorSettings &editor)
@@ -84,18 +87,18 @@ void TerminalPanel::onFinished()
     Q_EMIT shellFinished();
 }
 
-void TerminalPanel::applySettings(const TerminalSettings &terminal, const EditorSettings &editor, bool darkTheme)
+void TerminalPanel::applySettings(const TerminalSettings &terminal, const EditorSettings &editor, const Theme &theme)
 {
     m_settings = terminal;
     m_editorSettings = editor;
-    m_dark = darkTheme;
+    m_theme = theme;
     if (m_term)
         applyLook();
 }
 
 void TerminalPanel::applyLook()
 {
-    m_term->setColorScheme(colorScheme(m_settings, m_dark));
+    m_term->setColorScheme(colorScheme(m_settings, m_theme));
     m_term->setTerminalFont(font(m_settings, m_editorSettings));
 }
 

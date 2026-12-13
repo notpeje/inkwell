@@ -5,7 +5,8 @@ QScintilla. Exécutable : `ik`. Licence GPL-3.0.
 
 Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xrdp, X forwarding).
 
-- Onglets, arborescence du projet avec icônes, thème sombre ou clair.
+- Onglets, arborescence du projet avec icônes, 11 thèmes sombres ou clairs (One Dark, Dracula,
+  Nord, Gruvbox, Solarized, Tokyo Night…), terminal compris.
 - Coloration de Python, Java, C/C++, Bash, JavaScript, JSON, YAML (et Ansible), Markdown, SQL, HTML,
   CSS, XML, TOML, INI, CMake, Makefile.
 - Multi-curseur, opérations de ligne, commentaires, raccourcis de Pulsar (modifiables).
@@ -164,7 +165,8 @@ ik ~/.config/inkwell/config.json
 ```
 
 Chaque enregistrement dans Inkwell applique la configuration aussitôt. On y règle le thème
-(`dark` / `light`), la police, la tabulation, les marges, le retour à la ligne… et les
+(`dark`, `light`, `dracula`, `nord`… : la liste, avec un lien d'exemple par thème, est en tête
+du fichier), la police, la tabulation, les marges, le retour à la ligne… et les
 raccourcis :
 
 ```json

@@ -49,6 +49,7 @@ class TestTerminalPanel : public QObject
 
 private:
     QTemporaryDir m_config;
+    QTemporaryDir m_cache;   // schémas de couleurs générés, hors du vrai ~/.cache
 
     // config.json avec /bin/sh : invite et démarrage prévisibles.
     QString configPath()
@@ -70,6 +71,11 @@ private:
     }
 
 private Q_SLOTS:
+    void initTestCase()
+    {
+        qputenv("XDG_CACHE_HOME", m_cache.path().toUtf8());
+    }
+
     void rienAuDemarrage()
     {
         MainWindow window(configPath());
@@ -87,6 +93,29 @@ private Q_SLOTS:
         QVERIFY(keys.contains(QKeySequence(Qt::ControlModifier | Qt::Key_QuoteLeft)));
         // Même touche physique en AZERTY.
         QVERIFY(keys.contains(QKeySequence(Qt::ControlModifier | Qt::Key_twosuperior)));
+    }
+
+    // Le fond du terminal est celui de l'éditeur, et suit un changement de thème.
+    void couleursDuTheme()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("config.json"));
+        writeFile(path, R"({"theme": "dracula", "terminal": {"shell": "/bin/sh"}})");
+        MainWindow window(path);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        window.commands()->action(QStringLiteral("terminal:toggle"))->trigger();
+        TerminalPanel *panel = window.terminalPanel();
+        QVERIFY(panel && panel->isRunning());
+
+        auto corner = [panel] {
+            const QImage image = panel->terminal()->grab().toImage();
+            return image.pixelColor(image.width() / 2, image.height() - 5);   // bas, hors barre de défilement
+        };
+        QTRY_COMPARE(corner(), Theme::byName(QStringLiteral("dracula")).background);
+        const Theme nord = Theme::byName(QStringLiteral("nord"));
+        panel->applySettings(TerminalSettings{}, EditorSettings{}, nord);
+        QTRY_COMPARE(corner(), nord.background);
     }
 
     void shellDansLeProjetPuisExit()
@@ -229,12 +258,22 @@ private Q_SLOTS:
     {
         const EditorSettings editor;
         TerminalSettings t;
-        QCOMPARE(TerminalPanel::colorScheme(t, true), QStringLiteral("DarkPastels"));
-        QCOMPARE(TerminalPanel::colorScheme(t, false), QStringLiteral("BlackOnWhite"));
+        // Vide : fichier assorti au thème, dans le cache (XDG_CACHE_HOME du test).
+        const QString dracula = TerminalPanel::colorScheme(t, Theme::byName(QStringLiteral("dracula")));
+        QCOMPARE(dracula, m_cache.filePath(QStringLiteral("inkwell/terminal/dracula.colorscheme")));
+        QCOMPARE(readFile(dracula), TerminalColorScheme::content(Theme::byName(QStringLiteral("dracula"))));
+        // Dossier impossible à créer : schéma intégré selon sombre / clair.
+        const QString blocked = m_cache.filePath(QStringLiteral("fichier"));
+        writeFile(blocked, "x");
+        QCOMPARE(TerminalPanel::colorScheme(t, Theme::dark(), blocked + QStringLiteral("/sous")),
+                 QStringLiteral("DarkPastels"));
+        QCOMPARE(TerminalPanel::colorScheme(t, Theme::light(), blocked + QStringLiteral("/sous")),
+                 QStringLiteral("BlackOnWhite"));
         QVERIFY(QTermWidget::availableColorSchemes().contains(QStringLiteral("DarkPastels")));
         QVERIFY(QTermWidget::availableColorSchemes().contains(QStringLiteral("BlackOnWhite")));
+        // Réglage : prioritaire sur le thème.
         t.colorScheme = QStringLiteral("Solarized");
-        QCOMPARE(TerminalPanel::colorScheme(t, true), QStringLiteral("Solarized"));
+        QCOMPARE(TerminalPanel::colorScheme(t, Theme::dark()), QStringLiteral("Solarized"));
 
         QCOMPARE(TerminalPanel::font(t, editor).pointSize(), editor.fontSize);
         t.fontSize = 14;

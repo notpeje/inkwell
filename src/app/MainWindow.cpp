@@ -454,7 +454,7 @@ void MainWindow::applyTerminalSettings()
     if (!m_terminal)
         return;
     m_terminal->applySettings(m_config->terminal(), m_config->editor(),
-                              Theme::byName(m_config->themeName()).isDark);
+                              Theme::byName(m_config->themeName()));
     m_terminal->setReservedKeys(m_keymap->shortcuts(QStringLiteral("terminal:toggle"))
                                 + m_keymap->shortcuts(QStringLiteral("terminal:focus")));
 }
@@ -694,8 +694,7 @@ void MainWindow::reloadConfig()
 void MainWindow::applyConfig()
 {
     const Theme theme = Theme::byName(m_config->themeName());
-    QApplication::setPalette(theme.isDark ? theme.applicationPalette()
-                                          : QApplication::style()->standardPalette());
+    QApplication::setPalette(theme.applicationPalette());
     m_tabs->applySettings(m_config->editor(), theme);
     m_findBar->setTheme(theme);
     m_results->setTheme(theme);

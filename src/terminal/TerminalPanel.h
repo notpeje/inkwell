@@ -15,6 +15,8 @@
 
 #include "config/EditorSettings.h"
 #include "config/TerminalSettings.h"
+#include "editor/Theme.h"
+#include "terminal/TerminalColorScheme.h"
 
 #include <QKeySequence>
 #include <QList>
@@ -39,7 +41,7 @@ public:
     QTermWidget *terminal() const { return m_term; }
 
     // Police, couleurs et shell (le shell vaut pour le prochain lancement).
-    void applySettings(const TerminalSettings &terminal, const EditorSettings &editor, bool darkTheme);
+    void applySettings(const TerminalSettings &terminal, const EditorSettings &editor, const Theme &theme);
     // Touches laissées à la fenêtre même sans ctrl+shift (terminal:toggle…).
     void setReservedKeys(const QList<QKeySequence> &keys) { m_reserved = keys; }
 
@@ -57,8 +59,10 @@ public:
 
     // Programme lancé : réglage, sinon $SHELL, sinon /bin/bash.
     static QString shellProgram(const TerminalSettings &settings);
-    // Schéma de couleurs : réglage, sinon DarkPastels (sombre) / BlackOnWhite (clair).
-    static QString colorScheme(const TerminalSettings &settings, bool darkTheme);
+    // Schéma de couleurs : réglage, sinon fichier assorti au thème (TerminalColorScheme,
+    // écrit dans dir), sinon DarkPastels (sombre) / BlackOnWhite (clair) s'il ne peut l'être.
+    static QString colorScheme(const TerminalSettings &settings, const Theme &theme,
+                               const QString &dir = TerminalColorScheme::defaultDir());
     static QFont font(const TerminalSettings &terminal, const EditorSettings &editor);
     // Vrai si la frappe doit aller au shell plutôt qu'aux raccourcis de la fenêtre.
     static bool keyGoesToShell(const QKeyEvent *event, const QList<QKeySequence> &reserved);
@@ -78,5 +82,5 @@ private:
     QList<QKeySequence> m_reserved;
     TerminalSettings m_settings;
     EditorSettings m_editorSettings;
-    bool m_dark = true;
+    Theme m_theme = Theme::dark();
 };
