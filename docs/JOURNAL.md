@@ -76,7 +76,6 @@ Une entrée par session, la plus récente en bas : fait, décisions, problèmes,
 - Pas d'écran ni d'entrée de menu de configuration (demande de l'utilisateur : plus léger).
   Le fichier généré contient toutes les options, chacune commentée avec ses valeurs
   possibles ; d'où des commentaires `//` et `/* */` acceptés dans config.json.
-
 - Commande renommée `iw` → `ik` (`iw` est déjà la commande Linux de configuration Wi-Fi) :
   cible CMake, installation, `.desktop`, `valider.sh`, panneau `etat-inkwell` (`build/ik`),
   documentation. Le dossier du dépôt reste `iw`.
@@ -91,3 +90,23 @@ Une entrée par session, la plus récente en bas : fait, décisions, problèmes,
 - Étape 4 : CommandRegistry, KeymapManager (la section `keymap` est déjà lue), menus.
 - Étape 4 : la liste des commandes devra aussi apparaître, commentée, dans la section
   `keymap` du fichier généré.
+
+## 2026-12-13 — Dépôt GitHub
+**Fait**
+- Dépôt distant créé par l'utilisateur : `git@github.com:notpeje/inkwell.git` (privé pour
+  l'instant, public plus tard). `origin` en SSH, `main` poussée et suivie (`origin/main`).
+- Audit de tout l'historique avant le premier push : aucun secret, jeton, mot de passe,
+  chemin personnel ni fichier local de Claude suivi par git.
+- Identité git propre à ce dépôt (`git config` local, le `~/.gitconfig` global inchangé) :
+  `notpeje <3115145+notpeje@users.noreply.github.com>`. Les 2 commits, pas encore poussés,
+  ont été réécrits avec cette identité : ni nom réel ni adresse personnelle dans l'historique.
+
+**Décisions**
+- Le dépôt deviendra public : rien de personnel ni de secret dans les fichiers suivis ni dans
+  les métadonnées des commits (voir ARCHITECTURE, « Dépôt et publication »).
+
+**Reste à faire**
+- Côté GitHub (utilisateur) : Settings → Emails, « Keep my email addresses private » et
+  « Block command line pushes that expose my email ».
+- Avant de passer le dépôt en public : refaire l'audit de l'historique (étape 9).
+- Étape 4 : commandes et raccourcis.

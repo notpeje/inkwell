@@ -94,6 +94,20 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **Validation** : `scripts/valider.sh` écrit `tests/local.valide` (date + empreinte sha256 des
   sources). L'empreinte ne dépend pas du commit : commiter n'invalide pas la validation.
 
+## Dépôt et publication
+- Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Privé, public plus tard.
+- Identité des commits fixée dans la config git **locale** du dépôt :
+  `notpeje <3115145+notpeje@users.noreply.github.com>` (adresse masquée de GitHub).
+- Règles, puisque tout l'historique sera public :
+  - aucun secret, jeton, mot de passe, adresse e-mail ou chemin personnel dans les fichiers
+    suivis, les messages de commit, les tests ou la documentation ;
+  - exemples de chemins génériques dans les tests (`/home/u/…`) ;
+  - fichiers locaux hors du dépôt : `build/`, `.claude/settings.local.json` et autres
+    réglages personnels (`.gitignore`) ; `tests/local.valide` ne contient qu'une date et
+    une empreinte ;
+  - avant chaque push et avant le passage en public : recherche dans tout l'historique
+    (`git grep … $(git rev-list --all)`) et contrôle des auteurs (`git log --format='%an <%ae>'`).
+
 ## Points d'accroche pour plus tard
 - **LSP** (`src/lsp/`) : `LspClient` JSON-RPC sur QProcess (QJsonDocument), un par langage ;
   branché sur un signal `EditorTab::textChangedDebounced` ; diagnostics en indicateurs Scintilla,

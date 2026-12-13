@@ -3,3 +3,6 @@ build-*/
 *.user
 .cache/
 compile_commands.json
+
+# Réglages personnels de Claude Code (jamais publiés)
+.claude/settings.local.json

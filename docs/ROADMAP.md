@@ -63,6 +63,7 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [ ] README complet (apt, compilation, installation, raccourcis, config)
 - [ ] Mesure RAM (< 50 Mo avec 5 fichiers) et temps de démarrage
 - [ ] `cmake --install` vérifié (binaire, .desktop, icône)
+- [ ] Passage du dépôt en public : audit de l'historique, adresses e-mail masquées
 
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)
