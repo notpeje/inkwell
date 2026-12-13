@@ -4,6 +4,19 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.1.2 — 2026-12-13
+
+**Correctifs**
+- `config.json` modifié avec un autre éditeur ou un script est maintenant relu de lui-même :
+  le thème et les réglages s'appliquent aussitôt, sans passer par Inkwell. Même chose pour
+  `snippets.json` (y compris quand il vient d'être créé).
+- Un enregistrement de ces fichiers dans Inkwell ne les relit plus qu'une seule fois.
+- L'en-tête du `config.json` généré dit qu'un enregistrement fait ailleurs compte aussi.
+
+**Sécurité**
+- Analyse CodeQL du code C/C++ et OpenSSF Scorecard ajoutées à l'intégration continue
+  (actives au passage du dépôt en public).
+
 ## v0.1.1 — 2026-12-13
 
 **Nouveau**

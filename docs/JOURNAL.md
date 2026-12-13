@@ -829,3 +829,8 @@ scanning (avec push protection) et le signalement privé des failles ; ajouter `
 **Reste à faire** : sortir le correctif dans une 0.1.2 (`/release patch`). Bug vu pendant la
 vérification : dans la barre d'état, le message « Prêt » s'écrit par-dessus le nom du fichier
 (EditorStatus, à gauche) au démarrage.
+
+## 2026-12-13 — Publication de la version 0.1.2
+
+- Version 0.1.2 (`/release patch`) : relecture de config.json et snippets.json modifiés hors
+  d'Inkwell ; section `v0.1.2` dans `docs/CHANGELOG.md`, tag `v0.1.2`.
