@@ -1,8 +1,5 @@
 # Inkwell
 
-[![CodeQL](https://github.com/notpeje/inkwell/actions/workflows/codeql.yml/badge.svg)](https://github.com/notpeje/inkwell/actions/workflows/codeql.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/notpeje/inkwell/badge)](https://scorecard.dev/viewer/?uri=github.com/notpeje/inkwell)
-
 Éditeur de code graphique léger inspiré de Pulsar/Atom, en C++20, Qt 6 Widgets et
 QScintilla. Exécutable : `ik`. Licence GPL-3.0.
 

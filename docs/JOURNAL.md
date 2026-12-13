@@ -834,3 +834,11 @@ vérification : dans la barre d'état, le message « Prêt » s'écrit par-dessu
 
 - Version 0.1.2 (`/release patch`) : relecture de config.json et snippets.json modifiés hors
   d'Inkwell ; section `v0.1.2` dans `docs/CHANGELOG.md`, tag `v0.1.2`.
+
+## 2026-12-14 — Retrait de CodeQL et d'OpenSSF Scorecard
+
+- `.github/workflows/codeql.yml` et `.github/workflows/scorecard.yml` supprimés, avec leurs
+  badges en tête du `README.md` et leur paragraphe dans `docs/ARCHITECTURE.md` : le dépôt est
+  privé, les deux jobs étaient toujours sautés. La section `v0.1.2` du CHANGELOG (déjà
+  publiée) n'est pas réécrite.
+- La sécurité reste couverte en local par le skill `/audit-securite`.
