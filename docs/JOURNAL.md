@@ -726,3 +726,8 @@ graphe) ; un sous-module sur un autre commit l'est toujours.
 
 **Reste à faire** : première publication (`/release 0.1.0`) pour éprouver le workflow,
 non testé localement (ni docker ni `act` sur la machine).
+
+## 2026-12-13 — Publication de la version 0.1.0
+
+- Première version publiée (`/release`) : section `v0.1.0` dans `docs/CHANGELOG.md`, tag
+  `v0.1.0`, premier passage du workflow `.github/workflows/release.yml`.
