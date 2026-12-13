@@ -8,15 +8,18 @@
 #include <functional>
 #include <utility>
 
+class CommandPalette;
 class CommandRegistry;
 class Config;
 class EditorTab;
 class EditorTabs;
+class FileFinder;
 class FileTree;
 class FindBar;
 class SearchController;
 class SearchResultsView;
 class KeymapManager;
+class ProjectIndex;
 class QSplitter;
 
 class MainWindow : public QMainWindow
@@ -41,6 +44,10 @@ public:
     SearchResultsView *searchResults() const { return m_results; }
     SearchController *search() const { return m_search; }
     FileTree *fileTree() const { return m_fileTree; }
+    ProjectIndex *projectIndex() const { return m_index; }
+    // Popups de recherche floue : nullptr tant qu'elles n'ont pas servi.
+    FileFinder *fileFinder() const { return m_fileFinder; }
+    CommandPalette *commandPalette() const { return m_palette; }
 
     // Menus de la fenêtre : titre, puis identifiants de commande (« - » : séparateur).
     static const QList<std::pair<QString, QStringList>> &menuLayout();
@@ -60,6 +67,10 @@ private:
     void chooseFile();
     // ctrl-shift-f : le projet, sinon le dossier du fichier courant.
     void findInProject();
+    // ctrl-p / ctrl-b : popup créée au premier usage ; index sur le projet, sinon le
+    // dossier du fichier courant.
+    void showFileFinder(bool openFilesOnly);
+    void toggleCommandPalette();
     void showError(const QString &title, const QString &message);
     void updateTitle();
     // Crée config.json s'il manque, puis le relit (démarrage, enregistrement du fichier).
@@ -80,5 +91,8 @@ private:
     SearchResultsView *m_results;
     FindBar *m_findBar;
     SearchController *m_search;
+    ProjectIndex *m_index;              // parcouru au premier ctrl-p seulement
+    FileFinder *m_fileFinder = nullptr; // créées à la demande
+    CommandPalette *m_palette = nullptr;
     QString m_projectDir;
 };

@@ -56,11 +56,11 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests SearchPattern, FileSearch, page de résultats
 
 ## Étape 8 — Recherche floue et palette
-- [ ] FuzzyPopup + algorithme de score
-- [ ] ProjectIndex paresseux (ignore .git, build, node_modules…)
-- [ ] FileFinder (ctrl-p)
-- [ ] CommandPalette (ctrl-shift-p)
-- [ ] Tests du score flou et de ProjectIndex
+- [x] FuzzyPopup + algorithme de score
+- [x] ProjectIndex paresseux (ignore .git, build, node_modules…)
+- [x] FileFinder (ctrl-p)
+- [x] CommandPalette (ctrl-shift-p)
+- [x] Tests du score flou et de ProjectIndex
 
 ## Étape 9 — Surveillance des fichiers
 - [ ] FileWatcher : rechargement si non modifié dans l'éditeur

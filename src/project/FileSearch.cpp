@@ -48,17 +48,17 @@ bool decode(const QByteArray &bytes, QString *text, QString *error)
     return true;
 }
 
-void collect(const QString &dir, QStringList *files, const std::atomic<bool> *cancel)
+void collect(const QString &dir, QStringList *files, const std::atomic<bool> *cancel, int limit)
 {
     const QFileInfoList entries = QDir(dir).entryInfoList(
         QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden, QDir::Name);
     for (const QFileInfo &fi : entries) {
-        if (cancel && cancel->load())
+        if ((cancel && cancel->load()) || (limit >= 0 && files->size() >= limit))
             return;
         if (fi.isDir()) {
             // Lien vers un dossier : pas suivi (boucles, doublons).
             if (!fi.isSymLink() && !FileSearch::ignoredNames().contains(fi.fileName()))
-                collect(fi.filePath(), files, cancel);
+                collect(fi.filePath(), files, cancel, limit);
         } else if (fi.isFile()) {
             *files << fi.filePath();
         }
@@ -93,10 +93,10 @@ const QStringList &FileSearch::ignoredNames()
     return names;
 }
 
-QStringList FileSearch::collectFiles(const QString &root, const std::atomic<bool> *cancel)
+QStringList FileSearch::collectFiles(const QString &root, const std::atomic<bool> *cancel, int limit)
 {
     QStringList files;
-    collect(QDir(root).absolutePath(), &files, cancel);
+    collect(QDir(root).absolutePath(), &files, cancel, limit);
     return files;
 }
 

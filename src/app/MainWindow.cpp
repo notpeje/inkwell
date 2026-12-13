@@ -10,6 +10,9 @@
 #include "editor/LineOps.h"
 #include "editor/MultiCursor.h"
 #include "project/FileTree.h"
+#include "project/ProjectIndex.h"
+#include "ui/CommandPalette.h"
+#include "ui/FileFinder.h"
 #include "ui/FindBar.h"
 #include "ui/MemoryIndicator.h"
 #include "ui/SearchResultsView.h"
@@ -40,6 +43,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_results(new SearchResultsView(m_editorSplitter))
     , m_findBar(new FindBar(m_editorArea))
     , m_search(new SearchController(m_findBar, m_results, m_tabs, this))
+    , m_index(new ProjectIndex(this))
 {
     // Côté droit : les onglets et, à leur droite, la page de résultats (cachée tant
     // qu'il n'y a rien à montrer) ; la barre de recherche dessous.
@@ -100,7 +104,9 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
     static const QList<std::pair<QString, QStringList>> layout = {
         {tr("&Fichier"),
          {QStringLiteral("application:new-file"), QStringLiteral("application:open-file"),
-          QStringLiteral("application:open-folder"), QStringLiteral("-"), QStringLiteral("core:save"),
+          QStringLiteral("application:open-folder"), QStringLiteral("-"),
+          QStringLiteral("fuzzy-finder:toggle-file-finder"), QStringLiteral("fuzzy-finder:toggle-buffer-finder"),
+          QStringLiteral("-"), QStringLiteral("core:save"),
           QStringLiteral("core:save-as"), QStringLiteral("core:close"), QStringLiteral("-"),
           QStringLiteral("application:quit")}},
         {tr("É&dition"),
@@ -130,7 +136,8 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("find-and-replace:toggle-whole-word-option"),
           QStringLiteral("find-and-replace:toggle-regex-option")}},
         {tr("&Affichage"),
-         {QStringLiteral("tree-view:toggle"), QStringLiteral("-"), QStringLiteral("pane:show-next-item"),
+         {QStringLiteral("command-palette:toggle"), QStringLiteral("-"), QStringLiteral("tree-view:toggle"),
+          QStringLiteral("-"), QStringLiteral("pane:show-next-item"),
           QStringLiteral("pane:show-previous-item"), QStringLiteral("pane:show-next-recently-used-item"),
           QStringLiteral("pane:show-previous-recently-used-item")}},
     };
@@ -234,6 +241,12 @@ void MainWindow::registerCommands()
     find("find-and-replace:toggle-regex-option", tr("Option : expression régulière"), [f] { f->toggleRegex(); });
 
     c->add(QStringLiteral("tree-view:toggle"), tr("Afficher/masquer l'arborescence"), [this] { toggleFileTree(); });
+    // Recherche floue.
+    c->add(QStringLiteral("fuzzy-finder:toggle-file-finder"), tr("Trouver un fichier…"),
+           [this] { showFileFinder(false); });
+    c->add(QStringLiteral("fuzzy-finder:toggle-buffer-finder"), tr("Trouver un onglet ouvert…"),
+           [this] { showFileFinder(true); });
+    c->add(QLatin1String(CommandPalette::ToggleId), tr("Palette de commandes…"), [this] { toggleCommandPalette(); });
     c->add(QStringLiteral("pane:show-next-item"), tr("Onglet suivant"), [this] { m_tabs->showNextTab(); });
     c->add(QStringLiteral("pane:show-previous-item"), tr("Onglet précédent"), [this] { m_tabs->showPreviousTab(); });
     c->add(QStringLiteral("pane:show-next-recently-used-item"), tr("Onglet utilisé avant"),
@@ -257,6 +270,7 @@ void MainWindow::openProject(const QString &dir)
     m_fileTree->setRootPath(m_projectDir);
     m_fileTree->show();
     m_tabs->setDefaultDir(m_projectDir);
+    m_index->setRoot(m_projectDir);   // parcouru au premier ctrl-p
     updateTitle();
 }
 
@@ -300,6 +314,32 @@ void MainWindow::findInProject()
         dir = editor && !editor->isUntitled() ? QFileInfo(editor->filePath()).absolutePath() : QDir::currentPath();
     }
     m_search->searchInFolder(dir);
+}
+
+void MainWindow::showFileFinder(bool openFilesOnly)
+{
+    if (!openFilesOnly) {
+        QString root = m_projectDir;
+        EditorTab *editor = m_tabs->currentEditor();
+        if (root.isEmpty() && editor && !editor->isUntitled())
+            root = QFileInfo(editor->filePath()).absolutePath();
+        m_index->setRoot(root);
+    }
+    if (!m_fileFinder)
+        m_fileFinder = new FileFinder(m_tabs, m_index, this);
+    // Une seule popup à la fois ; fermer l'autre rend d'abord le focus à l'éditeur.
+    if (m_palette && m_palette->isOpen())
+        m_palette->dismiss();
+    m_fileFinder->toggle(openFilesOnly ? FileFinder::Source::OpenFiles : FileFinder::Source::Project);
+}
+
+void MainWindow::toggleCommandPalette()
+{
+    if (!m_palette)
+        m_palette = new CommandPalette(m_commands, m_keymap, this);
+    if (m_fileFinder && m_fileFinder->isOpen())
+        m_fileFinder->dismiss();
+    m_palette->toggle();
 }
 
 void MainWindow::showError(const QString &title, const QString &message)

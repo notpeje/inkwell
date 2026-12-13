@@ -109,6 +109,10 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("core:save-as"), {QStringLiteral("ctrl-shift-s")}},
         {QStringLiteral("core:close"), {QStringLiteral("ctrl-w"), QStringLiteral("ctrl-f4")}},
         {QStringLiteral("application:quit"), {QStringLiteral("ctrl-q")}},
+        // Recherche floue (fuzzy-finder et command-palette de Pulsar).
+        {QStringLiteral("fuzzy-finder:toggle-file-finder"), {QStringLiteral("ctrl-p"), QStringLiteral("ctrl-t")}},
+        {QStringLiteral("fuzzy-finder:toggle-buffer-finder"), {QStringLiteral("ctrl-b")}},
+        {QStringLiteral("command-palette:toggle"), {QStringLiteral("ctrl-shift-p")}},
         {QStringLiteral("core:undo"), {QStringLiteral("ctrl-z")}},
         {QStringLiteral("core:redo"), {QStringLiteral("ctrl-y"), QStringLiteral("ctrl-shift-z")}},
         {QStringLiteral("core:cut"), {QStringLiteral("ctrl-x")}},

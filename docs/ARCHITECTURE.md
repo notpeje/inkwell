@@ -30,12 +30,15 @@
 | | `FileIconProvider` | icônes de l'arbre dessinées à la volée : dossier, étiquette colorée par langage, image, page | ✓ |
 | | `FileSearch` | recherche récursive dans un dossier, fil de fond ; remplacement sur le disque | ✓ |
 | | `SearchHits` | structures des résultats (occurrences par fichier) | ✓ |
-| | `ProjectIndex` | liste des fichiers du projet, construite au premier ctrl-p | étape 8 |
+| | `ProjectIndex` | liste des fichiers du projet, construite en fond au premier ctrl-p, reparcourue à chaque ouverture | ✓ |
 | | `FileWatcher` | QFileSystemWatcher, rechargement / conflit | étape 9 |
 | `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : croix de fermeture des onglets sobre | ✓ |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
-| | `FuzzyPopup` | popup générique champ + liste + score flou | étape 8 |
-| | `FileFinder`, `CommandPalette` | ctrl-p, ctrl-shift-p, au-dessus de FuzzyPopup | étape 8 |
+| | `FuzzyMatcher` | score flou à la fzy (sous-suite sans casse ni accents, bonus début de mot / consécutif, nom de fichier) | ✓ |
+| | `FuzzyPopup` | popup générique en haut de la fenêtre : champ + liste triée, touches, focus rendu | ✓ |
+| | `FuzzyItemDelegate` | dessin d'une ligne : lettres trouvées en gras, raccourci à droite, détail dessous | ✓ |
+| | `FileFinder` | ctrl-p (projet) et ctrl-b (onglets ouverts), « nom:ligne » | ✓ |
+| | `CommandPalette` | ctrl-shift-p : commandes du registre, titre + identifiant + raccourci | ✓ |
 | | `SearchResultsView` | page de résultats à droite des éditeurs : par fichier, aperçu des remplacements, clic | ✓ |
 | | `SearchResultDelegate` | dessin d'une ligne de résultat : numéro, occurrence, ancien barré / nouveau en vert | ✓ |
 | | `FindBar` | barre rechercher/remplacer sous les onglets : options, compteur, surlignage, touches des champs | ✓ |
@@ -69,7 +72,11 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   de menus d'après `MainWindow::menuLayout` ; `KeymapManager::apply` pose les raccourcis,
   au démarrage (défauts, même si config.json est illisible) puis à chaque `Config::changed`
   (défauts + section `keymap`). Ses avertissements rejoignent ceux de la config dans la
-  barre d'état. La palette (étape 8) lira le même registre.
+  barre d'état. La palette (`CommandPalette`) lit le même registre.
+- **Recherche floue** : ctrl-p / ctrl-b / ctrl-shift-p → `MainWindow` crée la popup au premier
+  usage (enfant de la fenêtre, rien au démarrage). ctrl-p fixe la racine de `ProjectIndex`
+  (projet, sinon dossier du fichier courant) et le reparcourt en fond ; la liste précédente
+  reste affichée, puis `ProjectIndex::updated` la remplace en gardant le motif.
 
 ## Décisions techniques
 - **Multi-curseur** : sélections multiples natives de Scintilla (`SCI_SETMULTIPLESELECTION`,
@@ -190,6 +197,24 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   remplacement suit (`m_replaceAfterSearch`). Le bouton de la page agit selon ce qu'elle
   montre (`Mode`), celui de la barre selon sa portée. Jamais d'échec silencieux : chaque
   cas laisse un message (barre et barre d'état).
+- **Score flou** (`FuzzyMatcher`) : algorithme de fzy (programmation dynamique en O(motif ×
+  texte), matrices D « lettre placée ici » / M « meilleur jusqu'ici », remontée pour les
+  positions) ; bonus « / » 0,9, « _ - espace » 0,8, majuscule après minuscule 0,7, « . » 0,6,
+  consécutif 1, pénalité 0,005 à 0,01 par caractère sauté. Casse et accents repliés
+  (décomposition canonique : « é » → « e »). Mode chemin : score du nom seul + 1 s'il contient
+  tout le motif. Une vérification de sous-suite écarte d'abord les non-candidats ; positions
+  calculées seulement pour les 100 lignes gardées (`std::partial_sort`). Égalité : texte le
+  plus court, puis ordre d'origine.
+- **Popup floue** : widget enfant de la fenêtre (pas une fenêtre `Qt::Popup`) : marche en
+  xrdp / hors écran et dans les tests. Le champ garde le focus (liste `NoFocus`) ; échap,
+  flèches, pages et entrée sont réclamés en `ShortcutOverride` par un filtre sur le champ,
+  sinon échap partirait à `editor:consolidate-selections`. `QApplication::focusChanged` ferme
+  la popup quand le focus sort. Le focus revient au widget d'avant (l'éditeur) **avant** de
+  lancer la commande choisie. Une seule popup à la fois (`MainWindow` ferme l'autre).
+- **ctrl-p** : motif vide = onglets récents (le précédent en tête, le courant à la fin, comme
+  Pulsar) puis l'index ; doublons écartés en comparant les chemins relatifs à la racine
+  canonique (aucun accès disque par fichier). « nom:42 » : le motif est « nom », la ligne
+  est posée après ouverture (bornée à la dernière). Au plus 100 000 fichiers indexés.
 - **Validation** : `scripts/valider.sh` écrit `tests/local.valide` (date + empreinte sha256 des
   sources). L'empreinte ne dépend pas du commit : commiter n'invalide pas la validation.
 

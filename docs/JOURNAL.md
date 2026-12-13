@@ -306,3 +306,32 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
 
 **Reste à faire**
 - Essai à la main sur un gros dossier.
+
+## 2026-12-13 — Étape 8 : recherche floue et palette
+**Fait**
+- `FuzzyMatcher` (`src/ui`) : score à la fzy (sous-suite, bonus début de mot / CamelCase /
+  consécutif, pénalité des trous), casse et accents ignorés (« selection » → « Sélection »),
+  mode chemin avec bonus quand tout est dans le nom du fichier ; positions pour le surlignage.
+- `ProjectIndex` (`src/project`) : liste des fichiers en fil de fond, rien avant le premier
+  ctrl-p, reparcourue à chaque ouverture (ancienne liste affichée en attendant) ; mêmes
+  exclusions que FileSearch (`collectFiles` reçoit une limite : 100 000 fichiers).
+- `FuzzyPopup` + `FuzzyItemDelegate` (`src/ui`) : champ en haut de la fenêtre, 100 meilleures
+  lignes, lettres trouvées en gras, raccourci à droite, détail estompé dessous ; flèches,
+  pages, entrée, échap ; fermée quand le focus part, focus rendu à l'éditeur.
+- `FileFinder` : ctrl-p / ctrl-t (projet, ou dossier du fichier courant sans projet),
+  ctrl-b (onglets ouverts, le précédent en tête), « nom:ligne ».
+- `CommandPalette` : ctrl-shift-p, commandes actives triées par titre, recherche dans le
+  titre et l'identifiant, raccourcis affichés.
+- Commandes `fuzzy-finder:toggle-file-finder`, `fuzzy-finder:toggle-buffer-finder`,
+  `command-palette:toggle` (menus Fichier et Affichage, docs/CONFIG.md).
+- Tests : `tst_fuzzymatcher` (6), `tst_projectindex` (3), `tst_fuzzyfinder` (6). Validation verte.
+
+**Décisions**
+- Popup = widget enfant de la fenêtre plutôt qu'une fenêtre `Qt::Popup` : fiable en xrdp,
+  hors écran et en test ; les touches du champ sont réclamées en `ShortcutOverride`.
+- Pas de surveillance du disque pour l'index : un parcours en fond à chaque ctrl-p suffit
+  (l'étape 9 pourra l'invalider plus finement).
+
+**Reste à faire**
+- Essai à la main sur un gros projet (temps d'indexation, frappe dans ctrl-p).
+- Étape 9 : surveillance des fichiers.

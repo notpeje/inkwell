@@ -45,8 +45,14 @@ add_library(inkwell_core STATIC
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
     src/project/FileTree.cpp    src/project/FileTree.h
+    src/project/ProjectIndex.cpp src/project/ProjectIndex.h
     src/project/SearchHits.h
     src/ui/AppStyle.cpp         src/ui/AppStyle.h
+    src/ui/CommandPalette.cpp   src/ui/CommandPalette.h
+    src/ui/FileFinder.cpp       src/ui/FileFinder.h
+    src/ui/FuzzyItemDelegate.cpp src/ui/FuzzyItemDelegate.h
+    src/ui/FuzzyMatcher.cpp     src/ui/FuzzyMatcher.h
+    src/ui/FuzzyPopup.cpp       src/ui/FuzzyPopup.h
     src/ui/FindBar.cpp          src/ui/FindBar.h
     src/ui/MemoryIndicator.cpp  src/ui/MemoryIndicator.h
     src/ui/SearchResultDelegate.cpp src/ui/SearchResultDelegate.h

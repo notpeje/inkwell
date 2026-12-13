@@ -2,7 +2,7 @@
 
 // Registre des commandes : chaque fonction de l'éditeur est une action nommée par un
 // identifiant stable (« core:save », « tree-view:toggle »…), à la manière d'Atom.
-// Le registre est le pivot : les menus, la palette (étape 7) et KeymapManager ne
+// Le registre est le pivot : les menus, la palette (CommandPalette) et KeymapManager ne
 // connaissent que les identifiants. Chaque commande est portée par une QAction,
 // enfant du registre ; c'est KeymapManager qui lui pose ses raccourcis.
 

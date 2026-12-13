@@ -114,6 +114,9 @@ Linux). La section `keymap` change ses raccourcis :
 | `core:save-as` | `ctrl-shift-s` | Fichier | enregistrer sous |
 | `core:close` | `ctrl-w`, `ctrl-f4` | Fichier | fermer l'onglet |
 | `application:quit` | `ctrl-q` | Fichier | quitter |
+| `fuzzy-finder:toggle-file-finder` | `ctrl-p`, `ctrl-t` | Fichier | trouver un fichier du projet (recherche floue) ; `nom:42` ouvre à la ligne 42 |
+| `fuzzy-finder:toggle-buffer-finder` | `ctrl-b` | Fichier | trouver un onglet ouvert (le précédent en tête) |
+| `command-palette:toggle` | `ctrl-shift-p` | Affichage | palette de commandes : titre, identifiant et raccourci de chaque commande |
 | `core:undo` | `ctrl-z` | Édition | annuler |
 | `core:redo` | `ctrl-y`, `ctrl-shift-z` | Édition | rétablir |
 | `core:cut` | `ctrl-x` | Édition | couper |
@@ -169,6 +172,12 @@ Regex : syntaxe ECMAScript (comme Pulsar) ; dans le remplacement, `$1`…`$9`, `
 et `\n`, `\t`, `\\`. ctrl-clic (hors config) ajoute un curseur, ou retire celui qui est sous la souris.
 Une touche donnée à une commande est retirée des raccourcis internes de l'éditeur
 (QScintilla) : ctrl-d ne duplique plus la ligne, ctrl-u ne met plus en minuscules, etc.
+
+Dans les popups de recherche floue (ctrl-p, ctrl-b, ctrl-shift-p ; touches fixes) :
+haut / bas (en boucle), page haut / bas, entrée ou clic = choisir, échap = fermer. Le motif
+ignore casse, accents et espaces ; les lettres n'ont pas à se suivre (`edtab` trouve
+`EditorTabs.cpp`). Le projet est indexé au premier ctrl-p (sans `.git`, `build`,
+`node_modules`…), puis réindexé en fond à chaque ouverture.
 
 Ajouter une commande = `MainWindow::registerCommands`, son raccourci dans
 `KeymapManager::defaultBindings`, sa place dans `MainWindow::menuLayout`, et ce tableau.

@@ -58,7 +58,9 @@ public:
     // Noms de dossiers jamais parcourus.
     static const QStringList &ignoredNames();
     // Fichiers où chercher, dans l'ordre des chemins (dossiers ignorés écartés).
-    static QStringList collectFiles(const QString &root, const std::atomic<bool> *cancel = nullptr);
+    // limit >= 0 : le parcours s'arrête à ce nombre de fichiers.
+    static QStringList collectFiles(const QString &root, const std::atomic<bool> *cancel = nullptr,
+                                    int limit = -1);
     // Texte d'un fichier : vide et false s'il est trop gros, binaire ou pas en UTF-8.
     static bool readText(const QString &path, QString *text, QString *error = nullptr);
     // Occurrences d'un texte (au plus limit) avec ligne, colonne et texte de la ligne.
