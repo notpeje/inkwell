@@ -1,0 +1,42 @@
+# Inkwell (`iw`) — consignes pour Claude
+
+Éditeur de code graphique léger inspiré de Pulsar/Atom. C++20, Qt 6 Widgets,
+QScintilla (Qt 6), CMake. Linux (Debian 13 / Xubuntu). GPL-3.0.
+
+## Avant de commencer une session
+1. Lire `docs/ROADMAP.md` : l'étape en cours est la première avec une case vide.
+2. Lire la dernière entrée de `docs/JOURNAL.md` (ce qui a été fait, ce qui reste).
+3. `docs/ARCHITECTURE.md` pour le rôle des classes et les décisions déjà prises.
+
+## Fin de chaque étape (obligatoire)
+- Tests de l'étape ajoutés dans `tests/` (Qt Test, `tst_*.cpp`, déclarés dans `tests/CMakeLists.txt`).
+- `scripts/valider.sh` vert (il écrit `tests/local.valide`, à ne jamais écrire à la main).
+- Cases cochées dans `docs/ROADMAP.md`, entrée datée dans `docs/JOURNAL.md`,
+  `docs/ARCHITECTURE.md` et `docs/CONFIG.md` mis à jour si besoin.
+- Pas de commit sans demande de l'utilisateur.
+
+## Règles de code
+- Une classe par responsabilité, un couple `.h/.cpp` par classe, rangé par domaine
+  (`src/app`, `src/config`, `src/editor`, `src/project`, `src/ui`).
+- Aucun pointeur brut propriétaire : parent Qt, sinon `std::unique_ptr`. Pas de `new` sans parent.
+- Commentaires en français. Identifiants en anglais (style Qt : `camelCase`, membres `m_`).
+- `Q_SIGNALS` / `Q_SLOTS` / `Q_EMIT` plutôt que `signals` / `slots` / `emit`.
+- Aucune dépendance hors Qt 6 (Widgets, Test) et QScintilla. Pas de QML, WebEngine, ni rendu GPU obligatoire.
+- Toute nouvelle source va dans la liste de `inkwell_core` du `CMakeLists.txt` racine
+  (seul `src/main.cpp` est propre à l'exécutable, pour que les tests lient tout le reste).
+- Compiler sans avertissement (`-Wall -Wextra -Wpedantic`).
+- Légèreté : rien de chargé au démarrage qui puisse l'être à la demande.
+
+## Commandes
+```
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
+scripts/valider.sh                 # tout ce qui précède + démarrage à blanc + trace
+./build/iw [dossier | fichiers…]
+```
+
+## Panneau d'état
+Le mod `.claude/skills/etat-inkwell` affiche l'avancement à côté de la conversation
+(`/etat`). Ses mesures reposent sur le format de `docs/ROADMAP.md` (titres
+`## Étape N — …`, cases `- [ ]`) : ne pas changer ce format sans adapter le mod.

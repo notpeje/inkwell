@@ -1,0 +1,71 @@
+# Feuille de route d'Inkwell
+
+Source de vérité de l'avancement : le panneau « État d'Inkwell » lit ce fichier.
+Format à respecter : un titre `## Étape N — titre` par étape, puis des cases
+`- [ ]` / `- [x]`. L'étape en cours est la première qui a une case vide.
+
+## Étape 1 — Squelette
+- [x] CMakeLists.txt, cmake/FindQScintilla.cmake, exécutable `iw`
+- [x] Ligne de commande : `iw`, `iw <dossier>`, `iw <fichier…>` (CommandLine)
+- [x] MainWindow avec séparateur, FileTree (QTreeView + QFileSystemModel), ctrl-\
+- [x] Un QsciScintilla basique au centre
+- [x] Tests Qt Test + `scripts/valider.sh`
+- [x] Documentation : CLAUDE.md, docs/
+- [x] Compilation réussie et validation locale verte
+- [x] Mod Claude Code `etat-inkwell`
+
+## Étape 2 — Onglets et fichiers
+- [x] EditorTab : un QsciScintilla par fichier, chargement, enregistrement (QSaveFile)
+- [x] EditorTabs : ouverture sans doublon, indicateur `●` de modification
+- [x] Enregistrer, enregistrer sous, fermer l'onglet (ctrl-w)
+- [x] Confirmation avant de fermer un fichier modifié, et à la fermeture de la fenêtre
+- [x] Tests EditorTab (chargement, enregistrement, état modifié)
+
+## Étape 3 — Config, thème, lexers
+- [ ] Config : ~/.config/inkwell/config.json, valeurs par défaut, JSON invalide toléré
+- [ ] Theme sombre par défaut
+- [ ] LexerFactory : Python, Java, C/C++, Bash, JSON, YAML, Markdown, SQL, HTML/CSS, TOML/INI
+- [ ] Numéros de ligne, ligne courante, accolades appariées, pliage, police, tabulations
+- [ ] Tests Config et LexerFactory
+
+## Étape 4 — Commandes et raccourcis
+- [ ] CommandRegistry : actions nommées (`core:save`, `editor:delete-line`…)
+- [ ] KeymapManager : raccourcis par défaut + surcharges `keymap` de la config
+- [ ] Menus construits depuis le registre
+- [ ] docs/CONFIG.md : liste des identifiants de commande
+- [ ] Tests KeymapManager
+
+## Étape 5 — Multi-curseur et opérations de ligne
+- [ ] ctrl-clic, ctrl-d, ctrl-shift-l, ctrl-alt-haut/bas, ctrl-u, échap
+- [ ] Saisie sur toutes les sélections, collage multiple
+- [ ] ctrl-/ commenter, ctrl-shift-k supprimer la ligne, alt-haut/bas déplacer
+- [ ] Tests MultiCursor et LineOps
+
+## Étape 6 — Rechercher / remplacer
+- [ ] FindBar (ctrl-f) : suivant/précédent, casse, mot entier, regex
+- [ ] Remplacer, tout remplacer
+- [ ] Tests FindBar
+
+## Étape 7 — Recherche floue et palette
+- [ ] FuzzyPopup + algorithme de score
+- [ ] ProjectIndex paresseux (ignore .git, build, node_modules…)
+- [ ] FileFinder (ctrl-p)
+- [ ] CommandPalette (ctrl-shift-p)
+- [ ] Tests du score flou et de ProjectIndex
+
+## Étape 8 — Surveillance des fichiers
+- [ ] FileWatcher : rechargement si non modifié dans l'éditeur
+- [ ] Bandeau de conflit si modifié des deux côtés, fichier supprimé
+- [ ] Ignorer ses propres enregistrements, réarmer après QSaveFile
+- [ ] Tests FileWatcher
+
+## Étape 9 — Finitions
+- [ ] README complet (apt, compilation, installation, raccourcis, config)
+- [ ] Mesure RAM (< 50 Mo avec 5 fichiers) et temps de démarrage
+- [ ] `cmake --install` vérifié (binaire, .desktop, icône)
+
+## Plus tard (hors MVP, architecture prévue)
+- [ ] Client LSP maison (JSON-RPC via QProcess)
+- [ ] Terminal intégré
+- [ ] Statut Git dans l'arborescence
+- [ ] Outil IA externe en ligne de commande via QProcess

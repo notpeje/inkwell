@@ -1,0 +1,66 @@
+cmake_minimum_required(VERSION 3.21)
+
+project(Inkwell
+    VERSION 0.1.0
+    DESCRIPTION "Éditeur de code léger inspiré de Pulsar/Atom"
+    LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Type de compilation" FORCE)
+endif()
+
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
+option(IW_BUILD_TESTS "Compiler les tests (Qt Test)" ON)
+option(IW_LTO "Optimisation à l'édition de liens" OFF)
+
+find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets)
+find_package(QScintilla REQUIRED)
+
+include(GNUInstallDirs)
+
+# --- Bibliothèque interne : tout sauf main.cpp, partagée avec les tests ------
+add_library(inkwell_core STATIC
+    src/app/CommandLine.cpp     src/app/CommandLine.h
+    src/app/MainWindow.cpp      src/app/MainWindow.h
+    src/editor/EditorTab.cpp    src/editor/EditorTab.h
+    src/editor/EditorTabs.cpp   src/editor/EditorTabs.h
+    src/project/FileTree.cpp    src/project/FileTree.h
+)
+target_include_directories(inkwell_core PUBLIC src)
+target_link_libraries(inkwell_core PUBLIC Qt6::Widgets QScintilla::QScintilla)
+target_compile_definitions(inkwell_core PUBLIC
+    IW_VERSION="${PROJECT_VERSION}"
+    QT_USE_QSTRINGBUILDER)
+target_compile_options(inkwell_core PUBLIC -Wall -Wextra -Wpedantic)
+
+# --- Exécutable iw ------------------------------------------------------------
+add_executable(iw src/main.cpp resources/inkwell.qrc)
+target_link_libraries(iw PRIVATE inkwell_core)
+
+if(IW_LTO)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT _ipo_ok)
+    if(_ipo_ok)
+        set_property(TARGET iw inkwell_core PROPERTY INTERPROCEDURAL_OPTIMIZATION ON)
+    endif()
+endif()
+
+# --- Tests --------------------------------------------------------------------
+if(IW_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+
+# --- Installation -------------------------------------------------------------
+install(TARGETS iw RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(FILES resources/inkwell.desktop
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES resources/icons/inkwell.svg
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)

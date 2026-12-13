@@ -1,0 +1,207 @@
+#include "editor/EditorTabs.h"
+
+#include "editor/EditorTab.h"
+
+#include <QDir>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QMessageBox>
+#include <QTabBar>
+
+EditorTabs::EditorTabs(QWidget *parent)
+    : QTabWidget(parent)
+{
+    setDocumentMode(true);
+    setTabsClosable(true);
+    setMovable(true);
+    tabBar()->setElideMode(Qt::ElideMiddle);
+    tabBar()->setUsesScrollButtons(true);
+
+    m_askClose = [this](EditorTab *e) { return defaultAskClose(e); };
+    m_askPath = [this](EditorTab *e) { return defaultAskPath(e); };
+
+    connect(this, &QTabWidget::tabCloseRequested, this, &EditorTabs::closeTab);
+    connect(this, &QTabWidget::currentChanged, this,
+            [this](int index) { Q_EMIT currentEditorChanged(editorAt(index)); });
+}
+
+EditorTab *EditorTabs::editorAt(int index) const
+{
+    return qobject_cast<EditorTab *>(widget(index));
+}
+
+EditorTab *EditorTabs::currentEditor() const
+{
+    return editorAt(currentIndex());
+}
+
+QList<EditorTab *> EditorTabs::editors() const
+{
+    QList<EditorTab *> list;
+    for (int i = 0; i < count(); ++i)
+        list << editorAt(i);
+    return list;
+}
+
+EditorTab *EditorTabs::findEditor(const QString &path) const
+{
+    const QString wanted = EditorTab::normalizedPath(path);
+    for (EditorTab *e : editors()) {
+        if (!e->isUntitled() && e->filePath() == wanted)
+            return e;
+    }
+    return nullptr;
+}
+
+EditorTab *EditorTabs::openFile(const QString &path)
+{
+    if (EditorTab *existing = findEditor(path)) {
+        setCurrentWidget(existing);
+        return existing;
+    }
+    auto *editor = new EditorTab(this);
+    QString error;
+    if (!editor->load(path, &error)) {
+        editor->deleteLater();
+        Q_EMIT errorOccurred(tr("Ouverture impossible"),
+                             tr("Impossible d'ouvrir %1 :\n%2").arg(path, error));
+        return nullptr;
+    }
+    return addEditor(editor);
+}
+
+EditorTab *EditorTabs::newFile()
+{
+    return addEditor(new EditorTab(this));
+}
+
+EditorTab *EditorTabs::addEditor(EditorTab *editor)
+{
+    const int index = addTab(editor, QString());
+    updateTabText(editor);
+
+    // Nom ou état modifié changés : texte de l'onglet, et titre si c'est l'onglet courant.
+    auto refresh = [this, editor] {
+        updateTabText(editor);
+        if (editor == currentEditor())
+            Q_EMIT currentEditorChanged(editor);
+    };
+    connect(editor, &QsciScintilla::modificationChanged, this, refresh);
+    connect(editor, &EditorTab::filePathChanged, this, refresh);
+
+    setCurrentIndex(index);
+    editor->setFocus();
+    return editor;
+}
+
+void EditorTabs::updateTabText(EditorTab *editor)
+{
+    const int index = indexOf(editor);
+    if (index < 0)
+        return;
+    // « & » doublé : sinon QTabBar en ferait un raccourci clavier.
+    QString text = editor->displayName().replace(QLatin1Char('&'), QStringLiteral("&&"));
+    if (editor->isModified())
+        text += QStringLiteral(" ●");
+    setTabText(index, text);
+    setTabToolTip(index, editor->isUntitled() ? editor->displayName()
+                                              : QDir::toNativeSeparators(editor->filePath()));
+}
+
+bool EditorTabs::save(EditorTab *editor)
+{
+    if (!editor)
+        return false;
+    if (editor->isUntitled())
+        return saveAs(editor);
+    QString error;
+    if (!editor->save(&error)) {
+        Q_EMIT errorOccurred(tr("Enregistrement impossible"),
+                             tr("Impossible d'enregistrer %1 :\n%2").arg(editor->filePath(), error));
+        return false;
+    }
+    return true;
+}
+
+bool EditorTabs::saveAs(EditorTab *editor)
+{
+    if (!editor)
+        return false;
+    const QString path = m_askPath(editor);
+    if (path.isEmpty())
+        return false;
+    // Le fichier est peut-être déjà ouvert dans un autre onglet : on refuse plutôt que
+    // d'avoir deux onglets sur le même fichier.
+    EditorTab *other = findEditor(path);
+    if (other && other != editor) {
+        Q_EMIT errorOccurred(tr("Enregistrement impossible"),
+                             tr("%1 est déjà ouvert dans un autre onglet.").arg(path));
+        return false;
+    }
+    QString error;
+    if (!editor->saveAs(path, &error)) {
+        Q_EMIT errorOccurred(tr("Enregistrement impossible"),
+                             tr("Impossible d'enregistrer %1 :\n%2").arg(path, error));
+        return false;
+    }
+    return true;
+}
+
+bool EditorTabs::confirmClose(EditorTab *editor)
+{
+    if (!editor->isModified())
+        return true;
+    setCurrentWidget(editor);   // montrer le fichier dont on parle
+    switch (m_askClose(editor)) {
+    case CloseChoice::Save:
+        return save(editor);
+    case CloseChoice::Discard:
+        return true;
+    case CloseChoice::Cancel:
+        break;
+    }
+    return false;
+}
+
+bool EditorTabs::closeTab(int index)
+{
+    EditorTab *editor = editorAt(index);
+    if (!editor || !confirmClose(editor))
+        return false;
+    removeTab(indexOf(editor));
+    editor->deleteLater();   // currentChanged(-1) signale déjà le dernier onglet fermé
+    return true;
+}
+
+bool EditorTabs::closeCurrentTab()
+{
+    return closeTab(currentIndex());
+}
+
+bool EditorTabs::confirmCloseAll()
+{
+    for (EditorTab *e : editors()) {
+        if (!confirmClose(e))
+            return false;
+    }
+    return true;
+}
+
+EditorTabs::CloseChoice EditorTabs::defaultAskClose(EditorTab *editor)
+{
+    const auto answer = QMessageBox::question(
+        this, tr("Fichier modifié"),
+        tr("%1 a été modifié.\nEnregistrer les modifications ?").arg(editor->displayName()),
+        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+    if (answer == QMessageBox::Save)
+        return CloseChoice::Save;
+    if (answer == QMessageBox::Discard)
+        return CloseChoice::Discard;
+    return CloseChoice::Cancel;
+}
+
+QString EditorTabs::defaultAskPath(EditorTab *editor)
+{
+    const QString start = editor->isUntitled() ? m_defaultDir : editor->filePath();
+    return QFileDialog::getSaveFileName(this, tr("Enregistrer sous"), start);
+}

@@ -1,0 +1,42 @@
+#pragma once
+
+// Fenêtre principale : arborescence du projet à gauche, onglets d'édition à droite.
+
+#include <QMainWindow>
+
+class EditorTab;
+class EditorTabs;
+class FileTree;
+class QSplitter;
+
+class MainWindow : public QMainWindow
+{
+    Q_OBJECT
+
+public:
+    explicit MainWindow(QWidget *parent = nullptr);
+
+    // Ouvre un dossier comme projet (racine de l'arborescence).
+    void openProject(const QString &dir);
+    // Ouvre un fichier dans un onglet ; un fichier absent donne un onglet vide.
+    void openFile(const QString &path);
+
+    QString projectDir() const { return m_projectDir; }
+    EditorTabs *editorTabs() const { return m_tabs; }
+
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
+private:
+    void createActions();
+    void toggleFileTree();
+    void chooseProject();
+    void chooseFile();
+    void showError(const QString &title, const QString &message);
+    void updateTitle();
+
+    QSplitter *m_splitter;
+    FileTree *m_fileTree;
+    EditorTabs *m_tabs;
+    QString m_projectDir;
+};

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Encrier stylisé : flacon sombre et goutte d'encre -->
+  <rect x="12" y="26" width="40" height="30" rx="6" fill="#282c34"/>
+  <rect x="22" y="16" width="20" height="12" rx="2" fill="#3e4451"/>
+  <path d="M32 4 C26 14 24 18 24 22 a8 8 0 0 0 16 0 c0 -4 -2 -8 -8 -18z" fill="#61afef"/>
+  <rect x="18" y="38" width="28" height="4" rx="2" fill="#61afef"/>
+</svg>

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Inkwell
+GenericName=Éditeur de code
+Comment=Éditeur de code léger inspiré de Pulsar/Atom
+Exec=iw %F
+Icon=inkwell
+Terminal=false
+Categories=Development;TextEditor;
+MimeType=text/plain;text/x-c++src;text/x-csrc;text/x-python;text/x-java;application/json;text/markdown;
+StartupWMClass=iw

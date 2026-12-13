@@ -1,0 +1,69 @@
+#pragma once
+
+// Zone d'édition à onglets : un EditorTab par fichier, sans doublon, indicateur « ● »
+// de modification, confirmations avant de fermer un fichier modifié.
+//
+// Les dialogues (choix du nom, confirmation) passent par des fonctions remplaçables,
+// pour que les tests n'ouvrent aucune fenêtre. Les erreurs sont signalées par
+// errorOccurred : c'est la fenêtre qui les affiche.
+
+#include <QTabWidget>
+
+#include <functional>
+
+class EditorTab;
+
+class EditorTabs : public QTabWidget
+{
+    Q_OBJECT
+
+public:
+    enum class CloseChoice { Save, Discard, Cancel };
+    using CloseAsker = std::function<CloseChoice(EditorTab *)>;
+    using PathAsker = std::function<QString(EditorTab *)>;   // vide : annulé
+
+    explicit EditorTabs(QWidget *parent = nullptr);
+
+    // Ouvre un fichier, ou active son onglet s'il est déjà ouvert. nullptr si échec.
+    EditorTab *openFile(const QString &path);
+    // Nouvel onglet sans titre.
+    EditorTab *newFile();
+
+    EditorTab *editorAt(int index) const;
+    EditorTab *currentEditor() const;
+    EditorTab *findEditor(const QString &path) const;
+    QList<EditorTab *> editors() const;
+
+    // Enregistre ; un onglet sans titre demande un nom. false si échec ou annulation.
+    bool save(EditorTab *editor);
+    bool saveAs(EditorTab *editor);
+
+    // Ferme l'onglet, après confirmation s'il est modifié. false si annulé.
+    bool closeTab(int index);
+    bool closeCurrentTab();
+    // Demande quoi faire de chaque fichier modifié (fermeture de la fenêtre).
+    // Ne ferme rien ; false si l'utilisateur annule ou si un enregistrement échoue.
+    bool confirmCloseAll();
+
+    // Dossier proposé par « Enregistrer sous » pour un fichier sans titre.
+    void setDefaultDir(const QString &dir) { m_defaultDir = dir; }
+    void setCloseAsker(CloseAsker asker) { m_askClose = std::move(asker); }
+    void setPathAsker(PathAsker asker) { m_askPath = std::move(asker); }
+
+Q_SIGNALS:
+    // Éditeur courant changé, ou son nom / son état modifié (titre de la fenêtre).
+    void currentEditorChanged(EditorTab *editor);
+    void errorOccurred(const QString &title, const QString &message);
+
+private:
+    EditorTab *addEditor(EditorTab *editor);
+    void updateTabText(EditorTab *editor);
+    // Confirmation pour un fichier modifié ; true si on peut le fermer.
+    bool confirmClose(EditorTab *editor);
+    CloseChoice defaultAskClose(EditorTab *editor);
+    QString defaultAskPath(EditorTab *editor);
+
+    QString m_defaultDir;
+    CloseAsker m_askClose;
+    PathAsker m_askPath;
+};
