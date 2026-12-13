@@ -1,6 +1,5 @@
 #include "ui/FuzzyItemDelegate.h"
 
-#include <QApplication>
 #include <QPainter>
 #include <QTextLayout>
 
@@ -46,7 +45,7 @@ void drawMatched(QPainter *painter, const QRect &rect, const QFont &font, const 
 } // namespace
 
 FuzzyItemDelegate::FuzzyItemDelegate(QObject *parent)
-    : QStyledItemDelegate(parent)
+    : PaintedItemDelegate(parent)
 {
 }
 
@@ -60,12 +59,7 @@ QSize FuzzyItemDelegate::sizeHint(const QStyleOptionViewItem &option, const QMod
 
 void FuzzyItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
 {
-    QStyleOptionViewItem opt = option;
-    initStyleOption(&opt, index);
-    opt.text.clear();   // le fond (sélection, survol) par le style, le texte ici
-    const QWidget *widget = option.widget;
-    QStyle *style = widget ? widget->style() : QApplication::style();
-    style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, widget);
+    drawBackground(painter, option, index);
 
     const bool selected = option.state & QStyle::State_Selected;
     const QPalette &pal = option.palette;

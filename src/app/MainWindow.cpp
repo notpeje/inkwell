@@ -95,8 +95,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     connect(m_tabs, &EditorTabs::currentEditorChanged, this, &MainWindow::updateTitle);
     connect(m_tabs, &EditorTabs::currentEditorChanged, m_findBar,
             [this](EditorTab *editor) { m_findBar->setEditor(editor); });
-    connect(m_findBar, &FindBar::message, this, [this](const QString &text) { statusBar()->showMessage(text, 3000); });
-    connect(m_search, &SearchController::message, this, [this](const QString &text) { statusBar()->showMessage(text, 5000); });
+    connect(m_findBar, &FindBar::message, this, [this](const QString &text) { flash(text, MessageTime::Short); });
+    connect(m_search, &SearchController::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
     connect(m_search, &SearchController::errorOccurred, this, &MainWindow::showError);
     connect(m_search, &SearchController::resultsShown, this, [this] {
         // Une seule page à droite : les résultats prennent la place du graphe.
@@ -107,7 +107,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     connect(m_fileTree, &FileTree::searchInFolderRequested, m_search, &SearchController::searchInFolder);
     connect(m_tabs, &EditorTabs::errorOccurred, this, &MainWindow::showError);
     connect(m_fileSync, &FileSyncController::errorOccurred, this, &MainWindow::showError);
-    connect(m_fileSync, &FileSyncController::message, this, [this](const QString &text) { statusBar()->showMessage(text, 5000); });
+    connect(m_fileSync, &FileSyncController::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
     connect(m_tabs, &EditorTabs::fileSaved, this, &MainWindow::onFileSaved);
     connect(m_config, &Config::changed, this, &MainWindow::applyConfig);
     connect(m_keymap, &KeymapManager::shortcutsApplied, this, [this] {
@@ -130,7 +130,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
             m_git->refresh();
     });
     statusBar()->setSizeGripEnabled(false);
-    statusBar()->showMessage(tr("Prêt"), 2000);
+    flash(tr("Prêt"), MessageTime::Short);
     reloadConfig();
     reloadSnippets();
     resize(1200, 800);
@@ -191,15 +191,44 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
     return layout;
 }
 
+QString MainWindow::currentFolder() const
+{
+    if (!m_projectDir.isEmpty())
+        return m_projectDir;
+    EditorTab *editor = m_tabs->currentEditor();
+    return editor && !editor->isUntitled() ? QFileInfo(editor->filePath()).absolutePath() : QString();
+}
+
+void MainWindow::flash(const QString &text, MessageTime time)
+{
+    statusBar()->showMessage(text, static_cast<int>(time));
+}
+
 void MainWindow::withEditor(const std::function<void(EditorTab *)> &fn)
 {
     if (EditorTab *editor = m_tabs->currentEditor())
         fn(editor);
 }
 
+void MainWindow::addEditorCommand(const QString &id, const QString &title, std::function<void(EditorTab *)> fn)
+{
+    m_commands->add(id, title, [this, fn = std::move(fn)] { withEditor(fn); });
+}
+
 void MainWindow::registerCommands()
 {
     // Identifiants repris d'Atom/Pulsar ; raccourcis dans KeymapManager::defaultBindings.
+    registerFileCommands();
+    registerEditCommands();
+    registerSelectionCommands();
+    registerFindCommands();
+    registerViewCommands();
+    // Les raccourcis marchent aussi pour une commande absente des menus.
+    addActions(m_commands->actions());
+}
+
+void MainWindow::registerFileCommands()
+{
     CommandRegistry *c = m_commands;
     c->add(QStringLiteral("application:new-file"), tr("Nouveau fichier"), [this] { m_tabs->newFile(); });
     c->add(QStringLiteral("application:open-file"), tr("Ouvrir un fichier…"), [this] { chooseFile(); });
@@ -209,12 +238,20 @@ void MainWindow::registerCommands()
            [this] { m_tabs->saveAs(m_tabs->currentEditor()); });
     c->add(QStringLiteral("core:close"), tr("Fermer l'onglet"), [this] { m_tabs->closeCurrentTab(); });
     c->add(QStringLiteral("application:quit"), tr("Quitter"), [this] { close(); });
+    // Recherche floue.
+    c->add(QStringLiteral("fuzzy-finder:toggle-file-finder"), tr("Trouver un fichier…"),
+           [this] { showFileFinder(false); });
+    c->add(QStringLiteral("fuzzy-finder:toggle-buffer-finder"), tr("Trouver un onglet ouvert…"),
+           [this] { showFileFinder(true); });
+}
 
-    c->add(QStringLiteral("core:undo"), tr("Annuler"), [this] { withEditor([](EditorTab *e) { e->undo(); }); });
-    c->add(QStringLiteral("core:redo"), tr("Rétablir"), [this] { withEditor([](EditorTab *e) { e->redo(); }); });
+void MainWindow::registerEditCommands()
+{
+    CommandRegistry *c = m_commands;
+    addEditorCommand(QStringLiteral("core:undo"), tr("Annuler"), [](EditorTab *e) { e->undo(); });
+    addEditorCommand(QStringLiteral("core:redo"), tr("Rétablir"), [](EditorTab *e) { e->redo(); });
     // Couper / copier / coller passent par le multi-curseur : une ligne par sélection.
-    c->add(QStringLiteral("core:cut"), tr("Couper"),
-           [this] { withEditor([](EditorTab *e) { e->multiCursor()->cut(); }); });
+    addEditorCommand(QStringLiteral("core:cut"), tr("Couper"), [](EditorTab *e) { e->multiCursor()->cut(); });
     // Depuis le menu, le focus peut être dans le terminal.
     c->add(QStringLiteral("core:copy"), tr("Copier"), [this] {
         if (m_terminal && m_terminal->hasTerminalFocus())
@@ -228,58 +265,68 @@ void MainWindow::registerCommands()
         else
             withEditor([](EditorTab *e) { e->multiCursor()->paste(); });
     });
-    c->add(QStringLiteral("core:select-all"), tr("Tout sélectionner"),
-           [this] { withEditor([](EditorTab *e) { e->selectAll(); }); });
+    addEditorCommand(QStringLiteral("core:select-all"), tr("Tout sélectionner"), [](EditorTab *e) { e->selectAll(); });
 
     // Lignes (toutes les sélections à la fois).
-    auto lines = [this, c](const char *id, const QString &title, std::function<void(EditorTab *)> fn) {
-        c->add(QLatin1String(id), title, [this, fn] { withEditor(fn); });
-    };
-    lines("editor:toggle-line-comments", tr("Commenter / décommenter"),
-          [](EditorTab *e) { LineOps::toggleComments(e, e->commentSyntax()); });
-    lines("editor:move-line-up", tr("Monter la ligne"), [](EditorTab *e) { LineOps::moveLines(e, -1); });
-    lines("editor:move-line-down", tr("Descendre la ligne"), [](EditorTab *e) { LineOps::moveLines(e, 1); });
-    lines("editor:duplicate-lines", tr("Dupliquer la ligne"), [](EditorTab *e) { LineOps::duplicateLines(e); });
-    lines("editor:delete-line", tr("Supprimer la ligne"), [](EditorTab *e) { LineOps::deleteLines(e); });
-    lines("editor:join-lines", tr("Joindre les lignes"), [](EditorTab *e) { LineOps::joinLines(e); });
+    addEditorCommand(QStringLiteral("editor:toggle-line-comments"), tr("Commenter / décommenter"),
+                     [](EditorTab *e) { LineOps::toggleComments(e, e->commentSyntax()); });
+    addEditorCommand(QStringLiteral("editor:move-line-up"), tr("Monter la ligne"),
+                     [](EditorTab *e) { LineOps::moveLines(e, -1); });
+    addEditorCommand(QStringLiteral("editor:move-line-down"), tr("Descendre la ligne"),
+                     [](EditorTab *e) { LineOps::moveLines(e, 1); });
+    addEditorCommand(QStringLiteral("editor:duplicate-lines"), tr("Dupliquer la ligne"),
+                     [](EditorTab *e) { LineOps::duplicateLines(e); });
+    addEditorCommand(QStringLiteral("editor:delete-line"), tr("Supprimer la ligne"),
+                     [](EditorTab *e) { LineOps::deleteLines(e); });
+    addEditorCommand(QStringLiteral("editor:join-lines"), tr("Joindre les lignes"),
+                     [](EditorTab *e) { LineOps::joinLines(e); });
     // Fins de ligne (line-ending-selector de Pulsar ; aussi au clic dans la barre d'état).
-    lines("line-ending-selector:convert-to-LF", tr("Fins de ligne : LF (Unix)"),
-          [](EditorTab *e) { e->setLineEndings(QsciScintilla::EolUnix); });
-    lines("line-ending-selector:convert-to-CRLF", tr("Fins de ligne : CRLF (Windows)"),
-          [](EditorTab *e) { e->setLineEndings(QsciScintilla::EolWindows); });
+    addEditorCommand(QStringLiteral("line-ending-selector:convert-to-LF"), tr("Fins de ligne : LF (Unix)"),
+                     [](EditorTab *e) { e->setLineEndings(QsciScintilla::EolUnix); });
+    addEditorCommand(QStringLiteral("line-ending-selector:convert-to-CRLF"), tr("Fins de ligne : CRLF (Windows)"),
+                     [](EditorTab *e) { e->setLineEndings(QsciScintilla::EolWindows); });
 
-    // Multi-curseur.
-    lines("find-and-replace:select-next", tr("Sélectionner l'occurrence suivante"),
-          [](EditorTab *e) { e->multiCursor()->selectNext(); });
-    lines("find-and-replace:select-all", tr("Sélectionner toutes les occurrences"),
-          [](EditorTab *e) { e->multiCursor()->selectAll(); });
-    lines("find-and-replace:select-skip", tr("Passer cette occurrence"),
-          [](EditorTab *e) { e->multiCursor()->skipNext(); });
-    lines("find-and-replace:select-undo", tr("Annuler la dernière sélection"),
-          [](EditorTab *e) { e->multiCursor()->undoSelection(); });
-    lines("editor:add-selection-above", tr("Ajouter un curseur au-dessus"),
-          [](EditorTab *e) { e->multiCursor()->addSelectionAbove(); });
-    lines("editor:add-selection-below", tr("Ajouter un curseur en dessous"),
-          [](EditorTab *e) { e->multiCursor()->addSelectionBelow(); });
-    lines("editor:select-line", tr("Sélectionner la ligne"), [](EditorTab *e) { LineOps::selectLines(e); });
+    // Complétion et snippets (autocomplete-plus et snippets de Pulsar).
+    addEditorCommand(QStringLiteral("autocomplete-plus:activate"), tr("Compléter le mot"),
+                     [](EditorTab *e) { e->autocomplete()->activate(); });
+    addEditorCommand(QStringLiteral("snippets:available"), tr("Insérer un snippet…"),
+                     [](EditorTab *e) { e->autocomplete()->showSnippets(); });
+    c->add(QStringLiteral("application:open-your-snippets"), tr("Mes snippets"), [this] { openUserSnippets(); });
+}
+
+void MainWindow::registerSelectionCommands()
+{
+    addEditorCommand(QStringLiteral("find-and-replace:select-next"), tr("Sélectionner l'occurrence suivante"),
+                     [](EditorTab *e) { e->multiCursor()->selectNext(); });
+    addEditorCommand(QStringLiteral("find-and-replace:select-all"), tr("Sélectionner toutes les occurrences"),
+                     [](EditorTab *e) { e->multiCursor()->selectAll(); });
+    addEditorCommand(QStringLiteral("find-and-replace:select-skip"), tr("Passer cette occurrence"),
+                     [](EditorTab *e) { e->multiCursor()->skipNext(); });
+    addEditorCommand(QStringLiteral("find-and-replace:select-undo"), tr("Annuler la dernière sélection"),
+                     [](EditorTab *e) { e->multiCursor()->undoSelection(); });
+    addEditorCommand(QStringLiteral("editor:add-selection-above"), tr("Ajouter un curseur au-dessus"),
+                     [](EditorTab *e) { e->multiCursor()->addSelectionAbove(); });
+    addEditorCommand(QStringLiteral("editor:add-selection-below"), tr("Ajouter un curseur en dessous"),
+                     [](EditorTab *e) { e->multiCursor()->addSelectionBelow(); });
+    addEditorCommand(QStringLiteral("editor:select-line"), tr("Sélectionner la ligne"),
+                     [](EditorTab *e) { LineOps::selectLines(e); });
     // Échap : ferme d'abord la barre de recherche, puis réduit les sélections.
-    c->add(QStringLiteral("editor:consolidate-selections"), tr("Une seule sélection"), [this] {
+    m_commands->add(QStringLiteral("editor:consolidate-selections"), tr("Une seule sélection"), [this] {
         if (!m_findBar->isHidden())
             m_findBar->closeBar();
         else
             withEditor([](EditorTab *e) { e->multiCursor()->consolidate(); });
     });
+}
 
-    // Complétion et snippets (autocomplete-plus et snippets de Pulsar).
-    lines("autocomplete-plus:activate", tr("Compléter le mot"), [](EditorTab *e) { e->autocomplete()->activate(); });
-    lines("snippets:available", tr("Insérer un snippet…"), [](EditorTab *e) { e->autocomplete()->showSnippets(); });
-    c->add(QStringLiteral("application:open-your-snippets"), tr("Mes snippets"), [this] { openUserSnippets(); });
-
+void MainWindow::registerFindCommands()
+{
     // Rechercher / remplacer (FindBar), identifiants du paquet find-and-replace de Pulsar.
+    CommandRegistry *c = m_commands;
+    FindBar *f = m_findBar;
     auto find = [c](const char *id, const QString &title, std::function<void()> fn) {
         c->add(QLatin1String(id), title, std::move(fn));
     };
-    FindBar *f = m_findBar;
     find("find-and-replace:show", tr("Rechercher…"), [f] { f->showFind(); });
     find("find-and-replace:show-replace", tr("Remplacer…"), [f] { f->showReplace(); });
     find("find-and-replace:find-next", tr("Occurrence suivante"), [f] { f->findNext(); });
@@ -306,16 +353,16 @@ void MainWindow::registerCommands()
     find("project-find:show", tr("Rechercher dans le projet…"), [this] { findInProject(); });
     find("find-and-replace:toggle-regex-option", tr("Option : expression régulière"), [f] { f->toggleRegex(); });
 
+}
+
+void MainWindow::registerViewCommands()
+{
+    CommandRegistry *c = m_commands;
     c->add(QStringLiteral("tree-view:toggle"), tr("Afficher/masquer l'arborescence"), [this] { toggleFileTree(); });
     c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { toggleTerminal(); });
     c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"), [this] { toggleTerminalFocus(); });
     c->add(QStringLiteral("git:graph"), tr("Afficher/masquer le graphe Git"), [this] { toggleGitGraph(); });
     c->add(QStringLiteral("git:switch-branch"), tr("Changer de branche…"), [this] { toggleBranchSelector(); });
-    // Recherche floue.
-    c->add(QStringLiteral("fuzzy-finder:toggle-file-finder"), tr("Trouver un fichier…"),
-           [this] { showFileFinder(false); });
-    c->add(QStringLiteral("fuzzy-finder:toggle-buffer-finder"), tr("Trouver un onglet ouvert…"),
-           [this] { showFileFinder(true); });
     c->add(QLatin1String(CommandPalette::ToggleId), tr("Palette de commandes…"), [this] { toggleCommandPalette(); });
     c->add(QStringLiteral("grammar-selector:show"), tr("Choisir le langage…"), [this] { toggleLanguageSelector(); });
     c->add(QStringLiteral("pane:show-next-item"), tr("Onglet suivant"), [this] { m_tabs->showNextTab(); });
@@ -324,9 +371,6 @@ void MainWindow::registerCommands()
            [this] { m_tabs->showNextRecentTab(); });
     c->add(QStringLiteral("pane:show-previous-recently-used-item"), tr("Onglet utilisé après"),
            [this] { m_tabs->showPreviousRecentTab(); });
-
-    // Les raccourcis marchent aussi pour une commande absente des menus.
-    addActions(c->actions());
 }
 
 void MainWindow::buildMenus()
@@ -353,7 +397,7 @@ void MainWindow::openProject(const QString &dir)
     QTimer::singleShot(0, m_git, [git = m_git, dir = m_projectDir] { git->setRoot(dir); });
     // Un shell déjà lancé suit le dossier ouvert, s'il attend à l'invite.
     if (m_terminal && m_terminal->isRunning() && !m_terminal->changeDir(m_projectDir))
-        statusBar()->showMessage(tr("Terminal occupé : il reste dans son dossier"), 5000);
+        flash(tr("Terminal occupé : il reste dans son dossier"), MessageTime::Normal);
     updateTitle();
 }
 
@@ -435,7 +479,7 @@ GitGraphView *MainWindow::ensureGitGraph()
     m_gitGraph->hide();
     m_gitGraph->setTheme(Theme::byName(m_config->themeName()));
     connect(m_gitGraph, &GitGraphView::closeRequested, this, &MainWindow::closeGitGraph);
-    connect(m_gitGraph, &GitGraphView::message, this, [this](const QString &text) { statusBar()->showMessage(text, 3000); });
+    connect(m_gitGraph, &GitGraphView::message, this, [this](const QString &text) { flash(text, MessageTime::Short); });
     return m_gitGraph;
 }
 
@@ -446,7 +490,7 @@ void MainWindow::toggleGitGraph()
         return;
     }
     if (!m_git || !m_git->isRepository()) {
-        statusBar()->showMessage(tr("Pas de dépôt Git dans le dossier ouvert"), 3000);
+        flash(tr("Pas de dépôt Git dans le dossier ouvert"), MessageTime::Short);
         return;
     }
     GitGraphView *graph = ensureGitGraph();
@@ -497,14 +541,8 @@ void MainWindow::showTerminal()
 {
     TerminalPanel *terminal = ensureTerminal();
     if (!terminal->isRunning()) {
-        // Projet, sinon dossier du fichier courant, sinon le dossier personnel.
-        QString dir = m_projectDir;
-        EditorTab *editor = m_tabs->currentEditor();
-        if (dir.isEmpty() && editor && !editor->isUntitled())
-            dir = QFileInfo(editor->filePath()).absolutePath();
-        if (dir.isEmpty())
-            dir = QDir::homePath();
-        terminal->start(dir);
+        const QString dir = currentFolder();
+        terminal->start(dir.isEmpty() ? QDir::homePath() : dir);
     }
     terminal->show();
     terminal->focusTerminal();
@@ -554,23 +592,14 @@ void MainWindow::chooseFile()
 
 void MainWindow::findInProject()
 {
-    QString dir = m_projectDir;
-    if (dir.isEmpty()) {
-        EditorTab *editor = m_tabs->currentEditor();
-        dir = editor && !editor->isUntitled() ? QFileInfo(editor->filePath()).absolutePath() : QDir::currentPath();
-    }
-    m_search->searchInFolder(dir);
+    const QString dir = currentFolder();
+    m_search->searchInFolder(dir.isEmpty() ? QDir::currentPath() : dir);
 }
 
 void MainWindow::showFileFinder(bool openFilesOnly)
 {
-    if (!openFilesOnly) {
-        QString root = m_projectDir;
-        EditorTab *editor = m_tabs->currentEditor();
-        if (root.isEmpty() && editor && !editor->isUntitled())
-            root = QFileInfo(editor->filePath()).absolutePath();
-        m_index->setRoot(root);
-    }
+    if (!openFilesOnly)
+        m_index->setRoot(currentFolder());
     if (!m_fileFinder)
         m_fileFinder = new FileFinder(m_tabs, m_index, this);
     dismissPopupsExcept(m_fileFinder);
@@ -600,13 +629,13 @@ void MainWindow::toggleBranchSelector()
 {
     const bool open = m_branchSelector && m_branchSelector->isOpen();
     if (!open && (!m_git || !m_git->isRepository())) {
-        statusBar()->showMessage(tr("Pas de dépôt Git dans le dossier ouvert"), 3000);
+        flash(tr("Pas de dépôt Git dans le dossier ouvert"), MessageTime::Short);
         return;
     }
     if (!m_branchSelector) {
         m_branchSelector = new BranchSelector(this);
         connect(m_branchSelector, &BranchSelector::message, this,
-                [this](const QString &text) { statusBar()->showMessage(text, 5000); });
+                [this](const QString &text) { flash(text, MessageTime::Normal); });
         connect(m_branchSelector, &BranchSelector::switched, this, [this] {
             if (m_git)
                 m_git->refresh();
@@ -650,16 +679,16 @@ void MainWindow::reloadConfig()
     // les options commentées, est le seul moyen de régler Inkwell.
     QString error;
     if (!m_config->ensureFileExists(&error))
-        statusBar()->showMessage(tr("Configuration non créée : %1").arg(error), 10000);
+        flash(tr("Configuration non créée : %1").arg(error), MessageTime::Long);
     // JSON invalide : les réglages en place sont gardés, l'erreur est signalée sans bloquer.
     if (!m_config->load()) {
-        statusBar()->showMessage(tr("Configuration ignorée : %1").arg(m_config->lastError()), 10000);
+        flash(tr("Configuration ignorée : %1").arg(m_config->lastError()), MessageTime::Long);
         return;
     }
     // applyConfig (signal changed) a déjà posé les raccourcis : leurs avertissements suivent.
     const QStringList warnings = m_config->warnings() + m_keymapWarnings;
     if (!warnings.isEmpty())
-        statusBar()->showMessage(tr("Configuration : %1").arg(warnings.join(QStringLiteral(" ; "))), 10000);
+        flash(tr("Configuration : %1").arg(warnings.join(QStringLiteral(" ; "))), MessageTime::Long);
 }
 
 void MainWindow::applyConfig()
@@ -687,9 +716,9 @@ void MainWindow::onFileSaved(const QString &path)
 void MainWindow::reloadSnippets()
 {
     if (!m_snippets->loadUser())
-        statusBar()->showMessage(tr("Snippets ignorés : %1").arg(m_snippets->lastError()), 10000);
+        flash(tr("Snippets ignorés : %1").arg(m_snippets->lastError()), MessageTime::Long);
     else if (!m_snippets->warnings().isEmpty())
-        statusBar()->showMessage(tr("Snippets : %1").arg(m_snippets->warnings().join(QStringLiteral(" ; "))), 10000);
+        flash(tr("Snippets : %1").arg(m_snippets->warnings().join(QStringLiteral(" ; "))), MessageTime::Long);
 }
 
 void MainWindow::openUserSnippets()

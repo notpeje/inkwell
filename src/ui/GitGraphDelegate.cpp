@@ -2,14 +2,13 @@
 
 #include "git/GitLogModel.h"
 
-#include <QApplication>
 #include <QPainter>
 #include <QPainterPath>
 
 #include <algorithm>
 
 GitGraphDelegate::GitGraphDelegate(QObject *parent)
-    : QStyledItemDelegate(parent)
+    : PaintedItemDelegate(parent)
 {
     setTheme(Theme::dark());
 }
@@ -73,13 +72,7 @@ void GitGraphDelegate::paint(QPainter *painter, const QStyleOptionViewItem &opti
         QStyledItemDelegate::paint(painter, option, index);
         return;
     }
-    // Fond et sélection par le style, sans texte.
-    QStyleOptionViewItem opt = option;
-    initStyleOption(&opt, index);
-    opt.text.clear();
-    const QWidget *widget = option.widget;
-    QStyle *style = widget ? widget->style() : QApplication::style();
-    style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, widget);
+    drawBackground(painter, option, index);
 
     const GitGraphLayout::Row &row = model->layoutRow(index.row());
     const GitLog::Commit &commit = model->commit(index.row());

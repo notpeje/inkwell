@@ -1,20 +1,13 @@
 #include "git/GitLog.h"
 
 #include "git/GitRepository.h"
-#include "git/GitSafety.h"
 
-#include <QProcess>
+#include <utility>
 
 GitLog::GitLog(QObject *parent)
     : QObject(parent)
 {
-}
-
-GitLog::~GitLog()
-{
-    // Le processus enfant est tué à sa destruction : plus de signal vers cet objet.
-    if (m_process)
-        m_process->disconnect(this);
+    connect(&m_command, &GitCommand::finished, this, &GitLog::onFinished);
 }
 
 QStringList GitLog::arguments(int maxCount)
@@ -65,12 +58,7 @@ void GitLog::setDir(const QString &dir)
 
 void GitLog::stop()
 {
-    if (m_process) {
-        m_process->disconnect(this);
-        m_process->kill();
-        m_process->deleteLater();
-        m_process = nullptr;
-    }
+    m_command.stop();
     m_pending = false;
     m_changed = false;
 }
@@ -79,47 +67,32 @@ void GitLog::reload()
 {
     if (m_dir.isEmpty())
         return;
-    if (m_process) {
+    if (m_command.isRunning()) {
         m_pending = true;   // relancée à la fin de la lecture en cours
         return;
     }
     m_pending = false;
-    const QString program = GitRepository::gitProgram();
-    if (program.isEmpty()) {
+    if (GitRepository::gitProgram().isEmpty()) {
         m_error = tr("git introuvable");
         Q_EMIT loaded(false);
         return;
     }
-    auto *process = new QProcess(this);
-    m_process = process;
-    auto finish = [this, process] {
-        if (m_process != process)
-            return;   // déjà traité (erreur puis fin) ou abandonné
-        m_process = nullptr;
-        onFinished(process);
-        process->deleteLater();   // pas pendant son propre signal
-    };
-    connect(process, &QProcess::finished, this, finish);
-    connect(process, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart)
-            finish();
-    });
-    GitSafety::start(process, m_dir, arguments());
+    m_command.start(m_dir, arguments());
 }
 
-void GitLog::onFinished(QProcess *process)
+void GitLog::onFinished(const GitCommand::Result &result)
 {
     bool &changed = m_changed;   // cumulé jusqu'au prochain loaded()
-    if (process->error() == QProcess::FailedToStart || process->exitStatus() != QProcess::NormalExit) {
+    if (!result.exited) {
         m_error = tr("git n'a pas pu être lancé");
-    } else if (process->exitCode() != 0) {
+    } else if (result.exitCode != 0) {
         // Dépôt sans commit : git log échoue, l'historique est simplement vide.
-        m_error = QString::fromUtf8(process->readAllStandardError()).trimmed();
+        m_error = QString::fromUtf8(result.errors).trimmed();
         changed = changed || !m_commits.isEmpty();
         m_commits.clear();
     } else {
         m_error.clear();
-        QList<Commit> commits = parse(process->readAllStandardOutput());
+        QList<Commit> commits = parse(result.output);
         if (commits != m_commits) {
             m_commits = std::move(commits);
             changed = true;
@@ -129,7 +102,5 @@ void GitLog::onFinished(QProcess *process)
         reload();   // le résultat lu est déjà dépassé
         return;
     }
-    const bool result = m_changed;
-    m_changed = false;
-    Q_EMIT loaded(result);
+    Q_EMIT loaded(std::exchange(m_changed, false));
 }

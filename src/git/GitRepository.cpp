@@ -1,7 +1,5 @@
 #include "git/GitRepository.h"
 
-#include "git/GitSafety.h"
-
 #include <QDir>
 #include <QFile>
 #include <QStandardPaths>
@@ -21,13 +19,9 @@ GitRepository::GitRepository(QObject *parent)
         watchGitDir();
         refresh();
     });
-}
-
-GitRepository::~GitRepository()
-{
-    // Le processus enfant est tué à sa destruction : plus de signal vers cet objet.
-    if (m_process)
-        m_process->disconnect(this);
+    connect(&m_command, &GitCommand::finished, this, [this](const GitCommand::Result &result) {
+        (this->*m_done)(result);
+    });
 }
 
 QString GitRepository::gitProgram()
@@ -113,12 +107,7 @@ void GitRepository::refresh()
 void GitRepository::reset()
 {
     m_refreshTimer.stop();
-    if (m_process) {
-        m_process->disconnect(this);
-        m_process->kill();
-        m_process->deleteLater();
-        m_process = nullptr;
-    }
+    m_command.stop();
     m_pending = false;
     m_topLevel.clear();
     m_gitDir.clear();
@@ -130,24 +119,10 @@ void GitRepository::reset()
         m_watcher.removePaths(m_watcher.directories());
 }
 
-void GitRepository::run(const QString &dir, const QStringList &args,
-                        void (GitRepository::*done)(QProcess *))
+void GitRepository::run(const QString &dir, const QStringList &args, Handler done)
 {
-    auto *process = new QProcess(this);
-    m_process = process;
-    auto finish = [this, process, done] {
-        if (m_process != process)
-            return;   // déjà traité (erreur puis fin) ou abandonné
-        m_process = nullptr;
-        (this->*done)(process);
-        process->deleteLater();   // pas pendant son propre signal
-    };
-    connect(process, &QProcess::finished, this, finish);
-    connect(process, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart)
-            finish();
-    });
-    GitSafety::start(process, dir, args);
+    m_done = done;
+    m_command.start(dir, args);
 }
 
 void GitRepository::startLocate()
@@ -158,12 +133,11 @@ void GitRepository::startLocate()
         &GitRepository::onLocateFinished);
 }
 
-void GitRepository::onLocateFinished(QProcess *process)
+void GitRepository::onLocateFinished(const GitCommand::Result &result)
 {
-    if (process->error() == QProcess::FailedToStart || process->exitStatus() != QProcess::NormalExit
-        || process->exitCode() != 0)
+    if (!result.ok())
         return;   // hors dépôt, ou git inutilisable
-    const QList<QByteArray> lines = process->readAllStandardOutput().trimmed().split('\n');
+    const QList<QByteArray> lines = result.output.trimmed().split('\n');
     if (lines.size() < 2)
         return;
     m_topLevel = QDir(QString::fromUtf8(lines.at(0).trimmed())).absolutePath();
@@ -176,7 +150,7 @@ void GitRepository::startStatus()
 {
     if (!isRepository())
         return;
-    if (m_process) {
+    if (m_command.isRunning()) {
         m_pending = true;   // relancée à la fin de la commande en cours
         return;
     }
@@ -190,11 +164,10 @@ void GitRepository::startStatus()
         &GitRepository::onStatusFinished);
 }
 
-void GitRepository::onStatusFinished(QProcess *process)
+void GitRepository::onStatusFinished(const GitCommand::Result &result)
 {
-    if (process->error() != QProcess::FailedToStart && process->exitStatus() == QProcess::NormalExit
-        && process->exitCode() == 0) {
-        Status status = parse(process->readAllStandardOutput());
+    if (result.ok()) {
+        Status status = parse(result.output);
         // Le premier état est toujours signalé (dépôt trouvé).
         if (status != m_status || !m_statusRead) {
             m_status = std::move(status);

@@ -1,8 +1,5 @@
 #include "git/GitSafety.h"
 
-#include "git/GitRepository.h"
-
-#include <QProcess>
 #include <QSet>
 
 QStringList GitSafety::baseOptions()
@@ -69,21 +66,8 @@ QProcessEnvironment GitSafety::environment(QProcessEnvironment env, const QList<
     return env;
 }
 
-void GitSafety::start(QProcess *process, const QString &dir, const QStringList &args)
+QStringList GitSafety::configArguments()
 {
-    const QString program = GitRepository::gitProgram();
-    QList<Setting> settings;
-    if (!program.isEmpty() && !dir.isEmpty()) {
-        // Lire la config n'exécute rien. Sortie 1 : aucun filtre.
-        QProcess config;
-        config.setWorkingDirectory(dir);
-        config.start(program, {QStringLiteral("config"), QStringLiteral("-z"), QStringLiteral("--show-scope"),
-                               QStringLiteral("--get-regexp"), QStringLiteral("^filter\\.")});
-        if (config.waitForFinished(2000) && config.exitStatus() == QProcess::NormalExit
-            && config.exitCode() == 0)
-            settings = filterSettings(config.readAllStandardOutput());
-    }
-    process->setWorkingDirectory(dir);
-    process->setProcessEnvironment(environment(QProcessEnvironment::systemEnvironment(), settings));
-    process->start(program, baseOptions() + args);
+    return {QStringLiteral("config"), QStringLiteral("-z"), QStringLiteral("--show-scope"),
+            QStringLiteral("--get-regexp"), QStringLiteral("^filter\\.")};
 }

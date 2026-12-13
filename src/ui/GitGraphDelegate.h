@@ -9,9 +9,9 @@
 
 #include <QColor>
 #include <QList>
-#include <QStyledItemDelegate>
+#include "ui/PaintedItemDelegate.h"
 
-class GitGraphDelegate : public QStyledItemDelegate
+class GitGraphDelegate : public PaintedItemDelegate
 {
     Q_OBJECT
 

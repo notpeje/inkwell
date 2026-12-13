@@ -1,9 +1,6 @@
 #include "git/GitBranches.h"
 
 #include "git/GitRepository.h"
-#include "git/GitSafety.h"
-
-#include <QProcess>
 
 #include <algorithm>
 
@@ -23,13 +20,7 @@ const QByteArray RemotesPrefix = "refs/remotes/";
 GitBranches::GitBranches(QObject *parent)
     : QObject(parent)
 {
-}
-
-GitBranches::~GitBranches()
-{
-    // Le processus enfant est tué à sa destruction : plus de signal vers cet objet.
-    if (m_process)
-        m_process->disconnect(this);
+    connect(&m_command, &GitCommand::finished, this, &GitBranches::onFinished);
 }
 
 QStringList GitBranches::listArguments()
@@ -122,12 +113,7 @@ void GitBranches::create(const QString &name)
 
 void GitBranches::stop()
 {
-    if (!m_process)
-        return;
-    m_process->disconnect(this);
-    m_process->kill();
-    m_process->deleteLater();
-    m_process = nullptr;
+    m_command.stop();
 }
 
 void GitBranches::start(Kind kind, const QStringList &args)
@@ -138,34 +124,21 @@ void GitBranches::start(Kind kind, const QStringList &args)
         fail(tr("Git est introuvable"));
         return;
     }
-    auto *process = new QProcess(this);
-    m_process = process;
-    connect(process, &QProcess::finished, this, &GitBranches::onFinished);
-    connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart && process == m_process) {
-            stop();
-            fail(tr("Git ne démarre pas"));
-        }
-    });
-    GitSafety::start(process, m_dir, args);
+    m_command.start(m_dir, args);
 }
 
-void GitBranches::onFinished()
+void GitBranches::onFinished(const GitCommand::Result &result)
 {
-    if (!m_process)
+    if (!result.started) {
+        fail(tr("Git ne démarre pas"));
         return;
-    const bool ok = m_process->exitStatus() == QProcess::NormalExit && m_process->exitCode() == 0;
-    const QByteArray output = m_process->readAllStandardOutput();
-    const QByteArray error = m_process->readAllStandardError();
-    m_process->disconnect(this);
-    m_process->deleteLater();   // pas pendant son propre signal
-    m_process = nullptr;
-    if (!ok) {
-        fail(errorMessage(error));
+    }
+    if (!result.ok()) {
+        fail(errorMessage(result.errors));
         return;
     }
     if (m_kind == Kind::List)
-        Q_EMIT listed(parse(output));
+        Q_EMIT listed(parse(result.output));
     else
         Q_EMIT switched(true, QString());
 }

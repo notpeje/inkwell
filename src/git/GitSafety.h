@@ -3,7 +3,7 @@
 // Garde-fous pour lancer git dans un dépôt qui n'est pas forcément de confiance (archive
 // téléchargée, dossier copié) : sa config (.git/config et ses inclusions) et ses hooks
 // peuvent faire exécuter des commandes à git (core.fsmonitor, hooks, filtres clean /
-// smudge / process). Toute commande git d'Inkwell est lancée par start().
+// smudge / process). Toute commande git d'Inkwell est lancée par GitCommand, qui s'en sert.
 //
 // Restent à la charge de chaque appel : --no-ext-diff et --no-textconv pour show / diff,
 // --ignore-submodules=dirty pour status / diff et -q pour switch (sinon git relance
@@ -18,16 +18,13 @@
 
 #include <utility>
 
-class QProcess;
-
 class GitSafety
 {
 public:
     using Setting = std::pair<QString, QString>;   // clé, valeur
 
-    // Lance git (GitRepository::gitProgram) dans dir : options fixes devant args, filtres du
-    // dépôt neutralisés par l'environnement (config lue à chaque appel, ~2 ms).
-    static void start(QProcess *process, const QString &dir, const QStringList &args);
+    // Arguments qui listent les filtres de la config (lancés avant chaque commande).
+    static QStringList configArguments();
 
     // Options fixes : moniteur de fichiers, hooks et descente dans les sous-modules coupés.
     static QStringList baseOptions();

@@ -1,6 +1,5 @@
 #include "ui/SearchResultDelegate.h"
 
-#include <QApplication>
 #include <QPainter>
 
 namespace {
@@ -14,7 +13,7 @@ QColor translucent(QColor c, int alpha)
 } // namespace
 
 SearchResultDelegate::SearchResultDelegate(QObject *parent)
-    : QStyledItemDelegate(parent)
+    : PaintedItemDelegate(parent)
 {
 }
 
@@ -33,13 +32,7 @@ void SearchResultDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
         QStyledItemDelegate::paint(painter, option, index);
         return;
     }
-    // Fond (sélection, survol) dessiné par le style, sans texte.
-    QStyleOptionViewItem opt = option;
-    initStyleOption(&opt, index);
-    opt.text.clear();
-    const QWidget *widget = option.widget;
-    QStyle *style = widget ? widget->style() : QApplication::style();
-    style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, widget);
+    drawBackground(painter, option, index);
 
     painter->save();
     painter->setClipRect(option.rect);

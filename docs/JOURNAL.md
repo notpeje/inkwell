@@ -731,3 +731,35 @@ non testé localement (ni docker ni `act` sur la machine).
 
 - Première version publiée (`/release`) : section `v0.1.0` dans `docs/CHANGELOG.md`, tag
   `v0.1.0`, premier passage du workflow `.github/workflows/release.yml`.
+
+## 2026-12-13 — Santé du code : commandes git sans blocage, factorisations
+
+- `GitCommand` (nouveau, `src/git`) : lance git sans jamais attendre dans le fil de
+  l'interface. Avant, `GitSafety::start` lisait la config des filtres de façon synchrone
+  (`waitForFinished(2000)`) avant chaque commande : à chaque rafraîchissement du statut,
+  l'éditeur pouvait geler sur un disque lent. Désormais `git config … ^filter\.` puis la
+  commande s'enchaînent par signaux. La config reste relue à chaque commande (pas de cache :
+  une inclusion peut pointer vers un fichier suivi qu'un `switch` modifie).
+  `GitSafety::start` disparaît au profit de `GitSafety::configArguments`.
+- `GitRepository`, `GitLog`, `GitShow`, `GitBranches` : leurs quatre copies de la gestion
+  du QProcess (deux styles différents) remplacées par un membre `GitCommand` ; la coupe de
+  sortie de `GitShow` (2 Mo) passe dans `GitCommand` (`maxOutput`), appliquée aussi à la fin.
+  Un processus abandonné est détruit une fois mort (plus de « QProcess: Destroyed while
+  process is still running », y compris en quittant pendant un `git status` : le
+  destructeur tue et attend ses processus). Un dossier vide n'est jamais lancé dans le
+  dossier courant.
+- `MainWindow` : `registerCommands` découpée par menu (`registerFileCommands`,
+  `registerEditCommands`, `registerSelectionCommands`, `registerFindCommands`,
+  `registerViewCommands`) avec `addEditorCommand` ; `currentFolder()` remplace trois copies
+  du choix « projet, sinon dossier du fichier courant » ; `flash(text, MessageTime)` pour
+  les messages de la barre d'état (durées nommées : 3, 5, 10 s ; « Prêt » passe de 2 à 3 s).
+- `PaintedItemDelegate` (nouveau, `src/ui`) : fond de ligne par le style, commun à
+  `FuzzyItemDelegate`, `SearchResultDelegate` et `GitGraphDelegate`.
+- Test `tst_gitcommand` : sans blocage, échec avec message, dossier vide, abandon sans
+  signal, sortie coupée, config relue (filtre ajouté entre deux commandes neutralisé ; le
+  même piège crée bien son témoin avec un git sans garde-fou).
+
+**Vérifié, rien à faire** : identifiants de commande des menus et des raccourcis déjà
+contrôlés par `tst_commandregistry::commandesDeLaFenetre` ; `GitLogModel`,
+`FileSyncController` et `DiskChangeBar` déjà testés (`tst_gitgraphview::modele`,
+`tst_filewatcher`).

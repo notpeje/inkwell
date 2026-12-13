@@ -85,12 +85,26 @@ protected:
     void changeEvent(QEvent *event) override;
 
 private:
-    // Toutes les commandes de la fenêtre, dans le registre.
+    // Durée d'un message dans la barre d'état (ms).
+    enum class MessageTime { Short = 3000, Normal = 5000, Long = 10000 };
+
+    // Toutes les commandes de la fenêtre, dans le registre, par menu.
     void registerCommands();
+    void registerFileCommands();
+    void registerEditCommands();
+    void registerSelectionCommands();
+    void registerFindCommands();
+    void registerViewCommands();
+    // Commande qui agit sur l'éditeur courant (sans effet s'il n'y en a pas).
+    void addEditorCommand(const QString &id, const QString &title, std::function<void(EditorTab *)> fn);
     // Barre de menus construite depuis le registre et menuLayout().
     void buildMenus();
     // Lance fn sur l'éditeur courant, s'il y en a un.
     void withEditor(const std::function<void(EditorTab *)> &fn);
+    // Dossier de travail : le projet, sinon le dossier du fichier courant (vide : aucun).
+    QString currentFolder() const;
+    // Message passager dans la barre d'état.
+    void flash(const QString &text, MessageTime time = MessageTime::Normal);
     void toggleFileTree();
     void chooseProject();
     void chooseFile();

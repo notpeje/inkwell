@@ -9,12 +9,12 @@
 // Une seule commande à la fois : une nouvelle demande abandonne la précédente. Le dépôt
 // (GitRepository) voit le changement de HEAD tout seul, par sa surveillance de .git.
 
+#include "git/GitCommand.h"
+
 #include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
-
-class QProcess;
 
 class GitBranches : public QObject
 {
@@ -31,7 +31,6 @@ public:
     };
 
     explicit GitBranches(QObject *parent = nullptr);
-    ~GitBranches() override;
 
     static QStringList listArguments();
     // Sortie de listArguments() : locales puis distantes, dans l'ordre des noms.
@@ -50,7 +49,7 @@ public:
     void switchTo(const Branch &branch);
     void create(const QString &name);
     void stop();
-    bool isRunning() const { return m_process != nullptr; }
+    bool isRunning() const { return m_command.isRunning(); }
 
 Q_SIGNALS:
     void listed(const QList<GitBranches::Branch> &branches);
@@ -61,10 +60,10 @@ private:
     enum class Kind { List, Switch };
 
     void start(Kind kind, const QStringList &args);
-    void onFinished();
+    void onFinished(const GitCommand::Result &result);
     void fail(const QString &error);
 
     QString m_dir;
-    QProcess *m_process = nullptr;   // commande en cours, enfant de l'objet
+    GitCommand m_command;            // une commande à la fois
     Kind m_kind = Kind::List;
 };

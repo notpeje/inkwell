@@ -37,6 +37,7 @@
 | | `GitGraphLayout` | placement des voies du graphe (colonne, segments entrant / sortant / traversant, couleur par voie) ; pur, sans widgets | ✓ |
 | | `GitLogModel` | modèle table du graphe : description, auteur, date, commit court ; ligne « Modifications en cours » en tête ; voies recalculées à chaque historique | ✓ |
 | | `GitBranches` | branches pour la barre d'état : `git for-each-ref refs/heads refs/remotes`, `git switch` (`--track` pour une distante, `-c` pour en créer une) ; à la demande, une commande à la fois | ✓ |
+| | `GitCommand` | une commande git sans bloquer (QProcess) : lecture des filtres de la config puis la commande, résultat (sortie, erreur, code), abandon, sortie coupée ; utilisée par `GitRepository`, `GitLog`, `GitShow`, `GitBranches` | ✓ |
 | | `GitSafety` | garde-fous de toute commande git face à un dépôt piégé : `core.fsmonitor`, hooks et descente dans les sous-modules coupés, filtres définis par le dépôt neutralisés | ✓ |
 | | `GitShow` | modifications sous le graphe : `git show --stat --patch <oid>`, ou `git diff HEAD` + fichiers non suivis ; à la demande, une lecture à la fois, coupée au-delà de 2 Mo | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
@@ -65,6 +66,7 @@
 | | `CommandPalette` | ctrl-shift-p : commandes du registre, titre + identifiant + raccourci | ✓ |
 | | `SearchResultsView` | page de résultats à droite des éditeurs : par fichier, aperçu des remplacements, clic | ✓ |
 | | `SearchResultDelegate` | dessin d'une ligne de résultat : numéro, occurrence, ancien barré / nouveau en vert | ✓ |
+| | `PaintedItemDelegate` | base des trois délégués ci-dessus : fond de ligne (sélection, survol) par le style, sans le texte | ✓ |
 | | `DiskChangeBar` | bandeau au-dessus des éditeurs : fichier courant changé sur le disque (recharger / garder) ou supprimé (enregistrer / fermer) | ✓ |
 | | `FindBar` | barre rechercher/remplacer sous les onglets : options, compteur, surlignage, touches des champs | ✓ |
 
@@ -97,8 +99,9 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   puis le lit ; `Config::changed` → `MainWindow::applyConfig` → palette de l'application +
   `EditorTabs::applySettings` (tous les éditeurs). Enregistrer config.json dans Inkwell
   (`EditorTab::saved` → `EditorTabs::fileSaved`) relit la config.
-- **Commandes** : `MainWindow::registerCommands` enregistre chaque fonction dans
-  `CommandRegistry` sous un identifiant stable (une QAction enfant du registre, ajoutée aussi
+- **Commandes** : `MainWindow::registerCommands` (une méthode `register…Commands` par
+  menu ; `addEditorCommand` pour celles qui agissent sur l'éditeur courant) enregistre
+  chaque fonction dans `CommandRegistry` sous un identifiant stable (une QAction enfant du registre, ajoutée aussi
   à la fenêtre pour que son raccourci marche hors des menus) ; `buildMenus` remplit la barre
   de menus d'après `MainWindow::menuLayout` ; `KeymapManager::apply` pose les raccourcis,
   au démarrage (défauts, même si config.json est illisible) puis à chaque `Config::changed`
@@ -351,11 +354,12 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   regroupées sur 300 ms. Lancé seulement à l'ouverture d'un dossier, après l'affichage.
 - **Sécurité face à un dossier piégé** : un dossier ouvert (archive, copie) peut venir de
   n'importe qui. Règles :
-  - toute commande git est lancée par `GitSafety::start(process, dir, args)` :
+  - toute commande git est lancée par `GitCommand` (garde-fous de `GitSafety`) :
     `-c core.fsmonitor=false` (commande lancée par `status`), `-c core.hooksPath=/dev/null`
     (hooks, dont `post-checkout` au `switch`), `-c submodule.recurse=false`, et pour chaque
     filtre de portée `local` ou `worktree` (`git config -z --show-scope --get-regexp
-    ^filter\.`, lecture synchrone ~2 ms) `clean`, `smudge`, `process` vides et
+    ^filter\.`, processus lancé juste avant, sans bloquer, et relu à chaque commande : une
+    inclusion peut pointer vers un fichier suivi qu'un `switch` change) `clean`, `smudge`, `process` vides et
     `required=false`, passés par `GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_n` /
     `GIT_CONFIG_VALUE_n` (un nom de filtre peut contenir « = », que `-c` couperait). Les
     filtres de l'utilisateur (git-lfs dans `~/.gitconfig`) restent actifs ;

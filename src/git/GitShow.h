@@ -10,11 +10,11 @@
 // Une seule lecture à la fois : une nouvelle demande abandonne la précédente. Au-delà de
 // MaxBytes, la sortie est coupée avec un message.
 
+#include "git/GitCommand.h"
+
 #include <QObject>
 #include <QString>
 #include <QStringList>
-
-class QProcess;
 
 class GitShow : public QObject
 {
@@ -24,7 +24,6 @@ public:
     static constexpr qsizetype MaxBytes = 2 * 1024 * 1024;
 
     explicit GitShow(QObject *parent = nullptr);
-    ~GitShow() override;
 
     static QStringList commitArguments(const QString &oid);
     // hasHead : faux avant le premier commit.
@@ -40,7 +39,7 @@ public:
     void showCommit(const QString &oid);
     void showWorkingChanges(bool hasHead);
     void stop();
-    bool isLoading() const { return m_process != nullptr; }
+    bool isLoading() const { return m_command.isRunning(); }
 
     // Dernier texte lu (diff, ou message d'erreur de git).
     QString text() const { return m_text; }
@@ -52,15 +51,12 @@ private:
     enum class Step { Commit, WorkingDiff, Untracked };
 
     void start(Step step, const QStringList &args);
-    void onReadyRead();
-    void onFinished();
+    void onFinished(const GitCommand::Result &result);
     void finish(const QString &text);
 
     QString m_dir;
     QString m_text;
-    QProcess *m_process = nullptr;   // commande en cours, enfant de l'objet
+    GitCommand m_command;            // une lecture à la fois
     Step m_step = Step::Commit;
-    QByteArray m_output;
     QByteArray m_diff;               // diff des modifications en cours, avant les non suivis
-    bool m_truncated = false;
 };

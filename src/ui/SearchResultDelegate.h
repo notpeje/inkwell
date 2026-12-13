@@ -9,11 +9,11 @@
 
 #include "editor/Theme.h"
 
-#include <QStyledItemDelegate>
+#include "ui/PaintedItemDelegate.h"
 
 #include <functional>
 
-class SearchResultDelegate : public QStyledItemDelegate
+class SearchResultDelegate : public PaintedItemDelegate
 {
     Q_OBJECT
 

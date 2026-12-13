@@ -11,10 +11,11 @@
 // demande (fichier enregistré, fenêtre réactivée). git absent ou dossier hors dépôt :
 // état vide, rien d'autre n'est lancé.
 
+#include "git/GitCommand.h"
+
 #include <QFileSystemWatcher>
 #include <QHash>
 #include <QObject>
-#include <QProcess>
 #include <QTimer>
 
 class GitRepository : public QObject
@@ -43,7 +44,6 @@ public:
     };
 
     explicit GitRepository(QObject *parent = nullptr);
-    ~GitRepository() override;
 
     // Sortie de `git status --porcelain=v2 --branch -z`.
     static Status parse(const QByteArray &output);
@@ -71,13 +71,14 @@ Q_SIGNALS:
     void changed();
 
 private:
-    // Commande git dans dir, enfant de l'objet ; done appelé à la fin (ou si git ne démarre
-    // pas) avec le processus, détruit ensuite.
-    void run(const QString &dir, const QStringList &args, void (GitRepository::*done)(QProcess *));
+    using Handler = void (GitRepository::*)(const GitCommand::Result &);
+
+    // Commande git dans dir ; done appelé à la fin (ou si git ne démarre pas).
+    void run(const QString &dir, const QStringList &args, Handler done);
     void startLocate();
-    void onLocateFinished(QProcess *process);
+    void onLocateFinished(const GitCommand::Result &result);
     void startStatus();
-    void onStatusFinished(QProcess *process);
+    void onStatusFinished(const GitCommand::Result &result);
     void watchGitDir();
     void reset();
 
@@ -86,7 +87,8 @@ private:
     QString m_gitDir;
     Status m_status;
     bool m_statusRead = false;   // m_status lu au moins une fois pour ce dépôt
-    QProcess *m_process = nullptr;   // commande en cours (une seule), enfant de l'objet
+    GitCommand m_command;            // une seule commande à la fois
+    Handler m_done = nullptr;        // traitement du résultat de la commande en cours
     bool m_pending = false;          // relecture demandée pendant une commande
     QTimer m_refreshTimer;
     QFileSystemWatcher m_watcher;

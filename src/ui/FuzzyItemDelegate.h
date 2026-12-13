@@ -5,9 +5,9 @@
 // et dessous, plus petit et estompé, le détail (chemin, identifiant de commande).
 // Les morceaux sont lus dans les rôles de l'élément (voir Role).
 
-#include <QStyledItemDelegate>
+#include "ui/PaintedItemDelegate.h"
 
-class FuzzyItemDelegate : public QStyledItemDelegate
+class FuzzyItemDelegate : public PaintedItemDelegate
 {
     Q_OBJECT
 

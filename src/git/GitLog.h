@@ -7,12 +7,12 @@
 // demandée pendant la lecture est relancée à la fin. Rien n'est lu avant le premier
 // reload() (graphe ouvert à la demande).
 
+#include "git/GitCommand.h"
+
 #include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
-
-class QProcess;
 
 class GitLog : public QObject
 {
@@ -34,7 +34,6 @@ public:
     static constexpr int MaxCount = 2000;
 
     explicit GitLog(QObject *parent = nullptr);
-    ~GitLog() override;
 
     // Sortie de git log au format de arguments().
     static QList<Commit> parse(const QByteArray &output);
@@ -45,7 +44,7 @@ public:
     QString dir() const { return m_dir; }
     // Relit l'historique ; loaded() suit, même s'il n'a pas changé.
     void reload();
-    bool isLoading() const { return m_process != nullptr; }
+    bool isLoading() const { return m_command.isRunning(); }
 
     const QList<Commit> &commits() const { return m_commits; }
     // Dernière erreur de git (vide si la lecture a réussi).
@@ -56,13 +55,13 @@ Q_SIGNALS:
     void loaded(bool changed);
 
 private:
-    void onFinished(QProcess *process);
+    void onFinished(const GitCommand::Result &result);
     void stop();
 
     QString m_dir;
     QList<Commit> m_commits;
     QString m_error;
-    QProcess *m_process = nullptr;   // commande en cours, enfant de l'objet
+    GitCommand m_command;            // une lecture à la fois
     bool m_pending = false;
     bool m_changed = false;          // historique changé depuis le dernier loaded()
 };
