@@ -120,6 +120,24 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("pane:show-previous-item"), {QStringLiteral("ctrl-pageup")}},
         {QStringLiteral("pane:show-next-recently-used-item"), {QStringLiteral("ctrl-tab")}},
         {QStringLiteral("pane:show-previous-recently-used-item"), {QStringLiteral("ctrl-shift-tab")}},
+        // Multi-curseur : find-and-replace et éditeur de Pulsar ; ctrl-shift-l et ctrl-alt-↑/↓
+        // en plus (Sublime, VS Code).
+        {QStringLiteral("find-and-replace:select-next"), {QStringLiteral("ctrl-d")}},
+        {QStringLiteral("find-and-replace:select-all"), {QStringLiteral("alt-f3"), QStringLiteral("ctrl-shift-l")}},
+        {QStringLiteral("find-and-replace:select-skip"), {QStringLiteral("ctrl-k ctrl-d")}},
+        {QStringLiteral("find-and-replace:select-undo"), {QStringLiteral("ctrl-u")}},
+        {QStringLiteral("editor:add-selection-above"), {QStringLiteral("alt-shift-up"), QStringLiteral("ctrl-alt-up")}},
+        {QStringLiteral("editor:add-selection-below"),
+         {QStringLiteral("alt-shift-down"), QStringLiteral("ctrl-alt-down")}},
+        {QStringLiteral("editor:select-line"), {QStringLiteral("ctrl-l")}},
+        {QStringLiteral("editor:consolidate-selections"), {QStringLiteral("escape")}},
+        // Lignes : Pulsar ; alt-↑/↓ en plus (VS Code).
+        {QStringLiteral("editor:toggle-line-comments"), {QStringLiteral("ctrl-/")}},
+        {QStringLiteral("editor:move-line-up"), {QStringLiteral("ctrl-up"), QStringLiteral("alt-up")}},
+        {QStringLiteral("editor:move-line-down"), {QStringLiteral("ctrl-down"), QStringLiteral("alt-down")}},
+        {QStringLiteral("editor:duplicate-lines"), {QStringLiteral("ctrl-shift-d")}},
+        {QStringLiteral("editor:delete-line"), {QStringLiteral("ctrl-shift-k")}},
+        {QStringLiteral("editor:join-lines"), {QStringLiteral("ctrl-j")}},
     };
     return bindings;
 }
@@ -219,7 +237,16 @@ QStringList KeymapManager::apply(const QJsonObject &overrides)
     // 4. Pose sur les actions.
     for (QAction *action : m_registry->actions())
         action->setShortcuts(keys.value(action->data().toString()));
+    Q_EMIT shortcutsApplied();
     return warnings;
+}
+
+QList<QKeySequence> KeymapManager::allShortcuts() const
+{
+    QList<QKeySequence> all;
+    for (const QAction *action : m_registry->actions())
+        all << action->shortcuts();
+    return all;
 }
 
 QList<QKeySequence> KeymapManager::shortcuts(const QString &id) const

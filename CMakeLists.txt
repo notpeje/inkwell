@@ -36,6 +36,8 @@ add_library(inkwell_core STATIC
     src/editor/EditorTab.cpp    src/editor/EditorTab.h
     src/editor/EditorTabs.cpp   src/editor/EditorTabs.h
     src/editor/LexerFactory.cpp src/editor/LexerFactory.h
+    src/editor/LineOps.cpp      src/editor/LineOps.h
+    src/editor/MultiCursor.cpp  src/editor/MultiCursor.h
     src/editor/Theme.cpp        src/editor/Theme.h
     src/project/FileTree.cpp    src/project/FileTree.h
 )

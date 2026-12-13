@@ -153,3 +153,40 @@ Une entrée par session, la plus récente en bas : fait, décisions, problèmes,
 **Reste à faire**
 - Raccourcis de Pulsar à ajouter avec leur fonction : alt-1…9 (onglet N), ctrl-shift-t
   (rouvrir l'onglet fermé), et ceux des étapes 5 à 7.
+
+## 2026-12-13 — Étape 5, multi-curseur et opérations de ligne
+**Fait**
+- `MultiCursor` (un par `EditorTab`, `std::unique_ptr`) : `find-and-replace:select-next`
+  (ctrl-d, mot entier quand on part d'un curseur), `select-all` (alt-f3, ctrl-shift-l),
+  `select-skip` (ctrl-k ctrl-d), `select-undo` (ctrl-u), `editor:add-selection-above/below`
+  (alt-shift-↑/↓ de Pulsar + ctrl-alt-↑/↓), `editor:consolidate-selections` (échap), ctrl-clic.
+  Saisie sur toutes les sélections ; copier/couper/coller : une ligne par sélection.
+- `LineOps` (toutes les sélections, une annulation) : `editor:toggle-line-comments` (ctrl-/,
+  commentaire de ligne du langage, sinon de bloc), `delete-line` (ctrl-shift-k),
+  `move-line-up/down` (ctrl-↑/↓ de Pulsar + alt-↑/↓), et en plus, de Pulsar :
+  `duplicate-lines` (ctrl-shift-d), `join-lines` (ctrl-j), `select-line` (ctrl-l).
+- Raccourcis Linux de Pulsar relevés dans ses keymaps (`linux.cson`, `base.cson`,
+  `find-and-replace.cson`). Nouveau menu Sélection ; lignes dans le menu Édition.
+- Touches de la keymap retirées des commandes internes de QScintilla (sinon il les garde :
+  ctrl-d dupliquait, échap, alt-shift-↑ en rectangle…) : `KeymapManager::shortcutsApplied`
+  → `EditorTabs::setReservedKeys` → `EditorTab::setReservedKeys`, réversible.
+- Couleurs des curseurs et sélections supplémentaires reprises du thème.
+- Tests : `tst_multicursor` (16, dont ctrl-clic à la souris et vraies frappes ctrl-d, ctrl-u,
+  ctrl-shift-l, échap, alt-shift-bas dans la fenêtre), `tst_lineops` (16). Validation verte.
+
+**Décisions**
+- Raccourcis de Pulsar d'abord ; ceux de la feuille de route (ctrl-shift-l, ctrl-alt-↑/↓,
+  alt-↑/↓) en plus, puisqu'ils sont libres dans Inkwell (chez Pulsar, alt-↑/↓ = nœud
+  syntaxique, ctrl-shift-l = choix de la grammaire, absents ici).
+- ctrl-clic géré par `EditorTab` : le Scintilla de QScintilla 2.14 ne réagit pas à ctrl au
+  clic (vérifié avec un QsciScintilla nu).
+- Pile de ctrl-u en positions brutes : après une saisie, les anciennes entrées sont
+  introuvables et sautées (Pulsar suit les sélections avec des marqueurs ; pas utile ici).
+
+**Reste à faire**
+- Essai à la main sous Xfce : ctrl-alt-↑/↓ peut être pris par le gestionnaire de fenêtres
+  (changement d'espace de travail) ; alt-shift-↑/↓ reste disponible.
+- Raccourcis de Pulsar encore absents : alt-1…9, ctrl-shift-t, ctrl-enter / ctrl-shift-enter,
+  ctrl-] / ctrl-[, pliage (ctrl-alt-[…), ctrl-k ctrl-u / ctrl-k ctrl-l (casse).
+- Étape 6 : rechercher / remplacer (FindBar). Échap devra fermer la barre avant de réduire
+  les sélections.

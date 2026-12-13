@@ -155,6 +155,10 @@ void Theme::applyToEditor(QsciScintilla *editor) const
     editor->setCaretForegroundColor(caret);
     editor->setCaretLineBackgroundColor(currentLine);
     editor->setSelectionBackgroundColor(selection);
+    // Sélections et curseurs supplémentaires (multi-curseur) : mêmes couleurs.
+    auto bgr = [](const QColor &c) { return static_cast<long>(c.red() | (c.green() << 8) | (c.blue() << 16)); };
+    editor->SendScintilla(QsciScintillaBase::SCI_SETADDITIONALSELBACK, static_cast<unsigned long>(bgr(selection)));
+    editor->SendScintilla(QsciScintillaBase::SCI_SETADDITIONALCARETFORE, static_cast<unsigned long>(bgr(caret)));
     editor->resetSelectionForegroundColor();   // la sélection garde les couleurs syntaxiques
     editor->setMarginsBackgroundColor(marginBackground);
     editor->setMarginsForegroundColor(marginForeground);

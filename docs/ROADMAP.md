@@ -36,10 +36,10 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests KeymapManager
 
 ## Étape 5 — Multi-curseur et opérations de ligne
-- [ ] ctrl-clic, ctrl-d, ctrl-shift-l, ctrl-alt-haut/bas, ctrl-u, échap
-- [ ] Saisie sur toutes les sélections, collage multiple
-- [ ] ctrl-/ commenter, ctrl-shift-k supprimer la ligne, alt-haut/bas déplacer
-- [ ] Tests MultiCursor et LineOps
+- [x] ctrl-clic, ctrl-d, ctrl-shift-l, ctrl-alt-haut/bas, ctrl-u, échap
+- [x] Saisie sur toutes les sélections, collage multiple
+- [x] ctrl-/ commenter, ctrl-shift-k supprimer la ligne, alt-haut/bas déplacer
+- [x] Tests MultiCursor et LineOps
 
 ## Étape 6 — Rechercher / remplacer
 - [ ] FindBar (ctrl-f) : suivant/précédent, casse, mot entier, regex

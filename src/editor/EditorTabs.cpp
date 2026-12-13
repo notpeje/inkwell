@@ -92,8 +92,16 @@ EditorTab *EditorTabs::newFile()
     return addEditor(editor);
 }
 
+void EditorTabs::setReservedKeys(const QList<QKeySequence> &keys)
+{
+    m_reservedKeys = keys;
+    for (EditorTab *e : editors())
+        e->setReservedKeys(keys);
+}
+
 EditorTab *EditorTabs::addEditor(EditorTab *editor)
 {
+    editor->setReservedKeys(m_reservedKeys);
     const int index = addTab(editor, QString());
     updateTabText(editor);
 

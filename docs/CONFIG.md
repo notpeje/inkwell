@@ -120,11 +120,31 @@ Linux). La section `keymap` change ses raccourcis :
 | `core:copy` | `ctrl-c` | Édition | copier |
 | `core:paste` | `ctrl-v` | Édition | coller |
 | `core:select-all` | `ctrl-a` | Édition | tout sélectionner |
+| `editor:toggle-line-comments` | `ctrl-/` | Édition | commenter / décommenter les lignes (commentaire de bloc pour HTML, CSS, Markdown, XML) |
+| `editor:move-line-up` | `ctrl-up`, `alt-up` | Édition | monter les lignes |
+| `editor:move-line-down` | `ctrl-down`, `alt-down` | Édition | descendre les lignes |
+| `editor:duplicate-lines` | `ctrl-shift-d` | Édition | dupliquer les lignes en dessous |
+| `editor:delete-line` | `ctrl-shift-k` | Édition | supprimer les lignes |
+| `editor:join-lines` | `ctrl-j` | Édition | joindre à la ligne suivante |
+| `find-and-replace:select-next` | `ctrl-d` | Sélection | mot sous le curseur, puis occurrence suivante en plus |
+| `find-and-replace:select-all` | `alt-f3`, `ctrl-shift-l` | Sélection | toutes les occurrences |
+| `find-and-replace:select-skip` | `ctrl-k ctrl-d` | Sélection | passer l'occurrence (remplacée par la suivante) |
+| `find-and-replace:select-undo` | `ctrl-u` | Sélection | retirer la dernière sélection ajoutée |
+| `editor:add-selection-above` | `alt-shift-up`, `ctrl-alt-up` | Sélection | curseur en plus sur la ligne au-dessus |
+| `editor:add-selection-below` | `alt-shift-down`, `ctrl-alt-down` | Sélection | curseur en plus sur la ligne en dessous |
+| `editor:select-line` | `ctrl-l` | Sélection | sélectionner la ligne ; répété, descend |
+| `editor:consolidate-selections` | `escape` | Sélection | une seule sélection (la première) |
 | `tree-view:toggle` | `ctrl-\`, `ctrl-k ctrl-b` | Affichage | afficher/masquer l'arborescence |
 | `pane:show-next-item` | `ctrl-pagedown` | Affichage | onglet suivant (ordre des onglets) |
 | `pane:show-previous-item` | `ctrl-pageup` | Affichage | onglet précédent (ordre des onglets) |
 | `pane:show-next-recently-used-item` | `ctrl-tab` | Affichage | onglet utilisé juste avant ; ctrl tenu, chaque tab remonte plus loin |
 | `pane:show-previous-recently-used-item` | `ctrl-shift-tab` | Affichage | même parcours, en partant du plus ancien |
+
+Les touches de la colonne « Défaut » sont celles de Pulsar sous Linux ; s'y ajoutent
+`ctrl-shift-l`, `ctrl-alt-up/down` (Sublime, VS Code) et `alt-up/down` (VS Code), libres dans
+Inkwell. ctrl-clic (hors config) ajoute un curseur, ou retire celui qui est sous la souris.
+Une touche donnée à une commande est retirée des raccourcis internes de l'éditeur
+(QScintilla) : ctrl-d ne duplique plus la ligne, ctrl-u ne met plus en minuscules, etc.
 
 Ajouter une commande = `MainWindow::registerCommands`, son raccourci dans
 `KeymapManager::defaultBindings`, sa place dans `MainWindow::menuLayout`, et ce tableau.

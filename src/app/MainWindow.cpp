@@ -6,6 +6,8 @@
 #include "config/Config.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
+#include "editor/LineOps.h"
+#include "editor/MultiCursor.h"
 #include "project/FileTree.h"
 
 #include <QAction>
@@ -43,6 +45,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     connect(m_tabs, &EditorTabs::errorOccurred, this, &MainWindow::showError);
     connect(m_tabs, &EditorTabs::fileSaved, this, &MainWindow::onFileSaved);
     connect(m_config, &Config::changed, this, &MainWindow::applyConfig);
+    connect(m_keymap, &KeymapManager::shortcutsApplied, this,
+            [this] { m_tabs->setReservedKeys(m_keymap->allShortcuts()); });
 
     registerCommands();
     buildMenus();
@@ -65,7 +69,16 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
         {tr("É&dition"),
          {QStringLiteral("core:undo"), QStringLiteral("core:redo"), QStringLiteral("-"),
           QStringLiteral("core:cut"), QStringLiteral("core:copy"), QStringLiteral("core:paste"),
-          QStringLiteral("-"), QStringLiteral("core:select-all")}},
+          QStringLiteral("-"), QStringLiteral("core:select-all"), QStringLiteral("-"),
+          QStringLiteral("editor:toggle-line-comments"), QStringLiteral("-"), QStringLiteral("editor:move-line-up"),
+          QStringLiteral("editor:move-line-down"), QStringLiteral("editor:duplicate-lines"),
+          QStringLiteral("editor:delete-line"), QStringLiteral("editor:join-lines")}},
+        {tr("&Sélection"),
+         {QStringLiteral("find-and-replace:select-next"), QStringLiteral("find-and-replace:select-all"),
+          QStringLiteral("find-and-replace:select-skip"), QStringLiteral("find-and-replace:select-undo"),
+          QStringLiteral("-"), QStringLiteral("editor:add-selection-above"),
+          QStringLiteral("editor:add-selection-below"), QStringLiteral("editor:select-line"), QStringLiteral("-"),
+          QStringLiteral("editor:consolidate-selections")}},
         {tr("&Affichage"),
          {QStringLiteral("tree-view:toggle"), QStringLiteral("-"), QStringLiteral("pane:show-next-item"),
           QStringLiteral("pane:show-previous-item"), QStringLiteral("pane:show-next-recently-used-item"),
@@ -95,11 +108,44 @@ void MainWindow::registerCommands()
 
     c->add(QStringLiteral("core:undo"), tr("Annuler"), [this] { withEditor([](EditorTab *e) { e->undo(); }); });
     c->add(QStringLiteral("core:redo"), tr("Rétablir"), [this] { withEditor([](EditorTab *e) { e->redo(); }); });
-    c->add(QStringLiteral("core:cut"), tr("Couper"), [this] { withEditor([](EditorTab *e) { e->cut(); }); });
-    c->add(QStringLiteral("core:copy"), tr("Copier"), [this] { withEditor([](EditorTab *e) { e->copy(); }); });
-    c->add(QStringLiteral("core:paste"), tr("Coller"), [this] { withEditor([](EditorTab *e) { e->paste(); }); });
+    // Couper / copier / coller passent par le multi-curseur : une ligne par sélection.
+    c->add(QStringLiteral("core:cut"), tr("Couper"),
+           [this] { withEditor([](EditorTab *e) { e->multiCursor()->cut(); }); });
+    c->add(QStringLiteral("core:copy"), tr("Copier"),
+           [this] { withEditor([](EditorTab *e) { e->multiCursor()->copy(); }); });
+    c->add(QStringLiteral("core:paste"), tr("Coller"),
+           [this] { withEditor([](EditorTab *e) { e->multiCursor()->paste(); }); });
     c->add(QStringLiteral("core:select-all"), tr("Tout sélectionner"),
            [this] { withEditor([](EditorTab *e) { e->selectAll(); }); });
+
+    // Lignes (toutes les sélections à la fois).
+    auto lines = [this, c](const char *id, const QString &title, std::function<void(EditorTab *)> fn) {
+        c->add(QLatin1String(id), title, [this, fn] { withEditor(fn); });
+    };
+    lines("editor:toggle-line-comments", tr("Commenter / décommenter"),
+          [](EditorTab *e) { LineOps::toggleComments(e, e->commentSyntax()); });
+    lines("editor:move-line-up", tr("Monter la ligne"), [](EditorTab *e) { LineOps::moveLines(e, -1); });
+    lines("editor:move-line-down", tr("Descendre la ligne"), [](EditorTab *e) { LineOps::moveLines(e, 1); });
+    lines("editor:duplicate-lines", tr("Dupliquer la ligne"), [](EditorTab *e) { LineOps::duplicateLines(e); });
+    lines("editor:delete-line", tr("Supprimer la ligne"), [](EditorTab *e) { LineOps::deleteLines(e); });
+    lines("editor:join-lines", tr("Joindre les lignes"), [](EditorTab *e) { LineOps::joinLines(e); });
+
+    // Multi-curseur.
+    lines("find-and-replace:select-next", tr("Sélectionner l'occurrence suivante"),
+          [](EditorTab *e) { e->multiCursor()->selectNext(); });
+    lines("find-and-replace:select-all", tr("Sélectionner toutes les occurrences"),
+          [](EditorTab *e) { e->multiCursor()->selectAll(); });
+    lines("find-and-replace:select-skip", tr("Passer cette occurrence"),
+          [](EditorTab *e) { e->multiCursor()->skipNext(); });
+    lines("find-and-replace:select-undo", tr("Annuler la dernière sélection"),
+          [](EditorTab *e) { e->multiCursor()->undoSelection(); });
+    lines("editor:add-selection-above", tr("Ajouter un curseur au-dessus"),
+          [](EditorTab *e) { e->multiCursor()->addSelectionAbove(); });
+    lines("editor:add-selection-below", tr("Ajouter un curseur en dessous"),
+          [](EditorTab *e) { e->multiCursor()->addSelectionBelow(); });
+    lines("editor:select-line", tr("Sélectionner la ligne"), [](EditorTab *e) { LineOps::selectLines(e); });
+    lines("editor:consolidate-selections", tr("Une seule sélection"),
+          [](EditorTab *e) { e->multiCursor()->consolidate(); });
 
     c->add(QStringLiteral("tree-view:toggle"), tr("Afficher/masquer l'arborescence"), [this] { toggleFileTree(); });
     c->add(QStringLiteral("pane:show-next-item"), tr("Onglet suivant"), [this] { m_tabs->showNextTab(); });

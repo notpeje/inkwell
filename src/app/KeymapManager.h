@@ -43,8 +43,15 @@ public:
     // Raccourcis actuellement posés sur une commande.
     QList<QKeySequence> shortcuts(const QString &id) const;
 
+    // Toutes les touches posées sur les commandes (après apply).
+    QList<QKeySequence> allShortcuts() const;
+
     // Lignes de commentaire pour config.json : notation, commandes et raccourcis par défaut.
     QByteArray configHelp() const;
+
+Q_SIGNALS:
+    // Émis à la fin de chaque apply : les éditeurs libèrent ces touches.
+    void shortcutsApplied();
 
 private:
     CommandRegistry *m_registry;   // non propriétaire (la fenêtre possède les deux)

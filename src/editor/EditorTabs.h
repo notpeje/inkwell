@@ -64,6 +64,8 @@ public:
 
     // Réglages et thème des éditeurs ouverts et à venir.
     void applySettings(const EditorSettings &settings, const Theme &theme);
+    // Touches des commandes de la fenêtre, retirées de Scintilla (EditorTab::setReservedKeys).
+    void setReservedKeys(const QList<QKeySequence> &keys);
 
     // Dossier proposé par « Enregistrer sous » pour un fichier sans titre.
     void setDefaultDir(const QString &dir) { m_defaultDir = dir; }
@@ -96,6 +98,7 @@ private:
     QList<EditorTab *> m_cycle;            // liste figée pendant un parcours ctrl-tab
     int m_cyclePos = -1;                   // -1 : pas de parcours en cours
     EditorSettings m_settings;
+    QList<QKeySequence> m_reservedKeys;
     Theme m_theme = Theme::dark();
     QString m_defaultDir;
     CloseAsker m_askClose;

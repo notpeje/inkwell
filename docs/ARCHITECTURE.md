@@ -21,8 +21,8 @@
 | | `EditorTabs` | QTabWidget, ouverture sans doublon, `●`, confirmations, ordre d'utilisation (ctrl-tab) | ✓ |
 | | `LexerFactory` | nom, extension ou `#!` → langage → QsciLexer, + syntaxe de commentaire | ✓ |
 | | `Theme` | thèmes sombre et clair : lexers, marges, palette de l'application | ✓ |
-| | `MultiCursor` | ctrl-d, ctrl-shift-l, ctrl-alt-↑/↓, ctrl-u, échap | étape 5 |
-| | `LineOps` | commenter, supprimer, déplacer des lignes | étape 5 |
+| | `MultiCursor` | un par éditeur : ctrl-d, ctrl-shift-l, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
+| | `LineOps` | commenter, supprimer, déplacer, dupliquer, joindre, sélectionner des lignes (toutes les sélections) | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
 | | `ProjectIndex` | liste des fichiers du projet, construite au premier ctrl-p | étape 7 |
 | | `FileWatcher` | QFileSystemWatcher, rechargement / conflit | étape 8 |
@@ -62,15 +62,33 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   barre d'état. La palette (étape 7) lira le même registre.
 
 ## Décisions techniques
-- **Multi-curseur** : Scintilla natif. `SCI_SETMULTIPLESELECTION`, `SCI_SETADDITIONALSELECTIONTYPING`,
-  `SCI_SETMULTIPASTE`. ctrl-d = `SCI_MULTIPLESELECTADDNEXT` (après `SCI_TARGETWHOLEDOCUMENT`),
-  ctrl-shift-l = `SCI_MULTIPLESELECTADDEACH`, ctrl-alt-↑/↓ = `SCI_ADDSELECTION` sur la ligne voisine
-  (colonne visuelle conservée), ctrl-u = pile des sélections ajoutées + `SCI_DROPSELECTIONN`.
-  Les raccourcis Scintilla par défaut en conflit sont retirés (`SCI_CLEARCMDKEY`).
-- **Raccourcis** : de portée fenêtre (`Qt::WindowShortcut`). QScintilla ne réclame
-  (ShortcutOverride) que les touches sans ctrl : les combinaisons avec ctrl atteignent
-  toujours les commandes, testé par une vraie frappe dans l'éditeur. Les touches sans ctrl
-  (`escape`, `alt-…` à l'étape 5) seront à vérifier une à une.
+- **Multi-curseur** : sélections multiples natives de Scintilla (`SCI_SETMULTIPLESELECTION`,
+  `SCI_SETADDITIONALSELECTIONTYPING`, `SCI_SETMULTIPASTE` = chaque sélection). ctrl-d =
+  `SCI_MULTIPLESELECTADDNEXT` après `SCI_TARGETWHOLEDOCUMENT` : parti d'un simple curseur, mot
+  entier ensuite (comme Pulsar), parti d'une sélection, n'importe quelle occurrence.
+  ctrl-shift-l = `SCI_MULTIPLESELECTADDEACH`. Curseurs voisins : `SCI_ADDSELECTION` à la même
+  colonne visuelle (`SCI_GETCOLUMN` / `SCI_FINDCOLUMN`), lignes trop courtes sautées comme
+  Pulsar. ctrl-u : pile des sélections ajoutées + `SCI_DROPSELECTIONN` ; une entrée devenue
+  introuvable (texte modifié depuis) est sautée. Échap garde la sélection 0 (la plus ancienne).
+- **ctrl-clic** : le Scintilla de QScintilla 2.14 (Debian 13) ignore ctrl au clic, même avec
+  la sélection multiple active ; `EditorTab::mousePressEvent` le gère (`SCI_POSITIONFROMPOINT`,
+  hors des marges) : ajoute un curseur, ou retire celui qui est déjà là.
+- **Copier / coller multiples** : `core:copy` / `cut` / `paste` passent par `MultiCursor` :
+  plusieurs sélections copiées = une ligne chacune ; un collage d'autant de lignes que de
+  sélections en donne une à chacune (comme Pulsar), sinon le texte entier à chacune.
+- **Opérations de ligne** (`LineOps`) : sur les blocs de lignes de toutes les sélections
+  (une sélection finie en début de ligne n'en prend pas la ligne ; blocs voisins fusionnés),
+  une seule action d'annulation. Les sélections sont notées en (ligne, octet dans la ligne)
+  avant la modification et reposées après, décalées au besoin. Déplacer échange le bloc et
+  la ligne voisine en gardant chaque fin de ligne à sa place (`\r\n` conservés).
+- **Touches de Scintilla retirées** : QScintilla réclame (ShortcutOverride) toute touche liée
+  à l'une de ses commandes internes (ctrl-d dupliquer, ctrl-u minuscules, ctrl-l couper la
+  ligne, échap, alt-shift-↑/↓ sélection rectangulaire…), avant les raccourcis de la fenêtre.
+  À chaque `KeymapManager::apply` (signal `shortcutsApplied`), toutes les frappes des
+  raccourcis posés sont retirées des commandes internes de chaque éditeur
+  (`EditorTab::setReservedKeys`) ; les autres retrouvent leur touche d'origine.
+- **Raccourcis** : de portée fenêtre (`Qt::WindowShortcut`). Les touches que QScintilla
+  réclamerait lui sont retirées (voir plus haut) ; vraies frappes testées dans l'éditeur.
 - **ctrl-tab (ordre d'utilisation)** : `EditorTabs` tient la liste des onglets du plus
   récent au plus ancien (`QPointer`, onglets fermés écartés à la lecture). Au premier
   ctrl-tab, la liste est figée et un filtre d'événements est posé sur l'application ; au

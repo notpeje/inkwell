@@ -4,9 +4,18 @@
 // Un onglet sans chemin est un fichier « sans titre », à enregistrer sous un nom.
 
 #include "config/EditorSettings.h"
+#include "editor/LineOps.h"
 #include "editor/Theme.h"
 
 #include <Qsci/qsciscintilla.h>
+
+#include <QKeySequence>
+#include <QList>
+
+#include <memory>
+#include <utility>
+
+class MultiCursor;
 
 class EditorTab : public QsciScintilla
 {
@@ -14,6 +23,7 @@ class EditorTab : public QsciScintilla
 
 public:
     explicit EditorTab(QWidget *parent = nullptr);
+    ~EditorTab() override;
 
     // Charge un fichier (UTF-8). Un fichier absent donne un éditeur vide associé à ce
     // chemin : il sera créé au premier enregistrement. En cas d'échec, rien ne change.
@@ -38,10 +48,24 @@ public:
     // Chemin comparable pour éviter les doublons : canonique si le fichier existe.
     static QString normalizedPath(const QString &path);
 
+    // Multi-curseur de cet éditeur (ctrl-d, ctrl-u, échap…).
+    MultiCursor *multiCursor() const { return m_multiCursor.get(); }
+    // Syntaxe de commentaire du langage courant (vide pour du texte brut).
+    LineOps::CommentSyntax commentSyntax() const;
+
+    // Touches prises par les commandes de la fenêtre : retirées des raccourcis internes
+    // de Scintilla (ctrl-d y duplique la ligne, échap…), qui sinon les garderaient.
+    // Les autres raccourcis de Scintilla reprennent leur touche d'origine.
+    void setReservedKeys(const QList<QKeySequence> &keys);
+
 Q_SIGNALS:
     void filePathChanged(const QString &path);
     // Fichier écrit sur le disque (enregistrer, enregistrer sous).
     void saved(const QString &path);
+
+protected:
+    // ctrl-clic : curseur ajouté (ou retiré). Le Scintilla de QScintilla 2.14 ne le fait pas.
+    void mousePressEvent(QMouseEvent *event) override;
 
 private:
     bool writeTo(const QString &path, QString *error);
@@ -58,4 +82,6 @@ private:
     EditorSettings m_settings;
     Theme m_theme = Theme::dark();
     int m_lineNumberDigits = 0;
+    std::unique_ptr<MultiCursor> m_multiCursor;
+    QList<std::pair<int, int>> m_defaultCommandKeys;   // touche, touche alternative
 };

@@ -1,13 +1,17 @@
 #include "editor/EditorTab.h"
 
 #include "editor/LexerFactory.h"
+#include "editor/MultiCursor.h"
 
+#include <Qsci/qscicommand.h>
+#include <Qsci/qscicommandset.h>
 #include <Qsci/qscilexer.h>
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
+#include <QMouseEvent>
 #include <QSaveFile>
 
 #include <algorithm>
@@ -24,6 +28,56 @@ EditorTab::EditorTab(QWidget *parent)
     setMarginType(0, NumberMargin);
     connect(this, &QsciScintilla::linesChanged, this, &EditorTab::updateLineNumberWidth);
     applySettings(m_settings, m_theme);
+
+    MultiCursor::enable(this);
+    m_multiCursor = std::make_unique<MultiCursor>(this);
+    for (const QsciCommand *cmd : standardCommands()->commands())
+        m_defaultCommandKeys << std::pair{cmd->key(), cmd->alternateKey()};
+}
+
+EditorTab::~EditorTab() = default;
+
+void EditorTab::mousePressEvent(QMouseEvent *event)
+{
+    const QPoint p = event->position().toPoint();
+    // Dans le texte seulement : la marge (numéros, pliage) garde son comportement.
+    const bool inText = p.x() >= static_cast<int>(SendScintilla(SCI_GETMARGINLEFT))
+                                     + static_cast<int>(SendScintilla(SCI_GETMARGINWIDTHN, 0UL))
+                                     + static_cast<int>(SendScintilla(SCI_GETMARGINWIDTHN, 1UL))
+                                     + static_cast<int>(SendScintilla(SCI_GETMARGINWIDTHN, 2UL));
+    if (event->button() == Qt::LeftButton && event->modifiers() == Qt::ControlModifier && inText) {
+        setFocus();
+        m_multiCursor->toggleCaretAt(SendScintilla(SCI_POSITIONFROMPOINT, static_cast<unsigned long>(p.x()),
+                                                   static_cast<long>(p.y())));
+        event->accept();
+        return;
+    }
+    QsciScintilla::mousePressEvent(event);
+}
+
+LineOps::CommentSyntax EditorTab::commentSyntax() const
+{
+    const LexerFactory::Language *lang = LexerFactory::language(m_language);
+    if (!lang)
+        return {};
+    return {lang->lineComment, lang->blockStart, lang->blockEnd};
+}
+
+void EditorTab::setReservedKeys(const QList<QKeySequence> &keys)
+{
+    // Toutes les frappes d'une séquence : pendant « ctrl-k ctrl-d », Scintilla
+    // recevrait aussi ctrl-d.
+    QList<int> reserved;
+    for (const QKeySequence &seq : keys) {
+        for (int i = 0; i < seq.count(); ++i)
+            reserved << seq[i].toCombined();
+    }
+    const QList<QsciCommand *> &cmds = standardCommands()->commands();
+    for (qsizetype i = 0; i < cmds.size() && i < m_defaultCommandKeys.size(); ++i) {
+        const auto [key, alt] = m_defaultCommandKeys.at(i);
+        cmds.at(i)->setKey(reserved.contains(key) ? 0 : key);
+        cmds.at(i)->setAlternateKey(reserved.contains(alt) ? 0 : alt);
+    }
 }
 
 void EditorTab::applySettings(const EditorSettings &settings, const Theme &theme)
