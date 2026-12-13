@@ -27,6 +27,7 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] LexerFactory : Python, Java, C/C++, Bash, JSON, YAML, Markdown, SQL, HTML/CSS, TOML/INI
 - [x] Numéros de ligne, ligne courante, accolades appariées, pliage, police, tabulations
 - [x] Tests Config et LexerFactory
+- [x] config.json et snippets.json relus quand ils changent hors d'Inkwell (FileWatcher)
 
 ## Étape 4 — Commandes et raccourcis
 - [x] CommandRegistry : actions nommées (`core:save`, `editor:delete-line`…)

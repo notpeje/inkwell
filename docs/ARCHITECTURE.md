@@ -18,7 +18,7 @@
 | | `MainWindow` | assemble arbre + onglets, enregistre les commandes, menus, barre d'état | ✓ |
 | | `CommandRegistry` | actions nommées (`core:save`…) → QAction ; pivot menus/palette/keymap | ✓ |
 | | `KeymapManager` | notation Atom → QKeySequence, défauts + surcharges de la config | ✓ |
-| `src/config` | `Config` | `~/.config/inkwell/config.json`, défauts, JSON invalide toléré, signal `changed()` | ✓ |
+| `src/config` | `Config` | `~/.config/inkwell/config.json`, défauts, JSON invalide toléré, signal `changed()` ; relu aussi quand il change hors d'Inkwell (`MainWindow`) | ✓ |
 | | `EditorSettings` | struct des réglages de la section `editor` (valeurs par défaut) | ✓ |
 | `src/editor` | `EditorTab` | hérite de QsciScintilla, un par fichier : chargement, QSaveFile, état modifié | ✓ |
 | | `EditorTabs` | QTabWidget, ouverture sans doublon, `●`, confirmations, ordre d'utilisation (ctrl-tab) | ✓ |
@@ -100,7 +100,8 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   `MainWindow::reloadConfig` crée le fichier s'il manque (toutes les options, commentées)
   puis le lit ; `Config::changed` → `MainWindow::applyConfig` → palette de l'application +
   `EditorTabs::applySettings` (tous les éditeurs). Enregistrer config.json dans Inkwell
-  (`EditorTab::saved` → `EditorTabs::fileSaved`) relit la config.
+  (`EditorTab::saved` → `EditorTabs::fileSaved`) relit la config ; modifié ailleurs, il est
+  relu par `m_settingsWatcher` (voir « Relecture de config.json et snippets.json »).
 - **Commandes** : `MainWindow::registerCommands` (une méthode `register…Commands` par
   menu ; `addEditorCommand` pour celles qui agissent sur l'éditeur courant) enregistre
   chaque fonction dans `CommandRegistry` sous un identifiant stable (une QAction enfant du registre, ajoutée aussi

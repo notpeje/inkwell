@@ -820,5 +820,12 @@ scanning (avec push protection) et le signalement privé des failles ; ajouter `
   référence du watcher : une seule relecture.
 - Tests : `tst_settingsreload` (thème appliqué après écriture et renommage externes,
   enregistrement interne relu une seule fois, snippets.json créé au dehors).
+- En-tête du config.json généré (`Config::defaultJson`) : « Enregistrer ce fichier (dans
+  Inkwell ou ailleurs) applique les changements aussitôt ». Les fichiers déjà créés gardent
+  l'ancienne phrase (jamais réécrits).
+- Vérifié à l'écran (capture de `./build/ik`) : Nord appliqué comme défini dans `ThemeCatalog`.
+- Poussé sur `main` (commit `aeb0681`), pas encore dans un paquet publié.
 
-**Reste à faire** : rien.
+**Reste à faire** : sortir le correctif dans une 0.1.2 (`/release patch`). Bug vu pendant la
+vérification : dans la barre d'état, le message « Prêt » s'écrit par-dessus le nom du fichier
+(EditorStatus, à gauche) au démarrage.
