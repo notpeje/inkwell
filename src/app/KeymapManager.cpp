@@ -138,6 +138,20 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("editor:duplicate-lines"), {QStringLiteral("ctrl-shift-d")}},
         {QStringLiteral("editor:delete-line"), {QStringLiteral("ctrl-shift-k")}},
         {QStringLiteral("editor:join-lines"), {QStringLiteral("ctrl-j")}},
+        // Rechercher / remplacer : find-and-replace de Pulsar ; ctrl-h en plus (VS Code).
+        // Entrée, maj-entrée, alt-entrée et ctrl-entrée sont propres aux champs de la barre.
+        {QStringLiteral("find-and-replace:show"), {QStringLiteral("ctrl-f")}},
+        {QStringLiteral("find-and-replace:show-replace"), {QStringLiteral("ctrl-alt-f"), QStringLiteral("ctrl-h")}},
+        {QStringLiteral("find-and-replace:find-next"), {QStringLiteral("f3")}},
+        {QStringLiteral("find-and-replace:find-previous"), {QStringLiteral("shift-f3")}},
+        {QStringLiteral("find-and-replace:find-next-selected"), {QStringLiteral("ctrl-f3")}},
+        {QStringLiteral("find-and-replace:find-previous-selected"), {QStringLiteral("ctrl-shift-f3")}},
+        {QStringLiteral("find-and-replace:use-selection-as-find-pattern"), {QStringLiteral("ctrl-e")}},
+        {QStringLiteral("find-and-replace:use-selection-as-replace-pattern"), {QStringLiteral("ctrl-shift-e")}},
+        {QStringLiteral("project-find:show"), {QStringLiteral("ctrl-shift-f")}},
+        {QStringLiteral("find-and-replace:toggle-case-option"), {QStringLiteral("ctrl-alt-c")}},
+        {QStringLiteral("find-and-replace:toggle-whole-word-option"), {QStringLiteral("ctrl-alt-w")}},
+        {QStringLiteral("find-and-replace:toggle-regex-option"), {QStringLiteral("ctrl-alt-/")}},
     };
     return bindings;
 }

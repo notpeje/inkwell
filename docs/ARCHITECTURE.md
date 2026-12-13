@@ -11,7 +11,8 @@
 | Dossier | Classe | Rôle | État |
 |---|---|---|---|
 | `src/` | `main.cpp` | QApplication, QCommandLineParser, ouverture initiale | ✓ |
-| `src/app` | `CommandLine` | chemins de la ligne de commande → projet + fichiers | ✓ |
+| `src/app` | `SearchController` | relie barre de recherche, page de résultats, onglets et FileSearch : aperçu, dossier, tout remplacer | ✓ |
+| | `CommandLine` | chemins de la ligne de commande → projet + fichiers | ✓ |
 | | `MainWindow` | assemble arbre + onglets, enregistre les commandes, menus, barre d'état | ✓ |
 | | `CommandRegistry` | actions nommées (`core:save`…) → QAction ; pivot menus/palette/keymap | ✓ |
 | | `KeymapManager` | notation Atom → QKeySequence, défauts + surcharges de la config | ✓ |
@@ -23,15 +24,21 @@
 | | `Theme` | thèmes sombre et clair : lexers, marges, palette de l'application | ✓ |
 | | `MultiCursor` | un par éditeur : ctrl-d, ctrl-shift-l, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
 | | `LineOps` | commenter, supprimer, déplacer, dupliquer, joindre, sélectionner des lignes (toutes les sélections) | ✓ |
+| | `SearchPattern` | même motif que TextSearch sur du texte brut (QRegularExpression), sans éditeur : recherche dans les fichiers | ✓ |
+| | `TextSearch` | recherche / remplacement sur la recherche native de Scintilla : casse, mot entier, regex, groupes `$1` | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
 | | `FileIconProvider` | icônes de l'arbre dessinées à la volée : dossier, étiquette colorée par langage, image, page | ✓ |
-| | `ProjectIndex` | liste des fichiers du projet, construite au premier ctrl-p | étape 7 |
-| | `FileWatcher` | QFileSystemWatcher, rechargement / conflit | étape 8 |
+| | `FileSearch` | recherche récursive dans un dossier, fil de fond ; remplacement sur le disque | ✓ |
+| | `SearchHits` | structures des résultats (occurrences par fichier) | ✓ |
+| | `ProjectIndex` | liste des fichiers du projet, construite au premier ctrl-p | étape 8 |
+| | `FileWatcher` | QFileSystemWatcher, rechargement / conflit | étape 9 |
 | `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : croix de fermeture des onglets sobre | ✓ |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
-| | `FuzzyPopup` | popup générique champ + liste + score flou | étape 7 |
-| | `FileFinder`, `CommandPalette` | ctrl-p, ctrl-shift-p, au-dessus de FuzzyPopup | étape 7 |
-| | `FindBar` | rechercher/remplacer sous l'éditeur | étape 6 |
+| | `FuzzyPopup` | popup générique champ + liste + score flou | étape 8 |
+| | `FileFinder`, `CommandPalette` | ctrl-p, ctrl-shift-p, au-dessus de FuzzyPopup | étape 8 |
+| | `SearchResultsView` | page de résultats à droite des éditeurs : par fichier, aperçu des remplacements, clic | ✓ |
+| | `SearchResultDelegate` | dessin d'une ligne de résultat : numéro, occurrence, ancien barré / nouveau en vert | ✓ |
+| | `FindBar` | barre rechercher/remplacer sous les onglets : options, compteur, surlignage, touches des champs | ✓ |
 
 ## Construction
 - `inkwell_core` : bibliothèque statique avec **tout** sauf `main.cpp` ; les tests la lient.
@@ -62,7 +69,7 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   de menus d'après `MainWindow::menuLayout` ; `KeymapManager::apply` pose les raccourcis,
   au démarrage (défauts, même si config.json est illisible) puis à chaque `Config::changed`
   (défauts + section `keymap`). Ses avertissements rejoignent ceux de la config dans la
-  barre d'état. La palette (étape 7) lira le même registre.
+  barre d'état. La palette (étape 8) lira le même registre.
 
 ## Décisions techniques
 - **Multi-curseur** : sélections multiples natives de Scintilla (`SCI_SETMULTIPLESELECTION`,
@@ -138,6 +145,51 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   léger au survol.
 - **Enregistrement** : QSaveFile (écriture atomique) ; il change l'inode, donc FileWatcher
   doit réarmer le chemin et ignorer l'événement causé par notre propre écriture.
+- **Recherche** (`TextSearch`) : `SCI_SEARCHINTARGET`, regex en `SCFIND_CXX11REGEX`
+  (ECMAScript, comme le JavaScript de Pulsar). Scintilla ne replie la casse que pour
+  l'ASCII : un motif littéral sans casse avec des lettres accentuées devient une regex de
+  classes (`été` → `[éÉ]t[éÉ]`). Mot entier en regex : `\b(?:…)\b`. Recherche arrière en
+  regex émulée (vers l'avant, ligne par ligne en remontant) : Scintilla n'y trouve jamais
+  d'occurrence vide (`^`, `$`). Remplacement regex à la manière de Pulsar (`$1`, `$&`,
+  `$$`, `\n`, `\t`) construit par Inkwell : groupes lus par `SCI_GETTAG`, `$&` par
+  `SCI_GETTARGETTEXT` (`SCI_GETTAG` ne donne pas le groupe 0). Occurrences vides : un
+  caractère plus loin, pour ne pas boucler. Tout remplacer = une action d'annulation.
+- **Barre de recherche** (`FindBar`) : sous les onglets (`MainWindow::m_editorArea`),
+  suit l'éditeur courant (`EditorTabs::currentEditorChanged`). Recherche à la frappe depuis
+  le début de la sélection ; `setPattern` (ctrl-e, ctrl-f3…) ne déplace rien. Occurrences
+  surlignées par l'indicateur `TextSearch::Indicator` (style posé par `Theme`, couleur
+  `findMatch`), valeurs alternées pour que deux occurrences collées restent distinctes ;
+  au plus 2000 surlignées, 10000 comptées ; recalcul 150 ms après une modification du texte.
+  Entrée / maj- / alt- / ctrl-entrée gérées par un filtre sur les champs (touches locales,
+  ctrl-entrée reste libre pour l'éditeur). Échap passe par `editor:consolidate-selections`,
+  qui ferme la barre avant de réduire les sélections (QLineEdit ne réclame pas échap).
+- **Recherche dans les fichiers** : la barre a deux portées. Portée fichier (ctrl-f) :
+  `SearchController` ouvre la page dès la saisie d'un remplacement (`FindBar::replacementEdited`)
+  et la recalcule à chaque `FindBar::searchChanged` (motif, options, texte, onglet) avec
+  `TextSearch` — exactement ce que fera « Tout remplacer » ; au plus 2000 occurrences ; la page
+  se ferme avec la barre. Portée dossier (ctrl-shift-f, clic droit dans l'arborescence) :
+  entrée lance `FileSearch` (fil de fond, `QThread::create`, résultats renvoyés au fil
+  principal par `invokeMethod` en file, numéro de génération pour ignorer une recherche
+  remplacée) ; moteur `SearchPattern` (QRegularExpression, `(*ANYCRLF)`, propriétés Unicode),
+  proche de l'ECMAScript de Scintilla. Fichiers ouverts : texte de l'éditeur (non enregistré
+  compris), remplacés dans l'onglet en une annulation ; les autres sur le disque (QSaveFile,
+  BOM gardé), après confirmation. Écartés : `FileSearch::ignoredNames` (à réutiliser par
+  ProjectIndex), liens vers des dossiers, > 2 Mo, octet nul dans les 8000 premiers, pas UTF-8.
+  Au plus 10000 occurrences. Chaque occurrence garde ses groupes : l'aperçu se recalcule sans
+  relancer la recherche quand le remplacement change.
+- **Page de résultats** : dans un QSplitter à droite des onglets (comme project-find de
+  Pulsar, qui ouvre ses résultats dans un panneau à droite) ; elle prend 2/5 de la largeur à
+  son apparition. Lignes dessinées par `SearchResultDelegate` (rôles avant / occurrence /
+  après), raccourcies autour de l'occurrence (40 caractères avant, 160 après). Le remplacement
+  n'est **pas** stocké dans les éléments : le délégué le demande à la vue au dessin
+  (`setReplacementProvider`), donc une frappe ne redessine que les lignes visibles. Pas de
+  colonne `ResizeToContents` ni de hauteurs variables (`setUniformRowHeights(true)`) : chaque
+  `setData` y remesurait toutes les lignes (gel d'une minute par frappe à 10000 lignes).
+- **Tout remplacer (dossier)** : la liste affichée doit correspondre à la barre (dossier,
+  motif, options) et la recherche être finie ; sinon la recherche est relancée et le
+  remplacement suit (`m_replaceAfterSearch`). Le bouton de la page agit selon ce qu'elle
+  montre (`Mode`), celui de la barre selon sa portée. Jamais d'échec silencieux : chaque
+  cas laisse un message (barre et barre d'état).
 - **Validation** : `scripts/valider.sh` écrit `tests/local.valide` (date + empreinte sha256 des
   sources). L'empreinte ne dépend pas du commit : commiter n'invalide pas la validation.
 

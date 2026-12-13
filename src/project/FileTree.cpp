@@ -2,8 +2,10 @@
 
 #include "project/FileIconProvider.h"
 
+#include <QContextMenuEvent>
 #include <QFileSystemModel>
 #include <QHeaderView>
+#include <QMenu>
 
 FileTree::FileTree(QWidget *parent)
     : QTreeView(parent)
@@ -47,4 +49,25 @@ void FileTree::onActivated(const QModelIndex &index)
     if (!index.isValid() || m_model->isDir(index))
         return;
     Q_EMIT fileActivated(m_model->filePath(index));
+}
+
+std::unique_ptr<QMenu> FileTree::contextMenuFor(const QModelIndex &index)
+{
+    QString dir = rootPath();
+    if (index.isValid())
+        dir = m_model->isDir(index) ? m_model->filePath(index) : m_model->fileInfo(index).absolutePath();
+    auto menu = std::make_unique<QMenu>();
+    if (dir.isEmpty())
+        return menu;
+    QAction *search = menu->addAction(tr("Rechercher dans le dossier…"));
+    search->setToolTip(dir);
+    connect(search, &QAction::triggered, this, [this, dir] { Q_EMIT searchInFolderRequested(dir); });
+    return menu;
+}
+
+void FileTree::contextMenuEvent(QContextMenuEvent *event)
+{
+    const std::unique_ptr<QMenu> menu = contextMenuFor(indexAt(event->pos()));   // pos : coordonnées du viewport
+    if (!menu->isEmpty())
+        menu->exec(event->globalPos());
 }

@@ -31,6 +31,7 @@ add_library(inkwell_core STATIC
     src/app/CommandRegistry.cpp src/app/CommandRegistry.h
     src/app/KeymapManager.cpp   src/app/KeymapManager.h
     src/app/MainWindow.cpp      src/app/MainWindow.h
+    src/app/SearchController.cpp src/app/SearchController.h
     src/config/Config.cpp       src/config/Config.h
     src/config/EditorSettings.h
     src/editor/EditorTab.cpp    src/editor/EditorTab.h
@@ -38,11 +39,18 @@ add_library(inkwell_core STATIC
     src/editor/LexerFactory.cpp src/editor/LexerFactory.h
     src/editor/LineOps.cpp      src/editor/LineOps.h
     src/editor/MultiCursor.cpp  src/editor/MultiCursor.h
+    src/editor/SearchPattern.cpp src/editor/SearchPattern.h
+    src/editor/TextSearch.cpp   src/editor/TextSearch.h
     src/editor/Theme.cpp        src/editor/Theme.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
+    src/project/FileSearch.cpp  src/project/FileSearch.h
     src/project/FileTree.cpp    src/project/FileTree.h
+    src/project/SearchHits.h
     src/ui/AppStyle.cpp         src/ui/AppStyle.h
+    src/ui/FindBar.cpp          src/ui/FindBar.h
     src/ui/MemoryIndicator.cpp  src/ui/MemoryIndicator.h
+    src/ui/SearchResultDelegate.cpp src/ui/SearchResultDelegate.h
+    src/ui/SearchResultsView.cpp src/ui/SearchResultsView.h
 )
 target_include_directories(inkwell_core PUBLIC src)
 target_link_libraries(inkwell_core PUBLIC Qt6::Widgets QScintilla::QScintilla)

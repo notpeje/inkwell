@@ -1,5 +1,7 @@
 #include "editor/Theme.h"
 
+#include "editor/TextSearch.h"
+
 #include <Qsci/qscilexer.h>
 #include <Qsci/qsciscintilla.h>
 
@@ -23,6 +25,7 @@ Theme Theme::dark()
     t.braceBad = QColor(0xe0, 0x6c, 0x75);
     t.guides = QColor(0x3b, 0x40, 0x48);
     t.whitespace = QColor(0x4b, 0x52, 0x63);
+    t.findMatch = QColor(0xe5, 0xc0, 0x7b);
     t.windowBackground = QColor(0x21, 0x25, 0x2b);
     t.panelBackground = QColor(0x21, 0x25, 0x2b);
     t.highlight = QColor(0x2c, 0x51, 0x8f);
@@ -56,6 +59,7 @@ Theme Theme::light()
     t.braceBad = QColor(0xe4, 0x56, 0x49);
     t.guides = QColor(0xe6, 0xe6, 0xe8);
     t.whitespace = QColor(0xc8, 0xc8, 0xcc);
+    t.findMatch = QColor(0xc1, 0x84, 0x01);
     t.windowBackground = QColor(0xea, 0xea, 0xeb);
     t.panelBackground = QColor(0xf0, 0xf0, 0xf1);
     t.highlight = QColor(0xc6, 0xd6, 0xf7);
@@ -160,6 +164,13 @@ void Theme::applyToEditor(QsciScintilla *editor) const
     editor->SendScintilla(QsciScintillaBase::SCI_SETADDITIONALSELBACK, static_cast<unsigned long>(bgr(selection)));
     editor->SendScintilla(QsciScintillaBase::SCI_SETADDITIONALCARETFORE, static_cast<unsigned long>(bgr(caret)));
     editor->resetSelectionForegroundColor();   // la sélection garde les couleurs syntaxiques
+    // Occurrences de la recherche : boîte arrondie translucide, sous le texte.
+    const auto ind = static_cast<unsigned long>(TextSearch::Indicator);
+    editor->SendScintilla(QsciScintillaBase::SCI_INDICSETSTYLE, ind, QsciScintillaBase::INDIC_ROUNDBOX);
+    editor->SendScintilla(QsciScintillaBase::SCI_INDICSETFORE, ind, bgr(findMatch));
+    editor->SendScintilla(QsciScintillaBase::SCI_INDICSETALPHA, ind, isDark ? 60L : 80L);
+    editor->SendScintilla(QsciScintillaBase::SCI_INDICSETOUTLINEALPHA, ind, 180L);
+    editor->SendScintilla(QsciScintillaBase::SCI_INDICSETUNDER, ind, 1L);
     editor->setMarginsBackgroundColor(marginBackground);
     editor->setMarginsForegroundColor(marginForeground);
     editor->setFoldMarginColors(foldMargin, foldMargin);

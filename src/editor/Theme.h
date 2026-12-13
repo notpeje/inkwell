@@ -42,6 +42,7 @@ public:
     QColor background, foreground, caret, selection, currentLine;
     QColor marginBackground, marginForeground, foldMargin;
     QColor braceMatch, braceBad, guides, whitespace;
+    QColor findMatch;   // occurrences de la recherche (indicateur TextSearch::Indicator)
     QColor windowBackground, panelBackground, highlight;
 
     QColor comment, keyword, string, number, operatorColor, preprocessor, definition, error;

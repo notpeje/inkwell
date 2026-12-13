@@ -42,24 +42,33 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests MultiCursor et LineOps
 
 ## Étape 6 — Rechercher / remplacer
-- [ ] FindBar (ctrl-f) : suivant/précédent, casse, mot entier, regex
-- [ ] Remplacer, tout remplacer
-- [ ] Tests FindBar
+- [x] FindBar (ctrl-f) : suivant/précédent, casse, mot entier, regex
+- [x] Remplacer, tout remplacer
+- [x] Tests FindBar
 
-## Étape 7 — Recherche floue et palette
+## Étape 7 — Recherche dans les fichiers
+- [x] SearchPattern : motif (casse, mot entier, regex) et remplacement `$1` sans éditeur
+- [x] FileSearch : parcours récursif en tâche de fond (ignore .git, build, node_modules, binaires)
+- [x] Page de résultats à droite des éditeurs : par fichier, clic = aller à l'occurrence
+- [x] Aperçu des remplacements (ancien barré, nouveau en vert), tout remplacer
+- [x] ctrl-f : la page s'ouvre dès la saisie d'un remplacement (fichier courant)
+- [x] Clic droit sur un dossier de l'arborescence, ctrl-shift-f : recherche dans le dossier
+- [x] Tests SearchPattern, FileSearch, page de résultats
+
+## Étape 8 — Recherche floue et palette
 - [ ] FuzzyPopup + algorithme de score
 - [ ] ProjectIndex paresseux (ignore .git, build, node_modules…)
 - [ ] FileFinder (ctrl-p)
 - [ ] CommandPalette (ctrl-shift-p)
 - [ ] Tests du score flou et de ProjectIndex
 
-## Étape 8 — Surveillance des fichiers
+## Étape 9 — Surveillance des fichiers
 - [ ] FileWatcher : rechargement si non modifié dans l'éditeur
 - [ ] Bandeau de conflit si modifié des deux côtés, fichier supprimé
 - [ ] Ignorer ses propres enregistrements, réarmer après QSaveFile
 - [ ] Tests FileWatcher
 
-## Étape 9 — Finitions
+## Étape 10 — Finitions
 - [ ] README complet (apt, compilation, installation, raccourcis, config)
 - [ ] Mesure RAM (< 50 Mo avec 5 fichiers) et temps de démarrage
 - [ ] `cmake --install` vérifié (binaire, .desktop, icône)

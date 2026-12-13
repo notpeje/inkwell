@@ -13,6 +13,9 @@ class Config;
 class EditorTab;
 class EditorTabs;
 class FileTree;
+class FindBar;
+class SearchController;
+class SearchResultsView;
 class KeymapManager;
 class QSplitter;
 
@@ -34,6 +37,10 @@ public:
     Config *config() const { return m_config; }
     CommandRegistry *commands() const { return m_commands; }
     KeymapManager *keymap() const { return m_keymap; }
+    FindBar *findBar() const { return m_findBar; }
+    SearchResultsView *searchResults() const { return m_results; }
+    SearchController *search() const { return m_search; }
+    FileTree *fileTree() const { return m_fileTree; }
 
     // Menus de la fenêtre : titre, puis identifiants de commande (« - » : séparateur).
     static const QList<std::pair<QString, QStringList>> &menuLayout();
@@ -51,6 +58,8 @@ private:
     void toggleFileTree();
     void chooseProject();
     void chooseFile();
+    // ctrl-shift-f : le projet, sinon le dossier du fichier courant.
+    void findInProject();
     void showError(const QString &title, const QString &message);
     void updateTitle();
     // Crée config.json s'il manque, puis le relit (démarrage, enregistrement du fichier).
@@ -65,6 +74,11 @@ private:
     QStringList m_keymapWarnings;   // dernier KeymapManager::apply
     QSplitter *m_splitter;
     FileTree *m_fileTree;
+    QWidget *m_editorArea;        // éditeurs et résultats, barre de recherche dessous
+    QSplitter *m_editorSplitter;  // onglets | page de résultats
     EditorTabs *m_tabs;
+    SearchResultsView *m_results;
+    FindBar *m_findBar;
+    SearchController *m_search;
     QString m_projectDir;
 };

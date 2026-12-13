@@ -2,6 +2,7 @@
 
 #include "app/CommandRegistry.h"
 #include "app/KeymapManager.h"
+#include "app/SearchController.h"
 
 #include "config/Config.h"
 #include "editor/EditorTab.h"
@@ -9,7 +10,9 @@
 #include "editor/LineOps.h"
 #include "editor/MultiCursor.h"
 #include "project/FileTree.h"
+#include "ui/FindBar.h"
 #include "ui/MemoryIndicator.h"
+#include "ui/SearchResultsView.h"
 
 #include <QAction>
 #include <QApplication>
@@ -22,6 +25,7 @@
 #include <QSplitter>
 #include <QStatusBar>
 #include <QStyle>
+#include <QVBoxLayout>
 
 MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     : QMainWindow(parent)
@@ -30,10 +34,28 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_keymap(new KeymapManager(m_commands, this))
     , m_splitter(new QSplitter(Qt::Horizontal, this))
     , m_fileTree(new FileTree(m_splitter))
-    , m_tabs(new EditorTabs(m_splitter))
+    , m_editorArea(new QWidget(m_splitter))
+    , m_editorSplitter(new QSplitter(Qt::Horizontal, m_editorArea))
+    , m_tabs(new EditorTabs(m_editorSplitter))
+    , m_results(new SearchResultsView(m_editorSplitter))
+    , m_findBar(new FindBar(m_editorArea))
+    , m_search(new SearchController(m_findBar, m_results, m_tabs, this))
 {
+    // Côté droit : les onglets et, à leur droite, la page de résultats (cachée tant
+    // qu'il n'y a rien à montrer) ; la barre de recherche dessous.
+    m_editorSplitter->addWidget(m_tabs);
+    m_editorSplitter->addWidget(m_results);
+    m_editorSplitter->setStretchFactor(0, 3);
+    m_editorSplitter->setStretchFactor(1, 2);
+    m_editorSplitter->setChildrenCollapsible(false);
+    m_results->hide();
+    auto *editorLayout = new QVBoxLayout(m_editorArea);
+    editorLayout->setContentsMargins(0, 0, 0, 0);
+    editorLayout->setSpacing(0);
+    editorLayout->addWidget(m_editorSplitter, 1);
+    editorLayout->addWidget(m_findBar);
     m_splitter->addWidget(m_fileTree);
-    m_splitter->addWidget(m_tabs);
+    m_splitter->addWidget(m_editorArea);
     m_splitter->setStretchFactor(0, 0);   // l'arbre garde sa largeur
     m_splitter->setStretchFactor(1, 1);   // les éditeurs prennent la place restante
     m_splitter->setSizes({250, 950});
@@ -43,6 +65,17 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     m_fileTree->hide();   // visible seulement quand un projet est ouvert
     connect(m_fileTree, &FileTree::fileActivated, this, &MainWindow::openFile);
     connect(m_tabs, &EditorTabs::currentEditorChanged, this, &MainWindow::updateTitle);
+    connect(m_tabs, &EditorTabs::currentEditorChanged, m_findBar,
+            [this](EditorTab *editor) { m_findBar->setEditor(editor); });
+    connect(m_findBar, &FindBar::message, this, [this](const QString &text) { statusBar()->showMessage(text, 3000); });
+    connect(m_search, &SearchController::message, this, [this](const QString &text) { statusBar()->showMessage(text, 5000); });
+    connect(m_search, &SearchController::errorOccurred, this, &MainWindow::showError);
+    connect(m_search, &SearchController::resultsShown, this, [this] {
+        // La page prend deux cinquièmes de la largeur à son apparition.
+        const int width = m_editorSplitter->width();
+        m_editorSplitter->setSizes({width * 3 / 5, width - width * 3 / 5});
+    });
+    connect(m_fileTree, &FileTree::searchInFolderRequested, m_search, &SearchController::searchInFolder);
     connect(m_tabs, &EditorTabs::errorOccurred, this, &MainWindow::showError);
     connect(m_tabs, &EditorTabs::fileSaved, this, &MainWindow::onFileSaved);
     connect(m_config, &Config::changed, this, &MainWindow::applyConfig);
@@ -83,6 +116,19 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("-"), QStringLiteral("editor:add-selection-above"),
           QStringLiteral("editor:add-selection-below"), QStringLiteral("editor:select-line"), QStringLiteral("-"),
           QStringLiteral("editor:consolidate-selections")}},
+        {tr("&Rechercher"),
+         {QStringLiteral("find-and-replace:show"), QStringLiteral("find-and-replace:show-replace"),
+          QStringLiteral("project-find:show"),
+          QStringLiteral("-"), QStringLiteral("find-and-replace:find-next"),
+          QStringLiteral("find-and-replace:find-previous"), QStringLiteral("find-and-replace:find-next-selected"),
+          QStringLiteral("find-and-replace:find-previous-selected"), QStringLiteral("-"),
+          QStringLiteral("find-and-replace:use-selection-as-find-pattern"),
+          QStringLiteral("find-and-replace:use-selection-as-replace-pattern"), QStringLiteral("-"),
+          QStringLiteral("find-and-replace:replace-next"), QStringLiteral("find-and-replace:replace-all"),
+          QStringLiteral("find-and-replace:find-all"), QStringLiteral("-"),
+          QStringLiteral("find-and-replace:toggle-case-option"),
+          QStringLiteral("find-and-replace:toggle-whole-word-option"),
+          QStringLiteral("find-and-replace:toggle-regex-option")}},
         {tr("&Affichage"),
          {QStringLiteral("tree-view:toggle"), QStringLiteral("-"), QStringLiteral("pane:show-next-item"),
           QStringLiteral("pane:show-previous-item"), QStringLiteral("pane:show-next-recently-used-item"),
@@ -148,8 +194,44 @@ void MainWindow::registerCommands()
     lines("editor:add-selection-below", tr("Ajouter un curseur en dessous"),
           [](EditorTab *e) { e->multiCursor()->addSelectionBelow(); });
     lines("editor:select-line", tr("Sélectionner la ligne"), [](EditorTab *e) { LineOps::selectLines(e); });
-    lines("editor:consolidate-selections", tr("Une seule sélection"),
-          [](EditorTab *e) { e->multiCursor()->consolidate(); });
+    // Échap : ferme d'abord la barre de recherche, puis réduit les sélections.
+    c->add(QStringLiteral("editor:consolidate-selections"), tr("Une seule sélection"), [this] {
+        if (!m_findBar->isHidden())
+            m_findBar->closeBar();
+        else
+            withEditor([](EditorTab *e) { e->multiCursor()->consolidate(); });
+    });
+
+    // Rechercher / remplacer (FindBar), identifiants du paquet find-and-replace de Pulsar.
+    auto find = [c](const char *id, const QString &title, std::function<void()> fn) {
+        c->add(QLatin1String(id), title, std::move(fn));
+    };
+    FindBar *f = m_findBar;
+    find("find-and-replace:show", tr("Rechercher…"), [f] { f->showFind(); });
+    find("find-and-replace:show-replace", tr("Remplacer…"), [f] { f->showReplace(); });
+    find("find-and-replace:find-next", tr("Occurrence suivante"), [f] { f->findNext(); });
+    find("find-and-replace:find-previous", tr("Occurrence précédente"), [f] { f->findPrevious(); });
+    find("find-and-replace:find-next-selected", tr("Chercher la sélection, vers le bas"),
+         [f] { f->findNextSelected(); });
+    find("find-and-replace:find-previous-selected", tr("Chercher la sélection, vers le haut"),
+         [f] { f->findPreviousSelected(); });
+    find("find-and-replace:use-selection-as-find-pattern", tr("Sélection comme motif"),
+         [f] { f->useSelectionAsFindPattern(); });
+    find("find-and-replace:use-selection-as-replace-pattern", tr("Sélection comme remplacement"),
+         [f] { f->useSelectionAsReplacePattern(); });
+    find("find-and-replace:replace-next", tr("Remplacer et passer au suivant"), [f] { f->replaceNext(); });
+    find("find-and-replace:replace-all", tr("Tout remplacer"), [this, f] {
+        if (f->scope() == FindBar::Scope::Folder)
+            m_search->replaceInFolder();
+        else
+            f->replaceAll();
+    });
+    find("find-and-replace:find-all", tr("Sélectionner toutes les occurrences trouvées"),
+         [f] { f->selectAllMatches(); });
+    find("find-and-replace:toggle-case-option", tr("Option : respecter la casse"), [f] { f->toggleCaseSensitive(); });
+    find("find-and-replace:toggle-whole-word-option", tr("Option : mot entier"), [f] { f->toggleWholeWord(); });
+    find("project-find:show", tr("Rechercher dans le projet…"), [this] { findInProject(); });
+    find("find-and-replace:toggle-regex-option", tr("Option : expression régulière"), [f] { f->toggleRegex(); });
 
     c->add(QStringLiteral("tree-view:toggle"), tr("Afficher/masquer l'arborescence"), [this] { toggleFileTree(); });
     c->add(QStringLiteral("pane:show-next-item"), tr("Onglet suivant"), [this] { m_tabs->showNextTab(); });
@@ -210,6 +292,16 @@ void MainWindow::chooseFile()
         openFile(f);
 }
 
+void MainWindow::findInProject()
+{
+    QString dir = m_projectDir;
+    if (dir.isEmpty()) {
+        EditorTab *editor = m_tabs->currentEditor();
+        dir = editor && !editor->isUntitled() ? QFileInfo(editor->filePath()).absolutePath() : QDir::currentPath();
+    }
+    m_search->searchInFolder(dir);
+}
+
 void MainWindow::showError(const QString &title, const QString &message)
 {
     QMessageBox::warning(this, title, message);
@@ -252,6 +344,8 @@ void MainWindow::applyConfig()
     QApplication::setPalette(theme.isDark ? theme.applicationPalette()
                                           : QApplication::style()->standardPalette());
     m_tabs->applySettings(m_config->editor(), theme);
+    m_findBar->setTheme(theme);
+    m_results->setTheme(theme);
     m_keymapWarnings = m_keymap->apply(m_config->keymap());
 }
 

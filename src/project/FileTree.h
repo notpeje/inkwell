@@ -8,6 +8,7 @@
 
 class FileIconProvider;
 class QFileSystemModel;
+class QMenu;
 
 class FileTree : public QTreeView
 {
@@ -22,9 +23,18 @@ public:
     QString rootPath() const;
     QFileSystemModel *fileModel() const { return m_model.get(); }
 
+    // Menu du clic droit pour cet élément (invalide : la racine). « Rechercher dans le
+    // dossier… » : le dossier lui-même, ou celui du fichier.
+    std::unique_ptr<QMenu> contextMenuFor(const QModelIndex &index);
+
 Q_SIGNALS:
     // Émis quand l'utilisateur active (double-clic, Entrée) un fichier.
     void fileActivated(const QString &path);
+    // « Rechercher dans le dossier… » du clic droit.
+    void searchInFolderRequested(const QString &dir);
+
+protected:
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
 private:
     void onActivated(const QModelIndex &index);

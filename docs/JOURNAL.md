@@ -221,3 +221,88 @@ Une entrée par session, la plus récente en bas : fait, décisions, problèmes,
   collecte appelle le fournisseur).
 - Test `tst_fileiconprovider` : clés par type, icônes non vides et de la bonne teinte, cache,
   branchement sur l'arbre. Validation verte.
+
+## 2026-12-13 — Étape 6 : rechercher / remplacer
+**Fait**
+- `TextSearch` (`src/editor`) : recherche vers l'avant / l'arrière avec reprise, toutes les
+  occurrences, remplacer une / tout (une annulation) ; casse, mot entier, regex ECMAScript ;
+  remplacement à la Pulsar (`$1`…`$9`, `$&`, `$$`, `\n`, `\t`). Casse des lettres accentuées
+  gérée (Scintilla ne la replie que pour l'ASCII) ; recherche arrière des occurrences vides
+  (`^`, `$`) émulée.
+- `FindBar` (`src/ui`) sous les onglets : champs rechercher / remplacer, options Aa, ‹ab›,
+  `.*`, compteur « 3 sur 12 » (« Aucun résultat », « Regex invalide » en couleur d'erreur),
+  occurrences surlignées (`Theme::findMatch`), précédent / suivant, tout sélectionner,
+  remplacer, tout remplacer. Recherche à la frappe ; messages de reprise et de nombre de
+  remplacements dans la barre d'état.
+- Commandes `find-and-replace:*` de Pulsar et nouveau menu Rechercher : ctrl-f, ctrl-alt-f
+  (+ ctrl-h), f3 / shift-f3, ctrl-f3 / ctrl-shift-f3 (mot sous le curseur), ctrl-e /
+  ctrl-shift-e, ctrl-alt-c / w / `/` ; dans les champs entrée, maj-, alt-, ctrl-entrée.
+- Échap ferme la barre d'abord, puis réduit les sélections.
+- Tests : `tst_textsearch` (9), `tst_findbar` (11, dont vraies frappes dans la fenêtre).
+  Validation verte.
+
+**Décisions**
+- Champ de remplacement toujours visible, comme le panneau de Pulsar ; ctrl-alt-f / ctrl-h
+  y mettent le curseur.
+- Recherche à la frappe depuis le début de la sélection (la sélection suit le motif) ;
+  Pulsar ne fait que surligner. Plus pratique, et entrée passe à la suivante.
+- Options non enregistrées dans config.json (gardées pendant la session).
+
+**Reste à faire**
+- Option « dans la sélection » de Pulsar (ctrl-alt-s), historique des motifs (haut/bas).
+- Étape 7 : recherche floue (ctrl-p) et palette (ctrl-shift-p).
+
+## 2026-12-13 — Étape 7 : recherche dans les fichiers
+Demande : clic droit sur un dossier → recherche récursive ; avec ctrl-f, une page qui montre
+les remplacements dès qu'on en saisit un. Nouvelle étape 7 (les suivantes décalées).
+
+**Fait**
+- `SearchPattern` (`src/editor`) : motif sur du texte brut (QRegularExpression), mêmes options
+  et même remplacement `$1` que `TextSearch` (expansion partagée : `TextSearch::expand`).
+- `FileSearch` (`src/project`) : parcours récursif trié, dans un fil de fond, résultats
+  fichier par fichier ; ignore .git, build, node_modules…, binaires, > 2 Mo, non UTF-8 ;
+  texte des onglets ouverts ; remplacement sur le disque (QSaveFile, BOM gardé).
+- `SearchResultsView` + `SearchResultDelegate` (`src/ui`) : page à droite des éditeurs,
+  occurrences par fichier, aperçu ancien barré / nouveau en vert, « Tout remplacer », ×.
+- `SearchController` (`src/app`) : ctrl-f + saisie d'un remplacement → la page s'ouvre
+  et suit le texte ; clic droit dans l'arborescence (« Rechercher dans le dossier… ») et
+  ctrl-shift-f → barre en portée dossier (champ dossier, entrée = chercher) ; clic sur
+  une occurrence = ouverte et sélectionnée ; tout remplacer (onglets ouverts : annulable).
+- Tests : `tst_searchpattern` (5), `tst_filesearch` (6), `tst_searchresults` (4),
+  `tst_searchcontroller` (5). Validation verte.
+
+**Décisions**
+- Page à droite des éditeurs (comme Pulsar) plutôt qu'en onglet : le code reste visible
+  pendant la saisie du remplacement.
+- Aperçu du fichier courant calculé par `TextSearch` (Scintilla) : il montre exactement ce
+  que fera « Tout remplacer ». Dossiers : `SearchPattern` (pas d'éditeur dans un fil de fond).
+- La page d'aperçu se ferme avec la barre ; les résultats d'un dossier restent.
+
+**Reste à faire**
+- Essai à la main : gros dossier, clic droit, confirmation du remplacement.
+- Filtre de fichiers (`*.cpp`) et option « dans la sélection » de Pulsar.
+- Étape 8 : recherche floue (ctrl-p) et palette (ctrl-shift-p).
+
+## 2026-12-13 — Gel de la page de résultats et « Tout remplacer » d'un dossier
+Signalé : après une recherche dans un dossier, saisir un remplacement figeait l'éditeur.
+
+**Cause** (mesurée sur les en-têtes de Qt) : chaque frappe dans « Remplacer » réécrivait le
+remplacement dans chaque ligne de la page ; la colonne ajustée au contenu remesurait alors
+toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s à 10000.
+
+**Fait**
+- Remplacement calculé par le délégué au dessin ; hauteurs uniformes ; plus d'ajustement de
+  colonne. Frappe : 60 s → 2 ms (10000 lignes). Aperçu ctrl-f sur 5000 occurrences : < 25 ms.
+- « Tout remplacer » d'un dossier sans recherche préalable (entrée) ne faisait rien : la
+  recherche est maintenant lancée (ou relancée si motif, options ou dossier ont changé),
+  puis le remplacement suit. Aucun cas silencieux (« Rien à remplacer », « Remplacement
+  annulé », « Motif vide »…).
+- Correction : avec l'aperçu ctrl-f ouvert, « Tout remplacer » en portée dossier remplaçait
+  dans le fichier courant. Le bouton de la barre suit sa portée, celui de la page ce qu'elle
+  montre ; la commande `find-and-replace:replace-all` aussi.
+- `FindBar.h` et `SearchController.h` incluent `qsciscintilla.h` (QPointer exige le type complet).
+- Tests : vitesse de l'aperçu sur 10000 lignes, tout remplacer sans recherche préalable,
+  après un aperçu. Validation verte.
+
+**Reste à faire**
+- Essai à la main sur un gros dossier.

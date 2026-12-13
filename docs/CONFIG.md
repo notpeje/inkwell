@@ -133,7 +133,22 @@ Linux). La section `keymap` change ses raccourcis :
 | `editor:add-selection-above` | `alt-shift-up`, `ctrl-alt-up` | Sélection | curseur en plus sur la ligne au-dessus |
 | `editor:add-selection-below` | `alt-shift-down`, `ctrl-alt-down` | Sélection | curseur en plus sur la ligne en dessous |
 | `editor:select-line` | `ctrl-l` | Sélection | sélectionner la ligne ; répété, descend |
-| `editor:consolidate-selections` | `escape` | Sélection | une seule sélection (la première) |
+| `editor:consolidate-selections` | `escape` | Sélection | ferme la barre de recherche si elle est ouverte, sinon une seule sélection (la première) |
+| `find-and-replace:show` | `ctrl-f` | Rechercher | ouvrir la barre de recherche (la sélection sur une ligne devient le motif) |
+| `find-and-replace:show-replace` | `ctrl-alt-f`, `ctrl-h` | Rechercher | idem, curseur dans le champ de remplacement |
+| `project-find:show` | `ctrl-shift-f` | Rechercher | rechercher dans les fichiers du projet (sinon du dossier du fichier courant) ; aussi par clic droit sur un dossier de l'arborescence |
+| `find-and-replace:find-next` | `f3` | Rechercher | occurrence suivante (reprise au début) |
+| `find-and-replace:find-previous` | `shift-f3` | Rechercher | occurrence précédente (reprise à la fin) |
+| `find-and-replace:find-next-selected` | `ctrl-f3` | Rechercher | la sélection (ou le mot sous le curseur) devient le motif, puis suivante |
+| `find-and-replace:find-previous-selected` | `ctrl-shift-f3` | Rechercher | idem, vers le haut |
+| `find-and-replace:use-selection-as-find-pattern` | `ctrl-e` | Rechercher | la sélection devient le motif |
+| `find-and-replace:use-selection-as-replace-pattern` | `ctrl-shift-e` | Rechercher | la sélection devient le texte de remplacement |
+| `find-and-replace:replace-next` | — | Rechercher | remplacer l'occurrence sélectionnée, passer à la suivante |
+| `find-and-replace:replace-all` | — | Rechercher | tout remplacer (une seule annulation) |
+| `find-and-replace:find-all` | — | Rechercher | une sélection par occurrence trouvée |
+| `find-and-replace:toggle-case-option` | `ctrl-alt-c` | Rechercher | option : respecter la casse |
+| `find-and-replace:toggle-whole-word-option` | `ctrl-alt-w` | Rechercher | option : mot entier |
+| `find-and-replace:toggle-regex-option` | `ctrl-alt-/` | Rechercher | option : expression régulière |
 | `tree-view:toggle` | `ctrl-\`, `ctrl-k ctrl-b` | Affichage | afficher/masquer l'arborescence |
 | `pane:show-next-item` | `ctrl-pagedown` | Affichage | onglet suivant (ordre des onglets) |
 | `pane:show-previous-item` | `ctrl-pageup` | Affichage | onglet précédent (ordre des onglets) |
@@ -141,8 +156,17 @@ Linux). La section `keymap` change ses raccourcis :
 | `pane:show-previous-recently-used-item` | `ctrl-shift-tab` | Affichage | même parcours, en partant du plus ancien |
 
 Les touches de la colonne « Défaut » sont celles de Pulsar sous Linux ; s'y ajoutent
-`ctrl-shift-l`, `ctrl-alt-up/down` (Sublime, VS Code) et `alt-up/down` (VS Code), libres dans
-Inkwell. ctrl-clic (hors config) ajoute un curseur, ou retire celui qui est sous la souris.
+`ctrl-shift-l`, `ctrl-alt-up/down` (Sublime, VS Code), `alt-up/down` et `ctrl-h` (VS Code),
+libres dans Inkwell.
+
+Dans les champs de la barre de recherche (touches fixes, hors config) : entrée = suivant
+(dans le champ de remplacement : remplacer puis suivant), maj-entrée = précédent,
+alt-entrée = sélectionner toutes les occurrences, ctrl-entrée = tout remplacer.
+En portée dossier : entrée = chercher dans les fichiers, ctrl-entrée = tout remplacer
+(après confirmation). Dès qu'un remplacement est saisi, la page de résultats montre
+l'aperçu (ancien texte barré, nouveau en vert).
+Regex : syntaxe ECMAScript (comme Pulsar) ; dans le remplacement, `$1`…`$9`, `$&`, `$$`,
+et `\n`, `\t`, `\\`. ctrl-clic (hors config) ajoute un curseur, ou retire celui qui est sous la souris.
 Une touche donnée à une commande est retirée des raccourcis internes de l'éditeur
 (QScintilla) : ctrl-d ne duplique plus la ligne, ctrl-u ne met plus en minuscules, etc.
 
