@@ -22,6 +22,7 @@
 #include "ui/DiskChangeBar.h"
 #include "ui/EditorStatus.h"
 #include "ui/GitBranchIndicator.h"
+#include "ui/GitGraphView.h"
 #include "ui/FindBar.h"
 #include "ui/MemoryIndicator.h"
 #include "ui/SearchResultsView.h"
@@ -95,9 +96,10 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     connect(m_search, &SearchController::message, this, [this](const QString &text) { statusBar()->showMessage(text, 5000); });
     connect(m_search, &SearchController::errorOccurred, this, &MainWindow::showError);
     connect(m_search, &SearchController::resultsShown, this, [this] {
-        // La page prend deux cinquièmes de la largeur à son apparition.
-        const int width = m_editorSplitter->width();
-        m_editorSplitter->setSizes({width * 3 / 5, width - width * 3 / 5});
+        // Une seule page à droite : les résultats prennent la place du graphe.
+        if (m_gitGraph)
+            m_gitGraph->hide();
+        sizeSidePage(m_results);
     });
     connect(m_fileTree, &FileTree::searchInFolderRequested, m_search, &SearchController::searchInFolder);
     connect(m_tabs, &EditorTabs::errorOccurred, this, &MainWindow::showError);
@@ -177,6 +179,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
         {tr("&Affichage"),
          {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"), QStringLiteral("-"),
           QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
+          QStringLiteral("git:graph"),
           QStringLiteral("-"), QStringLiteral("pane:show-next-item"),
           QStringLiteral("pane:show-previous-item"), QStringLiteral("pane:show-next-recently-used-item"),
           QStringLiteral("pane:show-previous-recently-used-item")}},
@@ -302,6 +305,7 @@ void MainWindow::registerCommands()
     c->add(QStringLiteral("tree-view:toggle"), tr("Afficher/masquer l'arborescence"), [this] { toggleFileTree(); });
     c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { toggleTerminal(); });
     c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"), [this] { toggleTerminalFocus(); });
+    c->add(QStringLiteral("git:graph"), tr("Afficher/masquer le graphe Git"), [this] { toggleGitGraph(); });
     // Recherche floue.
     c->add(QStringLiteral("fuzzy-finder:toggle-file-finder"), tr("Trouver un fichier…"),
            [this] { showFileFinder(false); });
@@ -338,6 +342,7 @@ void MainWindow::openProject(const QString &dir)
     if (!m_git) {
         m_git = new GitRepository(this);
         m_gitIndicator->setRepository(m_git);
+        connect(m_git, &GitRepository::changed, this, &MainWindow::onGitChanged);
     }
     QTimer::singleShot(0, m_git, [git = m_git, dir = m_projectDir] { git->setRoot(dir); });
     // Un shell déjà lancé suit le dossier ouvert, s'il attend à l'invite.
@@ -402,6 +407,74 @@ void MainWindow::applyTerminalSettings()
                               Theme::byName(m_config->themeName()).isDark);
     m_terminal->setReservedKeys(m_keymap->shortcuts(QStringLiteral("terminal:toggle"))
                                 + m_keymap->shortcuts(QStringLiteral("terminal:focus")));
+}
+
+void MainWindow::sizeSidePage(QWidget *page)
+{
+    // Tailles données pour chaque page du séparateur (les cachées comptent aussi).
+    const int width = m_editorSplitter->width();
+    QList<int> sizes(m_editorSplitter->count(), 0);
+    sizes[0] = width * 3 / 5;
+    sizes[m_editorSplitter->indexOf(page)] = width - width * 3 / 5;
+    m_editorSplitter->setSizes(sizes);
+}
+
+GitGraphView *MainWindow::ensureGitGraph()
+{
+    if (m_gitGraph)
+        return m_gitGraph;
+    m_gitGraph = new GitGraphView(m_editorSplitter);
+    m_editorSplitter->addWidget(m_gitGraph);
+    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_gitGraph), 2);
+    m_gitGraph->hide();
+    m_gitGraph->setTheme(Theme::byName(m_config->themeName()));
+    connect(m_gitGraph, &GitGraphView::closeRequested, this, &MainWindow::closeGitGraph);
+    connect(m_gitGraph, &GitGraphView::message, this, [this](const QString &text) { statusBar()->showMessage(text, 3000); });
+    return m_gitGraph;
+}
+
+void MainWindow::toggleGitGraph()
+{
+    if (m_gitGraph && m_gitGraph->isVisible()) {
+        closeGitGraph();
+        return;
+    }
+    if (!m_git || !m_git->isRepository()) {
+        statusBar()->showMessage(tr("Pas de dépôt Git dans le dossier ouvert"), 3000);
+        return;
+    }
+    GitGraphView *graph = ensureGitGraph();
+    graph->setDir(m_git->topLevel());
+    graph->reload();
+    // Une seule page à droite : le graphe prend la place des résultats.
+    if (!m_results->isHidden())
+        m_search->closeResults();
+    graph->show();
+    sizeSidePage(graph);
+    graph->focusList();
+}
+
+void MainWindow::closeGitGraph()
+{
+    if (!m_gitGraph)
+        return;
+    const bool hadFocus = m_gitGraph->isAncestorOf(QApplication::focusWidget());
+    m_gitGraph->hide();
+    if (hadFocus)
+        focusEditor();
+}
+
+void MainWindow::onGitChanged()
+{
+    if (!m_gitGraph || m_gitGraph->isHidden())
+        return;
+    if (!m_git->isRepository()) {
+        m_gitGraph->setDir({});
+        closeGitGraph();
+        return;
+    }
+    m_gitGraph->setDir(m_git->topLevel());
+    m_gitGraph->reload();
 }
 
 void MainWindow::showTerminal()
@@ -560,6 +633,8 @@ void MainWindow::applyConfig()
     m_tabs->applySettings(m_config->editor(), theme);
     m_findBar->setTheme(theme);
     m_results->setTheme(theme);
+    if (m_gitGraph)
+        m_gitGraph->setTheme(theme);
     m_keymapWarnings = m_keymap->apply(m_config->keymap());   // puis applyTerminalSettings
 }
 

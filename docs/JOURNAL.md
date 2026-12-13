@@ -540,3 +540,31 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
 **Reste à faire**
 - Essai à la main : clic LF/CRLF, changement de branche, dossier hors dépôt, thème clair.
 - Passage du dépôt en public (étape 10), à la demande.
+
+## 2026-12-13 — Étape 15 : graphe Git
+**Fait**
+- `GitLog` (`src/git/`) : `git --no-optional-locks log --all --topo-order --decorate=full -z`
+  (2000 commits au plus), lu à la demande ; relectures rapprochées fusionnées en une seule fin.
+- `GitGraphLayout` : voies (commit, parents, fusions, branches qui se rejoignent), couleur
+  par voie ; `GitLogModel` : description, auteur, date, commit court.
+- `GitGraphView` + `GitGraphDelegate` (`src/ui/`) : page à droite des éditeurs, voies
+  dessinées au QPainter, badges branche / distante / étiquette, pastille creuse pour HEAD ;
+  Entrée ou double-clic copie le commit, échap ferme, ⟳ relit.
+- Commande `git:graph` (ctrl-shift-g, menu Affichage, palette). Une seule page à droite
+  (demandé) : le graphe remplace les résultats de recherche, et inversement. Relu sur
+  `GitRepository::changed` tant qu'il est visible ; rien au démarrage.
+- Tests `tst_gitlog` (8), `tst_gitgraphlayout` (9, dont la continuité des voies d'une ligne à
+  l'autre), `tst_gitgraphview` (7 : badges, modèle, page sur un vrai dépôt, fenêtre).
+  Validation verte (35 tests).
+
+**Décisions**
+- Page à droite comme la recherche (demandé), plutôt qu'un onglet d'éditeur.
+- Voies fixes sans compactage : dessin simple et stable, au prix de quelques voies vides
+  sur les historiques très ramifiés.
+- `--decorate=full` : seul moyen de distinguer une branche locale `feature/x` d'une
+  branche distante `origin/x`.
+
+**Reste à faire**
+- Essai à la main : ctrl-shift-g dans le vrai bureau, thème clair, gros dépôt.
+- Détails d'un commit au clic (noté dans « Plus tard »).
+- Passage du dépôt en public (étape 10), à la demande.

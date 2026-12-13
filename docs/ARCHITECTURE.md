@@ -33,6 +33,9 @@
 | | `SearchPattern` | même motif que TextSearch sur du texte brut (QRegularExpression), sans éditeur : recherche dans les fichiers | ✓ |
 | | `TextSearch` | recherche / remplacement sur la recherche native de Scintilla : casse, mot entier, regex, groupes `$1` | ✓ |
 | `src/git` | `GitRepository` | dépôt du projet via `git` (QProcess, sans verrou) : branche, amont ↑↓, état des fichiers ; relu sur changement de `.git`, enregistrement, retour dans la fenêtre | ✓ |
+| | `GitLog` | historique pour le graphe : `git log --all --topo-order --decorate=full -z` (2000 commits au plus), lu à la demande, une commande à la fois | ✓ |
+| | `GitGraphLayout` | placement des voies du graphe (colonne, segments entrant / sortant / traversant, couleur par voie) ; pur, sans widgets | ✓ |
+| | `GitLogModel` | modèle table du graphe : description, auteur, date, commit court ; voies recalculées à chaque historique | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
 | | `FileIconProvider` | icônes de l'arbre dessinées à la volée : dossier, étiquette colorée par langage, image, page | ✓ |
 | | `FileSearch` | recherche récursive dans un dossier, fil de fond ; remplacement sur le disque | ✓ |
@@ -45,6 +48,8 @@
 | | `StatusItem` | élément de la barre d'état : texte réduit, couleur estompée suivant le thème, cliquable au besoin | ✓ |
 | | `EditorStatus` | barre d'état de l'éditeur courant : chemin, `ligne:colonne` (sélections), LF/CRLF (clic : conversion), encodage, langage (clic : ctrl-shift-l) | ✓ |
 | | `GitBranchIndicator` | branche Git (« ⎇ main ↑1 ↓2 ») dans la barre d'état, masquée hors dépôt | ✓ |
+| | `GitGraphView` | page du graphe Git à droite des éditeurs (place des résultats de recherche, l'un ou l'autre) : en-tête, liste des commits ; Entrée / double-clic copie le commit, échap ferme | ✓ |
+| | `GitGraphDelegate` | dessin des voies (QPainter), des badges (branche, distante, étiquette, HEAD) et du sujet | ✓ |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
 | | `FuzzyMatcher` | score flou à la fzy (sous-suite sans casse ni accents, bonus début de mot / consécutif, nom de fichier) | ✓ |
 | | `FuzzyPopup` | popup générique en haut de la fenêtre : champ + liste triée, touches, focus rendu | ✓ |
@@ -338,6 +343,14 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   --porcelain=v2 --branch -z` (sans verrou : rien n'est écrit dans `.git`, donc pas de boucle
   avec la surveillance de `.git`, `HEAD` et `index`). Une commande à la fois, relances
   regroupées sur 300 ms. Lancé seulement à l'ouverture d'un dossier, après l'affichage.
+- **Graphe Git** : page créée au premier `git:graph` (ctrl-shift-g), dans le séparateur des
+  éditeurs comme les résultats de recherche ; une seule des deux pages visible à la fois.
+  `git log` lu à l'ouverture, puis sur `GitRepository::changed` tant que la page est visible ;
+  modèle remplacé seulement si l'historique a changé (la sélection suit son commit).
+  Voies : algorithme classique, voies fixes réutilisées une fois libérées (pas de
+  compactage : une voie ne se décale jamais) ; sujets alignés sur le graphe le plus large
+  jusqu'à 12 voies. Références en nom complet (`--decorate=full`) pour distinguer branches
+  locales, distantes et étiquettes.
 
 ## Dépôt et publication
 - Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Privé, public plus tard.

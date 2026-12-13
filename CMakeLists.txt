@@ -62,6 +62,9 @@ add_library(inkwell_core STATIC
     src/editor/SnippetSession.cpp src/editor/SnippetSession.h
     src/editor/TextSearch.cpp   src/editor/TextSearch.h
     src/editor/Theme.cpp        src/editor/Theme.h
+    src/git/GitGraphLayout.cpp src/git/GitGraphLayout.h
+    src/git/GitLog.cpp         src/git/GitLog.h
+    src/git/GitLogModel.cpp    src/git/GitLogModel.h
     src/git/GitRepository.cpp  src/git/GitRepository.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
@@ -80,6 +83,8 @@ add_library(inkwell_core STATIC
     src/ui/FuzzyPopup.cpp       src/ui/FuzzyPopup.h
     src/ui/FindBar.cpp          src/ui/FindBar.h
     src/ui/GitBranchIndicator.cpp src/ui/GitBranchIndicator.h
+    src/ui/GitGraphDelegate.cpp src/ui/GitGraphDelegate.h
+    src/ui/GitGraphView.cpp     src/ui/GitGraphView.h
     src/ui/LanguageSelector.cpp src/ui/LanguageSelector.h
     src/ui/MemoryIndicator.cpp  src/ui/MemoryIndicator.h
     src/ui/SearchResultDelegate.cpp src/ui/SearchResultDelegate.h

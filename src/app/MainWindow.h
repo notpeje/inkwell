@@ -22,6 +22,7 @@ class FileTree;
 class FindBar;
 class EditorStatus;
 class GitBranchIndicator;
+class GitGraphView;
 class GitRepository;
 class SearchController;
 class SearchResultsView;
@@ -68,6 +69,8 @@ public:
     EditorStatus *editorStatus() const { return m_editorStatus; }
     GitBranchIndicator *gitIndicator() const { return m_gitIndicator; }
     GitRepository *gitRepository() const { return m_git; }
+    // Graphe Git : nullptr tant que git:graph n'a pas servi.
+    GitGraphView *gitGraph() const { return m_gitGraph; }
     // Snippets fournis et snippets.json de l'utilisateur (à côté de config.json).
     SnippetLibrary *snippets() const { return m_snippets.get(); }
 
@@ -109,6 +112,15 @@ private:
     // Terminal créé au premier usage, dans le séparateur vertical sous les éditeurs.
     TerminalPanel *ensureTerminal();
     void applyTerminalSettings();
+    // git:graph : montre le graphe du dépôt à droite des éditeurs (à la place des
+    // résultats de recherche) ; s'il est visible, le cache.
+    void toggleGitGraph();
+    void closeGitGraph();
+    GitGraphView *ensureGitGraph();
+    // Dépôt changé : graphe visible relu (ou fermé si le dossier n'est plus un dépôt).
+    void onGitChanged();
+    // Page de droite (résultats ou graphe) : deux cinquièmes de la largeur.
+    void sizeSidePage(QWidget *page);
     void showError(const QString &title, const QString &message);
     void updateTitle();
     // Crée config.json s'il manque, puis le relit (démarrage, enregistrement du fichier).
@@ -129,7 +141,7 @@ private:
     FileTree *m_fileTree;
     QSplitter *m_vSplitter;       // éditeurs en haut, terminal dessous
     QWidget *m_editorArea;        // éditeurs et résultats, barre de recherche dessous
-    QSplitter *m_editorSplitter;  // onglets | page de résultats
+    QSplitter *m_editorSplitter;  // onglets | page de résultats | graphe Git
     EditorTabs *m_tabs;
     SearchResultsView *m_results;
     FindBar *m_findBar;
@@ -144,6 +156,7 @@ private:
     EditorStatus *m_editorStatus;
     GitBranchIndicator *m_gitIndicator;
     GitRepository *m_git = nullptr;        // créé à l'ouverture d'un dossier
+    GitGraphView *m_gitGraph = nullptr;    // créé au premier git:graph
     QString m_projectDir;
     std::unique_ptr<SnippetLibrary> m_snippets;
 };

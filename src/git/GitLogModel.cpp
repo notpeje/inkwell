@@ -1,0 +1,88 @@
+#include "git/GitLogModel.h"
+
+#include <QDateTime>
+
+GitLogModel::GitLogModel(QObject *parent)
+    : QAbstractTableModel(parent)
+{
+}
+
+void GitLogModel::setCommits(const QList<GitLog::Commit> &commits)
+{
+    beginResetModel();
+    m_commits = commits;
+    m_rows = GitGraphLayout::compute(m_commits);
+    m_graphWidth = GitGraphLayout::maxWidth(m_rows);
+    endResetModel();
+}
+
+int GitLogModel::rowOf(const QString &oid) const
+{
+    for (int i = 0; i < m_commits.size(); ++i) {
+        if (m_commits.at(i).oid == oid)
+            return i;
+    }
+    return -1;
+}
+
+QString GitLogModel::formatTime(qint64 secs)
+{
+    return QDateTime::fromSecsSinceEpoch(secs).toString(QStringLiteral("yyyy-MM-dd HH:mm"));
+}
+
+int GitLogModel::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : static_cast<int>(m_commits.size());
+}
+
+int GitLogModel::columnCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : ColumnCount;
+}
+
+QVariant GitLogModel::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid() || index.row() >= m_commits.size())
+        return {};
+    const GitLog::Commit &c = m_commits.at(index.row());
+    if (role == OidRole)
+        return c.oid;
+    if (role == Qt::ToolTipRole) {
+        QString tip = c.oid + QLatin1Char('\n') + c.author + QStringLiteral(", ") + formatTime(c.time);
+        if (!c.refs.isEmpty())
+            tip += QLatin1Char('\n') + c.refs.join(QStringLiteral(", "));
+        return QString(tip + QStringLiteral("\n\n") + c.subject);
+    }
+    if (role != Qt::DisplayRole)
+        return {};
+    switch (index.column()) {
+    case DescriptionColumn:
+        return c.subject;
+    case AuthorColumn:
+        return c.author;
+    case DateColumn:
+        return formatTime(c.time);
+    case OidColumn:
+        return c.oid.left(7);
+    default:
+        return {};
+    }
+}
+
+QVariant GitLogModel::headerData(int section, Qt::Orientation orientation, int role) const
+{
+    if (orientation != Qt::Horizontal || role != Qt::DisplayRole)
+        return {};
+    switch (section) {
+    case DescriptionColumn:
+        return tr("Description");
+    case AuthorColumn:
+        return tr("Auteur");
+    case DateColumn:
+        return tr("Date");
+    case OidColumn:
+        return tr("Commit");
+    default:
+        return {};
+    }
+}

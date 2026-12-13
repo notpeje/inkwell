@@ -126,6 +126,7 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("terminal:toggle"),
          {QStringLiteral("ctrl-shift-t"), QStringLiteral("ctrl-`"), QStringLiteral("ctrl-²")}},
         {QStringLiteral("terminal:focus"), {QStringLiteral("alt-`"), QStringLiteral("alt-²")}},
+        {QStringLiteral("git:graph"), {QStringLiteral("ctrl-shift-g")}},
         {QStringLiteral("pane:show-next-item"), {QStringLiteral("ctrl-pagedown")}},
         {QStringLiteral("pane:show-previous-item"), {QStringLiteral("ctrl-pageup")}},
         {QStringLiteral("pane:show-next-recently-used-item"), {QStringLiteral("ctrl-tab")}},

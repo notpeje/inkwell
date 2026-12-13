@@ -103,8 +103,16 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] `GitRepository` (`git status --porcelain=v2` via QProcess) et branche ↑↓ dans la barre
 - [x] Tests EditorStatus, GitRepository, EditorTab
 
+## Étape 15 — Graphe Git
+- [x] `GitLog` : historique via `git log --all --topo-order --decorate=full -z`, lu à la demande
+- [x] `GitGraphLayout` : voies, fusions, couleurs par voie
+- [x] `GitGraphView` + `GitGraphDelegate` : page à droite des éditeurs, badges des références
+- [x] Commande `git:graph` (ctrl-shift-g), une seule page à droite (graphe ou résultats)
+- [x] Tests GitLog, GitGraphLayout, GitGraphView
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)
+- [ ] Graphe Git : détails d'un commit (fichiers, diff) au clic
 - [ ] Statut Git dans l'arborescence (état des fichiers déjà lu par `GitRepository`)
 - [ ] Autres encodages (Latin-1, UTF-16…) : choix au clic dans la barre d'état
 - [ ] Outil IA externe en ligne de commande via QProcess
