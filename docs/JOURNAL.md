@@ -570,3 +570,52 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
 - Essai à la main : ctrl-shift-g dans le vrai bureau, thème clair, gros dépôt.
 - Détails d'un commit au clic (noté dans « Plus tard »).
 - Passage du dépôt en public (étape 10), à la demande.
+
+## 2026-12-13 — Étape 16 : statut Git dans l'arborescence
+**Fait**
+- Intégration Git discutée : statut dans l'arbre, modifications d'un commit au clic dans le
+  graphe, modifications en cours en tête du graphe (étape 17). Pas de marge git-diff ni de
+  commit depuis l'éditeur (demandé : rester simple).
+- `GitStatusProxy` (`src/project/`, QIdentityProxyModel) entre le QFileSystemModel et
+  FileTree : modifié (orange), nouveau ou non suivi (vert), conflit (rouge), ignoré
+  (grisé) ; les dossiers prennent la couleur la plus forte de leur contenu.
+- `GitRepository` : `--ignored=matching` ajouté à `git status`.
+- `Theme` : `gitAdded`, `gitModified`, `gitConflict`, `gitIgnored` (sombre et clair).
+- FileTree : `indexOf`, `filePath`, `setGitRepository`, `setTheme` ; les tests passent par
+  `indexOf` (index du proxy).
+- Tests `tst_gitstatusproxy` (4). Validation verte (36 tests).
+
+**Décisions**
+- Aucune commande git de plus : l'état vient de `GitRepository`.
+- `dataChanged` seulement pour les lignes déjà chargées dont la couleur change.
+- Un fichier ignoré ne colore pas ses dossiers parents (comme Pulsar).
+
+**Reste à faire**
+- Étape 17 : modifications dans le graphe.
+
+## 2026-12-13 — Étape 17 : modifications dans le graphe Git
+**Fait**
+- `GitShow` (`src/git/`) : `git show --stat --patch` d'un commit (une fusion par rapport à
+  son premier parent), `git diff HEAD` (`--cached` avant le premier commit), puis les
+  fichiers non suivis. Une lecture à la fois, coupée au-delà de 2 Mo.
+- `GitGraphView` : page coupée en deux. Le diff de la ligne choisie (clic, flèches) s'affiche
+  en bas, en lecture seule, avec QsciLexerDiff aux couleurs du thème.
+- `GitLogModel` : ligne « Modifications en cours » en tête (faux commit relié à HEAD), en
+  italique. `MainWindow::updateWorkingChanges` la tient à jour sur `GitRepository::changed`.
+- ctrl-c copie le commit (avant : Entrée / double-clic). Dans le diff, ctrl-c et ctrl-a
+  agissent sur le texte, pas sur l'éditeur.
+- Tests `tst_gitshow` (3) ; `tst_gitgraphview` étendu (ligne en cours dans le modèle, diff
+  au clic et aux flèches, ctrl-c, fenêtre). Validation verte (37 tests).
+- Capture hors écran sur le dépôt ik : arbre coloré, ligne en cours, diff d'un commit.
+
+**Décisions**
+- Une ligne en tête du graphe (comme gitk), plutôt qu'une marge git-diff dans l'éditeur
+  (demandé).
+- Diff dans la page plutôt que dans un onglet : rien d'autre à ouvrir ni à fermer.
+
+**Reste à faire**
+- Essai à la main dans le vrai bureau : arbre (thème clair), clic sur les commits, ligne en
+  cours qui apparaît et disparaît.
+- Avertissement « QProcess: Destroyed while process is still running » à la fermeture,
+  quand une commande git tourne encore (déjà là avant ces étapes, sans conséquence).
+- Passage du dépôt en public (étape 10), à la demande.

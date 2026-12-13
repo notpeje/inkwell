@@ -110,9 +110,21 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Commande `git:graph` (ctrl-shift-g), une seule page à droite (graphe ou résultats)
 - [x] Tests GitLog, GitGraphLayout, GitGraphView
 
+## Étape 16 — Statut Git dans l'arborescence
+- [x] `GitStatusProxy` : noms colorés (modifié, nouveau, conflit, ignoré), dossiers parents
+- [x] Dossiers non suivis ou ignorés colorés avec leur contenu ; `git status --ignored=matching`
+- [x] Projet dans un sous-dossier du dépôt ou ouvert par un lien symbolique
+- [x] Couleurs Git dans les thèmes sombre et clair
+- [x] Tests GitStatusProxy (codes, vrai dépôt, couleurs dans l'arbre, dataChanged limité)
+
+## Étape 17 — Modifications dans le graphe Git
+- [x] `GitShow` : `git show` d'un commit, `git diff HEAD` des modifications en cours, à la demande
+- [x] Page du graphe coupée en deux : commits en haut, diff en lecture seule (QsciLexerDiff) en bas
+- [x] Ligne « Modifications en cours » en tête du graphe, présente seulement s'il y en a
+- [x] Clic ou flèches : diff du commit ; ctrl-c copie le commit
+- [x] Tests GitShow, GitGraphView
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)
-- [ ] Graphe Git : détails d'un commit (fichiers, diff) au clic
-- [ ] Statut Git dans l'arborescence (état des fichiers déjà lu par `GitRepository`)
 - [ ] Autres encodages (Latin-1, UTF-16…) : choix au clic dans la barre d'état
 - [ ] Outil IA externe en ligne de commande via QProcess

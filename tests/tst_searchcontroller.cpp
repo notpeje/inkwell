@@ -116,7 +116,7 @@ private Q_SLOTS:
 
         // Clic droit sur « src » dans l'arborescence.
         FileTree *tree = window.fileTree();
-        const QModelIndex src = tree->fileModel()->index(dir.filePath(QStringLiteral("src")));
+        const QModelIndex src = tree->indexOf(dir.filePath(QStringLiteral("src")));
         const std::unique_ptr<QMenu> menu = tree->contextMenuFor(src);
         QCOMPARE(menu->actions().size(), 1);
         menu->actions().first()->trigger();
@@ -125,7 +125,7 @@ private Q_SLOTS:
         QCOMPARE(bar->scope(), FindBar::Scope::Folder);
         QCOMPARE(bar->folder(), dir.filePath(QStringLiteral("src")));
         // Clic droit sur un fichier : son dossier.
-        const QModelIndex file = tree->fileModel()->index(dir.filePath(QStringLiteral("hors.txt")));
+        const QModelIndex file = tree->indexOf(dir.filePath(QStringLiteral("hors.txt")));
         QSignalSpy requested(tree, &FileTree::searchInFolderRequested);
         tree->contextMenuFor(file)->actions().first()->trigger();
         QCOMPARE(requested.takeFirst().at(0).toString(), dir.path());

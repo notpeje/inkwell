@@ -1,13 +1,17 @@
 #pragma once
 
-// Panneau de gauche : arborescence du dossier de projet.
+// Panneau de gauche : arborescence du dossier de projet. Les noms sont colorés d'après
+// l'état Git (GitStatusProxy, entre le modèle de fichiers et la vue).
 
 #include <QTreeView>
 
 #include <memory>
 
 class FileIconProvider;
+class GitRepository;
+class GitStatusProxy;
 class QFileSystemModel;
+class Theme;
 class QMenu;
 
 class FileTree : public QTreeView
@@ -22,6 +26,13 @@ public:
     void setRootPath(const QString &path);
     QString rootPath() const;
     QFileSystemModel *fileModel() const { return m_model.get(); }
+    GitStatusProxy *gitStatus() const { return m_gitStatus.get(); }
+    // Index de la vue (celui du proxy) pour un chemin absolu.
+    QModelIndex indexOf(const QString &path) const;
+    QString filePath(const QModelIndex &index) const;
+
+    void setGitRepository(GitRepository *repository);
+    void setTheme(const Theme &theme);
 
     // Menu du clic droit pour cet élément (invalide : la racine). « Rechercher dans le
     // dossier… » : le dossier lui-même, ou celui du fichier.
@@ -42,8 +53,12 @@ private:
     // Simple clic sur un dossier : l'ouvre ou le ferme.
     void onClicked(const QModelIndex &index);
 
-    // Ordre voulu : le modèle (et son fil de collecte, qui appelle le fournisseur d'icônes)
-    // est détruit avant le fournisseur. D'où des unique_ptr plutôt qu'un parent Qt.
+    bool isDir(const QModelIndex &index) const;
+
+    // Ordre voulu : le proxy, puis le modèle (et son fil de collecte, qui appelle le
+    // fournisseur d'icônes), puis le fournisseur sont détruits dans cet ordre (inverse de
+    // la déclaration). D'où des unique_ptr plutôt qu'un parent Qt.
     std::unique_ptr<FileIconProvider> m_icons;
     std::unique_ptr<QFileSystemModel> m_model;
+    std::unique_ptr<GitStatusProxy> m_gitStatus;
 };

@@ -226,7 +226,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `tree-view:toggle` | `ctrl-\`, `ctrl-k ctrl-b` | Affichage | afficher/masquer l'arborescence |
 | `terminal:toggle` | `ctrl-shift-t`, `ctrl-\``, `ctrl-²` | Affichage | montrer le terminal et y aller ; s'il est visible, le cacher |
 | `terminal:focus` | `alt-\``, `alt-²` | Affichage | passer de l'éditeur au terminal (montré au besoin) et retour |
-| `git:graph` | `ctrl-shift-g` | Affichage | graphe Git du dépôt à droite des éditeurs (à la place des résultats de recherche) ; s'il est visible, le cacher |
+| `git:graph` | `ctrl-shift-g` | Affichage | graphe Git du dépôt à droite des éditeurs (à la place des résultats de recherche) ; s'il est visible, le cacher. Dans la page : clic ou ↑↓ montre les modifications du commit (ligne « Modifications en cours » en tête), ctrl-c copie le commit, échap ferme |
 | `pane:show-next-item` | `ctrl-pagedown` | Affichage | onglet suivant (ordre des onglets) |
 | `pane:show-previous-item` | `ctrl-pageup` | Affichage | onglet précédent (ordre des onglets) |
 | `pane:show-next-recently-used-item` | `ctrl-tab` | Affichage | onglet utilisé juste avant ; ctrl tenu, chaque tab remonte plus loin |

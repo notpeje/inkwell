@@ -1,8 +1,10 @@
 #include "project/FileTree.h"
 
 #include "project/FileIconProvider.h"
+#include "project/GitStatusProxy.h"
 
 #include <QContextMenuEvent>
+#include <QFileInfo>
 #include <QFileSystemModel>
 #include <QHeaderView>
 #include <QMenu>
@@ -11,13 +13,15 @@ FileTree::FileTree(QWidget *parent)
     : QTreeView(parent)
     , m_icons(std::make_unique<FileIconProvider>())
     , m_model(std::make_unique<QFileSystemModel>())
+    , m_gitStatus(std::make_unique<GitStatusProxy>())
 {
     m_model->setIconProvider(m_icons.get());
     // Le modèle ne lit rien tant qu'aucune racine n'est posée.
     m_model->setReadOnly(true);
     m_model->setFilter(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden);
 
-    setModel(m_model.get());
+    m_gitStatus->setSourceModel(m_model.get());
+    setModel(m_gitStatus.get());
     setHeaderHidden(true);
     // Une seule colonne (le nom) : taille, type et date ne servent pas ici.
     for (int col = 1; col < m_model->columnCount(); ++col)
@@ -40,7 +44,33 @@ FileTree::~FileTree() = default;
 
 void FileTree::setRootPath(const QString &path)
 {
-    setRootIndex(m_model->setRootPath(path));
+    setRootIndex(m_gitStatus->mapFromSource(m_model->setRootPath(path)));
+    m_gitStatus->setRootPath(m_model->rootPath());
+}
+
+QModelIndex FileTree::indexOf(const QString &path) const
+{
+    return m_gitStatus->mapFromSource(m_model->index(path));
+}
+
+QString FileTree::filePath(const QModelIndex &index) const
+{
+    return m_model->filePath(m_gitStatus->mapToSource(index));
+}
+
+bool FileTree::isDir(const QModelIndex &index) const
+{
+    return m_model->isDir(m_gitStatus->mapToSource(index));
+}
+
+void FileTree::setGitRepository(GitRepository *repository)
+{
+    m_gitStatus->setRepository(repository);
+}
+
+void FileTree::setTheme(const Theme &theme)
+{
+    m_gitStatus->setTheme(theme);
 }
 
 QString FileTree::rootPath() const
@@ -50,15 +80,15 @@ QString FileTree::rootPath() const
 
 void FileTree::onActivated(const QModelIndex &index)
 {
-    if (!index.isValid() || m_model->isDir(index))
+    if (!index.isValid() || isDir(index))
         return;
-    Q_EMIT fileActivated(m_model->filePath(index));
+    Q_EMIT fileActivated(filePath(index));
 }
 
 void FileTree::onClicked(const QModelIndex &index)
 {
     // Clic sur la flèche : QTreeView a déjà basculé et n'émet pas clicked.
-    if (index.isValid() && m_model->isDir(index))
+    if (index.isValid() && isDir(index))
         setExpanded(index, !isExpanded(index));
 }
 
@@ -66,7 +96,7 @@ std::unique_ptr<QMenu> FileTree::contextMenuFor(const QModelIndex &index)
 {
     QString dir = rootPath();
     if (index.isValid())
-        dir = m_model->isDir(index) ? m_model->filePath(index) : m_model->fileInfo(index).absolutePath();
+        dir = isDir(index) ? filePath(index) : QFileInfo(filePath(index)).absolutePath();
     auto menu = std::make_unique<QMenu>();
     if (dir.isEmpty())
         return menu;

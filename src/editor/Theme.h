@@ -44,6 +44,8 @@ public:
     QColor braceMatch, braceBad, guides, whitespace;
     QColor findMatch;   // occurrences de la recherche (indicateur TextSearch::Indicator)
     QColor windowBackground, panelBackground, highlight;
+    // État Git des fichiers (arborescence) : nouveau, modifié, en conflit, ignoré.
+    QColor gitAdded, gitModified, gitConflict, gitIgnored;
 
     QColor comment, keyword, string, number, operatorColor, preprocessor, definition, error;
 };

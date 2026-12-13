@@ -119,6 +119,8 @@ private:
     GitGraphView *ensureGitGraph();
     // Dépôt changé : graphe visible relu (ou fermé si le dossier n'est plus un dépôt).
     void onGitChanged();
+    // Ligne « Modifications en cours » du graphe, d'après l'état lu par GitRepository.
+    void updateWorkingChanges();
     // Page de droite (résultats ou graphe) : deux cinquièmes de la largeur.
     void sizeSidePage(QWidget *page);
     void showError(const QString &title, const QString &message);

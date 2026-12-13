@@ -35,8 +35,10 @@
 | `src/git` | `GitRepository` | dépôt du projet via `git` (QProcess, sans verrou) : branche, amont ↑↓, état des fichiers ; relu sur changement de `.git`, enregistrement, retour dans la fenêtre | ✓ |
 | | `GitLog` | historique pour le graphe : `git log --all --topo-order --decorate=full -z` (2000 commits au plus), lu à la demande, une commande à la fois | ✓ |
 | | `GitGraphLayout` | placement des voies du graphe (colonne, segments entrant / sortant / traversant, couleur par voie) ; pur, sans widgets | ✓ |
-| | `GitLogModel` | modèle table du graphe : description, auteur, date, commit court ; voies recalculées à chaque historique | ✓ |
+| | `GitLogModel` | modèle table du graphe : description, auteur, date, commit court ; ligne « Modifications en cours » en tête ; voies recalculées à chaque historique | ✓ |
+| | `GitShow` | modifications sous le graphe : `git show --stat --patch <oid>`, ou `git diff HEAD` + fichiers non suivis ; à la demande, une lecture à la fois, coupée au-delà de 2 Mo | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
+| | `GitStatusProxy` | QIdentityProxyModel entre le modèle de fichiers et FileTree : noms colorés d'après l'état Git (modifié, nouveau, conflit, ignoré), dossiers parents compris | ✓ |
 | | `FileIconProvider` | icônes de l'arbre dessinées à la volée : dossier, étiquette colorée par langage, image, page | ✓ |
 | | `FileSearch` | recherche récursive dans un dossier, fil de fond ; remplacement sur le disque | ✓ |
 | | `SearchHits` | structures des résultats (occurrences par fichier) | ✓ |
@@ -48,7 +50,7 @@
 | | `StatusItem` | élément de la barre d'état : texte réduit, couleur estompée suivant le thème, cliquable au besoin | ✓ |
 | | `EditorStatus` | barre d'état de l'éditeur courant : chemin, `ligne:colonne` (sélections), LF/CRLF (clic : conversion), encodage, langage (clic : ctrl-shift-l) | ✓ |
 | | `GitBranchIndicator` | branche Git (« ⎇ main ↑1 ↓2 ») dans la barre d'état, masquée hors dépôt | ✓ |
-| | `GitGraphView` | page du graphe Git à droite des éditeurs (place des résultats de recherche, l'un ou l'autre) : en-tête, liste des commits ; Entrée / double-clic copie le commit, échap ferme | ✓ |
+| | `GitGraphView` | page du graphe Git à droite des éditeurs (place des résultats de recherche, l'un ou l'autre) : en-tête, liste des commits, et dessous le diff de la ligne choisie (QsciScintilla en lecture seule, QsciLexerDiff) ; ctrl-c copie le commit, échap ferme | ✓ |
 | | `GitGraphDelegate` | dessin des voies (QPainter), des badges (branche, distante, étiquette, HEAD) et du sujet | ✓ |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
 | | `FuzzyMatcher` | score flou à la fzy (sous-suite sans casse ni accents, bonus début de mot / consécutif, nom de fichier) | ✓ |
@@ -340,9 +342,17 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   des nouvelles lignes reste le dernier choisi.
 - **Git** : `git` en ligne de commande (pas de libgit2 : aucune dépendance). `rev-parse
   --show-toplevel --absolute-git-dir` une fois, puis `--no-optional-locks status
-  --porcelain=v2 --branch -z` (sans verrou : rien n'est écrit dans `.git`, donc pas de boucle
-  avec la surveillance de `.git`, `HEAD` et `index`). Une commande à la fois, relances
+  --porcelain=v2 --branch --ignored=matching -z` (sans verrou : rien n'est écrit dans
+  `.git`, donc pas de boucle avec la surveillance de `.git`, `HEAD` et `index`). Une commande à la fois, relances
   regroupées sur 300 ms. Lancé seulement à l'ouverture d'un dossier, après l'affichage.
+- **Statut Git dans l'arbre** : `GitStatusProxy` ne lance aucune commande, il relit
+  `GitRepository::status()` à chaque `changed`. Chemins absolus précalculés : fichiers et
+  dossiers nommés, dossiers parents (couleur la plus forte : conflit > modifié > nouveau ;
+  « ignoré » ne remonte pas), et dossiers non suivis / ignorés (`dir/`) qui colorent tout
+  leur contenu. `--ignored=matching` ne donne que `build/`, pas son contenu. Seules les
+  lignes déjà chargées (rowCount ne lit rien sur le disque) dont la couleur change reçoivent
+  `dataChanged`. Projet ouvert par un lien : la racine du dépôt est retrouvée en retirant
+  du chemin de l'arbre la même fin que dans le chemin réel.
 - **Graphe Git** : page créée au premier `git:graph` (ctrl-shift-g), dans le séparateur des
   éditeurs comme les résultats de recherche ; une seule des deux pages visible à la fois.
   `git log` lu à l'ouverture, puis sur `GitRepository::changed` tant que la page est visible ;
@@ -351,6 +361,15 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   compactage : une voie ne se décale jamais) ; sujets alignés sur le graphe le plus large
   jusqu'à 12 voies. Références en nom complet (`--decorate=full`) pour distinguer branches
   locales, distantes et étiquettes.
+- **Modifications dans le graphe** : page coupée en deux (QSplitter vertical). La ligne
+  courante (clic, flèches ; regroupé sur 80 ms) lance `GitShow`, qui abandonne la lecture
+  précédente. Une fusion est montrée par rapport à son premier parent
+  (`--diff-merges=first-parent`). La ligne « Modifications en cours » est un faux commit
+  (oid vide, parent = HEAD) mis en tête du modèle : le placement des voies la relie à HEAD
+  sans code de plus. Elle est présente si `GitRepository::status()` a un fichier non ignoré
+  (`MainWindow::updateWorkingChanges`, sur `changed`). Si elle est choisie, son diff est relu
+  à chaque changement. Le texte n'est remplacé que s'il a changé (la position reste).
+  Rien n'est lu tant qu'aucune ligne n'est choisie.
 
 ## Dépôt et publication
 - Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Privé, public plus tard.
@@ -370,9 +389,7 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **LSP** (`src/lsp/`) : `LspClient` JSON-RPC sur QProcess (QJsonDocument), un par langage ;
   branché sur un signal `EditorTab::textChangedDebounced` ; diagnostics en indicateurs Scintilla,
   complétion via QsciAbstractAPIs ou liste maison, aller à la définition = commande du registre.
-- **Git** (`src/git/`) : `GitRepository` lit déjà l'état de chaque fichier
-  (`Status::files`, codes XY) ; reste la décoration de FileTree par un QIdentityProxyModel
-  branché sur `GitRepository::changed`, puis les lignes modifiées dans la marge (`git diff`).
+- **Git** (`src/git/`) : lignes modifiées dans la marge de l'éditeur (`git diff`), si besoin.
 - **Outil IA externe** (`src/tools/`) : `ExternalTool` lance une commande configurée via QProcess,
   envoie sélection/fichier sur stdin, résultat dans un onglet ou en remplacement. Aucune
   dépendance IA dans l'éditeur.

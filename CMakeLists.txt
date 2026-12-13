@@ -65,10 +65,12 @@ add_library(inkwell_core STATIC
     src/git/GitGraphLayout.cpp src/git/GitGraphLayout.h
     src/git/GitLog.cpp         src/git/GitLog.h
     src/git/GitLogModel.cpp    src/git/GitLogModel.h
+    src/git/GitShow.cpp        src/git/GitShow.h
     src/git/GitRepository.cpp  src/git/GitRepository.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
     src/project/FileTree.cpp    src/project/FileTree.h
+    src/project/GitStatusProxy.cpp src/project/GitStatusProxy.h
     src/project/FileWatcher.cpp src/project/FileWatcher.h
     src/project/ProjectIndex.cpp src/project/ProjectIndex.h
     src/project/SearchHits.h

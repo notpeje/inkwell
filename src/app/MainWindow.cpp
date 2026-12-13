@@ -41,6 +41,8 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     : QMainWindow(parent)
     , m_config(new Config(configPath.isEmpty() ? Config::defaultPath() : configPath, this))
@@ -342,6 +344,7 @@ void MainWindow::openProject(const QString &dir)
     if (!m_git) {
         m_git = new GitRepository(this);
         m_gitIndicator->setRepository(m_git);
+        m_fileTree->setGitRepository(m_git);
         connect(m_git, &GitRepository::changed, this, &MainWindow::onGitChanged);
     }
     QTimer::singleShot(0, m_git, [git = m_git, dir = m_projectDir] { git->setRoot(dir); });
@@ -445,6 +448,7 @@ void MainWindow::toggleGitGraph()
     }
     GitGraphView *graph = ensureGitGraph();
     graph->setDir(m_git->topLevel());
+    updateWorkingChanges();
     graph->reload();
     // Une seule page à droite : le graphe prend la place des résultats.
     if (!m_results->isHidden())
@@ -474,7 +478,16 @@ void MainWindow::onGitChanged()
         return;
     }
     m_gitGraph->setDir(m_git->topLevel());
+    updateWorkingChanges();
     m_gitGraph->reload();
+}
+
+void MainWindow::updateWorkingChanges()
+{
+    const GitRepository::Status &status = m_git->status();
+    const bool present = std::any_of(status.files.cbegin(), status.files.cend(),
+                                     [](const GitRepository::FileStatus &f) { return f.index != '!'; });
+    m_gitGraph->setWorkingChanges(present, status.oid);
 }
 
 void MainWindow::showTerminal()
@@ -633,6 +646,7 @@ void MainWindow::applyConfig()
     m_tabs->applySettings(m_config->editor(), theme);
     m_findBar->setTheme(theme);
     m_results->setTheme(theme);
+    m_fileTree->setTheme(theme);
     if (m_gitGraph)
         m_gitGraph->setTheme(theme);
     m_keymapWarnings = m_keymap->apply(m_config->keymap());   // puis applyTerminalSettings

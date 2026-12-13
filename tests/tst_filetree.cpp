@@ -22,7 +22,7 @@ private Q_SLOTS:
         tree.show();
         QVERIFY(QTest::qWaitForWindowExposed(&tree));
 
-        const QModelIndex src = tree.fileModel()->index(tmp.filePath(QStringLiteral("src")));
+        const QModelIndex src = tree.indexOf(tmp.filePath(QStringLiteral("src")));
         QTRY_VERIFY(tree.visualRect(src).isValid());
         QVERIFY(!tree.isExpanded(src));
 

@@ -182,7 +182,7 @@ void GitRepository::startStatus()
     m_pending = false;
     run(m_topLevel,
         {QStringLiteral("--no-optional-locks"), QStringLiteral("status"), QStringLiteral("--porcelain=v2"),
-         QStringLiteral("--branch"), QStringLiteral("-z")},
+         QStringLiteral("--branch"), QStringLiteral("--ignored=matching"), QStringLiteral("-z")},
         &GitRepository::onStatusFinished);
 }
 

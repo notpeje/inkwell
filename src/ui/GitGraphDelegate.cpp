@@ -151,10 +151,12 @@ void GitGraphDelegate::paint(QPainter *painter, const QStyleOptionViewItem &opti
         painter->drawText(box, Qt::AlignCenter, text);
         left += width + 4;
     }
+    // Modifications en cours : sujet en italique.
+    font.setItalic(model->isWorkingRow(index.row()));
     painter->setFont(font);
     painter->setPen(textColor);
     const QRect textRect(left, r.top(), std::max(0, r.right() - left), r.height());
     painter->drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft,
-                      fm.elidedText(commit.subject, Qt::ElideRight, textRect.width()));
+                      QFontMetrics(font).elidedText(commit.subject, Qt::ElideRight, textRect.width()));
     painter->restore();
 }

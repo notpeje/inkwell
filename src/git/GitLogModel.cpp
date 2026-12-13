@@ -9,8 +9,30 @@ GitLogModel::GitLogModel(QObject *parent)
 
 void GitLogModel::setCommits(const QList<GitLog::Commit> &commits)
 {
+    m_log = commits;
+    rebuild();
+}
+
+void GitLogModel::setWorkingChanges(bool present, const QString &headOid)
+{
+    if (present == m_working && (!present || headOid == m_headOid))
+        return;
+    m_working = present;
+    m_headOid = headOid;
+    rebuild();
+}
+
+void GitLogModel::rebuild()
+{
     beginResetModel();
-    m_commits = commits;
+    m_commits = m_log;
+    if (m_working) {
+        GitLog::Commit working;
+        working.subject = tr("Modifications en cours");
+        if (!m_headOid.isEmpty())
+            working.parents = {m_headOid};
+        m_commits.prepend(working);
+    }
     m_rows = GitGraphLayout::compute(m_commits);
     m_graphWidth = GitGraphLayout::maxWidth(m_rows);
     endResetModel();
@@ -47,6 +69,13 @@ QVariant GitLogModel::data(const QModelIndex &index, int role) const
     const GitLog::Commit &c = m_commits.at(index.row());
     if (role == OidRole)
         return c.oid;
+    if (isWorkingRow(index.row())) {
+        if (role == Qt::ToolTipRole)
+            return tr("Modifications pas encore committées (git diff HEAD)");
+        if (role == Qt::DisplayRole && index.column() == DescriptionColumn)
+            return c.subject;
+        return {};
+    }
     if (role == Qt::ToolTipRole) {
         QString tip = c.oid + QLatin1Char('\n') + c.author + QStringLiteral(", ") + formatTime(c.time);
         if (!c.refs.isEmpty())

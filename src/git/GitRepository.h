@@ -4,7 +4,8 @@
 // branche, amont, avance / retard, et état de chaque fichier. Sert à la barre d'état,
 // et plus tard à la décoration de l'arborescence (même résultat, sans autre commande).
 //
-// Une seule commande à la fois : `git --no-optional-locks status --porcelain=v2 --branch -z`
+// Une seule commande à la fois : `git --no-optional-locks status --porcelain=v2 --branch
+// --ignored=matching -z` (ignorés : le dossier seul, `build/`, pas son contenu)
 // (sans verrou : rien n'est écrit dans .git, donc pas de boucle avec la surveillance).
 // Relue, regroupée sur 300 ms, quand HEAD, l'index ou le dossier .git changent, et à la
 // demande (fichier enregistré, fenêtre réactivée). git absent ou dossier hors dépôt :

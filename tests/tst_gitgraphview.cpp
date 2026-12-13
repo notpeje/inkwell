@@ -1,5 +1,6 @@
 // Tests du graphe Git : badges des références, modèle (colonnes, infobulle, ligne d'un
-// commit), page sur un vrai dépôt temporaire (chargement, résumé, copie du commit, échap),
+// commit, ligne des modifications en cours), page sur un vrai dépôt temporaire
+// (chargement, résumé, diff du commit choisi, copie du commit, échap),
 // dessin sans plantage, et intégration à la fenêtre : rien avant git:graph, une seule page
 // à droite (graphe ou résultats de recherche), pas de graphe hors dépôt. Les tests avec git
 // sont sautés s'il n'est pas installé.
@@ -11,9 +12,12 @@
 #include "git/GitLog.h"
 #include "git/GitLogModel.h"
 #include "git/GitRepository.h"
+#include "git/GitShow.h"
 #include "ui/GitGraphDelegate.h"
 #include "ui/GitGraphView.h"
 #include "ui/SearchResultsView.h"
+
+#include <Qsci/qsciscintilla.h>
 
 #include <QApplication>
 #include <QClipboard>
@@ -114,6 +118,24 @@ private Q_SLOTS:
         QCOMPARE(model.rowOf(QStringLiteral("zzz")), -1);
         QCOMPARE(model.graphWidth(), 1);
         QCOMPARE(model.layoutRow(1).column, 0);
+
+        // Modifications en cours : une ligne en tête, reliée à HEAD, sans commit.
+        model.setWorkingChanges(true, QStringLiteral("bbbbbbbbbb"));
+        QCOMPARE(model.rowCount(), 3);
+        QVERIFY(model.isWorkingRow(0));
+        QVERIFY(!model.isWorkingRow(1));
+        QCOMPARE(model.index(0, 0).data().toString(), QStringLiteral("Modifications en cours"));
+        QVERIFY(model.index(0, 0).data(GitLogModel::OidRole).toString().isEmpty());
+        QVERIFY(!model.index(0, GitLogModel::DateColumn).data().isValid());
+        QCOMPARE(model.rowOf(QStringLiteral("bbbbbbbbbb")), 1);
+        QCOMPARE(model.layoutRow(0).column, model.layoutRow(1).column);   // même voie que HEAD
+        QCOMPARE(model.graphWidth(), 1);
+        // Un nouvel historique garde la ligne ; plus de modifications : elle disparaît.
+        model.setCommits({commit(QStringLiteral("aaaaaaaaaa"), QStringLiteral("un"))});
+        QCOMPARE(model.rowCount(), 2);
+        model.setWorkingChanges(false, QStringLiteral("aaaaaaaaaa"));
+        QCOMPARE(model.rowCount(), 1);
+        QVERIFY(!model.isWorkingRow(0));
     }
 
     void page()
@@ -135,13 +157,44 @@ private Q_SLOTS:
         QVERIFY(QTest::qWaitForWindowExposed(&view));
         view.grab();   // dessin des voies et des badges
 
-        // Entrée (et double-clic) : commit copié.
+        // Rien de choisi : pas de diff lu.
+        QVERIFY(!view.gitShow()->isLoading());
+        QVERIFY(!view.diffView()->text().contains(QStringLiteral("diff --git")));
+
+        // Commit choisi : ses modifications sous le graphe.
+        view.tree()->setCurrentIndex(view.model()->index(2, 0));
+        QTRY_VERIFY_WITH_TIMEOUT(view.diffView()->text().contains(QStringLiteral("+un")), 10000);
+        QVERIFY(view.diffView()->text().contains(view.model()->commit(2).oid));
+        QVERIFY(view.diffView()->isReadOnly());
+        // Flèche vers le haut : le commit suivant.
+        view.focusList();
+        QTest::keyClick(view.tree(), Qt::Key_Up);
+        QTRY_VERIFY_WITH_TIMEOUT(view.diffView()->text().contains(QStringLiteral("+deux")), 10000);
+
+        // ctrl-c : commit copié ; Entrée ne copie plus.
         QSignalSpy message(&view, &GitGraphView::message);
         view.tree()->setCurrentIndex(view.model()->index(2, 0));
-        view.focusList();
         QTest::keyClick(view.tree(), Qt::Key_Return);
+        QCOMPARE(message.size(), 0);
+        QTest::keyClick(view.tree(), Qt::Key_C, Qt::ControlModifier);
         QCOMPARE(message.size(), 1);
         QCOMPARE(QApplication::clipboard()->text(), view.model()->commit(2).oid);
+
+        // Modifications en cours : ligne en tête, diff de l'arbre de travail.
+        {
+            QFile f(dir.filePath(QStringLiteral("a.txt")));
+            QVERIFY(f.open(QIODevice::Append));
+            f.write("en cours\n");
+        }
+        view.setWorkingChanges(true, view.model()->commit(0).oid);
+        QCOMPARE(view.model()->rowCount(), 4);
+        QCOMPARE(view.tree()->currentIndex().row(), 3);   // la sélection suit son commit
+        view.tree()->setCurrentIndex(view.model()->index(0, 0));
+        QTRY_VERIFY_WITH_TIMEOUT(view.diffView()->text().contains(QStringLiteral("+en cours")), 10000);
+        view.setWorkingChanges(false, view.model()->commit(1).oid);
+        QCOMPARE(view.model()->rowCount(), 3);
+        view.tree()->setCurrentIndex(view.model()->index(2, 0));
+        QTRY_VERIFY_WITH_TIMEOUT(view.diffView()->text().contains(QStringLiteral("+un")), 10000);
 
         // La sélection suit son commit après un nouveau commit.
         QVERIFY(git(dir.path(), {QStringLiteral("commit"), QStringLiteral("-q"), QStringLiteral("--allow-empty"),
@@ -149,6 +202,7 @@ private Q_SLOTS:
         view.reload();
         QTRY_COMPARE_WITH_TIMEOUT(view.model()->rowCount(), 4, 10000);
         QCOMPARE(view.tree()->currentIndex().row(), 3);
+        QVERIFY(view.diffView()->text().contains(QStringLiteral("+un")));
 
         // Échap : fermeture demandée.
         QSignalSpy close(&view, &GitGraphView::closeRequested);
@@ -181,6 +235,20 @@ private Q_SLOTS:
         QVERIFY(graph->isVisible());
         QTRY_COMPARE_WITH_TIMEOUT(graph->model()->rowCount(), 3, 10000);
         QVERIFY(graph->width() > 0);
+        QVERIFY(!graph->model()->hasWorkingChanges());
+
+        // Fichier modifié (vu par GitRepository) : ligne des modifications en cours.
+        {
+            QFile f(dir.filePath(QStringLiteral("a.txt")));
+            QVERIFY(f.open(QIODevice::Append));
+            f.write("en cours\n");
+        }
+        window.gitRepository()->refresh();
+        QTRY_VERIFY_WITH_TIMEOUT(graph->model()->hasWorkingChanges(), 10000);
+        QCOMPARE(graph->model()->rowCount(), 4);
+        QVERIFY(git(dir.path(), {QStringLiteral("checkout"), QStringLiteral("--"), QStringLiteral("a.txt")}));
+        window.gitRepository()->refresh();
+        QTRY_VERIFY_WITH_TIMEOUT(!graph->model()->hasWorkingChanges(), 10000);
 
         // Un nouveau commit (vu par GitRepository) relit le graphe visible.
         QVERIFY(git(dir.path(), {QStringLiteral("commit"), QStringLiteral("-q"), QStringLiteral("--allow-empty"),
