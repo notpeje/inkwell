@@ -797,3 +797,15 @@ thèmes (fichier jamais réécrit) : elle est dans `docs/CONFIG.md`.
 
 - Version 0.1.1 (`/release`) : thèmes intégrés (étape 19) et commandes git sans blocage ;
   section `v0.1.1` dans `docs/CHANGELOG.md`, tag `v0.1.1`.
+
+## 2026-12-13 — Sécurité côté GitHub : CodeQL et OpenSSF Scorecard
+
+- `.github/workflows/codeql.yml` : analyse CodeQL du C/C++ (requêtes `security-extended`,
+  compilation manuelle dans `debian:trixie`), à chaque push/PR sur `main` et chaque lundi.
+- `.github/workflows/scorecard.yml` : OpenSSF Scorecard, résultats publiés (badge) et
+  envoyés dans l'onglet Security.
+- Badges CodeQL et Scorecard en tête du `README.md`. Actions fixées par empreinte de commit.
+- Les deux jobs sont sautés tant que le dépôt est privé ; ils s'activeront au passage en public.
+
+**Reste à faire** : au passage en public, activer dans *Settings → Code security* le secret
+scanning (avec push protection) et le signalement privé des failles ; ajouter `SECURITY.md`.

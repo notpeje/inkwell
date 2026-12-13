@@ -442,6 +442,14 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   compilation, tests hors écran, démarrage à blanc, `cpack` → `inkwell_X.Y.Z_amd64.deb`
   (dépendances par `dpkg-shlibdeps`), Release GitHub avec le `.deb` et la section du CHANGELOG.
   Un tag poussé n'est jamais déplacé : un échec se corrige par une version suivante.
+- Sécurité côté GitHub : `.github/workflows/codeql.yml` (CodeQL C/C++, requêtes
+  `security-extended`, conteneur `debian:trixie`, à chaque push/PR sur `main` et chaque lundi)
+  et `.github/workflows/scorecard.yml` (OpenSSF Scorecard, résultat publié sur scorecard.dev),
+  badges en tête du README. Les deux jobs sont sautés tant que le dépôt est privé (code
+  scanning payant sur un dépôt privé, Scorecard ne publie que les dépôts publics) : ils
+  s'activent seuls au passage en public. Actions fixées par empreinte de commit, version en
+  commentaire ; Scorecard exige pour publier : pas de conteneur ni d'`env` global, actions de
+  sa liste autorisée seulement.
 
 ## Points d'accroche pour plus tard
 - **LSP** (`src/lsp/`) : `LspClient` JSON-RPC sur QProcess (QJsonDocument), un par langage ;

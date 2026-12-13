@@ -1,0 +1,54 @@
+# Analyse de sécurité du code C++ par CodeQL : à chaque push sur main, à chaque pull
+# request et une fois par semaine (nouvelles requêtes). Alertes dans l'onglet Security.
+# Actions fixées par empreinte de commit (version en commentaire).
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyse:
+    # Dépôt privé : analyse sautée (code scanning payant, Scorecard public seulement).
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Paquets
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
+            libqscintilla2-qt6-dev libqtermwidget-dev libgl-dev git ca-certificates
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: c-cpp
+          build-mode: manual
+          queries: security-extended
+
+      - name: Compilation
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:c-cpp
