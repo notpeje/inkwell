@@ -563,6 +563,8 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
   sur les historiques très ramifiés.
 - `--decorate=full` : seul moyen de distinguer une branche locale `feature/x` d'une
   branche distante `origin/x`.
+- Raccourci ctrl-shift-g (demandé, à la place de ctrl-alt-g) : dans la lignée de
+  ctrl-shift-p / f / l / t, et laissé à Inkwell même quand le focus est dans le terminal.
 
 **Reste à faire**
 - Essai à la main : ctrl-shift-g dans le vrai bureau, thème clair, gros dépôt.
