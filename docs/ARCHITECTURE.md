@@ -11,7 +11,8 @@
 | Dossier | Classe | Rôle | État |
 |---|---|---|---|
 | `src/` | `main.cpp` | QApplication, QCommandLineParser, ouverture initiale | ✓ |
-| `src/app` | `SearchController` | relie barre de recherche, page de résultats, onglets et FileSearch : aperçu, dossier, tout remplacer | ✓ |
+| `src/app` | `FileSyncController` | relie onglets, FileWatcher et DiskChangeBar : rechargement, conflit, suppression | ✓ |
+| | `SearchController` | relie barre de recherche, page de résultats, onglets et FileSearch : aperçu, dossier, tout remplacer | ✓ |
 | | `CommandLine` | chemins de la ligne de commande → projet + fichiers | ✓ |
 | | `MainWindow` | assemble arbre + onglets, enregistre les commandes, menus, barre d'état | ✓ |
 | | `CommandRegistry` | actions nommées (`core:save`…) → QAction ; pivot menus/palette/keymap | ✓ |
@@ -31,7 +32,7 @@
 | | `FileSearch` | recherche récursive dans un dossier, fil de fond ; remplacement sur le disque | ✓ |
 | | `SearchHits` | structures des résultats (occurrences par fichier) | ✓ |
 | | `ProjectIndex` | liste des fichiers du projet, construite en fond au premier ctrl-p, reparcourue à chaque ouverture | ✓ |
-| | `FileWatcher` | QFileSystemWatcher, rechargement / conflit | étape 9 |
+| | `FileWatcher` | QFileSystemWatcher + dossiers parents, empreinte du contenu connu, événements regroupés | ✓ |
 | `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : croix de fermeture des onglets sobre | ✓ |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
 | | `FuzzyMatcher` | score flou à la fzy (sous-suite sans casse ni accents, bonus début de mot / consécutif, nom de fichier) | ✓ |
@@ -41,6 +42,7 @@
 | | `CommandPalette` | ctrl-shift-p : commandes du registre, titre + identifiant + raccourci | ✓ |
 | | `SearchResultsView` | page de résultats à droite des éditeurs : par fichier, aperçu des remplacements, clic | ✓ |
 | | `SearchResultDelegate` | dessin d'une ligne de résultat : numéro, occurrence, ancien barré / nouveau en vert | ✓ |
+| | `DiskChangeBar` | bandeau au-dessus des éditeurs : fichier courant changé sur le disque (recharger / garder) ou supprimé (enregistrer / fermer) | ✓ |
 | | `FindBar` | barre rechercher/remplacer sous les onglets : options, compteur, surlignage, touches des champs | ✓ |
 
 ## Construction
@@ -73,6 +75,12 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   au démarrage (défauts, même si config.json est illisible) puis à chaque `Config::changed`
   (défauts + section `keymap`). Ses avertissements rejoignent ceux de la config dans la
   barre d'état. La palette (`CommandPalette`) lit le même registre.
+- **Surveillance du disque** : `EditorTabs::editorOpened` → `FileSyncController::track` →
+  `FileWatcher::watch` (référence = contenu du disque). Chaque `EditorTab::saved` et
+  `filePathChanged` refait la référence (ou change de chemin) ; destruction de l'onglet →
+  `unwatch`. `FileWatcher::fileChanged` → rechargement si l'éditeur n'est pas modifié, sinon
+  `DiskState::Changed` ; `fileRemoved` → `Removed` (onglet « (supprimé) ») ; `fileRestored`
+  → `Synced`. `DiskChangeBar` suit l'onglet courant et se montre hors de `Synced`.
 - **Recherche floue** : ctrl-p / ctrl-b / ctrl-shift-p → `MainWindow` crée la popup au premier
   usage (enfant de la fenêtre, rien au démarrage). ctrl-p fixe la racine de `ProjectIndex`
   (projet, sinon dossier du fichier courant) et le reparcourt en fond ; la liste précédente
@@ -152,6 +160,22 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   léger au survol.
 - **Enregistrement** : QSaveFile (écriture atomique) ; il change l'inode, donc FileWatcher
   doit réarmer le chemin et ignorer l'événement causé par notre propre écriture.
+- **Surveillance** (`FileWatcher`) : pas de comparaison de date (grain d'une seconde sur
+  certains systèmes, et une écriture identique ne doit rien déclencher) mais une empreinte
+  SHA-1 du contenu connu, refaite après chaque chargement / enregistrement : nos propres
+  écritures retombent sur la référence et sont ignorées, sans drapeau « j'écris ». Le dossier
+  parent est surveillé aussi (compteur par dossier) : QFileSystemWatcher perd un fichier
+  remplacé par renommage (QSaveFile, vim, git) ; chaque événement réarme le chemin s'il
+  existe, et la recréation d'un fichier supprimé est vue. Événements regroupés 100 ms (une
+  suppression puis recréation rapide ne donne qu'une vérification). QFileSystemWatcher créé
+  au premier fichier surveillé.
+- **Rechargement** (`EditorTab::reload`) : `SCI_TARGETWHOLEDOCUMENT` + `SCI_REPLACETARGET`,
+  une seule modification annulable (ctrl-z rend la version d'avant, comme Pulsar), puis
+  point d'enregistrement ; curseur (ligne, colonne bornées) et première ligne visible gardés.
+  Modifié des deux côtés : rien n'est écrasé, le bandeau propose « Recharger » (annulable)
+  ou « Garder la mienne ». Si le disque reçoit exactement le texte de l'éditeur, celui-ci
+  redevient « non modifié ». Fichier supprimé : l'onglet reste ouvert avec son texte
+  (Pulsar le fermerait s'il n'est pas modifié ; ici on préfère ne rien perdre).
 - **Recherche** (`TextSearch`) : `SCI_SEARCHINTARGET`, regex en `SCFIND_CXX11REGEX`
   (ECMAScript, comme le JavaScript de Pulsar). Scintilla ne replie la casse que pour
   l'ASCII : un motif littéral sans casse avec des lettres accentuées devient une regex de

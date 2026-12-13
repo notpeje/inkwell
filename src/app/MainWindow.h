@@ -13,7 +13,9 @@ class CommandRegistry;
 class Config;
 class EditorTab;
 class EditorTabs;
+class DiskChangeBar;
 class FileFinder;
+class FileSyncController;
 class FileTree;
 class FindBar;
 class SearchController;
@@ -43,6 +45,8 @@ public:
     FindBar *findBar() const { return m_findBar; }
     SearchResultsView *searchResults() const { return m_results; }
     SearchController *search() const { return m_search; }
+    DiskChangeBar *diskChangeBar() const { return m_diskBar; }
+    FileSyncController *fileSync() const { return m_fileSync; }
     FileTree *fileTree() const { return m_fileTree; }
     ProjectIndex *projectIndex() const { return m_index; }
     // Popups de recherche floue : nullptr tant qu'elles n'ont pas servi.
@@ -91,6 +95,8 @@ private:
     SearchResultsView *m_results;
     FindBar *m_findBar;
     SearchController *m_search;
+    DiskChangeBar *m_diskBar;           // fichier courant changé ou supprimé sur le disque
+    FileSyncController *m_fileSync;
     ProjectIndex *m_index;              // parcouru au premier ctrl-p seulement
     FileFinder *m_fileFinder = nullptr; // créées à la demande
     CommandPalette *m_palette = nullptr;

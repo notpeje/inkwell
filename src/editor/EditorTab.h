@@ -22,12 +22,22 @@ class EditorTab : public QsciScintilla
     Q_OBJECT
 
 public:
+    // État du fichier sur le disque par rapport à l'éditeur (surveillance, étape 9).
+    enum class DiskState {
+        Synced,    // rien à signaler
+        Changed,   // modifié sur le disque alors que l'éditeur a des modifications
+        Removed,   // supprimé ou renommé sur le disque
+    };
+
     explicit EditorTab(QWidget *parent = nullptr);
     ~EditorTab() override;
 
     // Charge un fichier (UTF-8). Un fichier absent donne un éditeur vide associé à ce
     // chemin : il sera créé au premier enregistrement. En cas d'échec, rien ne change.
     bool load(const QString &path, QString *error = nullptr);
+    // Relit le fichier depuis le disque, en une action annulable : curseur et défilement
+    // gardés au mieux, état « non modifié » ensuite. Échoue si le fichier est illisible.
+    bool reload(QString *error = nullptr);
     // Enregistre sous le chemin courant (échoue si l'onglet est sans titre).
     bool save(QString *error = nullptr);
     // Enregistre sous un nouveau chemin, qui devient le chemin de l'onglet.
@@ -37,6 +47,9 @@ public:
     bool isUntitled() const { return m_filePath.isEmpty(); }
     // Nom affiché dans l'onglet : nom du fichier, ou « sans titre ».
     QString displayName() const;
+
+    DiskState diskState() const { return m_diskState; }
+    void setDiskState(DiskState state);
 
     // Identifiant du langage (LexerFactory) ; vide pour du texte brut.
     QString language() const { return m_language; }
@@ -62,12 +75,16 @@ Q_SIGNALS:
     void filePathChanged(const QString &path);
     // Fichier écrit sur le disque (enregistrer, enregistrer sous).
     void saved(const QString &path);
+    void diskStateChanged(EditorTab::DiskState state);
 
 protected:
     // ctrl-clic : curseur ajouté (ou retiré). Le Scintilla de QScintilla 2.14 ne le fait pas.
     void mousePressEvent(QMouseEvent *event) override;
 
 private:
+    static bool readFile(const QString &path, QByteArray *data, QString *error);
+    // Fin de ligne du fichier conservée pour les nouvelles lignes.
+    void setEolModeFrom(const QByteArray &data);
     bool writeTo(const QString &path, QString *error);
     void setFilePath(const QString &path);
     // Choisit le lexer d'après le chemin et la première ligne, puis réapplique le style.
@@ -78,6 +95,7 @@ private:
 
     QString m_filePath;
     QString m_language;
+    DiskState m_diskState = DiskState::Synced;
     QsciLexer *m_lexer = nullptr;   // enfant Qt de l'éditeur
     EditorSettings m_settings;
     Theme m_theme = Theme::dark();

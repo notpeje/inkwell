@@ -82,6 +82,8 @@ Q_SIGNALS:
     void errorOccurred(const QString &title, const QString &message);
     // Un fichier a été écrit sur le disque (rechargement de config.json).
     void fileSaved(const QString &path);
+    // Nouvel onglet (fichier ouvert ou sans titre), déjà ajouté.
+    void editorOpened(EditorTab *editor);
 
 private:
     EditorTab *addEditor(EditorTab *editor);

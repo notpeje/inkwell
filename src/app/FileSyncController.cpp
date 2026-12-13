@@ -1,0 +1,105 @@
+#include "app/FileSyncController.h"
+
+#include "editor/EditorTab.h"
+#include "editor/EditorTabs.h"
+#include "project/FileWatcher.h"
+#include "ui/DiskChangeBar.h"
+
+FileSyncController::FileSyncController(EditorTabs *tabs, DiskChangeBar *bar, QObject *parent)
+    : QObject(parent)
+    , m_tabs(tabs)
+    , m_bar(bar)
+    , m_watcher(new FileWatcher(this))
+{
+    connect(m_tabs, &EditorTabs::editorOpened, this, &FileSyncController::track);
+    connect(m_tabs, &EditorTabs::currentEditorChanged, m_bar, &DiskChangeBar::setEditor);
+    connect(m_watcher, &FileWatcher::fileChanged, this, &FileSyncController::onFileChanged);
+    connect(m_watcher, &FileWatcher::fileRemoved, this, &FileSyncController::onFileRemoved);
+    connect(m_watcher, &FileWatcher::fileRestored, this, &FileSyncController::onFileRestored);
+
+    connect(m_bar, &DiskChangeBar::reloadRequested, this, &FileSyncController::reload);
+    connect(m_bar, &DiskChangeBar::keepRequested, this, &FileSyncController::keepMine);
+    connect(m_bar, &DiskChangeBar::saveRequested, m_tabs, [this](EditorTab *e) { m_tabs->save(e); });
+    connect(m_bar, &DiskChangeBar::closeRequested, m_tabs,
+            [this](EditorTab *e) { m_tabs->closeTab(m_tabs->indexOf(e)); });
+
+    for (EditorTab *e : m_tabs->editors())
+        track(e);
+}
+
+void FileSyncController::track(EditorTab *editor)
+{
+    if (m_paths.contains(editor))
+        return;
+    m_paths.insert(editor, QString());
+    follow(editor, editor->filePath());
+    connect(editor, &EditorTab::filePathChanged, this, [this, editor](const QString &path) { follow(editor, path); });
+    connect(editor, &EditorTab::saved, this, [this, editor](const QString &path) { follow(editor, path); });
+    connect(editor, &QObject::destroyed, this, [this](QObject *obj) {
+        const QString path = m_paths.take(obj);
+        if (!path.isEmpty())
+            m_watcher->unwatch(path);
+    });
+}
+
+void FileSyncController::follow(EditorTab *editor, const QString &path)
+{
+    const QString old = m_paths.value(editor);
+    if (old != path && !old.isEmpty())
+        m_watcher->unwatch(old);
+    m_paths.insert(editor, path);
+    if (!path.isEmpty())
+        m_watcher->watch(path);   // nouvelle référence : le contenu qu'on vient d'écrire
+}
+
+void FileSyncController::reload(EditorTab *editor)
+{
+    if (!editor)
+        return;
+    QString error;
+    if (!editor->reload(&error)) {
+        Q_EMIT errorOccurred(tr("Rechargement impossible"),
+                             tr("Impossible de relire %1 :\n%2").arg(editor->filePath(), error));
+        return;
+    }
+    m_watcher->watch(editor->filePath());
+}
+
+void FileSyncController::keepMine(EditorTab *editor)
+{
+    if (editor)
+        editor->setDiskState(EditorTab::DiskState::Synced);
+}
+
+void FileSyncController::onFileChanged(const QString &path)
+{
+    EditorTab *editor = m_tabs->findEditor(path);
+    if (!editor)
+        return;
+    if (!editor->isModified()) {
+        reload(editor);
+        Q_EMIT message(tr("%1 rechargé : modifié sur le disque").arg(editor->displayName()));
+        return;
+    }
+    // Le disque a peut-être reçu exactement le texte de l'éditeur (autre programme,
+    // copie…) : plus rien à enregistrer.
+    if (FileWatcher::fingerprint(editor->text().toUtf8()) == m_watcher->reference(path)) {
+        editor->setModified(false);
+        editor->setDiskState(EditorTab::DiskState::Synced);
+        return;
+    }
+    editor->setDiskState(EditorTab::DiskState::Changed);
+}
+
+void FileSyncController::onFileRemoved(const QString &path)
+{
+    if (EditorTab *editor = m_tabs->findEditor(path))
+        editor->setDiskState(EditorTab::DiskState::Removed);
+}
+
+void FileSyncController::onFileRestored(const QString &path)
+{
+    EditorTab *editor = m_tabs->findEditor(path);
+    if (editor && editor->diskState() == EditorTab::DiskState::Removed)
+        editor->setDiskState(EditorTab::DiskState::Synced);
+}

@@ -63,10 +63,10 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests du score flou et de ProjectIndex
 
 ## Étape 9 — Surveillance des fichiers
-- [ ] FileWatcher : rechargement si non modifié dans l'éditeur
-- [ ] Bandeau de conflit si modifié des deux côtés, fichier supprimé
-- [ ] Ignorer ses propres enregistrements, réarmer après QSaveFile
-- [ ] Tests FileWatcher
+- [x] FileWatcher : rechargement si non modifié dans l'éditeur
+- [x] Bandeau de conflit si modifié des deux côtés, fichier supprimé
+- [x] Ignorer ses propres enregistrements, réarmer après QSaveFile
+- [x] Tests FileWatcher
 
 ## Étape 10 — Finitions
 - [ ] README complet (apt, compilation, installation, raccourcis, config)

@@ -114,7 +114,9 @@ EditorTab *EditorTabs::addEditor(EditorTab *editor)
     connect(editor, &QsciScintilla::modificationChanged, this, refresh);
     connect(editor, &EditorTab::filePathChanged, this, refresh);
     connect(editor, &EditorTab::saved, this, &EditorTabs::fileSaved);
+    connect(editor, &EditorTab::diskStateChanged, this, refresh);
 
+    Q_EMIT editorOpened(editor);
     setCurrentIndex(index);
     editor->setFocus();
     return editor;
@@ -129,6 +131,8 @@ void EditorTabs::updateTabText(EditorTab *editor)
     QString text = editor->displayName().replace(QLatin1Char('&'), QStringLiteral("&&"));
     if (editor->isModified())
         text += QStringLiteral(" ●");
+    if (editor->diskState() == EditorTab::DiskState::Removed)
+        text += tr(" (supprimé)");
     setTabText(index, text);
     setTabToolTip(index, editor->isUntitled() ? editor->displayName()
                                               : QDir::toNativeSeparators(editor->filePath()));

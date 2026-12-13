@@ -335,3 +335,35 @@ toutes les lignes à chaque écriture : 1 s par frappe à 363 occurrences, ~60 s
 **Reste à faire**
 - Essai à la main sur un gros projet (temps d'indexation, frappe dans ctrl-p).
 - Étape 9 : surveillance des fichiers.
+
+## 2026-12-13 — Étape 9 : surveillance des fichiers
+**Fait**
+- `FileWatcher` (`src/project`) : QFileSystemWatcher créé au premier fichier, dossiers parents
+  surveillés aussi (réarmement après QSaveFile / renommage, recréation vue) ; référence =
+  empreinte SHA-1 du contenu connu ; signaux `fileChanged`, `fileRemoved`, `fileRestored` ;
+  événements regroupés (100 ms).
+- `EditorTab::reload` (une action annulable, curseur et défilement gardés) et `DiskState`
+  (`Synced`, `Changed`, `Removed`) ; onglet marqué « (supprimé) ».
+- `FileSyncController` (`src/app`) : suit les onglets (`EditorTabs::editorOpened`, chemin,
+  enregistrements, fermeture) ; rechargement automatique d'un fichier non modifié (message
+  dans la barre d'état), conflit sinon ; disque identique à l'éditeur → « non modifié ».
+- `DiskChangeBar` (`src/ui`) : bandeau orangé au-dessus des éditeurs, pour l'onglet courant :
+  « Recharger » / « Garder la mienne », ou « Enregistrer » / « Fermer » si supprimé.
+- Tests : `tst_filewatcher` (14 : écriture directe et par renommage, contenu identique,
+  suppression / restauration / renommage, rechargement annulable, conflit et boutons du
+  bandeau, enregistrements d'Inkwell ignorés, enregistrer sous, onglet fermé). Validation verte.
+- Le dossier `build/` venait de l'ancien chemin du dépôt (`iw`) : régénéré.
+
+**Décisions**
+- Empreinte du contenu plutôt que dates : nos enregistrements sont ignorés sans drapeau ni
+  minuterie, et un fichier touché sans changement ne recharge rien.
+- Un seul bandeau (onglet courant) plutôt qu'un par onglet : les onglets restent des
+  `EditorTab` directs du QTabWidget.
+- Fichier supprimé : l'onglet reste ouvert (Pulsar le fermerait s'il n'est pas modifié).
+
+**Reste à faire**
+- Essai à la main : `git checkout` / `git stash` sur des fichiers ouverts, édition dans vim.
+- config.json modifié hors d'Inkwell et rechargé dans l'onglet : la config n'est pas relue
+  (seul l'enregistrement dans Inkwell la relit).
+- Étape 10 : finitions (README, mesures, installation, passage en public).
+

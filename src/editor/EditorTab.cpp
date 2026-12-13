@@ -165,33 +165,86 @@ QString EditorTab::displayName() const
     return isUntitled() ? tr("sans titre") : QFileInfo(m_filePath).fileName();
 }
 
-bool EditorTab::load(const QString &path, QString *error)
+bool EditorTab::readFile(const QString &path, QByteArray *data, QString *error)
 {
     QFile file(path);
-    if (!file.exists()) {
+    if (!file.open(QIODevice::ReadOnly)) {
+        if (error)
+            *error = file.errorString();
+        return false;
+    }
+    *data = file.readAll();
+    return true;
+}
+
+void EditorTab::setEolModeFrom(const QByteArray &data)
+{
+    if (data.contains("\r\n"))
+        setEolMode(EolWindows);
+    else if (data.contains('\r') && !data.contains('\n'))
+        setEolMode(EolMac);
+    else
+        setEolMode(EolUnix);
+}
+
+bool EditorTab::load(const QString &path, QString *error)
+{
+    if (!QFile::exists(path)) {
         clear();
     } else {
-        if (!file.open(QIODevice::ReadOnly)) {
-            if (error)
-                *error = file.errorString();
+        QByteArray data;
+        if (!readFile(path, &data, error))
             return false;
-        }
-        const QByteArray data = file.readAll();
-        // Fin de ligne du fichier conservée pour les nouvelles lignes.
-        if (data.contains("\r\n"))
-            setEolMode(EolWindows);
-        else if (data.contains('\r') && !data.contains('\n'))
-            setEolMode(EolMac);
-        else
-            setEolMode(EolUnix);
+        setEolModeFrom(data);
         setText(QString::fromUtf8(data));
     }
     // Le chargement ne doit pas pouvoir être annulé (ctrl-z viderait le fichier).
     SendScintilla(SCI_EMPTYUNDOBUFFER);
     setModified(false);
     setFilePath(normalizedPath(path));
+    setDiskState(DiskState::Synced);
     updateLanguage();
     return true;
+}
+
+bool EditorTab::reload(QString *error)
+{
+    if (isUntitled()) {
+        if (error)
+            *error = tr("Fichier sans titre.");
+        return false;
+    }
+    QByteArray data;
+    if (!readFile(m_filePath, &data, error))
+        return false;
+
+    int line = 0;
+    int index = 0;
+    getCursorPosition(&line, &index);
+    const int firstLine = firstVisibleLine();
+
+    // Remplacement de tout le texte comme une seule modification : ctrl-z rend la
+    // version d'avant le rechargement (comme Pulsar).
+    setEolModeFrom(data);
+    SendScintilla(SCI_TARGETWHOLEDOCUMENT);
+    SendScintilla(SCI_REPLACETARGET, static_cast<unsigned long>(data.size()), data.constData());
+    setModified(false);
+
+    line = std::min(line, std::max(0, lines() - 1));
+    index = std::min(index, static_cast<int>(SendScintilla(SCI_LINELENGTH, static_cast<unsigned long>(line))));
+    setCursorPosition(line, index);
+    setFirstVisibleLine(firstLine);
+    setDiskState(DiskState::Synced);
+    updateLanguage();   // la ligne #! a pu changer
+    return true;
+}
+
+void EditorTab::setDiskState(DiskState state)
+{
+    if (state == m_diskState)
+        return;
+    m_diskState = state;
+    Q_EMIT diskStateChanged(state);
 }
 
 bool EditorTab::save(QString *error)
@@ -233,6 +286,7 @@ bool EditorTab::writeTo(const QString &path, QString *error)
         return false;
     }
     setModified(false);
+    setDiskState(DiskState::Synced);
     Q_EMIT saved(normalizedPath(path));
     return true;
 }

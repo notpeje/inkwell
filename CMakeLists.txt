@@ -29,6 +29,7 @@ include(GNUInstallDirs)
 add_library(inkwell_core STATIC
     src/app/CommandLine.cpp     src/app/CommandLine.h
     src/app/CommandRegistry.cpp src/app/CommandRegistry.h
+    src/app/FileSyncController.cpp src/app/FileSyncController.h
     src/app/KeymapManager.cpp   src/app/KeymapManager.h
     src/app/MainWindow.cpp      src/app/MainWindow.h
     src/app/SearchController.cpp src/app/SearchController.h
@@ -45,10 +46,12 @@ add_library(inkwell_core STATIC
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
     src/project/FileTree.cpp    src/project/FileTree.h
+    src/project/FileWatcher.cpp src/project/FileWatcher.h
     src/project/ProjectIndex.cpp src/project/ProjectIndex.h
     src/project/SearchHits.h
     src/ui/AppStyle.cpp         src/ui/AppStyle.h
     src/ui/CommandPalette.cpp   src/ui/CommandPalette.h
+    src/ui/DiskChangeBar.cpp    src/ui/DiskChangeBar.h
     src/ui/FileFinder.cpp       src/ui/FileFinder.h
     src/ui/FuzzyItemDelegate.cpp src/ui/FuzzyItemDelegate.h
     src/ui/FuzzyMatcher.cpp     src/ui/FuzzyMatcher.h

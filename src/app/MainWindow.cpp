@@ -1,6 +1,7 @@
 #include "app/MainWindow.h"
 
 #include "app/CommandRegistry.h"
+#include "app/FileSyncController.h"
 #include "app/KeymapManager.h"
 #include "app/SearchController.h"
 
@@ -13,6 +14,7 @@
 #include "project/ProjectIndex.h"
 #include "ui/CommandPalette.h"
 #include "ui/FileFinder.h"
+#include "ui/DiskChangeBar.h"
 #include "ui/FindBar.h"
 #include "ui/MemoryIndicator.h"
 #include "ui/SearchResultsView.h"
@@ -43,6 +45,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_results(new SearchResultsView(m_editorSplitter))
     , m_findBar(new FindBar(m_editorArea))
     , m_search(new SearchController(m_findBar, m_results, m_tabs, this))
+    , m_diskBar(new DiskChangeBar(m_editorArea))
+    , m_fileSync(new FileSyncController(m_tabs, m_diskBar, this))
     , m_index(new ProjectIndex(this))
 {
     // Côté droit : les onglets et, à leur droite, la page de résultats (cachée tant
@@ -56,6 +60,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     auto *editorLayout = new QVBoxLayout(m_editorArea);
     editorLayout->setContentsMargins(0, 0, 0, 0);
     editorLayout->setSpacing(0);
+    editorLayout->addWidget(m_diskBar);
     editorLayout->addWidget(m_editorSplitter, 1);
     editorLayout->addWidget(m_findBar);
     m_splitter->addWidget(m_fileTree);
@@ -81,6 +86,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     });
     connect(m_fileTree, &FileTree::searchInFolderRequested, m_search, &SearchController::searchInFolder);
     connect(m_tabs, &EditorTabs::errorOccurred, this, &MainWindow::showError);
+    connect(m_fileSync, &FileSyncController::errorOccurred, this, &MainWindow::showError);
+    connect(m_fileSync, &FileSyncController::message, this, [this](const QString &text) { statusBar()->showMessage(text, 5000); });
     connect(m_tabs, &EditorTabs::fileSaved, this, &MainWindow::onFileSaved);
     connect(m_config, &Config::changed, this, &MainWindow::applyConfig);
     connect(m_keymap, &KeymapManager::shortcutsApplied, this,
