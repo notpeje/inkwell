@@ -3,11 +3,17 @@
 // Fenêtre principale : arborescence du projet à gauche, onglets d'édition à droite.
 
 #include <QMainWindow>
+#include <QStringList>
 
+#include <functional>
+#include <utility>
+
+class CommandRegistry;
 class Config;
 class EditorTab;
 class EditorTabs;
 class FileTree;
+class KeymapManager;
 class QSplitter;
 
 class MainWindow : public QMainWindow
@@ -26,12 +32,22 @@ public:
     QString projectDir() const { return m_projectDir; }
     EditorTabs *editorTabs() const { return m_tabs; }
     Config *config() const { return m_config; }
+    CommandRegistry *commands() const { return m_commands; }
+    KeymapManager *keymap() const { return m_keymap; }
+
+    // Menus de la fenêtre : titre, puis identifiants de commande (« - » : séparateur).
+    static const QList<std::pair<QString, QStringList>> &menuLayout();
 
 protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
-    void createActions();
+    // Toutes les commandes de la fenêtre, dans le registre.
+    void registerCommands();
+    // Barre de menus construite depuis le registre et menuLayout().
+    void buildMenus();
+    // Lance fn sur l'éditeur courant, s'il y en a un.
+    void withEditor(const std::function<void(EditorTab *)> &fn);
     void toggleFileTree();
     void chooseProject();
     void chooseFile();
@@ -43,7 +59,10 @@ private:
     void applyConfig();
     void onFileSaved(const QString &path);
 
-    Config *m_config;   // enfant Qt de la fenêtre
+    Config *m_config;   // enfants Qt de la fenêtre
+    CommandRegistry *m_commands;
+    KeymapManager *m_keymap;
+    QStringList m_keymapWarnings;   // dernier KeymapManager::apply
     QSplitter *m_splitter;
     FileTree *m_fileTree;
     EditorTabs *m_tabs;

@@ -63,7 +63,7 @@ QString Config::defaultPath()
            + QStringLiteral("/inkwell/config.json");
 }
 
-QByteArray Config::defaultJson()
+QByteArray Config::defaultJson(const QByteArray &keymapHelp)
 {
     // Écrit à la main pour l'ordre et les commentaires ; un test vérifie qu'il redonne
     // exactement les défauts d'EditorSettings. Toute nouvelle option s'ajoute ici.
@@ -100,9 +100,11 @@ QByteArray Config::defaultJson()
         "    // Retour à la ligne automatique des lignes longues (true / false).\n"
         "    \"wordWrap\": false\n"
         "  },\n"
-        "\n"
-        "  // Raccourcis clavier : \"identifiant-de-commande\": \"ctrl-shift-x\".\n"
-        "  // Liste des commandes : à venir (étape 4).\n"
+        "\n")
+        + (keymapHelp.isEmpty()
+               ? QByteArrayLiteral("  // Raccourcis clavier : \"identifiant-de-commande\": \"ctrl-shift-x\" (voir CONFIG.md).\n")
+               : keymapHelp)
+        + QByteArrayLiteral(
         "  \"keymap\": {}\n"
         "}\n");
 }
@@ -224,7 +226,7 @@ bool Config::ensureFileExists(QString *error)
         return false;
     }
     QSaveFile file(m_path);
-    const QByteArray data = defaultJson();
+    const QByteArray data = defaultJson(m_keymapHelp);
     if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
         if (error)
             *error = file.errorString();

@@ -3,7 +3,9 @@
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
 
+#include <QApplication>
 #include <QFile>
+#include <QKeyEvent>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -195,6 +197,84 @@ private Q_SLOTS:
         QVERIFY(f.tabs.closeTab(0));
         QVERIFY(!spy.isEmpty());
         QCOMPARE(spy.last().at(0).value<EditorTab *>(), nullptr);
+    }
+
+    void ordreDUtilisation()
+    {
+        Fixture f;
+        EditorTab *a = f.tabs.newFile();
+        EditorTab *b = f.tabs.newFile();
+        EditorTab *c = f.tabs.newFile();
+        QCOMPARE(f.tabs.recentEditors(), (QList<EditorTab *>{c, b, a}));
+        f.tabs.setCurrentWidget(a);
+        QCOMPARE(f.tabs.recentEditors(), (QList<EditorTab *>{a, c, b}));
+
+        // Un parcours : la liste reste figée tant qu'il dure.
+        f.tabs.showNextRecentTab();
+        QCOMPARE(f.tabs.currentEditor(), c);
+        f.tabs.showNextRecentTab();
+        QCOMPARE(f.tabs.currentEditor(), b);
+        f.tabs.showNextRecentTab();
+        QCOMPARE(f.tabs.currentEditor(), a);   // en boucle
+        f.tabs.showPreviousRecentTab();
+        QCOMPARE(f.tabs.currentEditor(), b);
+        QCOMPARE(f.tabs.recentEditors(), (QList<EditorTab *>{a, c, b}));
+        f.tabs.endRecentCycle();
+        QCOMPARE(f.tabs.recentEditors(), (QList<EditorTab *>{b, a, c}));
+
+        // Deux parcours d'un pas : aller-retour entre les deux derniers onglets.
+        f.tabs.showNextRecentTab();
+        f.tabs.endRecentCycle();
+        QCOMPARE(f.tabs.currentEditor(), a);
+        f.tabs.showNextRecentTab();
+        f.tabs.endRecentCycle();
+        QCOMPARE(f.tabs.currentEditor(), b);
+
+        // ctrl-shift-tab part du plus ancien.
+        f.tabs.showPreviousRecentTab();
+        f.tabs.endRecentCycle();
+        QCOMPARE(f.tabs.currentEditor(), c);
+    }
+
+    void ordreDUtilisationApresFermeture()
+    {
+        Fixture f;
+        EditorTab *a = f.tabs.newFile();
+        EditorTab *b = f.tabs.newFile();
+        f.tabs.newFile();
+        QVERIFY(f.tabs.closeCurrentTab());
+        QVERIFY(!f.tabs.recentEditors().contains(nullptr));
+        QCOMPARE(f.tabs.recentEditors().size(), 2);
+        QCOMPARE(f.tabs.recentEditors().first(), f.tabs.currentEditor());
+        f.tabs.setCurrentWidget(a);
+        f.tabs.showNextRecentTab();
+        QCOMPARE(f.tabs.currentEditor(), b);
+        f.tabs.endRecentCycle();
+
+        // Un seul onglet : rien à parcourir.
+        QVERIFY(f.tabs.closeCurrentTab());
+        f.tabs.showNextRecentTab();
+        QCOMPARE(f.tabs.currentEditor(), a);
+        f.tabs.endRecentCycle();
+    }
+
+    void parcoursFiniAuRelachementDeCtrl()
+    {
+        Fixture f;
+        EditorTab *a = f.tabs.newFile();
+        f.tabs.newFile();
+        f.tabs.showNextRecentTab();
+        QCOMPARE(f.tabs.currentEditor(), a);
+        // Événements envoyés à la main : QTest relâcherait aussi les modificateurs.
+        QKeyEvent shiftUp(QEvent::KeyRelease, Qt::Key_Shift, Qt::ControlModifier);
+        QApplication::sendEvent(a, &shiftUp);   // shift relâché, ctrl encore tenu : continue
+        QCOMPARE(f.tabs.recentEditors().first(), f.tabs.editorAt(1));
+        QKeyEvent tabUp(QEvent::KeyRelease, Qt::Key_Tab, Qt::ControlModifier);
+        QApplication::sendEvent(a, &tabUp);
+        QCOMPARE(f.tabs.recentEditors().first(), f.tabs.editorAt(1));
+        QKeyEvent ctrlUp(QEvent::KeyRelease, Qt::Key_Control, Qt::ControlModifier);
+        QApplication::sendEvent(a, &ctrlUp);
+        QCOMPARE(f.tabs.recentEditors().first(), a);
     }
 };
 

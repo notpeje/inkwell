@@ -29,11 +29,11 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests Config et LexerFactory
 
 ## Étape 4 — Commandes et raccourcis
-- [ ] CommandRegistry : actions nommées (`core:save`, `editor:delete-line`…)
-- [ ] KeymapManager : raccourcis par défaut + surcharges `keymap` de la config
-- [ ] Menus construits depuis le registre
-- [ ] docs/CONFIG.md : liste des identifiants de commande
-- [ ] Tests KeymapManager
+- [x] CommandRegistry : actions nommées (`core:save`, `editor:delete-line`…)
+- [x] KeymapManager : raccourcis par défaut + surcharges `keymap` de la config
+- [x] Menus construits depuis le registre
+- [x] docs/CONFIG.md : liste des identifiants de commande
+- [x] Tests KeymapManager
 
 ## Étape 5 — Multi-curseur et opérations de ligne
 - [ ] ctrl-clic, ctrl-d, ctrl-shift-l, ctrl-alt-haut/bas, ctrl-u, échap

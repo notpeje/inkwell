@@ -110,3 +110,46 @@ Une entrée par session, la plus récente en bas : fait, décisions, problèmes,
   « Block command line pushes that expose my email ».
 - Avant de passer le dépôt en public : refaire l'audit de l'historique (étape 9).
 - Étape 4 : commandes et raccourcis.
+
+## 2026-12-13 — Étape 4, commandes et raccourcis
+**Fait**
+- `CommandRegistry` : commandes nommées (identifiants d'Atom/Pulsar : `core:save`,
+  `application:new-file`, `tree-view:toggle`…), une QAction par commande, `run(id)`,
+  `fillMenu(menu, ids)`.
+- `KeymapManager` : notation Atom (`ctrl-shift-k`, `ctrl--`, `ctrl-k ctrl-u`) → QKeySequence ;
+  table des raccourcis par défaut ; surcharges de `keymap` (texte, liste, `""` pour retirer),
+  touche surchargée retirée des défauts des autres, avertissements pour commande inconnue,
+  touche illisible, conflit entre surcharges.
+- `MainWindow` : plus aucun raccourci en dur ; 16 commandes enregistrées, menus Fichier,
+  Édition (nouveau : annuler, rétablir, couper, copier, coller, tout sélectionner) et
+  Affichage (nouveau : onglet suivant/précédent) construits depuis le registre.
+- config.json généré : notation et liste des commandes en commentaires au-dessus de `keymap`.
+  `docs/CONFIG.md` : section Raccourcis et tableau des commandes.
+- Tests : `tst_commandregistry` (dont une vraie frappe ctrl-… dans l'éditeur, et une
+  surcharge appliquée à la frappe), `tst_keymapmanager` (notation, défauts sans conflit,
+  surcharges). Validation verte.
+
+**Décisions**
+- Identifiants repris d'Atom/Pulsar, pour qui vient de là.
+- Surcharge fautive = ignorée entière (la commande garde ses défauts), jamais à moitié.
+- Pas de réécriture d'un config.json existant : celui créé avant cette étape n'a pas la liste
+  des commandes en commentaire (la supprimer pour la régénérer, ou voir CONFIG.md).
+
+**Reste à faire**
+- Étape 5 : multi-curseur et opérations de ligne. Les touches sans ctrl (`escape`,
+  `alt-up/down`) sont réclamées par QScintilla : à vérifier, et retirer les raccourcis
+  Scintilla en conflit (`SCI_CLEARCMDKEY`, ctrl-d = dupliquer la ligne chez Scintilla).
+
+## 2026-12-13 — Raccourcis alignés sur Pulsar
+**Fait**
+- Défauts comparés à la keymap Linux de Pulsar : ajout de `ctrl-f4` (fermer l'onglet) et
+  `ctrl-k ctrl-b` (arborescence).
+- ctrl-tab / ctrl-shift-tab suivent maintenant, comme dans Pulsar, l'ordre d'utilisation des
+  onglets (`pane:show-next-recently-used-item`, `pane:show-previous-recently-used-item`) ;
+  ctrl-pagedown / ctrl-pageup gardent l'ordre des onglets.
+- Tests : ordre d'utilisation et fin du parcours au relâchement de ctrl (`tst_editortabs`),
+  vraies frappes ctrl-tab tenu, ctrl-shift-tab et ctrl-f4 (`tst_commandregistry`).
+
+**Reste à faire**
+- Raccourcis de Pulsar à ajouter avec leur fonction : alt-1…9 (onglet N), ctrl-shift-t
+  (rouvrir l'onglet fermé), et ceux des étapes 5 à 7.

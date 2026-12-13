@@ -1,5 +1,8 @@
 #include "app/MainWindow.h"
 
+#include "app/CommandRegistry.h"
+#include "app/KeymapManager.h"
+
 #include "config/Config.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
@@ -20,6 +23,8 @@
 MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     : QMainWindow(parent)
     , m_config(new Config(configPath.isEmpty() ? Config::defaultPath() : configPath, this))
+    , m_commands(new CommandRegistry(this))
+    , m_keymap(new KeymapManager(m_commands, this))
     , m_splitter(new QSplitter(Qt::Horizontal, this))
     , m_fileTree(new FileTree(m_splitter))
     , m_tabs(new EditorTabs(m_splitter))
@@ -39,52 +44,79 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     connect(m_tabs, &EditorTabs::fileSaved, this, &MainWindow::onFileSaved);
     connect(m_config, &Config::changed, this, &MainWindow::applyConfig);
 
-    createActions();
+    registerCommands();
+    buildMenus();
+    m_keymapWarnings = m_keymap->apply();   // défauts, même si config.json est illisible
+    m_config->setKeymapHelp(m_keymap->configHelp());
     statusBar()->showMessage(tr("Prêt"), 2000);
     reloadConfig();
     resize(1200, 800);
     updateTitle();
 }
 
-void MainWindow::createActions()
+const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
 {
-    QMenu *fileMenu = menuBar()->addMenu(tr("&Fichier"));
+    static const QList<std::pair<QString, QStringList>> layout = {
+        {tr("&Fichier"),
+         {QStringLiteral("application:new-file"), QStringLiteral("application:open-file"),
+          QStringLiteral("application:open-folder"), QStringLiteral("-"), QStringLiteral("core:save"),
+          QStringLiteral("core:save-as"), QStringLiteral("core:close"), QStringLiteral("-"),
+          QStringLiteral("application:quit")}},
+        {tr("É&dition"),
+         {QStringLiteral("core:undo"), QStringLiteral("core:redo"), QStringLiteral("-"),
+          QStringLiteral("core:cut"), QStringLiteral("core:copy"), QStringLiteral("core:paste"),
+          QStringLiteral("-"), QStringLiteral("core:select-all")}},
+        {tr("&Affichage"),
+         {QStringLiteral("tree-view:toggle"), QStringLiteral("-"), QStringLiteral("pane:show-next-item"),
+          QStringLiteral("pane:show-previous-item"), QStringLiteral("pane:show-next-recently-used-item"),
+          QStringLiteral("pane:show-previous-recently-used-item")}},
+    };
+    return layout;
+}
 
-    QAction *newAct = fileMenu->addAction(tr("Nouveau fichier"));
-    newAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_N));
-    connect(newAct, &QAction::triggered, m_tabs, &EditorTabs::newFile);
+void MainWindow::withEditor(const std::function<void(EditorTab *)> &fn)
+{
+    if (EditorTab *editor = m_tabs->currentEditor())
+        fn(editor);
+}
 
-    QAction *openFileAct = fileMenu->addAction(tr("Ouvrir un fichier…"));
-    openFileAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_O));
-    connect(openFileAct, &QAction::triggered, this, &MainWindow::chooseFile);
+void MainWindow::registerCommands()
+{
+    // Identifiants repris d'Atom/Pulsar ; raccourcis dans KeymapManager::defaultBindings.
+    CommandRegistry *c = m_commands;
+    c->add(QStringLiteral("application:new-file"), tr("Nouveau fichier"), [this] { m_tabs->newFile(); });
+    c->add(QStringLiteral("application:open-file"), tr("Ouvrir un fichier…"), [this] { chooseFile(); });
+    c->add(QStringLiteral("application:open-folder"), tr("Ouvrir un dossier…"), [this] { chooseProject(); });
+    c->add(QStringLiteral("core:save"), tr("Enregistrer"), [this] { m_tabs->save(m_tabs->currentEditor()); });
+    c->add(QStringLiteral("core:save-as"), tr("Enregistrer sous…"),
+           [this] { m_tabs->saveAs(m_tabs->currentEditor()); });
+    c->add(QStringLiteral("core:close"), tr("Fermer l'onglet"), [this] { m_tabs->closeCurrentTab(); });
+    c->add(QStringLiteral("application:quit"), tr("Quitter"), [this] { close(); });
 
-    QAction *openDirAct = fileMenu->addAction(tr("Ouvrir un dossier…"));
-    openDirAct->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O));
-    connect(openDirAct, &QAction::triggered, this, &MainWindow::chooseProject);
+    c->add(QStringLiteral("core:undo"), tr("Annuler"), [this] { withEditor([](EditorTab *e) { e->undo(); }); });
+    c->add(QStringLiteral("core:redo"), tr("Rétablir"), [this] { withEditor([](EditorTab *e) { e->redo(); }); });
+    c->add(QStringLiteral("core:cut"), tr("Couper"), [this] { withEditor([](EditorTab *e) { e->cut(); }); });
+    c->add(QStringLiteral("core:copy"), tr("Copier"), [this] { withEditor([](EditorTab *e) { e->copy(); }); });
+    c->add(QStringLiteral("core:paste"), tr("Coller"), [this] { withEditor([](EditorTab *e) { e->paste(); }); });
+    c->add(QStringLiteral("core:select-all"), tr("Tout sélectionner"),
+           [this] { withEditor([](EditorTab *e) { e->selectAll(); }); });
 
-    fileMenu->addSeparator();
-    QAction *saveAct = fileMenu->addAction(tr("Enregistrer"));
-    saveAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_S));
-    connect(saveAct, &QAction::triggered, this, [this] { m_tabs->save(m_tabs->currentEditor()); });
+    c->add(QStringLiteral("tree-view:toggle"), tr("Afficher/masquer l'arborescence"), [this] { toggleFileTree(); });
+    c->add(QStringLiteral("pane:show-next-item"), tr("Onglet suivant"), [this] { m_tabs->showNextTab(); });
+    c->add(QStringLiteral("pane:show-previous-item"), tr("Onglet précédent"), [this] { m_tabs->showPreviousTab(); });
+    c->add(QStringLiteral("pane:show-next-recently-used-item"), tr("Onglet utilisé avant"),
+           [this] { m_tabs->showNextRecentTab(); });
+    c->add(QStringLiteral("pane:show-previous-recently-used-item"), tr("Onglet utilisé après"),
+           [this] { m_tabs->showPreviousRecentTab(); });
 
-    QAction *saveAsAct = fileMenu->addAction(tr("Enregistrer sous…"));
-    saveAsAct->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S));
-    connect(saveAsAct, &QAction::triggered, this, [this] { m_tabs->saveAs(m_tabs->currentEditor()); });
+    // Les raccourcis marchent aussi pour une commande absente des menus.
+    addActions(c->actions());
+}
 
-    QAction *closeAct = fileMenu->addAction(tr("Fermer l'onglet"));
-    closeAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_W));
-    connect(closeAct, &QAction::triggered, m_tabs, &EditorTabs::closeCurrentTab);
-
-
-    fileMenu->addSeparator();
-    QAction *quitAct = fileMenu->addAction(tr("Quitter"));
-    quitAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Q));
-    connect(quitAct, &QAction::triggered, this, &QWidget::close);
-
-    QMenu *viewMenu = menuBar()->addMenu(tr("&Affichage"));
-    QAction *toggleTreeAct = viewMenu->addAction(tr("Afficher/masquer l'arborescence"));
-    toggleTreeAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Backslash));
-    connect(toggleTreeAct, &QAction::triggered, this, &MainWindow::toggleFileTree);
+void MainWindow::buildMenus()
+{
+    for (const auto &[title, ids] : menuLayout())
+        m_commands->fillMenu(menuBar()->addMenu(title), ids);
 }
 
 void MainWindow::openProject(const QString &dir)
@@ -158,9 +190,10 @@ void MainWindow::reloadConfig()
         statusBar()->showMessage(tr("Configuration ignorée : %1").arg(m_config->lastError()), 10000);
         return;
     }
-    if (!m_config->warnings().isEmpty())
-        statusBar()->showMessage(tr("Configuration : %1").arg(m_config->warnings().join(QStringLiteral(" ; "))),
-                                 10000);
+    // applyConfig (signal changed) a déjà posé les raccourcis : leurs avertissements suivent.
+    const QStringList warnings = m_config->warnings() + m_keymapWarnings;
+    if (!warnings.isEmpty())
+        statusBar()->showMessage(tr("Configuration : %1").arg(warnings.join(QStringLiteral(" ; "))), 10000);
 }
 
 void MainWindow::applyConfig()
@@ -169,6 +202,7 @@ void MainWindow::applyConfig()
     QApplication::setPalette(theme.isDark ? theme.applicationPalette()
                                           : QApplication::style()->standardPalette());
     m_tabs->applySettings(m_config->editor(), theme);
+    m_keymapWarnings = m_keymap->apply(m_config->keymap());
 }
 
 void MainWindow::onFileSaved(const QString &path)

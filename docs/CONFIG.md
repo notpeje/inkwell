@@ -54,7 +54,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `editor.indentGuides` | booléen | `true` | guides verticaux d'indentation |
 | `editor.showWhitespace` | booléen | `false` | affiche espaces et tabulations |
 | `editor.wordWrap` | booléen | `false` | retour à la ligne automatique |
-| `keymap` | objet | `{}` | surcharges de raccourcis (étape 4) |
+| `keymap` | objet | `{}` | surcharges de raccourcis (voir plus bas) |
 
 ## Langages reconnus
 
@@ -75,4 +75,56 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 
 Autres fichiers : texte brut, sans coloration.
 
-Liste des identifiants de commande : à compléter à l'étape 4.
+## Raccourcis (`keymap`)
+
+Chaque commande a un identifiant stable et les raccourcis par défaut de Pulsar (keymap
+Linux). La section `keymap` change ses raccourcis :
+
+```json
+"keymap": {
+  "core:save": "f2",                          // remplace ctrl-s
+  "core:redo": ["ctrl-shift-z", "alt-r"],     // plusieurs raccourcis
+  "tree-view:toggle": "",                     // "" ou [] : aucun raccourci
+  "pane:show-next-item": "ctrl-k ctrl-n"      // enchaînement de deux frappes
+}
+```
+
+- Notation : modificateurs `ctrl`, `shift`, `alt` (`super`/`meta`), reliés par `-` à la
+  touche : lettre, chiffre, ponctuation (`ctrl-/`, `ctrl-\`, `ctrl-]`), `f1`…`f35`, `up`,
+  `down`, `left`, `right`, `home`, `end`, `pageup`, `pagedown`, `enter`, `escape`, `tab`,
+  `space`, `backspace`, `delete`, `insert`. Touche moins : `ctrl--`. Majuscules indifférentes.
+  Jusqu'à 4 frappes séparées par une espace.
+- Une touche donnée à une commande est retirée des commandes qui l'avaient **par défaut**.
+  Deux surcharges sur la même touche : la première dans l'ordre alphabétique des
+  identifiants la garde, avertissement pour l'autre.
+- Commande inconnue, touche illisible, valeur qui n'est ni texte ni liste de textes :
+  surcharge ignorée (la commande garde ses défauts), avertissement dans la barre d'état.
+- Retirer une surcharge du fichier et l'enregistrer rend le raccourci par défaut.
+- Le fichier généré au premier lancement contient cette notation et la liste ci-dessous,
+  en commentaires au-dessus de `keymap`.
+
+### Commandes
+
+| Identifiant | Défaut | Menu | Effet |
+|---|---|---|---|
+| `application:new-file` | `ctrl-n` | Fichier | nouvel onglet sans titre |
+| `application:open-file` | `ctrl-o` | Fichier | ouvrir des fichiers |
+| `application:open-folder` | `ctrl-shift-o` | Fichier | ouvrir un dossier comme projet |
+| `core:save` | `ctrl-s` | Fichier | enregistrer |
+| `core:save-as` | `ctrl-shift-s` | Fichier | enregistrer sous |
+| `core:close` | `ctrl-w`, `ctrl-f4` | Fichier | fermer l'onglet |
+| `application:quit` | `ctrl-q` | Fichier | quitter |
+| `core:undo` | `ctrl-z` | Édition | annuler |
+| `core:redo` | `ctrl-y`, `ctrl-shift-z` | Édition | rétablir |
+| `core:cut` | `ctrl-x` | Édition | couper |
+| `core:copy` | `ctrl-c` | Édition | copier |
+| `core:paste` | `ctrl-v` | Édition | coller |
+| `core:select-all` | `ctrl-a` | Édition | tout sélectionner |
+| `tree-view:toggle` | `ctrl-\`, `ctrl-k ctrl-b` | Affichage | afficher/masquer l'arborescence |
+| `pane:show-next-item` | `ctrl-pagedown` | Affichage | onglet suivant (ordre des onglets) |
+| `pane:show-previous-item` | `ctrl-pageup` | Affichage | onglet précédent (ordre des onglets) |
+| `pane:show-next-recently-used-item` | `ctrl-tab` | Affichage | onglet utilisé juste avant ; ctrl tenu, chaque tab remonte plus loin |
+| `pane:show-previous-recently-used-item` | `ctrl-shift-tab` | Affichage | même parcours, en partant du plus ancien |
+
+Ajouter une commande = `MainWindow::registerCommands`, son raccourci dans
+`KeymapManager::defaultBindings`, sa place dans `MainWindow::menuLayout`, et ce tableau.

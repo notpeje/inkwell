@@ -10,6 +10,7 @@
 #include "config/EditorSettings.h"
 #include "editor/Theme.h"
 
+#include <QPointer>
 #include <QTabWidget>
 
 #include <functional>
@@ -48,6 +49,19 @@ public:
     // Ne ferme rien ; false si l'utilisateur annule ou si un enregistrement échoue.
     bool confirmCloseAll();
 
+    // Onglet suivant / précédent, en boucle.
+    void showNextTab();
+    void showPreviousTab();
+
+    // Onglets dans l'ordre d'utilisation, comme ctrl-tab de Pulsar : tant que ctrl reste
+    // enfoncé, chaque appel descend (ou remonte) dans la liste figée au premier appel ;
+    // au relâchement de ctrl (ou endRecentCycle), l'onglet atteint passe en tête.
+    void showNextRecentTab();
+    void showPreviousRecentTab();
+    void endRecentCycle();
+    // Éditeurs du plus récemment utilisé au plus ancien.
+    QList<EditorTab *> recentEditors() const;
+
     // Réglages et thème des éditeurs ouverts et à venir.
     void applySettings(const EditorSettings &settings, const Theme &theme);
 
@@ -55,6 +69,10 @@ public:
     void setDefaultDir(const QString &dir) { m_defaultDir = dir; }
     void setCloseAsker(CloseAsker asker) { m_askClose = std::move(asker); }
     void setPathAsker(PathAsker asker) { m_askPath = std::move(asker); }
+
+protected:
+    // Relâchement de ctrl pendant un parcours ctrl-tab (filtre posé sur l'application).
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 Q_SIGNALS:
     // Éditeur courant changé, ou son nom / son état modifié (titre de la fenêtre).
@@ -71,6 +89,12 @@ private:
     CloseChoice defaultAskClose(EditorTab *editor);
     QString defaultAskPath(EditorTab *editor);
 
+    void showRecentTab(int step);
+    void markUsed(EditorTab *editor);
+
+    QList<QPointer<EditorTab>> m_recent;   // ordre d'utilisation (non propriétaire)
+    QList<EditorTab *> m_cycle;            // liste figée pendant un parcours ctrl-tab
+    int m_cyclePos = -1;                   // -1 : pas de parcours en cours
     EditorSettings m_settings;
     Theme m_theme = Theme::dark();
     QString m_defaultDir;

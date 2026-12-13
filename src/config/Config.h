@@ -25,8 +25,9 @@ public:
     // ~/.config/inkwell/config.json (selon XDG_CONFIG_HOME).
     static QString defaultPath();
     // Contenu écrit à la création du fichier : toutes les clés, valeurs par défaut,
-    // commentaires qui décrivent chaque option.
-    static QByteArray defaultJson();
+    // commentaires qui décrivent chaque option. keymapHelp : lignes de commentaire placées
+    // avant la section « keymap » (KeymapManager::configHelp) ; vide : renvoi à la doc.
+    static QByteArray defaultJson(const QByteArray &keymapHelp = {});
     // Remplace les commentaires // et /* */ (hors chaînes) par des espaces ; les retours
     // à la ligne et les positions sont conservés pour les messages d'erreur.
     static QByteArray stripComments(const QByteArray &json);
@@ -37,13 +38,15 @@ public:
     bool load();
     // Crée le fichier avec defaultJson() s'il n'existe pas. false si l'écriture échoue.
     bool ensureFileExists(QString *error = nullptr);
+    // Commentaires de la section keymap du fichier créé par ensureFileExists.
+    void setKeymapHelp(const QByteArray &help) { m_keymapHelp = help; }
 
     QString lastError() const { return m_lastError; }
     QStringList warnings() const { return m_warnings; }
 
     const EditorSettings &editor() const { return m_editor; }
     QString themeName() const { return m_themeName; }
-    // Surcharges de raccourcis (utilisées à l'étape 4).
+    // Surcharges de raccourcis, appliquées par KeymapManager.
     QJsonObject keymap() const { return m_keymap; }
 
 Q_SIGNALS:
@@ -58,4 +61,5 @@ private:
     EditorSettings m_editor;
     QString m_themeName = QStringLiteral("dark");
     QJsonObject m_keymap;
+    QByteArray m_keymapHelp;
 };

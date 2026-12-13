@@ -28,6 +28,8 @@ include(GNUInstallDirs)
 # --- Bibliothèque interne : tout sauf main.cpp, partagée avec les tests ------
 add_library(inkwell_core STATIC
     src/app/CommandLine.cpp     src/app/CommandLine.h
+    src/app/CommandRegistry.cpp src/app/CommandRegistry.h
+    src/app/KeymapManager.cpp   src/app/KeymapManager.h
     src/app/MainWindow.cpp      src/app/MainWindow.h
     src/config/Config.cpp       src/config/Config.h
     src/config/EditorSettings.h

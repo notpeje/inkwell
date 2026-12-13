@@ -1,0 +1,263 @@
+#include "app/KeymapManager.h"
+
+#include "app/CommandRegistry.h"
+
+#include <QAction>
+#include <QHash>
+#include <QJsonArray>
+#include <QRegularExpression>
+#include <QSet>
+
+#include <optional>
+
+namespace {
+
+// Nom d'une touche en notation Atom → nom portable de Qt ; vide si inconnu.
+QString qtKeyName(const QString &key)
+{
+    static const QHash<QString, QString> names = {
+        {QStringLiteral("up"), QStringLiteral("Up")},
+        {QStringLiteral("down"), QStringLiteral("Down")},
+        {QStringLiteral("left"), QStringLiteral("Left")},
+        {QStringLiteral("right"), QStringLiteral("Right")},
+        {QStringLiteral("home"), QStringLiteral("Home")},
+        {QStringLiteral("end"), QStringLiteral("End")},
+        {QStringLiteral("pageup"), QStringLiteral("PgUp")},
+        {QStringLiteral("pagedown"), QStringLiteral("PgDown")},
+        {QStringLiteral("enter"), QStringLiteral("Return")},
+        {QStringLiteral("return"), QStringLiteral("Return")},
+        {QStringLiteral("escape"), QStringLiteral("Esc")},
+        {QStringLiteral("esc"), QStringLiteral("Esc")},
+        {QStringLiteral("tab"), QStringLiteral("Tab")},
+        {QStringLiteral("space"), QStringLiteral("Space")},
+        {QStringLiteral("backspace"), QStringLiteral("Backspace")},
+        {QStringLiteral("delete"), QStringLiteral("Del")},
+        {QStringLiteral("del"), QStringLiteral("Del")},
+        {QStringLiteral("insert"), QStringLiteral("Ins")},
+    };
+    if (key.size() == 1)
+        return key.toUpper();   // lettre, chiffre ou ponctuation
+    static const QRegularExpression fn(QStringLiteral("^f([1-9]|[12][0-9]|3[0-5])$"));
+    if (fn.match(key).hasMatch())
+        return key.toUpper();
+    return names.value(key);
+}
+
+// Une frappe (« ctrl-shift-k ») → combinaison Qt ; nullopt si illisible.
+std::optional<QKeyCombination> parseStroke(const QString &stroke)
+{
+    QString key;
+    QString mods;
+    if (stroke == QLatin1String("-")) {
+        key = stroke;
+    } else if (stroke.endsWith(QLatin1String("--"))) {   // « ctrl-- » : touche moins
+        key = QStringLiteral("-");
+        mods = stroke.chopped(2);
+    } else {
+        const qsizetype dash = stroke.lastIndexOf(QLatin1Char('-'));
+        key = stroke.mid(dash + 1);
+        mods = dash < 0 ? QString() : stroke.left(dash);
+    }
+    if (key.isEmpty())
+        return std::nullopt;
+
+    QStringList parts;
+    if (!mods.isEmpty()) {
+        for (const QString &m : mods.split(QLatin1Char('-'))) {
+            QString name;
+            if (m == QLatin1String("ctrl"))
+                name = QStringLiteral("Ctrl");
+            else if (m == QLatin1String("shift"))
+                name = QStringLiteral("Shift");
+            else if (m == QLatin1String("alt"))
+                name = QStringLiteral("Alt");
+            else if (m == QLatin1String("meta") || m == QLatin1String("super") || m == QLatin1String("cmd"))
+                name = QStringLiteral("Meta");
+            if (name.isEmpty() || parts.contains(name))
+                return std::nullopt;
+            parts << name;
+        }
+    }
+    const QString keyName = qtKeyName(key);
+    if (keyName.isEmpty())
+        return std::nullopt;
+    parts << keyName;
+
+    const QKeySequence seq = QKeySequence::fromString(parts.join(QLatin1Char('+')), QKeySequence::PortableText);
+    if (seq.count() != 1 || seq[0].key() == Qt::Key_unknown)
+        return std::nullopt;
+    return seq[0];
+}
+
+} // namespace
+
+KeymapManager::KeymapManager(CommandRegistry *registry, QObject *parent)
+    : QObject(parent)
+    , m_registry(registry)
+{
+}
+
+const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
+{
+    // Proches d'Atom/Pulsar. Une commande d'une étape à venir peut figurer ici avant
+    // d'être enregistrée : elle est ignorée tant qu'elle n'existe pas.
+    static const QList<Binding> bindings = {
+        {QStringLiteral("application:new-file"), {QStringLiteral("ctrl-n")}},
+        {QStringLiteral("application:open-file"), {QStringLiteral("ctrl-o")}},
+        {QStringLiteral("application:open-folder"), {QStringLiteral("ctrl-shift-o")}},
+        {QStringLiteral("core:save"), {QStringLiteral("ctrl-s")}},
+        {QStringLiteral("core:save-as"), {QStringLiteral("ctrl-shift-s")}},
+        {QStringLiteral("core:close"), {QStringLiteral("ctrl-w"), QStringLiteral("ctrl-f4")}},
+        {QStringLiteral("application:quit"), {QStringLiteral("ctrl-q")}},
+        {QStringLiteral("core:undo"), {QStringLiteral("ctrl-z")}},
+        {QStringLiteral("core:redo"), {QStringLiteral("ctrl-y"), QStringLiteral("ctrl-shift-z")}},
+        {QStringLiteral("core:cut"), {QStringLiteral("ctrl-x")}},
+        {QStringLiteral("core:copy"), {QStringLiteral("ctrl-c")}},
+        {QStringLiteral("core:paste"), {QStringLiteral("ctrl-v")}},
+        {QStringLiteral("core:select-all"), {QStringLiteral("ctrl-a")}},
+        {QStringLiteral("tree-view:toggle"), {QStringLiteral("ctrl-\\"), QStringLiteral("ctrl-k ctrl-b")}},
+        {QStringLiteral("pane:show-next-item"), {QStringLiteral("ctrl-pagedown")}},
+        {QStringLiteral("pane:show-previous-item"), {QStringLiteral("ctrl-pageup")}},
+        {QStringLiteral("pane:show-next-recently-used-item"), {QStringLiteral("ctrl-tab")}},
+        {QStringLiteral("pane:show-previous-recently-used-item"), {QStringLiteral("ctrl-shift-tab")}},
+    };
+    return bindings;
+}
+
+QKeySequence KeymapManager::parse(const QString &keys)
+{
+    const QStringList strokes = keys.trimmed().toLower().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    if (strokes.isEmpty() || strokes.size() > 4)
+        return {};
+    QKeyCombination combos[4] = {QKeyCombination::fromCombined(0), QKeyCombination::fromCombined(0),
+                                 QKeyCombination::fromCombined(0), QKeyCombination::fromCombined(0)};
+    for (qsizetype i = 0; i < strokes.size(); ++i) {
+        const auto combo = parseStroke(strokes.at(i));
+        if (!combo)
+            return {};
+        combos[i] = *combo;
+    }
+    return QKeySequence(combos[0], combos[1], combos[2], combos[3]);
+}
+
+QStringList KeymapManager::apply(const QJsonObject &overrides)
+{
+    QStringList warnings;
+
+    // 1. Défauts des commandes enregistrées.
+    QHash<QString, QList<QKeySequence>> keys;
+    for (const QString &id : m_registry->ids())
+        keys.insert(id, {});
+    for (const Binding &b : defaultBindings()) {
+        if (!keys.contains(b.first))
+            continue;
+        for (const QString &k : b.second)
+            keys[b.first] << parse(k);
+    }
+
+    // 2. Surcharges (QJsonObject : ordre alphabétique des identifiants).
+    QHash<QString, QList<QKeySequence>> overridden;
+    QHash<QKeySequence, QString> taken;   // touche → commande surchargée qui la garde
+    for (auto it = overrides.begin(); it != overrides.end(); ++it) {
+        const QString id = it.key();
+        if (!m_registry->contains(id)) {
+            warnings << tr("keymap : commande inconnue « %1 »").arg(id);
+            continue;
+        }
+        QStringList texts;
+        bool typeOk = true;
+        if (it.value().isString()) {
+            if (!it.value().toString().trimmed().isEmpty())
+                texts << it.value().toString();
+        } else if (it.value().isArray()) {
+            for (const QJsonValue &v : it.value().toArray()) {
+                if (!v.isString()) {
+                    typeOk = false;
+                    break;
+                }
+                texts << v.toString();
+            }
+        } else {
+            typeOk = false;
+        }
+        if (!typeOk) {
+            warnings << tr("keymap : %1 : texte ou liste de textes attendu").arg(id);
+            continue;
+        }
+
+        QList<QKeySequence> seqs;
+        bool keysOk = true;
+        for (const QString &t : texts) {
+            const QKeySequence seq = parse(t);
+            if (seq.isEmpty()) {
+                warnings << tr("keymap : %1 : raccourci illisible « %2 »").arg(id, t);
+                keysOk = false;
+                break;
+            }
+            if (taken.contains(seq)) {
+                warnings << tr("keymap : %1 : « %2 » déjà attribué à %3").arg(id, t, taken.value(seq));
+                continue;
+            }
+            if (!seqs.contains(seq))
+                seqs << seq;
+        }
+        if (!keysOk)
+            continue;   // surcharge ignorée : la commande garde ses défauts
+        for (const QKeySequence &s : seqs)
+            taken.insert(s, id);
+        overridden.insert(id, seqs);
+    }
+
+    // 3. Une touche prise par une surcharge quitte les défauts des autres commandes.
+    for (auto it = keys.begin(); it != keys.end(); ++it) {
+        if (overridden.contains(it.key()))
+            it.value() = overridden.value(it.key());
+        else
+            it.value().removeIf([&taken](const QKeySequence &s) { return taken.contains(s); });
+    }
+
+    // 4. Pose sur les actions.
+    for (QAction *action : m_registry->actions())
+        action->setShortcuts(keys.value(action->data().toString()));
+    return warnings;
+}
+
+QList<QKeySequence> KeymapManager::shortcuts(const QString &id) const
+{
+    const QAction *a = m_registry->action(id);
+    return a ? a->shortcuts() : QList<QKeySequence>();
+}
+
+QByteArray KeymapManager::configHelp() const
+{
+    QHash<QString, QStringList> defaults;
+    for (const Binding &b : defaultBindings())
+        defaults.insert(b.first, b.second);
+
+    QStringList lines = {
+        QStringLiteral("Raccourcis clavier : \"identifiant-de-commande\": \"ctrl-shift-x\"."),
+        QStringLiteral("Plusieurs touches : [\"ctrl-y\", \"ctrl-shift-z\"] ; \"\" ou [] retire le raccourci."),
+        QStringLiteral("Modificateurs ctrl, shift, alt ; touches : lettres, chiffres, ponctuation, f1 à f12,"),
+        QStringLiteral("up, down, left, right, home, end, pageup, pagedown, enter, escape, tab, space,"),
+        QStringLiteral("backspace, delete, insert. Touche moins : \"ctrl--\". Enchaînement : \"ctrl-k ctrl-u\"."),
+        QStringLiteral("Une touche donnée ici est retirée des autres commandes qui l'avaient par défaut."),
+        QStringLiteral("Exemple : \"keymap\": { \"core:save\": \"f2\", \"tree-view:toggle\": \"\" }"),
+        QString(),
+        QStringLiteral("Commandes et raccourcis par défaut :"),
+    };
+    for (const QString &id : m_registry->ids()) {
+        const QStringList keys = defaults.value(id);
+        lines << QStringLiteral("  ") + id.leftJustified(26) + QLatin1Char(' ')
+                     + (keys.isEmpty() ? QStringLiteral("—") : keys.join(QStringLiteral(", "))).leftJustified(28)
+                     + QLatin1Char(' ') + m_registry->title(id);
+    }
+
+    QByteArray out;
+    for (const QString &l : lines) {
+        QString line = QStringLiteral("  //");
+        if (!l.isEmpty())
+            line += QLatin1Char(' ') + l;
+        out += line.toUtf8() + '\n';
+    }
+    return out;
+}

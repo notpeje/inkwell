@@ -12,13 +12,13 @@
 |---|---|---|---|
 | `src/` | `main.cpp` | QApplication, QCommandLineParser, ouverture initiale | ✓ |
 | `src/app` | `CommandLine` | chemins de la ligne de commande → projet + fichiers | ✓ |
-| | `MainWindow` | assemble arbre + onglets, menus, barre d'état, confirmation à la fermeture | ✓ |
-| | `CommandRegistry` | actions nommées (`core:save`…) → QAction ; pivot menus/palette/keymap | étape 4 |
-| | `KeymapManager` | raccourcis par défaut + surcharges de la config | étape 4 |
+| | `MainWindow` | assemble arbre + onglets, enregistre les commandes, menus, barre d'état | ✓ |
+| | `CommandRegistry` | actions nommées (`core:save`…) → QAction ; pivot menus/palette/keymap | ✓ |
+| | `KeymapManager` | notation Atom → QKeySequence, défauts + surcharges de la config | ✓ |
 | `src/config` | `Config` | `~/.config/inkwell/config.json`, défauts, JSON invalide toléré, signal `changed()` | ✓ |
 | | `EditorSettings` | struct des réglages de la section `editor` (valeurs par défaut) | ✓ |
 | `src/editor` | `EditorTab` | hérite de QsciScintilla, un par fichier : chargement, QSaveFile, état modifié | ✓ |
-| | `EditorTabs` | QTabWidget, ouverture sans doublon, `●`, confirmations de fermeture | ✓ |
+| | `EditorTabs` | QTabWidget, ouverture sans doublon, `●`, confirmations, ordre d'utilisation (ctrl-tab) | ✓ |
 | | `LexerFactory` | nom, extension ou `#!` → langage → QsciLexer, + syntaxe de commentaire | ✓ |
 | | `Theme` | thèmes sombre et clair : lexers, marges, palette de l'application | ✓ |
 | | `MultiCursor` | ctrl-d, ctrl-shift-l, ctrl-alt-↑/↓, ctrl-u, échap | étape 5 |
@@ -53,9 +53,13 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   puis le lit ; `Config::changed` → `MainWindow::applyConfig` → palette de l'application +
   `EditorTabs::applySettings` (tous les éditeurs). Enregistrer config.json dans Inkwell
   (`EditorTab::saved` → `EditorTabs::fileSaved`) relit la config.
-- **Commandes (à partir de l'étape 4)** : chaque fonction s'enregistre dans `CommandRegistry`
-  sous un identifiant stable ; `KeymapManager` pose les raccourcis (défauts puis config) ;
-  menus et palette lisent le registre.
+- **Commandes** : `MainWindow::registerCommands` enregistre chaque fonction dans
+  `CommandRegistry` sous un identifiant stable (une QAction enfant du registre, ajoutée aussi
+  à la fenêtre pour que son raccourci marche hors des menus) ; `buildMenus` remplit la barre
+  de menus d'après `MainWindow::menuLayout` ; `KeymapManager::apply` pose les raccourcis,
+  au démarrage (défauts, même si config.json est illisible) puis à chaque `Config::changed`
+  (défauts + section `keymap`). Ses avertissements rejoignent ceux de la config dans la
+  barre d'état. La palette (étape 7) lira le même registre.
 
 ## Décisions techniques
 - **Multi-curseur** : Scintilla natif. `SCI_SETMULTIPLESELECTION`, `SCI_SETADDITIONALSELECTIONTYPING`,
@@ -63,6 +67,19 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   ctrl-shift-l = `SCI_MULTIPLESELECTADDEACH`, ctrl-alt-↑/↓ = `SCI_ADDSELECTION` sur la ligne voisine
   (colonne visuelle conservée), ctrl-u = pile des sélections ajoutées + `SCI_DROPSELECTIONN`.
   Les raccourcis Scintilla par défaut en conflit sont retirés (`SCI_CLEARCMDKEY`).
+- **Raccourcis** : de portée fenêtre (`Qt::WindowShortcut`). QScintilla ne réclame
+  (ShortcutOverride) que les touches sans ctrl : les combinaisons avec ctrl atteignent
+  toujours les commandes, testé par une vraie frappe dans l'éditeur. Les touches sans ctrl
+  (`escape`, `alt-…` à l'étape 5) seront à vérifier une à une.
+- **ctrl-tab (ordre d'utilisation)** : `EditorTabs` tient la liste des onglets du plus
+  récent au plus ancien (`QPointer`, onglets fermés écartés à la lecture). Au premier
+  ctrl-tab, la liste est figée et un filtre d'événements est posé sur l'application ; au
+  relâchement de ctrl (ou d'une touche sans modificateur, pour un raccourci reconfiguré),
+  le filtre est retiré et l'onglet atteint passe en tête. En test, `QTest::keyClick`
+  relâche ctrl à chaque frappe : utiliser `keyPress`, ou envoyer les QKeyEvent à la main.
+- **Raccourcis par défaut** : ceux de la keymap Linux de Pulsar ; une table dans `KeymapManager::defaultBindings` (comme les
+  keymaps d'Atom), séparée de l'enregistrement des commandes. Le fichier config.json généré
+  reçoit la liste (`KeymapManager::configHelp` → `Config::setKeymapHelp`).
 - **Dialogues d'EditorTabs** : confirmation et choix du nom passent par des `std::function`
   remplaçables (`setCloseAsker`, `setPathAsker`) ; les erreurs sortent par le signal
   `errorOccurred`, affiché par `MainWindow`. Les tests n'ouvrent ainsi aucune fenêtre modale.

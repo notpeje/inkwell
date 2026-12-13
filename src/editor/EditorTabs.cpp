@@ -2,7 +2,9 @@
 
 #include "editor/EditorTab.h"
 
+#include <QApplication>
 #include <QDir>
+#include <QKeyEvent>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QMessageBox>
@@ -22,7 +24,11 @@ EditorTabs::EditorTabs(QWidget *parent)
 
     connect(this, &QTabWidget::tabCloseRequested, this, &EditorTabs::closeTab);
     connect(this, &QTabWidget::currentChanged, this,
-            [this](int index) { Q_EMIT currentEditorChanged(editorAt(index)); });
+            [this](int index) {
+                if (m_cyclePos < 0)   // pendant ctrl-tab, l'ordre reste figé
+                    markUsed(editorAt(index));
+                Q_EMIT currentEditorChanged(editorAt(index));
+            });
 }
 
 EditorTab *EditorTabs::editorAt(int index) const
@@ -216,4 +222,86 @@ QString EditorTabs::defaultAskPath(EditorTab *editor)
 {
     const QString start = editor->isUntitled() ? m_defaultDir : editor->filePath();
     return QFileDialog::getSaveFileName(this, tr("Enregistrer sous"), start);
+}
+
+void EditorTabs::showNextTab()
+{
+    if (count() > 1)
+        setCurrentIndex((currentIndex() + 1) % count());
+}
+
+void EditorTabs::showPreviousTab()
+{
+    if (count() > 1)
+        setCurrentIndex((currentIndex() + count() - 1) % count());
+}
+
+QList<EditorTab *> EditorTabs::recentEditors() const
+{
+    QList<EditorTab *> list;
+    for (const QPointer<EditorTab> &e : m_recent)
+        if (e && indexOf(e) >= 0)   // onglet fermé : retiré de la liste
+            list << e.data();
+    return list;
+}
+
+void EditorTabs::markUsed(EditorTab *editor)
+{
+    m_recent.removeIf([editor](const QPointer<EditorTab> &e) { return !e || e == editor; });
+    if (editor)
+        m_recent.prepend(editor);
+}
+
+void EditorTabs::showNextRecentTab()
+{
+    showRecentTab(1);
+}
+
+void EditorTabs::showPreviousRecentTab()
+{
+    showRecentTab(-1);
+}
+
+void EditorTabs::showRecentTab(int step)
+{
+    if (m_cyclePos < 0) {
+        m_cycle = recentEditors();
+        if (m_cycle.size() < 2)
+            return;
+        m_cyclePos = 0;
+        qApp->installEventFilter(this);
+    }
+    m_cycle.removeIf([this](EditorTab *e) { return indexOf(e) < 0; });
+    if (m_cycle.isEmpty()) {
+        endRecentCycle();
+        return;
+    }
+    const auto n = m_cycle.size();
+    m_cyclePos = int((m_cyclePos + step + n) % n);
+    setCurrentWidget(m_cycle.at(m_cyclePos));
+}
+
+void EditorTabs::endRecentCycle()
+{
+    if (m_cyclePos < 0)
+        return;
+    m_cyclePos = -1;
+    m_cycle.clear();
+    qApp->removeEventFilter(this);
+    markUsed(currentEditor());
+}
+
+bool EditorTabs::eventFilter(QObject *watched, QEvent *event)
+{
+    // Fin du parcours : ctrl relâché, ou touche relâchée sans modificateur (raccourci
+    // reconfiguré sans ctrl, ex. f6).
+    if (m_cyclePos >= 0 && event->type() == QEvent::KeyRelease) {
+        const auto *key = static_cast<QKeyEvent *>(event);
+        const bool modifierKey = key->key() == Qt::Key_Shift || key->key() == Qt::Key_Alt
+                                 || key->key() == Qt::Key_Meta;
+        if (!key->isAutoRepeat()
+            && (key->key() == Qt::Key_Control || (!modifierKey && key->modifiers() == Qt::NoModifier)))
+            endRecentCycle();
+    }
+    return QTabWidget::eventFilter(watched, event);
 }
