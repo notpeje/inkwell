@@ -108,9 +108,17 @@ void EditorTabs::setSnippetLibrary(const SnippetLibrary *library)
         e->setSnippetLibrary(library);
 }
 
+void EditorTabs::setContextActions(const QList<QAction *> &actions)
+{
+    m_contextActions = actions;
+    for (EditorTab *e : editors())
+        e->setContextActions(actions);
+}
+
 EditorTab *EditorTabs::addEditor(EditorTab *editor)
 {
     editor->setReservedKeys(m_reservedKeys);
+    editor->setContextActions(m_contextActions);
     editor->setSnippetLibrary(m_library);
     // Complétion : mots de tous les onglets ouverts.
     editor->autocomplete()->setPeers([this] { return editors(); });

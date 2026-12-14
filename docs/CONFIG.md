@@ -45,6 +45,11 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
     "fontSize": 0,
     "colorScheme": ""
   },
+  "ai": {
+    "url": "https://api.openai.com/v1",
+    "model": "",
+    "apiKey": ""
+  },
   "keymap": {}
 }
 ```
@@ -69,7 +74,41 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `terminal.fontFamily` | texte | `""` | police du terminal ; vide = celle de l'éditeur |
 | `terminal.fontSize` | entier 0 ou 6–72 | `0` | taille en points ; 0 = celle de l'éditeur |
 | `terminal.colorScheme` | texte | `""` | vide = couleurs du thème ; sinon un schéma de QTermWidget (`/usr/share/qtermwidget6/color-schemes/`) |
+| `ai.url` | texte | `"https://api.openai.com/v1"` | adresse de base d'une API compatible OpenAI, sans `/chat/completions` (voir « IA ») |
+| `ai.model` | texte | `""` | modèle ; vide = IA désactivée |
+| `ai.apiKey` | texte | `""` | clé d'API (en-tête `Authorization: Bearer`) ; vide = aucune (serveur local) |
 | `keymap` | objet | `{}` | surcharges de raccourcis (voir plus bas) |
+
+## IA
+
+Toute API compatible OpenAI. Rien n'est envoyé tant qu'on ne lance pas une commande IA.
+
+| Service | `ai.url` | `ai.model` (exemple) | `ai.apiKey` |
+|---|---|---|---|
+| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` | obligatoire |
+| Mistral | `https://api.mistral.ai/v1` | `codestral-latest` | obligatoire |
+| Ollama (local) | `http://localhost:11434/v1` | `qwen2.5-coder` | `""` |
+| LM Studio (local) | `http://localhost:1234/v1` | nom du modèle chargé | `""` |
+
+- **IA : commenter** (`ai:comment-selection`, clic droit sur une sélection ou palette
+  ctrl-shift-p) : la sélection est renvoyée avec des commentaires en français, dans la
+  syntaxe du langage de l'onglet (celle de ctrl-/), puis remplace la sélection. ctrl-z annule.
+  Si le code sélectionné change pendant la requête, la réponse est écartée.
+- **IA : expliquer** (`ai:explain-selection`) et **IA : vérifier** (`ai:check-selection`),
+  au même endroit : la réponse s'affiche dans une page à droite des éditeurs (à la place
+  des résultats de recherche ou du graphe Git), en Markdown, sélectionnable ; échap ferme.
+  Vérifier cherche les bugs et les risques (logique, cas limites, erreurs à l'exécution,
+  failles), pas le style, et cite les numéros de ligne de l'éditeur. Le code n'est pas
+  modifié.
+- Une requête à la fois : les commandes IA sont grisées pendant qu'elle court.
+- Barre d'état : `IA ○` non configurée, `IA ● modèle` prête, `IA …` en cours, `IA ✕` dernière
+  requête en échec (message dans l'infobulle). Clic : test de connexion (liste des modèles du
+  serveur, le modèle doit y figurer). Aucun test au démarrage.
+- Délai : 2 minutes sans réponse. Pas de redirection suivie (la clé ne part pas vers un
+  autre serveur).
+- La clé est **en clair** dans `config.json` : `chmod 600 ~/.config/inkwell/config.json`, et
+  ne pas publier ce fichier (dotfiles). Avec une adresse `http://` distante, la clé circule
+  en clair : `https://` pour tout serveur qui n'est pas local.
 
 ## Thèmes
 

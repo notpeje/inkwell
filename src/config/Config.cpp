@@ -124,6 +124,19 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "    // BlackOnWhite, BreezeModified, Falcon, GreenOnBlack…\n"
         "    \"colorScheme\": \"\"\n"
         "  },\n"
+        "\n"
+        "  // IA, toute API compatible OpenAI (clic droit sur une sélection : « IA : commenter »).\n"
+        "  // Rien n'est envoyé tant qu'on ne lance pas une commande IA.\n"
+        "  \"ai\": {\n"
+        "    // Adresse de base de l'API, sans /chat/completions. Ex. : OpenAI\n"
+        "    // \"https://api.openai.com/v1\", Mistral \"https://api.mistral.ai/v1\",\n"
+        "    // Ollama \"http://localhost:11434/v1\", LM Studio \"http://localhost:1234/v1\".\n"
+        "    \"url\": \"https://api.openai.com/v1\",\n"
+        "    // Modèle ; \"\" = IA désactivée. Ex. : \"gpt-4o-mini\", \"mistral-small-latest\".\n"
+        "    \"model\": \"\",\n"
+        "    // Clé d'API, en clair dans ce fichier (chmod 600 conseillé) ; \"\" = aucune.\n"
+        "    \"apiKey\": \"\"\n"
+        "  },\n"
         "\n")
         + (keymapHelp.isEmpty()
                ? QByteArrayLiteral("  // Raccourcis clavier : \"identifiant-de-commande\": \"ctrl-shift-x\" (voir CONFIG.md).\n")
@@ -248,6 +261,20 @@ void Config::apply(const QJsonObject &root)
         m_warnings << tr("terminal : objet { … } attendu");
     }
 
+    AiSettings ai;
+    const QJsonValue aiValue = root.value(QLatin1String("ai"));
+    if (aiValue.isObject()) {
+        const QJsonObject a = aiValue.toObject();
+        const QString s = QStringLiteral("ai");
+        readString(a, s, "url", ai.url, m_warnings);
+        readString(a, s, "model", ai.model, m_warnings);
+        readString(a, s, "apiKey", ai.apiKey, m_warnings);
+        while (ai.url.endsWith(QLatin1Char('/')))
+            ai.url.chop(1);
+    } else if (!aiValue.isUndefined()) {
+        m_warnings << tr("ai : objet { … } attendu");
+    }
+
     QJsonObject keymap;
     const QJsonValue keymapValue = root.value(QLatin1String("keymap"));
     if (keymapValue.isObject())
@@ -257,6 +284,7 @@ void Config::apply(const QJsonObject &root)
 
     m_editor = editor;
     m_terminal = terminal;
+    m_ai = ai;
     m_themeName = themeName;
     m_keymap = keymap;
 }

@@ -4,7 +4,9 @@
 
 #include <Qsci/qscilexer.h>
 
+#include <QAction>
 #include <QFile>
+#include <QMenu>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -352,6 +354,30 @@ private Q_SLOTS:
         QVERIFY(!tab.hasBom());
         QVERIFY(tab.save());
         QCOMPARE(readFile(path), QByteArray("salut\n"));
+    }
+
+    void menuContextuelAvecLesActionsAjoutees()
+    {
+        EditorTab editor;
+        QAction comment(QStringLiteral("IA : commenter"));
+        editor.setContextActions({&comment});
+        const std::unique_ptr<QMenu> menu = editor.contextMenu();
+        const QList<QAction *> actions = menu->actions();
+        QVERIFY(actions.size() > 2);              // menu de QScintilla conservé
+        QCOMPARE(actions.last(), &comment);       // action ajoutée en bas…
+        QVERIFY(actions.at(actions.size() - 2)->isSeparator());   // …après un séparateur
+    }
+
+    void menuContextuelActionDetruite()
+    {
+        EditorTab editor;
+        {
+            QAction gone(QStringLiteral("x"));
+            editor.setContextActions({&gone});
+        }
+        const std::unique_ptr<QMenu> menu = editor.contextMenu();
+        QVERIFY(!menu->actions().isEmpty());
+        QVERIFY(!menu->actions().last()->isSeparator());
     }
 };
 

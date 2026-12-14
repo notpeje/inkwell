@@ -52,6 +52,11 @@ ik_add_test(tst_snippet)
 ik_add_test(tst_snippetlibrary)
 ik_add_test(tst_snippetsession)
 ik_add_test(tst_autocomplete)
+ik_add_test(tst_aiclient)
+ik_add_test(tst_aicommenter)
+ik_add_test(tst_aiindicator)
+ik_add_test(tst_aireviewer)
+ik_add_test(tst_airesultview)
 ik_add_test(tst_install)
 # L'installation testée est celle du dossier de compilation courant.
 target_compile_definitions(tst_install PRIVATE

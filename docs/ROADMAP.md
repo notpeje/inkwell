@@ -138,7 +138,16 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Terminal assorti : schéma `.colorscheme` généré (fond, texte, 16 couleurs ANSI)
 - [x] Tests Theme, TerminalColorScheme, Config, TerminalPanel, AppStyle
 
+## Étape 20 — IA (compatible OpenAI)
+- [x] Section `ai` de config.json : `url`, `model`, `apiKey` (`AiSettings`) ; modèle vide = désactivée
+- [x] `AiClient` (Qt Network) : `/chat/completions`, `/models`, erreurs, délai, sans redirection
+- [x] `AiCommenter` : « IA : commenter » au clic droit, syntaxe de commentaire du langage, une action annulable
+- [x] Menu du clic droit de l'éditeur : menu de QScintilla + commandes ajoutées
+- [x] `AiIndicator` : état de l'IA dans la barre d'état, test de connexion au clic
+- [x] `AiReviewer` + `AiResultView` : « IA : expliquer », « IA : vérifier » (bugs et risques), réponse dans une page à droite
+- [x] Tests AiClient (faux serveur), AiCommenter, AiReviewer, AiResultView, AiIndicator, Config, EditorTab
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)
 - [ ] Autres encodages (Latin-1, UTF-16…) : choix au clic dans la barre d'état
-- [ ] Outil IA externe en ligne de commande via QProcess
+- [ ] Autres actions IA (corriger, compléter…) sur le modèle d'`AiCommenter` ou d'`AiReviewer`

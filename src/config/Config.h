@@ -9,6 +9,7 @@
 // une faute de frappe pendant l'édition du fichier ne casse donc pas l'éditeur.
 // Clé de mauvais type ou hors bornes : défaut pour cette clé, avertissement dans warnings().
 
+#include "config/AiSettings.h"
 #include "config/EditorSettings.h"
 #include "config/TerminalSettings.h"
 #include "editor/ThemeCatalog.h"
@@ -48,6 +49,7 @@ public:
 
     const EditorSettings &editor() const { return m_editor; }
     const TerminalSettings &terminal() const { return m_terminal; }
+    const AiSettings &ai() const { return m_ai; }
     QString themeName() const { return m_themeName; }
     // Surcharges de raccourcis, appliquées par KeymapManager.
     QJsonObject keymap() const { return m_keymap; }
@@ -63,6 +65,7 @@ private:
     QStringList m_warnings;
     EditorSettings m_editor;
     TerminalSettings m_terminal;
+    AiSettings m_ai;
     QString m_themeName = ThemeCatalog::defaultId();
     QJsonObject m_keymap;
     QByteArray m_keymapHelp;

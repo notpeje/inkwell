@@ -10,11 +10,13 @@
 #include <Qsci/qscicommandset.h>
 #include <Qsci/qscilexer.h>
 
+#include <QContextMenuEvent>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QKeyEvent>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QSaveFile>
 #include <QStringDecoder>
@@ -76,6 +78,43 @@ void EditorTab::mousePressEvent(QMouseEvent *event)
         return;
     }
     QsciScintilla::mousePressEvent(event);
+}
+
+void EditorTab::setContextActions(const QList<QAction *> &actions)
+{
+    m_contextActions.clear();
+    for (QAction *action : actions)
+        m_contextActions << action;
+}
+
+std::unique_ptr<QMenu> EditorTab::contextMenu()
+{
+    std::unique_ptr<QMenu> menu(createStandardContextMenu());
+    if (!menu)
+        menu = std::make_unique<QMenu>();
+    bool separated = menu->isEmpty();
+    for (QAction *action : std::as_const(m_contextActions)) {
+        if (!action)
+            continue;
+        if (!separated) {
+            menu->addSeparator();
+            separated = true;
+        }
+        menu->addAction(action);
+    }
+    return menu;
+}
+
+void EditorTab::contextMenuEvent(QContextMenuEvent *event)
+{
+    // Clic droit dans une marge : comportement de QScintilla (signal de marge).
+    if (event->reason() == QContextMenuEvent::Mouse && !contextMenuNeeded(event->pos().x(), event->pos().y())) {
+        QsciScintilla::contextMenuEvent(event);
+        return;
+    }
+    const std::unique_ptr<QMenu> menu = contextMenu();
+    menu->exec(event->globalPos());
+    event->accept();
 }
 
 bool EditorTab::event(QEvent *event)

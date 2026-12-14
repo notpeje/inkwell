@@ -3,8 +3,8 @@
 ## Objectifs qui guident les choix
 - Léger : < 50 Mo de RAM avec quelques fichiers, démarrage quasi instantané.
 - Rendu logiciel Qt Widgets : fonctionne en xrdp / X forwarding.
-- Dépendances : Qt 6 (Widgets ; Test pour les tests), QScintilla et QTermWidget (terminal),
-  rien d'autre.
+- Dépendances : Qt 6 (Widgets, Network pour l'IA ; Test pour les tests), QScintilla et
+  QTermWidget (terminal), rien d'autre.
   Qt fournit le JSON, les processus (QProcess) et la surveillance de fichiers.
 
 ## Découpage
@@ -12,6 +12,9 @@
 | Dossier | Classe | Rôle | État |
 |---|---|---|---|
 | `src/` | `main.cpp` | QApplication, QCommandLineParser, ouverture initiale | ✓ |
+| `src/ai` | `AiClient` | API compatible OpenAI (Qt Network) : `POST {url}/chat/completions`, `GET {url}/models` ; asynchrone, une requête à la fois, `QNetworkAccessManager` créé à la première requête ; pas de redirection suivie (la clé ne part pas ailleurs), clé jamais dans les messages | ✓ |
+| | `AiCommenter` | `ai:comment-selection` : sélection + langage + syntaxe de commentaire (`EditorTab::commentSyntax`) envoyés, code commenté remis en une action annulable ; réponse écartée si le code a changé ou l'onglet est fermé | ✓ |
+| | `AiReviewer` | `ai:explain-selection`, `ai:check-selection` : sélection envoyée (numérotée comme l'éditeur pour vérifier), réponse Markdown transmise à `AiResultView` ; code jamais modifié | ✓ |
 | `src/app` | `FileSyncController` | relie onglets, FileWatcher et DiskChangeBar : rechargement, conflit, suppression | ✓ |
 | | `SearchController` | relie barre de recherche, page de résultats, onglets et FileSearch : aperçu, dossier, tout remplacer | ✓ |
 | | `CommandLine` | chemins de la ligne de commande → projet + fichiers | ✓ |
@@ -50,6 +53,7 @@
 | | `FileWatcher` | QFileSystemWatcher + dossiers parents, empreinte du contenu connu, événements regroupés | ✓ |
 | `src/terminal` | `TerminalColorScheme` | schéma .colorscheme assorti au thème, écrit dans ~/.cache/inkwell/terminal à l'ouverture du terminal | ✓ |
 | | `TerminalPanel` | panneau sous les éditeurs : un QTermWidget, shell lancé au premier ctrl-`, touches laissées au shell | ✓ |
+| `src/config` | `AiSettings` | struct de la section `ai` (url, model, apiKey) ; `model` vide = IA désactivée | ✓ |
 | `src/config` | `TerminalSettings` | struct de la section `terminal` (shell, police, taille, couleurs) | ✓ |
 | `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : croix de fermeture des onglets sobre | ✓ |
 | | `StatusItem` | élément de la barre d'état : texte réduit, couleur estompée suivant le thème, cliquable au besoin | ✓ |
@@ -59,6 +63,8 @@
 | | `GitGraphView` | page du graphe Git à droite des éditeurs (place des résultats de recherche, l'un ou l'autre) : en-tête, liste des commits, et dessous le diff de la ligne choisie (QsciScintilla en lecture seule, QsciLexerDiff) ; ctrl-c copie le commit, échap ferme | ✓ |
 | | `GitGraphDelegate` | dessin des voies (QPainter), des badges (branche, distante, étiquette, HEAD) et du sujet | ✓ |
 | | `ToolTip` | infobulle en texte brut (HTML échappé) pour tout texte venu du projet : chemins, lignes, branches | ✓ |
+| | `AiIndicator` | état de l'IA dans la barre d'état (○ non configurée, ● prête, … en cours, ✕ erreur) ; clic : test de connexion (`GET /models`) | ✓ |
+| | `AiResultView` | page de réponse de l'IA à droite des éditeurs (place des résultats et du graphe, une seule à la fois) : titre, origine, Markdown sans HTML brut (QTextBrowser, liens non suivis) ; échap ferme | ✓ |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
 | | `FuzzyMatcher` | score flou à la fzy (sous-suite sans casse ni accents, bonus début de mot / consécutif, nom de fichier) | ✓ |
 | | `FuzzyPopup` | popup générique en haut de la fenêtre : champ + liste triée, touches, focus rendu | ✓ |
@@ -427,6 +433,17 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   à chaque changement. Le texte n'est remplacé que s'il a changé (la position reste).
   Rien n'est lu tant qu'aucune ligne n'est choisie.
 
+- **IA (compatible OpenAI)** : un seul `AiClient`, tenu par `MainWindow`, partagé par
+  `AiCommenter`, `AiReviewer` (créés au premier usage) et `AiIndicator` ; chaque commande
+  ne traite que la réponse de sa propre requête, les commandes IA sont grisées tant que le
+  client est occupé. Rien n'est envoyé
+  sans action de l'utilisateur (pas de test au démarrage). Menu du clic droit :
+  `EditorTab::contextMenu` = menu de QScintilla + actions posées par
+  `EditorTabs::setContextActions` (commandes du registre). La plage envoyée est retenue en
+  positions Scintilla avec son texte : à la réponse, si ce texte a changé, rien n'est
+  touché. Le code renvoyé reprend les fins de ligne du document et le retour à la ligne
+  final de la sélection ; un bloc ``` éventuel est retiré.
+
 ## Dépôt et publication
 - Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Privé, public plus tard.
 - Identité des commits fixée dans la config git **locale** du dépôt :
@@ -453,6 +470,5 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   branché sur un signal `EditorTab::textChangedDebounced` ; diagnostics en indicateurs Scintilla,
   complétion via QsciAbstractAPIs ou liste maison, aller à la définition = commande du registre.
 - **Git** (`src/git/`) : lignes modifiées dans la marge de l'éditeur (`git diff`), si besoin.
-- **Outil IA externe** (`src/tools/`) : `ExternalTool` lance une commande configurée via QProcess,
-  envoie sélection/fichier sur stdin, résultat dans un onglet ou en remplacement. Aucune
-  dépendance IA dans l'éditeur.
+- **Autres actions IA** (`src/ai/`) : corriger, compléter… sur le modèle d'`AiCommenter`
+  (remplacement) ou d'`AiReviewer` (page de réponse), même `AiClient`.

@@ -20,7 +20,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 option(IK_BUILD_TESTS "Compiler les tests (Qt Test)" ON)
 option(IK_LTO "Optimisation à l'édition de liens" OFF)
 
-find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets Network)
 find_package(QScintilla REQUIRED)
 # Terminal intégré (paquet Debian libqtermwidget-dev).
 find_package(qtermwidget6 REQUIRED)
@@ -41,12 +41,16 @@ include(GNUInstallDirs)
 
 # --- Bibliothèque interne : tout sauf main.cpp, partagée avec les tests ------
 add_library(inkwell_core STATIC
+    src/ai/AiClient.cpp         src/ai/AiClient.h
+    src/ai/AiCommenter.cpp      src/ai/AiCommenter.h
+    src/ai/AiReviewer.cpp       src/ai/AiReviewer.h
     src/app/CommandLine.cpp     src/app/CommandLine.h
     src/app/CommandRegistry.cpp src/app/CommandRegistry.h
     src/app/FileSyncController.cpp src/app/FileSyncController.h
     src/app/KeymapManager.cpp   src/app/KeymapManager.h
     src/app/MainWindow.cpp      src/app/MainWindow.h
     src/app/SearchController.cpp src/app/SearchController.h
+    src/config/AiSettings.h
     src/config/Config.cpp       src/config/Config.h
     src/config/EditorSettings.h
     src/config/TerminalSettings.h
@@ -80,6 +84,8 @@ add_library(inkwell_core STATIC
     src/project/SearchHits.h
     src/terminal/TerminalColorScheme.cpp src/terminal/TerminalColorScheme.h
     src/terminal/TerminalPanel.cpp src/terminal/TerminalPanel.h
+    src/ui/AiIndicator.cpp      src/ui/AiIndicator.h
+    src/ui/AiResultView.cpp     src/ui/AiResultView.h
     src/ui/AppStyle.cpp         src/ui/AppStyle.h
     src/ui/BranchSelector.cpp   src/ui/BranchSelector.h
     src/ui/CommandPalette.cpp   src/ui/CommandPalette.h
@@ -103,7 +109,7 @@ add_library(inkwell_core STATIC
     resources/snippets.qrc
 )
 target_include_directories(inkwell_core PUBLIC src)
-target_link_libraries(inkwell_core PUBLIC Qt6::Widgets QScintilla::QScintilla qtermwidget6)
+target_link_libraries(inkwell_core PUBLIC Qt6::Widgets Qt6::Network QScintilla::QScintilla qtermwidget6)
 target_compile_definitions(inkwell_core PUBLIC
     IK_VERSION="${PROJECT_VERSION}"
     QT_USE_QSTRINGBUILDER)

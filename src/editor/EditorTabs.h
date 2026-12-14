@@ -16,6 +16,7 @@
 #include <functional>
 
 class EditorTab;
+class QAction;
 class SnippetLibrary;
 
 class EditorTabs : public QTabWidget
@@ -70,6 +71,8 @@ public:
 
     // Snippets des éditeurs ouverts et à venir (non propriétaire, tenue par la fenêtre).
     void setSnippetLibrary(const SnippetLibrary *library);
+    // Actions du clic droit des éditeurs ouverts et à venir (EditorTab::setContextActions).
+    void setContextActions(const QList<QAction *> &actions);
 
     // Dossier proposé par « Enregistrer sous » pour un fichier sans titre.
     void setDefaultDir(const QString &dir) { m_defaultDir = dir; }
@@ -106,6 +109,7 @@ private:
     EditorSettings m_settings;
     QList<QKeySequence> m_reservedKeys;
     const SnippetLibrary *m_library = nullptr;
+    QList<QAction *> m_contextActions;   // non propriétaire : registre de commandes
     Theme m_theme = Theme::dark();
     QString m_defaultDir;
     CloseAsker m_askClose;

@@ -9,6 +9,11 @@
 #include <memory>
 #include <utility>
 
+class AiClient;
+class AiCommenter;
+class AiIndicator;
+class AiResultView;
+class AiReviewer;
 class CommandPalette;
 class CommandRegistry;
 class Config;
@@ -71,6 +76,13 @@ public:
     // n'est ouvert).
     EditorStatus *editorStatus() const { return m_editorStatus; }
     GitBranchIndicator *gitIndicator() const { return m_gitIndicator; }
+    // IA : client partagé, état dans la barre d'état ; « commenter » créé au premier usage.
+    AiClient *aiClient() const { return m_ai; }
+    AiIndicator *aiIndicator() const { return m_aiIndicator; }
+    AiCommenter *aiCommenter() const { return m_aiCommenter; }
+    AiReviewer *aiReviewer() const { return m_aiReviewer; }
+    // Page de réponse de l'IA (expliquer, vérifier) : nullptr tant qu'elle n'a pas servi.
+    AiResultView *aiResultView() const { return m_aiResult; }
     GitRepository *gitRepository() const { return m_git; }
     // Graphe Git : nullptr tant que git:graph n'a pas servi.
     GitGraphView *gitGraph() const { return m_gitGraph; }
@@ -96,6 +108,15 @@ private:
     void registerSelectionCommands();
     void registerFindCommands();
     void registerViewCommands();
+    void registerAiCommands();
+    // ai:comment-selection : sélection de l'éditeur courant commentée par l'IA.
+    void commentSelectionWithAi();
+    // ai:explain-selection, ai:check-selection : réponse dans la page de droite.
+    void reviewSelectionWithAi(int task);
+    AiResultView *ensureAiResult();
+    void closeAiResult();
+    // false (et message) si la section ai de config.json est incomplète.
+    bool checkAiConfigured();
     // Commande qui agit sur l'éditeur courant (sans effet s'il n'y en a pas).
     void addEditorCommand(const QString &id, const QString &title, std::function<void(EditorTab *)> fn);
     // Barre de menus construite depuis le registre et menuLayout().
@@ -179,6 +200,11 @@ private:
     TerminalPanel *m_terminal = nullptr;   // créé au premier ctrl-`
     EditorStatus *m_editorStatus;
     GitBranchIndicator *m_gitIndicator;
+    AiClient *m_ai;
+    AiIndicator *m_aiIndicator;
+    AiCommenter *m_aiCommenter = nullptr;   // créés au premier usage
+    AiReviewer *m_aiReviewer = nullptr;
+    AiResultView *m_aiResult = nullptr;
     GitRepository *m_git = nullptr;        // créé à l'ouverture d'un dossier
     GitGraphView *m_gitGraph = nullptr;    // créé au premier git:graph
     QString m_projectDir;

@@ -842,3 +842,32 @@ vérification : dans la barre d'état, le message « Prêt » s'écrit par-dessu
   privé, les deux jobs étaient toujours sautés. La section `v0.1.2` du CHANGELOG (déjà
   publiée) n'est pas réécrite.
 - La sécurité reste couverte en local par le skill `/audit-securite`.
+
+## 2026-12-14 — Étape 20 : IA compatible OpenAI, « IA : commenter »
+
+- Section `ai` de config.json (`url`, `model`, `apiKey`, struct `AiSettings`) ; `model` vide =
+  IA désactivée, rien n'est envoyé sans action. Nouvelle dépendance : Qt6::Network.
+- `src/ai/AiClient` : `POST {url}/chat/completions` et `GET {url}/models`, asynchrone, une
+  requête à la fois, délai 2 min, redirections refusées, message d'erreur du serveur repris
+  (`error.message`), clé jamais affichée.
+- `src/ai/AiCommenter` : commande `ai:comment-selection` « IA : commenter » (clic droit,
+  palette). Envoie la sélection, le langage et la syntaxe de commentaire de ctrl-/
+  (`EditorTab::commentSyntax`) ; remplace la sélection en une action annulable. Réponse
+  écartée si le code a changé ou si l'onglet est fermé.
+- Menu du clic droit de l'éditeur : `EditorTab::contextMenu` (menu de QScintilla + actions
+  posées par `EditorTabs::setContextActions`).
+- `src/ui/AiIndicator` dans la barre d'état : ○ non configurée, ● prête, … en cours, ✕ erreur
+  (infobulle) ; clic = test de connexion (modèle présent dans `/models`).
+- Tests : `tst_aiclient` (faux serveur HTTP local `tests/FakeAiServer.h`), `tst_aicommenter`,
+  `tst_aiindicator`, `tst_config` (section ai), `tst_editortab` (menu du clic droit).
+
+- `src/ai/AiReviewer` + `src/ui/AiResultView` : « IA : expliquer » (`ai:explain-selection`)
+  et « IA : vérifier » (`ai:check-selection`, bugs et risques, pas le style ; lignes envoyées
+  numérotées comme dans l'éditeur). Réponse Markdown (HTML brut ignoré, liens non suivis)
+  dans une page à droite, à la place des résultats et du graphe ; échap ferme. Code jamais
+  modifié. Commandes IA grisées pendant une requête.
+- Tests : `tst_aireviewer`, `tst_airesultview`.
+
+**Reste à faire** : essai avec une vraie API (OpenAI, Mistral ou Ollama). Plus tard : autres
+actions IA (corriger, compléter…). Un config.json déjà créé n'a pas la section `ai` : la
+copier depuis `docs/CONFIG.md`.

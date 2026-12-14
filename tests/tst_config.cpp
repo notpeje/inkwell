@@ -91,6 +91,44 @@ private Q_SLOTS:
                  QStringLiteral("ctrl-s"));
     }
 
+    void litLaSectionAi()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        // Chaîne ordinaire : moc lit mal les « // » d'une chaîne brute.
+        writeFile(path, "{\"ai\": {\"url\": \" http://localhost:11434/v1/ \", \"model\": \"qwen2.5-coder\","
+                        " \"apiKey\": \"sk-test\"}}");
+        Config config(path);
+        QVERIFY(config.load());
+        QVERIFY(config.warnings().isEmpty());
+        QCOMPARE(config.ai().url, QStringLiteral("http://localhost:11434/v1"));   // slash final retiré
+        QCOMPARE(config.ai().model, QStringLiteral("qwen2.5-coder"));
+        QCOMPARE(config.ai().apiKey, QStringLiteral("sk-test"));
+        QVERIFY(config.ai().isConfigured());
+    }
+
+    void sectionAiParDefautEtInvalide()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        writeFile(path, Config::defaultJson());
+        Config config(path);
+        QVERIFY(config.load());
+        QCOMPARE(config.ai(), AiSettings{});
+        QVERIFY(!config.ai().isConfigured());   // modèle vide : IA désactivée
+
+        writeFile(path, R"({"ai": {"model": 4, "apiKey": "k"}})");
+        QVERIFY(config.load());
+        QCOMPARE(config.warnings().size(), 1);
+        QVERIFY(config.ai().model.isEmpty());
+        QCOMPARE(config.ai().apiKey, QStringLiteral("k"));
+
+        writeFile(path, R"({"ai": "gpt"})");
+        QVERIFY(config.load());
+        QCOMPARE(config.warnings().size(), 1);
+        QCOMPARE(config.ai(), AiSettings{});
+    }
+
     void jsonInvalideGardeLesValeursPrecedentes()
     {
         QTemporaryDir tmp;
@@ -231,6 +269,9 @@ private Q_SLOTS:
         QStringList terminalKeys = doc.object().value("terminal").toObject().keys();
         terminalKeys.sort();
         QCOMPARE(terminalKeys, (QStringList{"colorScheme", "fontFamily", "fontSize", "shell"}));
+        QStringList aiKeys = doc.object().value("ai").toObject().keys();
+        aiKeys.sort();
+        QCOMPARE(aiKeys, (QStringList{"apiKey", "model", "url"}));
         QVERIFY(doc.object().contains("theme"));
         QVERIFY(doc.object().contains("keymap"));
         // Liste des thèmes, avec leur lien, juste au-dessus de la clé.

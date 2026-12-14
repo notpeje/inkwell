@@ -11,11 +11,14 @@
 
 #include <QKeySequence>
 #include <QList>
+#include <QPointer>
 
 #include <memory>
 #include <utility>
 
 class Autocomplete;
+class QAction;
+class QMenu;
 class MultiCursor;
 class SnippetLibrary;
 class SnippetSession;
@@ -101,6 +104,13 @@ public:
     // Les autres raccourcis de Scintilla reprennent leur touche d'origine.
     void setReservedKeys(const QList<QKeySequence> &keys);
 
+    // Actions ajoutées en bas du menu du clic droit, après un séparateur (« IA : commenter »).
+    // Non propriétaire : actions du registre de commandes.
+    void setContextActions(const QList<QAction *> &actions);
+    // Menu du clic droit : celui de QScintilla (annuler, couper, copier…) et les actions
+    // ajoutées.
+    std::unique_ptr<QMenu> contextMenu();
+
 Q_SIGNALS:
     void filePathChanged(const QString &path);
     // Fichier écrit sur le disque (enregistrer, enregistrer sous).
@@ -119,6 +129,8 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
     // ctrl-clic : curseur ajouté (ou retiré). Le Scintilla de QScintilla 2.14 ne le fait pas.
     void mousePressEvent(QMouseEvent *event) override;
+    // Clic droit : contextMenu().
+    void contextMenuEvent(QContextMenuEvent *event) override;
 
 public:
     // Taille au-delà de laquelle un fichier n'est pas ouvert.
@@ -156,5 +168,6 @@ private:
     std::unique_ptr<SnippetSession> m_snippets;
     std::unique_ptr<Autocomplete> m_autocomplete;
     const SnippetLibrary *m_library = nullptr;
-    QList<std::pair<int, int>> m_defaultCommandKeys;   // touche, touche alternative
+    QList<std::pair<int, int>> m_defaultCommandKeys;
+    QList<QPointer<QAction>> m_contextActions;   // touche, touche alternative
 };

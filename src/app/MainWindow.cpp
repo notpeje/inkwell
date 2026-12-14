@@ -1,5 +1,8 @@
 #include "app/MainWindow.h"
 
+#include "ai/AiClient.h"
+#include "ai/AiCommenter.h"
+#include "ai/AiReviewer.h"
 #include "app/CommandRegistry.h"
 #include "app/FileSyncController.h"
 #include "app/KeymapManager.h"
@@ -22,6 +25,8 @@
 #include "ui/LanguageSelector.h"
 #include "ui/DiskChangeBar.h"
 #include "ui/EditorStatus.h"
+#include "ui/AiIndicator.h"
+#include "ui/AiResultView.h"
 #include "ui/BranchSelector.h"
 #include "ui/GitBranchIndicator.h"
 #include "ui/GitGraphView.h"
@@ -64,6 +69,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_index(new ProjectIndex(this))
     , m_editorStatus(new EditorStatus(statusBar(), this))
     , m_gitIndicator(new GitBranchIndicator(statusBar()))
+    , m_ai(new AiClient(this))
+    , m_aiIndicator(new AiIndicator(m_ai, statusBar()))
     , m_snippets(std::make_unique<SnippetLibrary>(SnippetLibrary::pathNextTo(m_config->path())))
     , m_settingsWatcher(new FileWatcher(this))
 {
@@ -104,6 +111,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
         // Une seule page à droite : les résultats prennent la place du graphe.
         if (m_gitGraph)
             m_gitGraph->hide();
+        if (m_aiResult)
+            m_aiResult->hide();
         sizeSidePage(m_results);
     });
     connect(m_fileTree, &FileTree::searchInFolderRequested, m_search, &SearchController::searchInFolder);
@@ -121,7 +130,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     buildMenus();
     m_keymapWarnings = m_keymap->apply();   // défauts, même si config.json est illisible
     m_config->setKeymapHelp(m_keymap->configHelp());
-    // Barre d'état : éditeur courant (EditorStatus), puis branche Git et mémoire à droite.
+    // Barre d'état : éditeur courant (EditorStatus), puis IA, branche Git et mémoire à droite.
+    statusBar()->addPermanentWidget(m_aiIndicator);
     statusBar()->addPermanentWidget(m_gitIndicator);
     statusBar()->addPermanentWidget(new MemoryIndicator(statusBar()));
     connect(m_tabs, &EditorTabs::currentEditorChanged, m_editorStatus, &EditorStatus::setEditor);
@@ -230,6 +240,7 @@ void MainWindow::registerCommands()
     registerSelectionCommands();
     registerFindCommands();
     registerViewCommands();
+    registerAiCommands();
     // Les raccourcis marchent aussi pour une commande absente des menus.
     addActions(m_commands->actions());
 }
@@ -380,6 +391,107 @@ void MainWindow::registerViewCommands()
            [this] { m_tabs->showPreviousRecentTab(); });
 }
 
+void MainWindow::registerAiCommands()
+{
+    CommandRegistry *c = m_commands;
+    const QList<QAction *> actions = {
+        c->add(QStringLiteral("ai:comment-selection"), tr("IA : commenter"), [this] { commentSelectionWithAi(); }),
+        c->add(QStringLiteral("ai:explain-selection"), tr("IA : expliquer"),
+               [this] { reviewSelectionWithAi(static_cast<int>(AiReviewer::Task::Explain)); }),
+        c->add(QStringLiteral("ai:check-selection"), tr("IA : vérifier"),
+               [this] { reviewSelectionWithAi(static_cast<int>(AiReviewer::Task::Check)); }),
+    };
+    m_tabs->setContextActions(actions);
+    // Une requête à la fois : commandes IA grisées pendant qu'elle court.
+    connect(m_ai, &AiClient::busyChanged, this, [actions](bool busy) {
+        for (QAction *action : actions)
+            action->setEnabled(!busy);
+    });
+}
+
+bool MainWindow::checkAiConfigured()
+{
+    if (m_config->ai().isConfigured())
+        return true;
+    flash(tr("IA non configurée : section « ai » de config.json (url, model, apiKey)"), MessageTime::Long);
+    return false;
+}
+
+void MainWindow::commentSelectionWithAi()
+{
+    EditorTab *editor = m_tabs->currentEditor();
+    if (!editor || !checkAiConfigured())
+        return;
+    if (!m_aiCommenter) {
+        m_aiCommenter = new AiCommenter(m_ai, this);
+        // Message gardé jusqu'au suivant pendant la requête, temporaire ensuite.
+        connect(m_aiCommenter, &AiCommenter::message, this, [this](const QString &text) {
+            if (m_aiCommenter->isBusy())
+                statusBar()->showMessage(text);
+            else
+                flash(text, MessageTime::Long);
+        });
+    }
+    m_aiCommenter->start(editor, m_config->ai());
+}
+
+void MainWindow::reviewSelectionWithAi(int task)
+{
+    EditorTab *editor = m_tabs->currentEditor();
+    if (!editor || !checkAiConfigured())
+        return;
+    if (!m_aiReviewer) {
+        m_aiReviewer = new AiReviewer(m_ai, this);
+        connect(m_aiReviewer, &AiReviewer::message, this, [this](const QString &text) { flash(text, MessageTime::Long); });
+        connect(m_aiReviewer, &AiReviewer::started, this, [this](const QString &title, const QString &origin) {
+            AiResultView *page = ensureAiResult();
+            page->showPending(title, origin);
+            // Une seule page à droite : celle-ci prend la place des résultats et du graphe.
+            if (!m_results->isHidden())
+                m_search->closeResults();
+            if (m_gitGraph)
+                closeGitGraph();
+            if (page->isHidden()) {
+                page->show();
+                sizeSidePage(page);
+            }
+        });
+        connect(m_aiReviewer, &AiReviewer::answered, this, [this](const QString &markdown) {
+            if (m_aiResult)
+                m_aiResult->showAnswer(markdown);
+        });
+        connect(m_aiReviewer, &AiReviewer::failed, this, [this](const QString &error) {
+            if (m_aiResult && m_aiResult->isVisible())
+                m_aiResult->showError(error);
+            flash(error, MessageTime::Long);
+        });
+    }
+    m_aiReviewer->start(editor, m_config->ai(), static_cast<AiReviewer::Task>(task));
+}
+
+AiResultView *MainWindow::ensureAiResult()
+{
+    if (m_aiResult)
+        return m_aiResult;
+    m_aiResult = new AiResultView(m_editorSplitter);
+    m_editorSplitter->addWidget(m_aiResult);
+    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_aiResult), 2);
+    m_aiResult->hide();
+    m_aiResult->setTheme(Theme::byName(m_config->themeName()));
+    connect(m_aiResult, &AiResultView::closeRequested, this, &MainWindow::closeAiResult);
+    return m_aiResult;
+}
+
+void MainWindow::closeAiResult()
+{
+    if (!m_aiResult)
+        return;
+    const bool hadFocus = m_aiResult->isAncestorOf(QApplication::focusWidget());
+    m_aiResult->hide();
+    if (hadFocus)
+        focusEditor();
+}
+
 void MainWindow::buildMenus()
 {
     for (const auto &[title, ids] : menuLayout())
@@ -507,6 +619,8 @@ void MainWindow::toggleGitGraph()
     // Une seule page à droite : le graphe prend la place des résultats.
     if (!m_results->isHidden())
         m_search->closeResults();
+    if (m_aiResult)
+        m_aiResult->hide();
     graph->show();
     sizeSidePage(graph);
     graph->focusList();
@@ -708,7 +822,10 @@ void MainWindow::applyConfig()
     m_fileTree->setTheme(theme);
     if (m_gitGraph)
         m_gitGraph->setTheme(theme);
+    if (m_aiResult)
+        m_aiResult->setTheme(theme);
     m_keymapWarnings = m_keymap->apply(m_config->keymap());   // puis applyTerminalSettings
+    m_aiIndicator->setSettings(m_config->ai());
 }
 
 void MainWindow::onFileSaved(const QString &path)
