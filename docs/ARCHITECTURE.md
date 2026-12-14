@@ -438,8 +438,9 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   ne traite que la réponse de sa propre requête, les commandes IA sont grisées tant que le
   client est occupé. Rien n'est envoyé
   sans action de l'utilisateur (pas de test au démarrage). Menu du clic droit :
-  `EditorTab::contextMenu` = menu de QScintilla + actions posées par
-  `EditorTabs::setContextActions` (commandes du registre). La plage envoyée est retenue en
+  `EditorTab::contextMenu` = seulement les actions posées par
+  `EditorTabs::setContextActions` (commandes du registre) ; le menu de QScintilla (couper,
+  copier…) n'est pas montré, ces actions passent par le clavier. La plage envoyée est retenue en
   positions Scintilla avec son texte : à la réponse, si ce texte a changé, rien n'est
   touché. Le code renvoyé reprend les fins de ligne du document et le retour à la ligne
   final de la sélection ; un bloc ``` éventuel est retiré.

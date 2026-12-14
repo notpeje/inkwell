@@ -89,18 +89,11 @@ void EditorTab::setContextActions(const QList<QAction *> &actions)
 
 std::unique_ptr<QMenu> EditorTab::contextMenu()
 {
-    std::unique_ptr<QMenu> menu(createStandardContextMenu());
-    if (!menu)
-        menu = std::make_unique<QMenu>();
-    bool separated = menu->isEmpty();
+    // Seulement les actions ajoutées : couper, copier, coller… passent par le clavier.
+    auto menu = std::make_unique<QMenu>();
     for (QAction *action : std::as_const(m_contextActions)) {
-        if (!action)
-            continue;
-        if (!separated) {
-            menu->addSeparator();
-            separated = true;
-        }
-        menu->addAction(action);
+        if (action)
+            menu->addAction(action);
     }
     return menu;
 }
@@ -113,7 +106,8 @@ void EditorTab::contextMenuEvent(QContextMenuEvent *event)
         return;
     }
     const std::unique_ptr<QMenu> menu = contextMenu();
-    menu->exec(event->globalPos());
+    if (!menu->isEmpty())
+        menu->exec(event->globalPos());
     event->accept();
 }
 

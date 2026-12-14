@@ -142,7 +142,7 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Section `ai` de config.json : `url`, `model`, `apiKey` (`AiSettings`) ; modèle vide = désactivée
 - [x] `AiClient` (Qt Network) : `/chat/completions`, `/models`, erreurs, délai, sans redirection
 - [x] `AiCommenter` : « IA : commenter » au clic droit, syntaxe de commentaire du langage, une action annulable
-- [x] Menu du clic droit de l'éditeur : menu de QScintilla + commandes ajoutées
+- [x] Menu du clic droit de l'éditeur : commandes IA seulement (couper, copier… au clavier)
 - [x] `AiIndicator` : état de l'IA dans la barre d'état, test de connexion au clic
 - [x] `AiReviewer` + `AiResultView` : « IA : expliquer », « IA : vérifier » (bugs et risques), réponse dans une page à droite
 - [x] Tests AiClient (faux serveur), AiCommenter, AiReviewer, AiResultView, AiIndicator, Config, EditorTab

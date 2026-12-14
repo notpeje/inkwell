@@ -360,12 +360,11 @@ private Q_SLOTS:
     {
         EditorTab editor;
         QAction comment(QStringLiteral("IA : commenter"));
-        editor.setContextActions({&comment});
+        QAction explain(QStringLiteral("IA : expliquer"));
+        editor.setContextActions({&comment, &explain});
         const std::unique_ptr<QMenu> menu = editor.contextMenu();
-        const QList<QAction *> actions = menu->actions();
-        QVERIFY(actions.size() > 2);              // menu de QScintilla conservé
-        QCOMPARE(actions.last(), &comment);       // action ajoutée en bas…
-        QVERIFY(actions.at(actions.size() - 2)->isSeparator());   // …après un séparateur
+        // Seulement les actions posées : pas le menu de QScintilla (couper, copier…).
+        QCOMPARE(menu->actions(), (QList<QAction *>{&comment, &explain}));
     }
 
     void menuContextuelActionDetruite()
@@ -375,9 +374,7 @@ private Q_SLOTS:
             QAction gone(QStringLiteral("x"));
             editor.setContextActions({&gone});
         }
-        const std::unique_ptr<QMenu> menu = editor.contextMenu();
-        QVERIFY(!menu->actions().isEmpty());
-        QVERIFY(!menu->actions().last()->isSeparator());
+        QVERIFY(editor.contextMenu()->isEmpty());
     }
 };
 

@@ -104,11 +104,11 @@ public:
     // Les autres raccourcis de Scintilla reprennent leur touche d'origine.
     void setReservedKeys(const QList<QKeySequence> &keys);
 
-    // Actions ajoutées en bas du menu du clic droit, après un séparateur (« IA : commenter »).
-    // Non propriétaire : actions du registre de commandes.
+    // Actions du menu du clic droit (« IA : commenter »…). Non propriétaire : actions du
+    // registre de commandes.
     void setContextActions(const QList<QAction *> &actions);
-    // Menu du clic droit : celui de QScintilla (annuler, couper, copier…) et les actions
-    // ajoutées.
+    // Menu du clic droit : les actions posées seulement, sans le menu de QScintilla
+    // (annuler, couper, copier… restent au clavier). Vide : pas de menu.
     std::unique_ptr<QMenu> contextMenu();
 
 Q_SIGNALS:
