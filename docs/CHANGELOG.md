@@ -4,6 +4,30 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.1.3 — 2026-12-14
+
+**Nouveau : l'IA dans l'éditeur** (toute API compatible OpenAI : OpenAI, Mistral, Ollama,
+LM Studio…)
+- Réglage dans la section `ai` de `config.json` : `url`, `model`, `apiKey`. Sans modèle,
+  l'IA reste désactivée et rien n'est envoyé ; rien ne part non plus sans action de votre
+  part.
+- Clic droit sur une sélection → **IA : commenter** : le code revient avec des commentaires
+  en français, dans la syntaxe du langage de l'onglet ; ctrl-z annule d'un coup. Si le code
+  change pendant la requête, la réponse est écartée.
+- **IA : expliquer** : explication de la sélection dans une page à droite des éditeurs.
+- **IA : vérifier** : bugs et risques de la sélection (logique, cas limites, erreurs à
+  l'exécution, failles), avec la ligne, la gravité et une correction proposée.
+- Le clic droit dans l'éditeur ne propose plus que ces commandes IA (couper, copier,
+  coller… restent au clavier). Aussi dans la palette de commandes (ctrl-shift-p). Une
+  requête à la fois.
+- Barre d'état : état de l'IA (non configurée, prête, en cours, erreur avec son message) ;
+  un clic teste la connexion et la présence du modèle.
+
+**Sécurité**
+- La clé d'API n'apparaît dans aucun message ; aucune redirection n'est suivie, pour
+  qu'elle ne parte pas vers un autre serveur.
+- Les réponses de l'IA s'affichent sans interpréter de HTML ni suivre de lien.
+
 ## v0.1.2 — 2026-12-13
 
 **Correctifs**

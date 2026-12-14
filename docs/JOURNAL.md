@@ -871,3 +871,10 @@ vérification : dans la barre d'état, le message « Prêt » s'écrit par-dessu
 **Reste à faire** : essai avec une vraie API (OpenAI, Mistral ou Ollama). Plus tard : autres
 actions IA (corriger, compléter…). Un config.json déjà créé n'a pas la section `ai` : la
 copier depuis `docs/CONFIG.md`.
+
+## 2026-12-14 — Publication de la version 0.1.3
+
+- Avant publication : le clic droit de l'éditeur ne montre plus que les commandes IA (le
+  menu de QScintilla, couper, copier…, est retiré : tout passe par le clavier).
+- Version 0.1.3 (`/release`) : IA compatible OpenAI (commenter, expliquer, vérifier,
+  indicateur dans la barre d'état) ; section `v0.1.3` dans `docs/CHANGELOG.md`, tag `v0.1.3`.
