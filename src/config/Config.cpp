@@ -39,14 +39,15 @@ void readInt(const QJsonObject &obj, const QString &section, const char *key, in
     out = static_cast<int>(d);
 }
 
+// trim : espaces du début et de la fin retirés (pas pour un mot de passe).
 void readString(const QJsonObject &obj, const QString &section, const char *key, QString &out,
-                QStringList &warnings)
+                QStringList &warnings, bool trim = true)
 {
     const QJsonValue v = obj.value(QLatin1String(key));
     if (v.isUndefined())
         return;
     if (v.isString())
-        out = v.toString().trimmed();
+        out = trim ? v.toString().trimmed() : v.toString();
     else
         warnings << QObject::tr("%1.%2 : texte attendu").arg(section, QLatin1String(key));
 }
@@ -137,6 +138,21 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "    // Clé d'API, en clair dans ce fichier (chmod 600 conseillé) ; \"\" = aucune.\n"
         "    \"apiKey\": \"\"\n"
         "  },\n"
+        "\n"
+        "  // Mails (essai, ctrl-shift-m) : une boîte IMAP, en lecture seule. Connexion seulement\n"
+        "  // quand la page des mails est ouverte.\n"
+        "  \"mail\": {\n"
+        "    // Serveur IMAP ; \"\" = mails désactivés. Ex. : \"imap.example.org\".\n"
+        "    \"host\": \"\",\n"
+        "    // Port, de 1 à 65535 ; 993 = IMAP chiffré.\n"
+        "    \"port\": 993,\n"
+        "    // Identifiant, souvent l'adresse entière.\n"
+        "    \"user\": \"\",\n"
+        "    // Mot de passe, en clair dans ce fichier (chmod 600).\n"
+        "    \"password\": \"\",\n"
+        "    // \"tls\" ; ou \"none\" (sans chiffrement), accepté seulement vers localhost.\n"
+        "    \"security\": \"tls\"\n"
+        "  },\n"
         "\n")
         + (keymapHelp.isEmpty()
                ? QByteArrayLiteral("  // Raccourcis clavier : \"identifiant-de-commande\": \"ctrl-shift-x\" (voir CONFIG.md).\n")
@@ -205,6 +221,9 @@ bool Config::load()
         return false;
     }
     apply(doc.object());
+    // Mot de passe lisible par d'autres comptes de la machine : signalé, droits non touchés.
+    if (!m_mail.password.isEmpty() && (file.permissions() & (QFile::ReadGroup | QFile::ReadOther)))
+        m_warnings << tr("mail.password lisible par d'autres utilisateurs (chmod 600 %1)").arg(m_path);
     Q_EMIT changed();
     return true;
 }
@@ -275,6 +294,24 @@ void Config::apply(const QJsonObject &root)
         m_warnings << tr("ai : objet { … } attendu");
     }
 
+    MailSettings mail;
+    const QJsonValue mailValue = root.value(QLatin1String("mail"));
+    if (mailValue.isObject()) {
+        const QJsonObject o = mailValue.toObject();
+        const QString s = QStringLiteral("mail");
+        readString(o, s, "host", mail.host, m_warnings);
+        readInt(o, s, "port", 1, 65535, mail.port, m_warnings);
+        readString(o, s, "user", mail.user, m_warnings);
+        readString(o, s, "password", mail.password, m_warnings, false);
+        readString(o, s, "security", mail.security, m_warnings);
+        if (mail.security != QLatin1String("tls") && mail.security != QLatin1String("none")) {
+            m_warnings << tr("mail.security : \"tls\" ou \"none\" attendu");
+            mail.security = MailSettings().security;
+        }
+    } else if (!mailValue.isUndefined()) {
+        m_warnings << tr("mail : objet { … } attendu");
+    }
+
     QJsonObject keymap;
     const QJsonValue keymapValue = root.value(QLatin1String("keymap"));
     if (keymapValue.isObject())
@@ -285,6 +322,7 @@ void Config::apply(const QJsonObject &root)
     m_editor = editor;
     m_terminal = terminal;
     m_ai = ai;
+    m_mail = mail;
     m_themeName = themeName;
     m_keymap = keymap;
 }
@@ -300,7 +338,8 @@ bool Config::ensureFileExists(QString *error)
     }
     QSaveFile file(m_path);
     const QByteArray data = defaultJson(m_keymapHelp);
-    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
+    if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
+        || file.write(data) != data.size() || !file.commit()) {
         if (error)
             *error = file.errorString();
         return false;

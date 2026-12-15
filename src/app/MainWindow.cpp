@@ -31,6 +31,7 @@
 #include "ui/GitBranchIndicator.h"
 #include "ui/GitGraphView.h"
 #include "ui/FindBar.h"
+#include "ui/MailView.h"
 #include "ui/MemoryIndicator.h"
 #include "ui/SearchResultsView.h"
 
@@ -108,11 +109,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     connect(m_search, &SearchController::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
     connect(m_search, &SearchController::errorOccurred, this, &MainWindow::showError);
     connect(m_search, &SearchController::resultsShown, this, [this] {
-        // Une seule page à droite : les résultats prennent la place du graphe.
-        if (m_gitGraph)
-            m_gitGraph->hide();
-        if (m_aiResult)
-            m_aiResult->hide();
+        hideSidePages(m_results);
         sizeSidePage(m_results);
     });
     connect(m_fileTree, &FileTree::searchInFolderRequested, m_search, &SearchController::searchInFolder);
@@ -201,6 +198,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
          {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"), QStringLiteral("-"),
           QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
           QStringLiteral("git:graph"), QStringLiteral("git:switch-branch"),
+          QStringLiteral("mail:toggle"),
           QStringLiteral("-"), QStringLiteral("pane:show-next-item"),
           QStringLiteral("pane:show-previous-item"), QStringLiteral("pane:show-next-recently-used-item"),
           QStringLiteral("pane:show-previous-recently-used-item")}},
@@ -381,6 +379,7 @@ void MainWindow::registerViewCommands()
     c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"), [this] { toggleTerminalFocus(); });
     c->add(QStringLiteral("git:graph"), tr("Afficher/masquer le graphe Git"), [this] { toggleGitGraph(); });
     c->add(QStringLiteral("git:switch-branch"), tr("Changer de branche…"), [this] { toggleBranchSelector(); });
+    c->add(QStringLiteral("mail:toggle"), tr("Afficher/masquer les mails"), [this] { toggleMail(); });
     c->add(QLatin1String(CommandPalette::ToggleId), tr("Palette de commandes…"), [this] { toggleCommandPalette(); });
     c->add(QStringLiteral("grammar-selector:show"), tr("Choisir le langage…"), [this] { toggleLanguageSelector(); });
     c->add(QStringLiteral("pane:show-next-item"), tr("Onglet suivant"), [this] { m_tabs->showNextTab(); });
@@ -446,11 +445,7 @@ void MainWindow::reviewSelectionWithAi(int task)
         connect(m_aiReviewer, &AiReviewer::started, this, [this](const QString &title, const QString &origin) {
             AiResultView *page = ensureAiResult();
             page->showPending(title, origin);
-            // Une seule page à droite : celle-ci prend la place des résultats et du graphe.
-            if (!m_results->isHidden())
-                m_search->closeResults();
-            if (m_gitGraph)
-                closeGitGraph();
+            hideSidePages(page);
             if (page->isHidden()) {
                 page->show();
                 sizeSidePage(page);
@@ -588,6 +583,64 @@ void MainWindow::sizeSidePage(QWidget *page)
     m_editorSplitter->setSizes(sizes);
 }
 
+void MainWindow::hideSidePages(const QWidget *keep)
+{
+    bool hadFocus = false;
+    for (QWidget *page : std::initializer_list<QWidget *>{m_results, m_gitGraph, m_aiResult, m_mail}) {
+        if (!page || page == keep || page->isHidden())
+            continue;
+        hadFocus = hadFocus || page->isAncestorOf(QApplication::focusWidget());
+        if (page == m_results)
+            m_search->closeResults();   // arrête aussi la recherche
+        else
+            page->hide();
+    }
+    if (hadFocus)
+        focusEditor();
+}
+
+MailView *MainWindow::ensureMailView()
+{
+    if (m_mail)
+        return m_mail;
+    m_mail = new MailView(m_editorSplitter);
+    m_editorSplitter->addWidget(m_mail);
+    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_mail), 2);
+    m_mail->hide();
+    m_mail->setTheme(Theme::byName(m_config->themeName()));
+    connect(m_mail, &MailView::closeRequested, this, &MainWindow::closeMail);
+    return m_mail;
+}
+
+void MainWindow::toggleMail()
+{
+    if (m_mail && m_mail->isVisible()) {
+        closeMail();
+        return;
+    }
+    if (!m_config->mail().isConfigured()) {
+        flash(tr("Mails non configurés : section « mail » de config.json (host, user, password)"), MessageTime::Long);
+        return;
+    }
+    MailView *page = ensureMailView();
+    page->setSettings(m_config->mail());
+    hideSidePages(page);
+    page->show();
+    sizeSidePage(page);
+    page->open();
+    page->focusList();
+}
+
+void MainWindow::closeMail()
+{
+    if (!m_mail)
+        return;
+    const bool hadFocus = m_mail->isAncestorOf(QApplication::focusWidget());
+    m_mail->hide();
+    if (hadFocus)
+        focusEditor();
+}
+
 GitGraphView *MainWindow::ensureGitGraph()
 {
     if (m_gitGraph)
@@ -616,11 +669,7 @@ void MainWindow::toggleGitGraph()
     graph->setDir(m_git->topLevel());
     updateWorkingChanges();
     graph->reload();
-    // Une seule page à droite : le graphe prend la place des résultats.
-    if (!m_results->isHidden())
-        m_search->closeResults();
-    if (m_aiResult)
-        m_aiResult->hide();
+    hideSidePages(graph);
     graph->show();
     sizeSidePage(graph);
     graph->focusList();
@@ -824,6 +873,10 @@ void MainWindow::applyConfig()
         m_gitGraph->setTheme(theme);
     if (m_aiResult)
         m_aiResult->setTheme(theme);
+    if (m_mail) {
+        m_mail->setTheme(theme);
+        m_mail->setSettings(m_config->mail());   // compte changé : reconnexion si visible
+    }
     m_keymapWarnings = m_keymap->apply(m_config->keymap());   // puis applyTerminalSettings
     m_aiIndicator->setSettings(m_config->ai());
 }

@@ -147,6 +147,15 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] `AiReviewer` + `AiResultView` : « IA : expliquer », « IA : vérifier » (bugs et risques), réponse dans une page à droite
 - [x] Tests AiClient (faux serveur), AiCommenter, AiReviewer, AiResultView, AiIndicator, Config, EditorTab
 
+## Étape 21 — Mails (essai, lecture seule)
+- [x] Section `mail` de config.json : `host`, `port`, `user`, `password`, `security` (`MailSettings`) ; serveur vide = désactivés
+- [x] `ImapParser`, `ImapClient` (Qt Network) : TLS, LIST, EXAMINE, FETCH par BODY.PEEK, rien de modifié sur le serveur
+- [x] `MimeMessage` : en-têtes encodés, multipart, HTML converti en texte, noms des pièces jointes
+- [x] `MailView` + `MailListModel` : page à droite (dossier, 100 derniers messages, message choisi)
+- [x] Commande `mail:toggle` (ctrl-shift-m), connexion seulement page ouverte
+- [x] Tests ImapParser, MimeMessage, ImapClient (faux serveur), MailView, Config
+- [ ] Essai avec une vraie boîte
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)
 - [ ] Autres encodages (Latin-1, UTF-16…) : choix au clic dans la barre d'état

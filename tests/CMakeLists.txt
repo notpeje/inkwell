@@ -57,6 +57,10 @@ ik_add_test(tst_aicommenter)
 ik_add_test(tst_aiindicator)
 ik_add_test(tst_aireviewer)
 ik_add_test(tst_airesultview)
+ik_add_test(tst_imapparser)
+ik_add_test(tst_mimemessage)
+ik_add_test(tst_imapclient)
+ik_add_test(tst_mailview)
 ik_add_test(tst_install)
 # L'installation testée est celle du dossier de compilation courant.
 target_compile_definitions(tst_install PRIVATE

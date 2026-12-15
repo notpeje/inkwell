@@ -53,6 +53,7 @@ add_library(inkwell_core STATIC
     src/config/AiSettings.h
     src/config/Config.cpp       src/config/Config.h
     src/config/EditorSettings.h
+    src/config/MailSettings.h
     src/config/TerminalSettings.h
     src/editor/Autocomplete.cpp src/editor/Autocomplete.h
     src/editor/EditorTab.cpp    src/editor/EditorTab.h
@@ -75,6 +76,11 @@ add_library(inkwell_core STATIC
     src/git/GitShow.cpp        src/git/GitShow.h
     src/git/GitRepository.cpp  src/git/GitRepository.h
     src/git/GitSafety.cpp      src/git/GitSafety.h
+    src/mail/ImapClient.cpp     src/mail/ImapClient.h
+    src/mail/ImapParser.cpp     src/mail/ImapParser.h
+    src/mail/MailListModel.cpp  src/mail/MailListModel.h
+    src/mail/MailTypes.h
+    src/mail/MimeMessage.cpp    src/mail/MimeMessage.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
     src/project/FileTree.cpp    src/project/FileTree.h
@@ -100,6 +106,7 @@ add_library(inkwell_core STATIC
     src/ui/GitGraphDelegate.cpp src/ui/GitGraphDelegate.h
     src/ui/GitGraphView.cpp     src/ui/GitGraphView.h
     src/ui/LanguageSelector.cpp src/ui/LanguageSelector.h
+    src/ui/MailView.cpp         src/ui/MailView.h
     src/ui/PaintedItemDelegate.cpp src/ui/PaintedItemDelegate.h
     src/ui/MemoryIndicator.cpp  src/ui/MemoryIndicator.h
     src/ui/SearchResultDelegate.cpp src/ui/SearchResultDelegate.h

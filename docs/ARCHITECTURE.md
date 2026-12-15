@@ -3,7 +3,7 @@
 ## Objectifs qui guident les choix
 - Léger : < 50 Mo de RAM avec quelques fichiers, démarrage quasi instantané.
 - Rendu logiciel Qt Widgets : fonctionne en xrdp / X forwarding.
-- Dépendances : Qt 6 (Widgets, Network pour l'IA ; Test pour les tests), QScintilla et
+- Dépendances : Qt 6 (Widgets, Network pour l'IA et les mails ; Test pour les tests), QScintilla et
   QTermWidget (terminal), rien d'autre.
   Qt fournit le JSON, les processus (QProcess) et la surveillance de fichiers.
 
@@ -44,6 +44,11 @@
 | | `GitCommand` | une commande git sans bloquer (QProcess) : lecture des filtres de la config puis la commande, résultat (sortie, erreur, code), abandon, sortie coupée ; utilisée par `GitRepository`, `GitLog`, `GitShow`, `GitBranches` | ✓ |
 | | `GitSafety` | garde-fous de toute commande git face à un dépôt piégé : `core.fsmonitor`, hooks et descente dans les sous-modules coupés, filtres définis par le dépôt neutralisés | ✓ |
 | | `GitShow` | modifications sous le graphe : `git show --stat --patch <oid>`, ou `git diff HEAD` + fichiers non suivis ; à la demande, une lecture à la fois, coupée au-delà de 2 Mo | ✓ |
+| `src/mail` | `ImapClient` | boîte IMAP en lecture seule (QSslSocket) : LOGIN, LIST, EXAMINE, FETCH (BODY.PEEK), LOGOUT ; asynchrone, une commande à la fois, reconnexion après inactivité | essai |
+| | `ImapParser` | réponses IMAP (littéraux, listes), LIST, FETCH, UTF-7 modifié, mise entre guillemets ; pur, tailles et profondeur bornées | essai |
+| | `MimeMessage` | message → en-têtes décodés, texte (HTML converti), noms des pièces jointes ; pur, parties bornées | essai |
+| | `MailListModel` | modèle de la liste : expéditeur, objet, date, non lus en gras | essai |
+| | `MailTypes` | structures partagées (dossier, en-tête de message) | essai |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
 | | `GitStatusProxy` | QIdentityProxyModel entre le modèle de fichiers et FileTree : noms colorés d'après l'état Git (modifié, nouveau, conflit, ignoré), dossiers parents compris | ✓ |
 | | `FileIconProvider` | icônes de l'arbre dessinées à la volée : dossier, étiquette colorée par langage, image, page | ✓ |
@@ -54,6 +59,7 @@
 | `src/terminal` | `TerminalColorScheme` | schéma .colorscheme assorti au thème, écrit dans ~/.cache/inkwell/terminal à l'ouverture du terminal | ✓ |
 | | `TerminalPanel` | panneau sous les éditeurs : un QTermWidget, shell lancé au premier ctrl-`, touches laissées au shell | ✓ |
 | `src/config` | `AiSettings` | struct de la section `ai` (url, model, apiKey) ; `model` vide = IA désactivée | ✓ |
+| `src/config` | `MailSettings` | struct de la section `mail` (host, port, user, password, security) ; `host` vide = désactivés | essai |
 | `src/config` | `TerminalSettings` | struct de la section `terminal` (shell, police, taille, couleurs) | ✓ |
 | `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : croix de fermeture des onglets sobre | ✓ |
 | | `StatusItem` | élément de la barre d'état : texte réduit, couleur estompée suivant le thème, cliquable au besoin | ✓ |
@@ -65,6 +71,7 @@
 | | `ToolTip` | infobulle en texte brut (HTML échappé) pour tout texte venu du projet : chemins, lignes, branches | ✓ |
 | | `AiIndicator` | état de l'IA dans la barre d'état (○ non configurée, ● prête, … en cours, ✕ erreur) ; clic : test de connexion (`GET /models`) | ✓ |
 | | `AiResultView` | page de réponse de l'IA à droite des éditeurs (place des résultats et du graphe, une seule à la fois) : titre, origine, Markdown sans HTML brut (QTextBrowser, liens non suivis) ; échap ferme | ✓ |
+| | `MailView` | page des mails à droite des éditeurs : dossier, messages récents, message choisi en texte brut ; cachée = connexion fermée | essai |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
 | | `FuzzyMatcher` | score flou à la fzy (sous-suite sans casse ni accents, bonus début de mot / consécutif, nom de fichier) | ✓ |
 | | `FuzzyPopup` | popup générique en haut de la fenêtre : champ + liste triée, touches, focus rendu | ✓ |
@@ -444,6 +451,21 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   positions Scintilla avec son texte : à la réponse, si ce texte a changé, rien n'est
   touché. Le code renvoyé reprend les fins de ligne du document et le retour à la ligne
   final de la sélection ; un bloc ``` éventuel est retiré.
+
+- **Mails (essai)** : lecture seule par construction, `ImapClient` ne
+  sait envoyer que LOGIN (ou AUTHENTICATE PLAIN si l'identifiant ou le mot de passe n'est
+  pas en ASCII), LIST, EXAMINE (et non SELECT), FETCH avec BODY.PEEK (ne pose pas `\Seen`) et
+  LOGOUT ; `tst_imapclient` le vérifie sur le journal du faux serveur. Un message vient de
+  n'importe qui :
+  - TLS dès la connexion, `sslErrors` jamais ignoré, rien d'envoyé avant `encrypted` ; sans
+    chiffrement, `localhost` seulement. Pas de STARTTLS ;
+  - mot de passe retiré des textes du serveur avant affichage ; retour à la ligne refusé dans
+    toute valeur envoyée (`ImapParser::quote`), sinon elle ajouterait une commande ;
+  - texte affiché par QPlainTextEdit : HTML converti (`QTextDocumentFragment`), donc ni image
+    distante ni lien ; caractères de contrôle et de sens d'écriture retirés des en-têtes ;
+  - bornes : 100 messages, 2 Mo par message, 16 Ko d'en-têtes, 8 Mo par réponse, délai 30 s.
+  Rien sur le disque. `MailView::hideEvent` ferme la connexion et oublie les messages, quelle
+  que soit la page qui prend la place. Une seule page à droite : `MainWindow::hideSidePages`.
 
 ## Dépôt et publication
 - Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Privé, public plus tard.

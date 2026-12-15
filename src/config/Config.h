@@ -11,6 +11,7 @@
 
 #include "config/AiSettings.h"
 #include "config/EditorSettings.h"
+#include "config/MailSettings.h"
 #include "config/TerminalSettings.h"
 #include "editor/ThemeCatalog.h"
 
@@ -39,7 +40,8 @@ public:
 
     // Relit le fichier et émet changed(). false si le JSON est invalide ou illisible.
     bool load();
-    // Crée le fichier avec defaultJson() s'il n'existe pas. false si l'écriture échoue.
+    // Crée le fichier avec defaultJson() s'il n'existe pas, lisible par l'utilisateur seul
+    // (il peut recevoir une clé ou un mot de passe). false si l'écriture échoue.
     bool ensureFileExists(QString *error = nullptr);
     // Commentaires de la section keymap du fichier créé par ensureFileExists.
     void setKeymapHelp(const QByteArray &help) { m_keymapHelp = help; }
@@ -50,6 +52,7 @@ public:
     const EditorSettings &editor() const { return m_editor; }
     const TerminalSettings &terminal() const { return m_terminal; }
     const AiSettings &ai() const { return m_ai; }
+    const MailSettings &mail() const { return m_mail; }
     QString themeName() const { return m_themeName; }
     // Surcharges de raccourcis, appliquées par KeymapManager.
     QJsonObject keymap() const { return m_keymap; }
@@ -66,6 +69,7 @@ private:
     EditorSettings m_editor;
     TerminalSettings m_terminal;
     AiSettings m_ai;
+    MailSettings m_mail;
     QString m_themeName = ThemeCatalog::defaultId();
     QJsonObject m_keymap;
     QByteArray m_keymapHelp;

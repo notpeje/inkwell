@@ -30,6 +30,7 @@ class EditorStatus;
 class BranchSelector;
 class GitBranchIndicator;
 class GitGraphView;
+class MailView;
 class GitRepository;
 class SearchController;
 class SearchResultsView;
@@ -86,6 +87,8 @@ public:
     GitRepository *gitRepository() const { return m_git; }
     // Graphe Git : nullptr tant que git:graph n'a pas servi.
     GitGraphView *gitGraph() const { return m_gitGraph; }
+    // Page des mails : nullptr tant que mail:toggle n'a pas servi.
+    MailView *mailView() const { return m_mail; }
     // Snippets fournis et snippets.json de l'utilisateur (à côté de config.json).
     SnippetLibrary *snippets() const { return m_snippets.get(); }
 
@@ -157,11 +160,19 @@ private:
     void toggleGitGraph();
     void closeGitGraph();
     GitGraphView *ensureGitGraph();
+    // mail:toggle : montre la page des mails à droite des éditeurs (et se connecte) ; si elle
+    // est visible, la cache (et ferme la connexion).
+    void toggleMail();
+    void closeMail();
+    MailView *ensureMailView();
+    // Une seule page à droite (résultats, graphe, IA, mails) : cache toutes les autres. Le
+    // focus revient à l'éditeur s'il était dans l'une d'elles.
+    void hideSidePages(const QWidget *keep);
     // Dépôt changé : graphe visible relu (ou fermé si le dossier n'est plus un dépôt).
     void onGitChanged();
     // Ligne « Modifications en cours » du graphe, d'après l'état lu par GitRepository.
     void updateWorkingChanges();
-    // Page de droite (résultats ou graphe) : deux cinquièmes de la largeur.
+    // Page de droite : deux cinquièmes de la largeur.
     void sizeSidePage(QWidget *page);
     void showError(const QString &title, const QString &message);
     void updateTitle();
@@ -185,7 +196,7 @@ private:
     FileTree *m_fileTree;
     QSplitter *m_vSplitter;       // éditeurs en haut, terminal dessous
     QWidget *m_editorArea;        // éditeurs et résultats, barre de recherche dessous
-    QSplitter *m_editorSplitter;  // onglets | page de résultats | graphe Git
+    QSplitter *m_editorSplitter;  // onglets | pages de droite (une visible au plus)
     EditorTabs *m_tabs;
     SearchResultsView *m_results;
     FindBar *m_findBar;
@@ -207,6 +218,7 @@ private:
     AiResultView *m_aiResult = nullptr;
     GitRepository *m_git = nullptr;        // créé à l'ouverture d'un dossier
     GitGraphView *m_gitGraph = nullptr;    // créé au premier git:graph
+    MailView *m_mail = nullptr;            // créée au premier mail:toggle
     QString m_projectDir;
     std::unique_ptr<SnippetLibrary> m_snippets;
     FileWatcher *m_settingsWatcher;   // config.json et snippets.json, relus s'ils changent

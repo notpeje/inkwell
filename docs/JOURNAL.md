@@ -878,3 +878,22 @@ copier depuis `docs/CONFIG.md`.
   menu de QScintilla, couper, copier…, est retiré : tout passe par le clavier).
 - Version 0.1.3 (`/release`) : IA compatible OpenAI (commenter, expliquer, vérifier,
   indicateur dans la barre d'état) ; section `v0.1.3` dans `docs/CHANGELOG.md`, tag `v0.1.3`.
+
+## 2026-12-15 — Étape 21 : mails en lecture seule (essai, branche `test-mails`)
+
+- Choix de l'utilisateur : lecture seule, une boîte IMAP classique, mot de passe dans
+  config.json, page à droite comme le graphe Git.
+- Section `mail` de config.json (`MailSettings`). config.json est maintenant créé en 600 ;
+  avertissement si un fichier existant avec un mot de passe mail est lisible par d'autres.
+- `src/mail` : `ImapParser`, `ImapClient`, `MimeMessage`, `MailListModel` ; `src/ui/MailView`.
+  Commande `mail:toggle` (ctrl-shift-m, menu Affichage). Pas de nouvelle dépendance.
+- `MainWindow::hideSidePages` remplace le masquage répété des pages de droite.
+- Tests : `tst_imapparser`, `tst_mimemessage`, `tst_imapclient` (faux serveur
+  `tests/FakeImapServer.h`, certificat autosigné créé par `openssl`), `tst_mailview`,
+  `tst_config` (section mail).
+- Problème trouvé par les tests : `QStringDecoder` garde en attente une suite UTF-8
+  incomplète en fin de texte (dernier « é » Latin-1 perdu) ; décodage sans état (`Stateless`).
+
+**Reste à faire** : essai avec une vraie boîte, puis décider de la suite (marquer lu,
+archiver, envoyer… ou abandon). Un config.json déjà créé n'a pas la section `mail` : la copier
+depuis `docs/CONFIG.md`.

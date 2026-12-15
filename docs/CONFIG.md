@@ -50,6 +50,13 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
     "model": "",
     "apiKey": ""
   },
+  "mail": {
+    "host": "",
+    "port": 993,
+    "user": "",
+    "password": "",
+    "security": "tls"
+  },
   "keymap": {}
 }
 ```
@@ -77,6 +84,11 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `ai.url` | texte | `"https://api.openai.com/v1"` | adresse de base d'une API compatible OpenAI, sans `/chat/completions` (voir « IA ») |
 | `ai.model` | texte | `""` | modèle ; vide = IA désactivée |
 | `ai.apiKey` | texte | `""` | clé d'API (en-tête `Authorization: Bearer`) ; vide = aucune (serveur local) |
+| `mail.host` | texte | `""` | serveur IMAP ; vide = mails désactivés (voir « Mails ») |
+| `mail.port` | entier 1–65535 | `993` | port IMAP |
+| `mail.user` | texte | `""` | identifiant, souvent l'adresse entière |
+| `mail.password` | texte | `""` | mot de passe, en clair dans ce fichier |
+| `mail.security` | `"tls"` ou `"none"` | `"tls"` | `"none"` (sans chiffrement) accepté seulement vers `localhost` |
 | `keymap` | objet | `{}` | surcharges de raccourcis (voir plus bas) |
 
 ## IA
@@ -109,6 +121,33 @@ Toute API compatible OpenAI. Rien n'est envoyé tant qu'on ne lance pas une comm
 - La clé est **en clair** dans `config.json` : `chmod 600 ~/.config/inkwell/config.json`, et
   ne pas publier ce fichier (dotfiles). Avec une adresse `http://` distante, la clé circule
   en clair : `https://` pour tout serveur qui n'est pas local.
+
+## Mails (essai)
+
+Une boîte IMAP, en **lecture seule** : rien n'est changé sur le serveur, un message lu dans
+Inkwell y reste non lu. `mail:toggle` (ctrl-shift-m) ouvre la page à droite des éditeurs.
+
+```json
+"mail": {
+  "host": "imap.example.org",
+  "port": 993,
+  "user": "moi@example.org",
+  "password": "…",
+  "security": "tls"
+}
+```
+
+- Section à ajouter à la main dans un config.json déjà créé, puis
+  `chmod 600 ~/.config/inkwell/config.json` : le mot de passe y est **en clair** (avertissement
+  dans la barre d'état si d'autres utilisateurs peuvent lire le fichier). Ne pas publier ce
+  fichier (dotfiles).
+- Page : choix du dossier, 100 messages les plus récents (non lus en gras), message choisi
+  dessous. Connexion seulement tant que la page est ouverte ; ⟳ relit le dossier ; échap ferme.
+- Messages montrés en texte brut : pas d'image distante, pas de lien cliquable. Un message
+  seulement en HTML est converti en texte (les adresses de ses liens n'apparaissent pas).
+  Pièces jointes : nom seulement. Au plus 2 Mo lus par message.
+- Certificat invalide (autosigné, périmé, autre nom) : connexion refusée.
+- Pas encore : envoi, marquer lu, archiver, supprimer, STARTTLS (port 143), plusieurs comptes.
 
 ## Thèmes
 
@@ -291,6 +330,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `terminal:toggle` | `ctrl-shift-t`, `ctrl-\``, `ctrl-²` | Affichage | montrer le terminal et y aller ; s'il est visible, le cacher |
 | `terminal:focus` | `alt-\``, `alt-²` | Affichage | passer de l'éditeur au terminal (montré au besoin) et retour |
 | `git:graph` | `ctrl-shift-g` | Affichage | graphe Git du dépôt à droite des éditeurs (à la place des résultats de recherche) ; s'il est visible, le cacher. Dans la page : clic ou ↑↓ montre les modifications du commit (ligne « Modifications en cours » en tête), ctrl-c copie le commit, échap ferme |
+| `mail:toggle` | `ctrl-shift-m` | Affichage | mails à droite des éditeurs, en lecture seule (voir « Mails ») ; s'ils sont visibles, les cacher. Dans la page : clic ou ↑↓ montre le message, échap ferme |
 | `pane:show-next-item` | `ctrl-pagedown` | Affichage | onglet suivant (ordre des onglets) |
 | `pane:show-previous-item` | `ctrl-pageup` | Affichage | onglet précédent (ordre des onglets) |
 | `pane:show-next-recently-used-item` | `ctrl-tab` | Affichage | onglet utilisé juste avant ; ctrl tenu, chaque tab remonte plus loin |
