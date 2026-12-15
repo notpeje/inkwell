@@ -928,3 +928,11 @@ depuis `docs/CONFIG.md`.
   comme un essai (étape 21) ; section `v0.1.4` dans `docs/CHANGELOG.md`, tag `v0.1.4`.
 - Mesures hors écran (5 fichiers), avant / après la réindentation : démarrage 96 / 97 ms,
   PSS 43,3 / 43,4 Mo.
+
+## 2026-12-15 — Vérification sur la future Debian
+
+- Cap choisi : Debian 13 et suivantes ; ni Debian 12 ni Windows (terminal QTermWidget).
+- `.github/workflows/debian-testing.yml` : compile, teste et installe le `.deb` dans
+  `debian:testing` à chaque tag `v*`, en parallèle de la Release et sans la bloquer.
+- Commandes essayées sur Debian 13 (aucun avertissement de dépréciation, 54 tests verts) ;
+  le workflow lui-même n'a pas encore tourné sur GitHub.

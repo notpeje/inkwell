@@ -1,0 +1,80 @@
+# Anticipation de la prochaine Debian : compile, teste et empaquette Inkwell dans
+# debian:testing, en parallèle de la publication (même tag vX.Y.Z) ou à la main.
+# Séparé de release.yml pour qu'un échec ici ne bloque jamais la Release.
+name: Debian testing
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:   # sur la branche ou le tag choisi dans GitHub
+
+permissions:
+  contents: read
+
+jobs:
+  testing:
+    runs-on: ubuntu-latest
+    container: debian:testing
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash    # pipefail : l'échec de la compilation passe à travers tee
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Paquets
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
+            libqscintilla2-qt6-dev libqtermwidget-dev libgl-dev \
+            desktop-file-utils dpkg-dev file git ca-certificates
+
+      - name: Versions des dépendances
+        run: |
+          {
+            echo "### Versions"
+            echo '```'
+            dpkg-query -W g++ cmake qt6-base-dev libqscintilla2-qt6-dev libqtermwidget-dev
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v4
+
+      # QT_WARN_DEPRECATED_UP_TO : signale aussi ce que Qt ne dépréciera que plus tard.
+      - name: Compilation
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS=-DQT_WARN_DEPRECATED_UP_TO=0x070000
+          cmake --build build --parallel 2>&1 | tee compilation.log
+
+      - name: Avertissements du compilateur
+        if: always()
+        run: |
+          test -f compilation.log || exit 0
+          grep -E 'warning:' compilation.log | sort -u > avertissements.txt || true
+          {
+            echo "### Avertissements : $(wc -l < avertissements.txt)"
+            if [ -s avertissements.txt ]; then
+              echo '```'
+              head -n 100 avertissements.txt
+              echo '```'
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Tests et démarrage à blanc
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ctest --test-dir build --output-on-failure
+          timeout 20 build/ik --quit-after-start . >/dev/null
+
+      - name: Paquet .deb, installation et démarrage
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          cpack --config build/CPackConfig.cmake -B paquet
+          dpkg-deb -I paquet/*.deb
+          apt-get install -y --no-install-recommends ./paquet/*.deb
+          timeout 20 /usr/bin/ik --quit-after-start . >/dev/null

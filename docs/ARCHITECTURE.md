@@ -503,6 +503,11 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   compilation, tests hors écran, démarrage à blanc, `cpack` → `inkwell_X.Y.Z_amd64.deb`
   (dépendances par `dpkg-shlibdeps`), Release GitHub avec le `.deb` et la section du CHANGELOG.
   Un tag poussé n'est jamais déplacé : un échec se corrige par une version suivante.
+- Anticipation de la prochaine Debian : le même tag (ou un lancement à la main) lance aussi
+  `.github/workflows/debian-testing.yml` (conteneur `debian:testing`) : compilation avec les
+  avertissements de dépréciation de Qt listés dans le résumé, tests, `.deb` construit,
+  installé et démarré. Fichier séparé : un échec n'empêche pas la Release. Debian 12 et
+  Windows ne sont pas visés (QTermWidget pour Qt 6 absent de l'une, Unix seulement).
 
 ## Points d'accroche pour plus tard
 - **LSP** (`src/lsp/`) : `LspClient` JSON-RPC sur QProcess (QJsonDocument), un par langage ;
