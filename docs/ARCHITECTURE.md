@@ -30,6 +30,7 @@
 | | `ThemeCatalog` | les 11 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
 | | `MultiCursor` | un par éditeur : ctrl-d, alt-f3, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
 | | `LineOps` | commenter, supprimer, déplacer, dupliquer, joindre, sélectionner des lignes (toutes les sélections) | ✓ |
+| | `Reindenter` | calcul de l'indentation d'un texte selon le langage ; règles par famille dans `ReindentBlocks`, `ReindentScripts`, `ReindentMarkup`, `ReindentLevels` (interface interne `ReindentRules.h`) | ✓ |
 | | `Snippet` | corps d'un snippet (syntaxe TextMate de Pulsar) → texte + champs (imbriqués, miroirs) ; indentation et fins de ligne de l'éditeur | ✓ |
 | | `SnippetLibrary` | snippets fournis (`:/snippets/<langage>.json`, repris de Pulsar, lus au premier besoin) + `snippets.json` de l'utilisateur ; préfixe avant le curseur | ✓ |
 | | `SnippetSession` | un par éditeur : snippet déployé, champs suivis pendant l'édition, tab / shift-tab, fin | ✓ |
@@ -170,6 +171,14 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   une seule action d'annulation. Les sélections sont notées en (ligne, octet dans la ligne)
   avant la modification et reposées après, décalées au besoin. Déplacer échange le bloc et
   la ligne voisine en gardant chaque fin de ligne à sa place (`\r\n` conservés).
+- **Réindenter** (`Reindenter`, appelé par `LineOps::reindent`) : seuls les blancs de début
+  de ligne changent. Chaînes et commentaires viennent des styles du lexer, sauf HTML, XML,
+  YAML et CMake, lus directement (le lexer CMake ignore `[[ … ]]`). Contenu des chaînes,
+  heredocs et `<pre>` intact ; suites d'instruction décalées avec leur première ligne, pour
+  garder l'alignement manuel. Python et YAML : la structure est relue après coup, et rien
+  n'est modifié si elle diffère ; refus aussi si un bloc Bash, CMake ou XML est mal fermé.
+  Une sélection se cale sur la ligne qui la précède. Le texte changé est remplacé d'une
+  pièce : un remplacement par ligne prend un temps quadratique dans QScintilla.
 - **Touches de Scintilla retirées** : QScintilla réclame (ShortcutOverride) toute touche liée
   à l'une de ses commandes internes (ctrl-d dupliquer, ctrl-u minuscules, ctrl-l couper la
   ligne, échap, alt-shift-↑/↓ sélection rectangulaire…), avant les raccourcis de la fenêtre.

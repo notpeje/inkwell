@@ -295,6 +295,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `core:paste` | `ctrl-v` | Édition | coller |
 | `core:select-all` | `ctrl-a` | Édition | tout sélectionner |
 | `editor:toggle-line-comments` | `ctrl-/` | Édition | commenter / décommenter les lignes (commentaire de bloc pour HTML, CSS, Markdown, XML) |
+| `editor:auto-indent` | `ctrl-alt-i` | Édition | réindenter les lignes sélectionnées, sinon tout le fichier (`tabWidth`, `softTabs` ; toujours 2 espaces en YAML) ; sans effet en Makefile, Markdown, INI, TOML, SQL et texte brut |
 | `editor:move-line-up` | `ctrl-up`, `alt-up` | Édition | monter les lignes |
 | `editor:move-line-down` | `ctrl-down`, `alt-down` | Édition | descendre les lignes |
 | `editor:duplicate-lines` | `ctrl-shift-d` | Édition | dupliquer les lignes en dessous |

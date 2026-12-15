@@ -169,7 +169,8 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
          {QStringLiteral("core:undo"), QStringLiteral("core:redo"), QStringLiteral("-"),
           QStringLiteral("core:cut"), QStringLiteral("core:copy"), QStringLiteral("core:paste"),
           QStringLiteral("-"), QStringLiteral("core:select-all"), QStringLiteral("-"),
-          QStringLiteral("editor:toggle-line-comments"), QStringLiteral("-"), QStringLiteral("editor:move-line-up"),
+          QStringLiteral("editor:toggle-line-comments"), QStringLiteral("editor:auto-indent"), QStringLiteral("-"),
+          QStringLiteral("editor:move-line-up"),
           QStringLiteral("editor:move-line-down"), QStringLiteral("editor:duplicate-lines"),
           QStringLiteral("editor:delete-line"), QStringLiteral("editor:join-lines"), QStringLiteral("-"),
           QStringLiteral("line-ending-selector:convert-to-LF"), QStringLiteral("line-ending-selector:convert-to-CRLF"),
@@ -286,6 +287,13 @@ void MainWindow::registerEditCommands()
     // Lignes (toutes les sélections à la fois).
     addEditorCommand(QStringLiteral("editor:toggle-line-comments"), tr("Commenter / décommenter"),
                      [](EditorTab *e) { LineOps::toggleComments(e, e->commentSyntax()); });
+    addEditorCommand(QStringLiteral("editor:auto-indent"), tr("Réindenter"), [this](EditorTab *e) {
+        const Reindenter::Status status = LineOps::reindent(e, e->language());
+        if (status == Reindenter::Status::Unsupported)
+            flash(tr("Pas de réindentation pour ce langage"));
+        else if (status == Reindenter::Status::Ambiguous)
+            flash(tr("Réindentation impossible sans risquer de changer la structure : rien n'a été modifié"));
+    });
     addEditorCommand(QStringLiteral("editor:move-line-up"), tr("Monter la ligne"),
                      [](EditorTab *e) { LineOps::moveLines(e, -1); });
     addEditorCommand(QStringLiteral("editor:move-line-down"), tr("Descendre la ligne"),

@@ -156,6 +156,13 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests ImapParser, MimeMessage, ImapClient (faux serveur), MailView, Config
 - [ ] Essai avec une vraie boîte
 
+## Étape 22 — Réindenter
+- [x] `Reindenter` : calcul des blancs de début de ligne, sans outil externe
+- [x] Blocs : C, C++, Java, JavaScript, JSON, CSS, Bash, CMake, HTML, XML
+- [x] Python, YAML, Ansible : niveaux régularisés, refus si la structure pouvait changer
+- [x] Commande `editor:auto-indent` (ctrl-alt-i) : lignes sélectionnées, sinon tout le fichier
+- [x] Tests Reindenter, LineOps
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)
 - [ ] Autres encodages (Latin-1, UTF-16…) : choix au clic dans la barre d'état

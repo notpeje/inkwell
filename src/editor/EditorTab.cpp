@@ -228,6 +228,9 @@ void EditorTab::applyStyle()
     if (m_lexer) {
         m_theme.applyToLexer(m_lexer, font);
         setLexer(m_lexer);   // recopie les styles du lexer dans Scintilla
+        // `…` de JavaScript : chaînes, aussi sur plusieurs lignes (pas de réglage dans QsciLexer).
+        if (m_language == QLatin1String("javascript"))
+            SendScintilla(SCI_SETPROPERTY, "lexer.cpp.backquoted.strings", "1");
     } else {
         setLexer(nullptr);
         setFont(font);

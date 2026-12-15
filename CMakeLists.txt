@@ -61,6 +61,12 @@ add_library(inkwell_core STATIC
     src/editor/LexerFactory.cpp src/editor/LexerFactory.h
     src/editor/LineOps.cpp      src/editor/LineOps.h
     src/editor/MultiCursor.cpp  src/editor/MultiCursor.h
+    src/editor/ReindentBlocks.cpp
+    src/editor/Reindenter.cpp   src/editor/Reindenter.h
+    src/editor/ReindentLevels.cpp
+    src/editor/ReindentMarkup.cpp
+    src/editor/ReindentRules.h
+    src/editor/ReindentScripts.cpp
     src/editor/SearchPattern.cpp src/editor/SearchPattern.h
     src/editor/Snippet.cpp      src/editor/Snippet.h
     src/editor/SnippetLibrary.cpp src/editor/SnippetLibrary.h

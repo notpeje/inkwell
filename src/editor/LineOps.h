@@ -5,6 +5,8 @@
 // cette dernière ligne ; des blocs qui se touchent sont fusionnés.
 // Chaque opération est une seule action d'annulation.
 
+#include "editor/Reindenter.h"
+
 #include <QString>
 
 class QsciScintilla;
@@ -24,6 +26,9 @@ public:
     // du moins indenté, ou les décommente si elles le sont toutes. Sans commentaire de
     // ligne, entoure le bloc du commentaire de bloc. false si le langage n'en a aucun.
     static bool toggleComments(QsciScintilla *editor, const CommentSyntax &syntax);
+    // editor:auto-indent : réindente les lignes sélectionnées, ou tout le texte sans
+    // sélection. Ne change rien si le résultat n'est pas Done.
+    static Reindenter::Status reindent(QsciScintilla *editor, const QString &language);
     // editor:delete-line : supprime les lignes ; le curseur reste à la même colonne.
     static void deleteLines(QsciScintilla *editor);
     // editor:move-line-up / down : déplace les blocs d'une ligne, sélections comprises.

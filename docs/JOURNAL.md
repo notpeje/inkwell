@@ -903,3 +903,21 @@ copier depuis `docs/CONFIG.md`.
 **Reste à faire** : essai avec une vraie boîte, puis décider de la suite (marquer lu,
 archiver, envoyer… ou abandon). Un config.json déjà créé n'a pas la section `mail` : la copier
 depuis `docs/CONFIG.md`.
+
+## 2026-12-15 — Étape 22 : réindenter
+
+- Choix de l'utilisateur : intégré (pas de formateur externe), Python et YAML seulement
+  régularisés, sur la sélection ou tout le fichier, à la demande.
+- `Reindenter` et ses règles par famille, `LineOps::reindent`, commande `editor:auto-indent`
+  (ctrl-alt-i, menu Édition). Au passage, les gabarits `` `…` `` de JavaScript sont colorés
+  comme des chaînes, aussi sur plusieurs lignes.
+- Tests : `tst_reindenter`, `tst_lineops`.
+- Essais sur des copies : sources du projet inchangées, sauf le long texte JSON de
+  `Config.cpp` (suite d'une concaténation, indentée d'un niveau de plus) ; 93 fichiers YAML et
+  60 modules Python relus identiques ; 700 modules CMake sans refus ; 296 scripts système,
+  un seul refusé (`fcitx5-diagnose`).
+- Problèmes trouvés par ces essais : tabulation au début du texte d'un bloc YAML `|`, lexer
+  CMake perdu dans les commentaires entre crochets, temps quadratique sur un gros fichier
+  (1,3 Mo : 0,3 s après correction).
+
+**Limites** : JSX et TypeScript non gérés ; un fichier à 2 espaces passe à `tabWidth`.

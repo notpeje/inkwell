@@ -276,6 +276,70 @@ void toggleBlockComment(QsciScintilla *e, const Block &b, const QString &open, c
     }
 }
 
+// Nature d'un octet d'après le style du lexer du langage.
+char kindOf(const QString &language, int style)
+{
+    auto in = [style](std::initializer_list<int> styles) {
+        return std::find(styles.begin(), styles.end(), style) != styles.end();
+    };
+    if (language == QLatin1String("python")) {
+        if (in({1, 12}))
+            return Reindenter::LineComment;
+        return in({3, 4, 6, 7, 13, 16, 17, 18, 19}) ? Reindenter::String : Reindenter::Code;
+    }
+    if (language == QLatin1String("bash")) {
+        if (style == 2)
+            return Reindenter::LineComment;
+        // Chaînes, $variables, `commandes`, textes « << ».
+        return in({5, 6, 9, 10, 11, 12, 13}) ? Reindenter::String : Reindenter::Code;
+    }
+    if (language == QLatin1String("css")) {
+        if (style == 9)
+            return Reindenter::BlockComment;
+        return in({13, 14}) ? Reindenter::String : Reindenter::Code;
+    }
+    if (language == QLatin1String("json")) {
+        if (in({6, 7}))
+            return style == 6 ? Reindenter::LineComment : Reindenter::BlockComment;
+        return in({2, 3, 4, 5, 9, 10}) ? Reindenter::String : Reindenter::Code;
+    }
+    // C, C++, Java, JavaScript ; + 64 dans une branche inactive du préprocesseur.
+    style &= 63;
+    if (in({2, 15}))
+        return Reindenter::LineComment;
+    if (in({1, 3, 17, 18}))
+        return Reindenter::BlockComment;
+    return in({6, 7, 12, 13, 14, 20, 21, 22, 27}) ? Reindenter::String : Reindenter::Code;
+}
+
+// Lignes du document avec la nature de chaque octet.
+QList<Reindenter::Line> sourceLines(QsciScintilla *e, const QString &language)
+{
+    send(e, Sci::SCI_COLOURISE, 0, -1);   // la fin du texte n'est colorée qu'à l'affichage
+    auto kindAt = [e, &language](long pos) {
+        return kindOf(language, static_cast<int>(send(e, Sci::SCI_GETSTYLEAT, static_cast<unsigned long>(pos))));
+    };
+    QList<Reindenter::Line> lines;
+    for (long l = 0; l < lineCount(e); ++l) {
+        const long start = lineStart(e, l);
+        const long end = lineEnd(e, l);
+        Reindenter::Line line;
+        line.text = content(e, l).toUtf8();
+        line.kinds.reserve(end - start);
+        for (long p = start; p < end; ++p)
+            line.kinds += kindAt(p);
+        if (start > 0) {
+            // Chaîne ou commentaire ouvert : la fin de ligne d'avant en fait partie.
+            const char before = kindAt(start - 1);
+            const char here = start < send(e, Sci::SCI_GETLENGTH) ? kindAt(start) : before;
+            if (before == here && (here == Reindenter::String || here == Reindenter::BlockComment))
+                line.startsIn = here;
+        }
+        lines << line;
+    }
+    return lines;
+}
+
 } // namespace
 
 bool LineOps::toggleComments(QsciScintilla *editor, const CommentSyntax &syntax)
@@ -295,6 +359,61 @@ bool LineOps::toggleComments(QsciScintilla *editor, const CommentSyntax &syntax)
     editor->endUndoAction();
     snap.restore(editor);
     return true;
+}
+
+Reindenter::Status LineOps::reindent(QsciScintilla *editor, const QString &language)
+{
+    if (!Reindenter::supports(language))
+        return Reindenter::Status::Unsupported;
+    const QList<Range> ranges = MultiCursor::ranges(editor);
+    QList<Reindenter::Span> spans;
+    if (std::any_of(ranges.begin(), ranges.end(), [](const Range &r) { return !r.isEmpty(); })) {
+        for (const Block &b : blocks(editor))
+            spans << Reindenter::Span{b.first, b.last};
+    }
+    Reindenter::Options options;
+    options.language = language;
+    options.width = editor->indentationWidth() > 0 ? editor->indentationWidth() : editor->tabWidth();
+    options.useTabs = editor->indentationsUseTabs();
+    const QList<Reindenter::Line> lines = sourceLines(editor, language);
+    const Reindenter::Result result = Reindenter::reindent(lines, options, spans);
+    if (result.status != Reindenter::Status::Done)
+        return result.status;
+
+    // Un seul remplacement, de la première à la dernière ligne changée : des milliers de
+    // petits remplacements prennent un temps qui croît comme le carré du nombre de lignes.
+    Snapshot snap(editor);
+    long firstChanged = -1;
+    long lastChanged = -1;
+    QList<long> removed;   // longueur des blancs d'origine de chaque ligne
+    for (long l = 0; l < lines.size(); ++l) {
+        const QByteArray &text = lines.at(l).text;
+        long before = 0;
+        while (before < text.size() && (text.at(before) == ' ' || text.at(before) == '\t'))
+            ++before;
+        removed << before;
+        if (text.left(before) == result.indents.at(l))
+            continue;
+        if (firstChanged < 0)
+            firstChanged = l;
+        lastChanged = l;
+        const long after = result.indents.at(l).size();
+        if (after != before)
+            snap.shift(l, std::min(before, after), after - before);
+    }
+    if (firstChanged < 0)
+        return Reindenter::Status::Done;
+    QString text;
+    for (long l = firstChanged; l <= lastChanged; ++l) {
+        text += QString::fromLatin1(result.indents.at(l)) + QString::fromUtf8(lines.at(l).text.mid(removed.at(l)));
+        if (l < lastChanged)
+            text += eolOf(editor, l);
+    }
+    editor->beginUndoAction();
+    replace(editor, lineStart(editor, firstChanged), lineEnd(editor, lastChanged), text);
+    editor->endUndoAction();
+    snap.restore(editor);
+    return Reindenter::Status::Done;
 }
 
 void LineOps::deleteLines(QsciScintilla *editor)

@@ -130,6 +130,76 @@ private Q_SLOTS:
         QCOMPARE(e->text(), QStringLiteral("# x = 1"));
     }
 
+    void reindenterLeFichier()
+    {
+        EditorTab e;
+        e.forceLanguage(QStringLiteral("cpp"));
+        const QString source = QStringLiteral("void f()\r\n{\r\na(\"é\");\r\n\r\n      b();\r\n}");
+        e.setText(source);
+        e.setModified(false);
+        setCarets(e, {14, 34});   // après « a( » et au début de « b »
+        QCOMPARE(LineOps::reindent(&e, e.language()), Reindenter::Status::Done);
+        const QString done = QStringLiteral("void f()\r\n{\r\n    a(\"é\");\r\n\r\n    b();\r\n}");
+        QCOMPARE(e.text(), done);
+        QCOMPARE(caretPositions(e).first(), 18);   // les curseurs suivent leur texte
+        e.undo();
+        QCOMPARE(e.text(), source);   // une seule annulation
+        QVERIFY(!e.isModified());
+    }
+
+    void reindenterDejaPropre()
+    {
+        EditorTab e;
+        e.forceLanguage(QStringLiteral("cpp"));
+        e.setText(QStringLiteral("{\n    a();\n}\n"));
+        e.setModified(false);
+        QCOMPARE(LineOps::reindent(&e, e.language()), Reindenter::Status::Done);
+        QVERIFY(!e.isModified());
+    }
+
+    void reindenterLaSelection()
+    {
+        EditorTab e;
+        e.forceLanguage(QStringLiteral("cpp"));
+        // Bloc à 2 espaces : la sélection se cale sur la ligne d'avant.
+        e.setText(QStringLiteral("{\n  if (a) {\nb();\nc();\n}\nd();\n}\n"));
+        MultiCursor::setRanges(&e, {Range{13, 22}}, 0);
+        QCOMPARE(LineOps::reindent(&e, e.language()), Reindenter::Status::Done);
+        QCOMPARE(e.text(), QStringLiteral("{\n  if (a) {\n      b();\n      c();\n}\nd();\n}\n"));
+    }
+
+    void reindenterPythonPartiel()
+    {
+        EditorTab e;
+        e.forceLanguage(QStringLiteral("python"));
+        const QString source = QStringLiteral("if a:\n  b\n  c\n");
+        e.setText(source);
+        MultiCursor::setRanges(&e, {Range{6, 9}}, 0);   // « b » seul : la structure changerait
+        QCOMPARE(LineOps::reindent(&e, e.language()), Reindenter::Status::Ambiguous);
+        QCOMPARE(e.text(), source);
+    }
+
+    void reindenterAvecTabulations()
+    {
+        EditorTab e;
+        e.forceLanguage(QStringLiteral("cpp"));
+        e.setIndentationsUseTabs(true);
+        e.setText(QStringLiteral("{\n    {\n        a();\n    }\n}\n"));
+        QCOMPARE(LineOps::reindent(&e, e.language()), Reindenter::Status::Done);
+        QCOMPARE(e.text(), QStringLiteral("{\n\t{\n\t\ta();\n\t}\n}\n"));
+    }
+
+    void commandeReindenter()
+    {
+        QTemporaryDir tmp;
+        MainWindow window(tmp.filePath(QStringLiteral("config.json")));
+        window.openFile(tmp.filePath(QStringLiteral("a.json")));
+        EditorTab *e = window.editorTabs()->currentEditor();
+        e->setText(QStringLiteral("{\n\"a\": 1\n}"));
+        QVERIFY(window.commands()->run(QStringLiteral("editor:auto-indent")));
+        QCOMPARE(e->text(), QStringLiteral("{\n    \"a\": 1\n}"));
+    }
+
     void supprimerDesLignes()
     {
         EditorTab e;

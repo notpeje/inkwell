@@ -145,6 +145,7 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("editor:consolidate-selections"), {QStringLiteral("escape")}},
         // Lignes : Pulsar ; alt-↑/↓ en plus (VS Code).
         {QStringLiteral("editor:toggle-line-comments"), {QStringLiteral("ctrl-/")}},
+        {QStringLiteral("editor:auto-indent"), {QStringLiteral("ctrl-alt-i")}},
         {QStringLiteral("editor:move-line-up"), {QStringLiteral("ctrl-up"), QStringLiteral("alt-up")}},
         {QStringLiteral("editor:move-line-down"), {QStringLiteral("ctrl-down"), QStringLiteral("alt-down")}},
         {QStringLiteral("editor:duplicate-lines"), {QStringLiteral("ctrl-shift-d")}},
