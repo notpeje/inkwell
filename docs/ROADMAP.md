@@ -160,3 +160,4 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [ ] Client LSP maison (JSON-RPC via QProcess)
 - [ ] Autres encodages (Latin-1, UTF-16…) : choix au clic dans la barre d'état
 - [ ] Autres actions IA (corriger, compléter…) sur le modèle d'`AiCommenter` ou d'`AiReviewer`
+- [ ] Mails, si l'essai de l'étape 21 est concluant : marquer lu, archiver, supprimer, envoyer (SMTP), plusieurs comptes

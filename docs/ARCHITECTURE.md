@@ -110,7 +110,8 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **Fermeture** : ctrl-w → `EditorTabs::closeTab` (confirmation si modifié) ;
   fermeture de la fenêtre → `EditorTabs::confirmCloseAll` dans `MainWindow::closeEvent`.
 - **Configuration** : aucun écran de réglages, uniquement config.json. Au démarrage,
-  `MainWindow::reloadConfig` crée le fichier s'il manque (toutes les options, commentées)
+  `MainWindow::reloadConfig` crée le fichier s'il manque (toutes les options, commentées ;
+  droits 600, il peut recevoir une clé ou un mot de passe)
   puis le lit ; `Config::changed` → `MainWindow::applyConfig` → palette de l'application +
   `EditorTabs::applySettings` (tous les éditeurs). Enregistrer config.json dans Inkwell
   (`EditorTab::saved` → `EditorTabs::fileSaved`) relit la config ; modifié ailleurs, il est
@@ -138,6 +139,12 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   `openProject` avec un shell lancé → `TerminalPanel::changeDir` : ` cd -- '<dossier>'`
   envoyé seulement si le shell est à l'invite (`getForegroundProcessId() == getShellPID()`),
   espace devant pour rester hors de l'historique ; occupé : message dans la barre d'état.
+- **Mails** : `mail:toggle` → `MainWindow::toggleMail` (page créée au premier usage, les autres
+  pages de droite cachées) → `MailView::open` → `ImapClient::open` (connexion, LOGIN, LIST) →
+  `foldersListed` → `selectFolder` (EXAMINE, FETCH des en-têtes) → `messagesListed` →
+  `MailListModel`. Ligne choisie (regroupé sur 80 ms) → `fetchMessage` → `messageLoaded` →
+  `MimeMessage::parse` → texte. `Config::changed` avec un autre compte : reconnexion si la
+  page est visible.
 - **Recherche floue** : ctrl-p / ctrl-b / ctrl-shift-p → `MainWindow` crée la popup au premier
   usage (enfant de la fenêtre, rien au démarrage). ctrl-p fixe la racine de `ProjectIndex`
   (projet, sinon dossier du fichier courant) et le reparcourt en fond ; la liste précédente
@@ -423,7 +430,7 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   `dataChanged`. Projet ouvert par un lien : la racine du dépôt est retrouvée en retirant
   du chemin de l'arbre la même fin que dans le chemin réel.
 - **Graphe Git** : page créée au premier `git:graph` (ctrl-shift-g), dans le séparateur des
-  éditeurs comme les résultats de recherche ; une seule des deux pages visible à la fois.
+  éditeurs comme les résultats de recherche ; une seule page de droite visible à la fois.
   `git log` lu à l'ouverture, puis sur `GitRepository::changed` tant que la page est visible ;
   modèle remplacé seulement si l'historique a changé (la sélection suit son commit).
   Voies : algorithme classique, voies fixes réutilisées une fois libérées (pas de
@@ -495,3 +502,6 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **Git** (`src/git/`) : lignes modifiées dans la marge de l'éditeur (`git diff`), si besoin.
 - **Autres actions IA** (`src/ai/`) : corriger, compléter… sur le modèle d'`AiCommenter`
   (remplacement) ou d'`AiReviewer` (page de réponse), même `AiClient`.
+- **Mails** (`src/mail/`) : toute action qui modifie (marquer lu, archiver, supprimer) demande
+  SELECT au lieu d'EXAMINE dans `ImapClient`, et de revoir le test qui n'autorise que les
+  commandes de lecture ; l'envoi serait une classe à part (SMTP).

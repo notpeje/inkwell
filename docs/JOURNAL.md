@@ -893,6 +893,12 @@ copier depuis `docs/CONFIG.md`.
   `tst_config` (section mail).
 - Problème trouvé par les tests : `QStringDecoder` garde en attente une suite UTF-8
   incomplète en fin de texte (dernier « é » Latin-1 perdu) ; décodage sans état (`Stateless`).
+- Mesures hors écran (5 fichiers), avant / après : démarrage 93 / 79 ms (bruit de mesure),
+  PSS 43,0 / 43,4 Mo. Rien n'est chargé tant que la page n'a pas servi.
+- Rendu vérifié en thème Dracula avec le faux serveur. Page gardée sobre : pas de couleurs
+  du thème pour les non lus ni les en-têtes (choix de l'utilisateur).
+- Validation verte (53 tests). Branche `test-mails` fusionnée dans `main` (commit `1e7c909`),
+  poussée, puis supprimée. Pas de version publiée.
 
 **Reste à faire** : essai avec une vraie boîte, puis décider de la suite (marquer lu,
 archiver, envoyer… ou abandon). Un config.json déjà créé n'a pas la section `mail` : la copier
