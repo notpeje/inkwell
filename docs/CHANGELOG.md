@@ -4,6 +4,37 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.2.0 — 2026-12-15
+
+**Nouveau look**
+- Panneaux arrondis et séparés, barres de défilement fines, menus et boutons plats, avec tous
+  les thèmes.
+- Plus de barre de menus : le bouton ☰ en haut de l'arborescence, ou la touche Alt. Les
+  raccourcis ne changent pas.
+- Arborescence plus calme : le fichier ouvert ressort, l'état Git est un point de couleur à
+  droite du nom.
+- Palette de commandes et fenêtres de recherche plus lisibles, une ligne par élément.
+- Graphe Git : sujet et date courte sur chaque ligne ; commit, date et auteur au-dessus des
+  modifications.
+- Résultats de recherche avec le nombre d'occurrences par fichier ; mails sur deux lignes, un
+  point pour les non lus ; code mis en valeur dans les réponses de l'IA.
+- Terminal de la couleur de l'arborescence, avec des marges.
+- Nouvelle icône : une goutte d'encre.
+
+**Nouveau : connexion des mails dans la barre d'état**
+- Un indicateur à côté de celui de l'IA ; un clic ouvre la page des mails. Il ne se connecte
+  jamais de lui-même. Les mails restent à l'essai.
+
+**Police du code**
+- JetBrains Mono est prise par défaut si elle est installée (`fonts-jetbrains-mono`), sinon la
+  police du système. `editor.fontFamily` garde la priorité.
+- Taille par défaut : 10 au lieu de 11. Un `config.json` existant garde la sienne.
+
+**Correctifs**
+- Au démarrage, « Prêt » ne s'écrit plus par-dessus le chemin du fichier.
+
+**Compilation** : Qt 6.6 au minimum.
+
 ## v0.1.4 — 2026-12-15
 
 **Nouveau : réindenter** (ctrl-alt-i, ou Édition → Réindenter)

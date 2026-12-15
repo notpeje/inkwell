@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(Inkwell
-    VERSION 0.1.4
+    VERSION 0.2.0
     DESCRIPTION "Éditeur de code léger inspiré de Pulsar/Atom"
     LANGUAGES CXX)
 

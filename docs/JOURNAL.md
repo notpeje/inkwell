@@ -979,3 +979,8 @@ formats posés après coup). Les textes du serveur et du dépôt restent du text
 comprises (`ToolTip::plain`).
 
 **Reste** : avis sur écran pour les pages de droite, essai avec une vraie boîte mail (étape 21).
+
+## 2026-12-15 — Publication de la version 0.2.0
+
+- Version 0.2.0 (`/release`) : nouveau look (étapes 23 à 25), police du code, indicateur des
+  mails, nouvelle icône ; section `v0.2.0` dans `docs/CHANGELOG.md`, tag `v0.2.0`.
