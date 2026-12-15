@@ -12,7 +12,7 @@
 
 #include <QWidget>
 
-class QLabel;
+class PanelHeader;
 class QPushButton;
 class QTreeWidget;
 class QTreeWidgetItem;
@@ -69,8 +69,7 @@ private:
     bool m_regex = false;
     bool m_preview = false;
 
-    QLabel *m_title;   // enfants Qt de la page
-    QLabel *m_summary;
+    PanelHeader *m_header;   // enfants Qt de la page
     QPushButton *m_replaceAll;
     QTreeWidget *m_tree;
     SearchResultDelegate *m_delegate;

@@ -2,6 +2,8 @@
 
 #include <QPainter>
 
+#include <algorithm>
+
 namespace {
 
 QColor translucent(QColor c, int alpha)
@@ -22,17 +24,58 @@ QSize SearchResultDelegate::sizeHint(const QStyleOptionViewItem &option, const Q
     // Même hauteur pour toutes les lignes (fichiers compris) : la vue peut les supposer
     // uniformes, ce qui la rend rapide avec des milliers de résultats.
     const QSize base = QStyledItemDelegate::sizeHint(option, index);
-    const int height = std::max(base.height(), QFontMetrics(m_font).height() + 4);
+    const int height = std::max(base.height(), QFontMetrics(m_font).height() + 8);
     return {base.width(), height};
+}
+
+void SearchResultDelegate::paintFile(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index)
+{
+    const QString path = index.data(FileRole).toString();
+    const qsizetype slash = path.lastIndexOf(QLatin1Char('/'));
+    const QString name = path.mid(slash + 1);
+    const bool selected = option.state & QStyle::State_Selected;
+    const QColor text = option.palette.color(selected ? QPalette::HighlightedText : QPalette::Text);
+    const QFontMetrics &fm = option.fontMetrics;
+    QRect area = option.rect.adjusted(4, 0, -10, 0);
+
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    const QString count = QString::number(index.data(CountRole).toInt());
+    const int pillHeight = fm.height() + 2;
+    const int pillWidth = std::max(pillHeight, fm.horizontalAdvance(count) + 14);
+    const QRectF pill(area.right() - pillWidth, area.top() + (area.height() - pillHeight) / 2.0, pillWidth, pillHeight);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(translucent(text, 26));
+    painter->drawRoundedRect(pill, pillHeight / 2.0, pillHeight / 2.0);
+    painter->setFont(option.font);
+    painter->setPen(translucent(text, 170));
+    painter->drawText(pill, Qt::AlignCenter, count);
+    area.setRight(int(pill.left()) - 8);
+
+    QFont bold = option.font;
+    bold.setBold(true);
+    const QFontMetrics boldMetrics(bold);
+    painter->setFont(bold);
+    painter->setPen(text);
+    painter->drawText(area, Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine,
+                      boldMetrics.elidedText(name, Qt::ElideMiddle, area.width()));
+    area.setLeft(area.left() + boldMetrics.horizontalAdvance(name) + 8);
+    if (slash > 0 && area.width() > 30) {
+        painter->setFont(option.font);
+        painter->setPen(translucent(text, 120));
+        painter->drawText(area, Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine,
+                          fm.elidedText(path.left(slash), Qt::ElideMiddle, area.width()));
+    }
+    painter->restore();
 }
 
 void SearchResultDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
 {
+    drawRoundedBackground(painter, option);
     if (!index.data(LineRole).isValid()) {
-        QStyledItemDelegate::paint(painter, option, index);
+        paintFile(painter, option, index);
         return;
     }
-    drawBackground(painter, option, index);
 
     painter->save();
     painter->setClipRect(option.rect);
@@ -58,7 +101,7 @@ void SearchResultDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
             return;
         const int w = fm.horizontalAdvance(s);
         if (background.isValid())
-            painter->fillRect(QRect(x, top + 1, w, height - 2), background);
+            painter->fillRect(QRect(x, top + 3, w, height - 6), background);
         QFont f = m_font;
         f.setStrikeOut(strike);
         painter->setFont(f);

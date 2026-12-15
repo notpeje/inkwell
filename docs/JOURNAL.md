@@ -971,5 +971,11 @@ au-dessus du diff, `git show` ne les répète plus (`--format=%b`).
 Icône de l'application redessinée : goutte d'encre violette avec un curseur de texte, sans
 tuile (une tuile sombre se perdait dans une barre sombre) ; choisie par l'utilisateur.
 
-**Reste** : nouvel avis sur écran. Les pages de droite ont les
-coins arrondis mais gardent leur contenu d'avant (étape 25) ; champs et boutons : étape 24.
+Étape 25 : en-tête commun aux quatre pages de droite (`PanelHeader`, `PanelButton`) et détail
+commun au graphe et aux mails (`DetailHeader`), au lieu de quatre copies. Mails sur deux lignes
+(`MailDelegate`), résultats avec nom, dossier et compteur par fichier, code de la réponse de l'IA
+dans la police et sur le fond de l'éditeur (`setMarkdown` ignore la feuille de style par défaut :
+formats posés après coup). Les textes du serveur et du dépôt restent du texte brut, infobulles
+comprises (`ToolTip::plain`).
+
+**Reste** : avis sur écran pour les pages de droite, essai avec une vraie boîte mail (étape 21).

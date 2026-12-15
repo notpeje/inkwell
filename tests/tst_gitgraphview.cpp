@@ -15,6 +15,7 @@
 #include "git/GitShow.h"
 #include "ui/GitGraphDelegate.h"
 #include "ui/GitGraphView.h"
+#include "ui/ShortDate.h"
 #include "ui/SearchResultsView.h"
 
 #include <Qsci/qsciscintilla.h>
@@ -110,13 +111,12 @@ private Q_SLOTS:
         QCOMPARE(model.columnCount(), int(GitLogModel::ColumnCount));
         QCOMPARE(model.index(0, GitLogModel::DescriptionColumn).data().toString(), QStringLiteral("deux"));
         QCOMPARE(model.index(0, GitLogModel::AuthorColumn).data().toString(), QStringLiteral("Zoé"));
-        QCOMPARE(model.index(0, GitLogModel::DateColumn).data().toString(), GitLogModel::shortTime(1700000000, QDate::currentDate()));
+        QCOMPARE(model.index(0, GitLogModel::DateColumn).data().toString(), ShortDate::format(QDateTime::fromSecsSinceEpoch(1700000000)));
         // Date courte : l'heure le jour même, l'année seulement si elle diffère.
         const QDateTime when(QDate(2026, 12, 13), QTime(14, 5));
-        const qint64 secs = when.toSecsSinceEpoch();
-        QCOMPARE(GitLogModel::shortTime(secs, QDate(2026, 12, 13)), QStringLiteral("14:05"));
-        QVERIFY(!GitLogModel::shortTime(secs, QDate(2026, 12, 15)).contains(QStringLiteral("2026")));
-        QVERIFY(GitLogModel::shortTime(secs, QDate(2027, 1, 1)).contains(QStringLiteral("2026")));
+        QCOMPARE(ShortDate::format(when, QDate(2026, 12, 13)), QStringLiteral("14:05"));
+        QVERIFY(!ShortDate::format(when, QDate(2026, 12, 15)).contains(QStringLiteral("2026")));
+        QVERIFY(ShortDate::format(when, QDate(2027, 1, 1)).contains(QStringLiteral("2026")));
         QCOMPARE(model.index(0, GitLogModel::OidColumn).data().toString(), QStringLiteral("bbbbbbb"));
         QCOMPARE(model.index(1, 2).data(GitLogModel::OidRole).toString(), QStringLiteral("aaaaaaaaaa"));
         QVERIFY(model.index(0, 0).data(Qt::ToolTipRole).toString().startsWith(QStringLiteral("bbbbbbbbbb\n")));

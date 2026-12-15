@@ -1,6 +1,7 @@
 #pragma once
 
-// Dessin d'une ligne de résultat dans la page de résultats : numéro de ligne estompé,
+// Dessin de la page de résultats. Fichier : nom en gras, dossier estompé, nombre
+// d'occurrences dans une pastille. Occurrence : numéro de ligne estompé,
 // puis la ligne avec l'occurrence surlignée ; avec un remplacement, l'ancien texte
 // barré sur fond rouge suivi du nouveau sur fond vert (comme l'aperçu de Pulsar).
 // Les morceaux sont lus dans les rôles de l'élément (voir Role) ; le remplacement est
@@ -23,6 +24,8 @@ public:
         BeforeRole,                    // texte avant l'occurrence (déjà raccourci)
         MatchRole,                     // l'occurrence
         AfterRole,                     // texte après
+        FileRole,                      // ligne de fichier : chemin affiché
+        CountRole,                     // ligne de fichier : nombre d'occurrences
     };
     // Nouveau texte d'une ligne ; QVariant vide : pas d'aperçu.
     using ReplacementProvider = std::function<QVariant(const QModelIndex &)>;
@@ -37,6 +40,8 @@ public:
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override;
 
 private:
+    static void paintFile(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index);
+
     Theme m_theme = Theme::dark();
     QFont m_font;
     ReplacementProvider m_replacement;

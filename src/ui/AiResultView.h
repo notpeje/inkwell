@@ -9,7 +9,7 @@
 
 #include <QWidget>
 
-class QLabel;
+class PanelHeader;
 class QTextBrowser;
 
 class AiResultView : public QWidget
@@ -38,7 +38,10 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-    QLabel *m_title;
-    QLabel *m_origin;
+    // Police et fond des morceaux de code de la réponse.
+    void styleCode();
+
+    PanelHeader *m_header;   // enfants Qt
     QTextBrowser *m_browser;
+    QColor m_codeBackground = Theme::dark().background;
 };

@@ -82,6 +82,10 @@ QVariant MailListModel::data(const QModelIndex &index, int role) const
         return {};
     case UidRole:
         return message.uid;
+    case SeenRole:
+        return message.seen;
+    case TimeRole:
+        return message.date;
     }
     return {};
 }

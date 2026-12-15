@@ -80,6 +80,11 @@
 | | `MailView` | page des mails à droite des éditeurs : dossier, messages récents, message choisi en texte brut ; cachée = connexion fermée | essai |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
 | | `FuzzyMatcher` | score flou à la fzy (sous-suite sans casse ni accents, bonus début de mot / consécutif, nom de fichier) | ✓ |
+| | `PanelHeader` | en-tête des pages de droite : titre, résumé, boutons, fermer | ✓ |
+| | `PanelButton` | petit bouton d'en-tête à symbole dessiné (fermer, relire) | ✓ |
+| | `DetailHeader` | sujet et détails au-dessus d'un commit ou d'un mail | ✓ |
+| | `MailDelegate` | ligne de mail sur deux lignes, point des non lus | ✓ |
+| | `ShortDate` | date courte des listes (heure, jour, ou jour et année) | ✓ |
 | | `FuzzyPopup` | popup générique en haut de la fenêtre : champ + liste triée, touches, focus rendu ; coins arrondis et ombre peints dans ses marges | ✓ |
 | | `FuzzyItemDelegate` | dessin d'une ligne : lettres trouvées en gras, raccourci à droite, détail dessous | ✓ |
 | | `FileFinder` | ctrl-p (projet) et ctrl-b (onglets ouverts), « nom:ligne » | ✓ |

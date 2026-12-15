@@ -116,6 +116,11 @@ add_library(inkwell_core STATIC
     src/ui/LanguageSelector.cpp src/ui/LanguageSelector.h
     src/ui/MailIndicator.cpp    src/ui/MailIndicator.h
     src/ui/MailView.cpp         src/ui/MailView.h
+    src/ui/DetailHeader.cpp src/ui/DetailHeader.h
+    src/ui/MailDelegate.cpp src/ui/MailDelegate.h
+    src/ui/PanelButton.cpp src/ui/PanelButton.h
+    src/ui/PanelHeader.cpp src/ui/PanelHeader.h
+    src/ui/ShortDate.cpp src/ui/ShortDate.h
     src/ui/MenuButton.cpp       src/ui/MenuButton.h
     src/ui/PaintedItemDelegate.cpp src/ui/PaintedItemDelegate.h
     src/ui/MemoryIndicator.cpp  src/ui/MemoryIndicator.h

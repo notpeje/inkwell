@@ -2,14 +2,13 @@
 
 #include "editor/CodeFont.h"
 #include "editor/TextSearch.h"
+#include "ui/AppStyle.h"
+#include "ui/PanelHeader.h"
 #include "ui/SearchResultDelegate.h"
 #include "ui/ToolTip.h"
 
-#include <QHBoxLayout>
 #include <QHeaderView>
-#include <QLabel>
 #include <QPushButton>
-#include <QToolButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
@@ -24,37 +23,21 @@ const QChar ellipsis(0x2026);
 
 SearchResultsView::SearchResultsView(QWidget *parent)
     : QWidget(parent)
-    , m_title(new QLabel(this))
-    , m_summary(new QLabel(this))
+    , m_header(new PanelHeader(tr("Fermer les résultats"), this))
     , m_replaceAll(new QPushButton(tr("Tout remplacer"), this))
     , m_tree(new QTreeWidget(this))
     , m_delegate(new SearchResultDelegate(this))
 {
-    QFont bold = m_title->font();
-    bold.setBold(true);
-    m_title->setFont(bold);
-    m_title->setTextFormat(Qt::PlainText);
-    m_summary->setTextFormat(Qt::PlainText);
     m_replaceAll->setToolTip(tr("Remplacer toutes les occurrences de la liste"));
     m_replaceAll->hide();
-    auto *close = new QToolButton(this);
-    close->setText(QStringLiteral("×"));
-    close->setToolTip(tr("Fermer les résultats"));
-    close->setAutoRaise(true);
-
-    auto *header = new QHBoxLayout;
-    header->setContentsMargins(8, 6, 4, 6);
-    auto *labels = new QVBoxLayout;
-    labels->setSpacing(2);
-    labels->addWidget(m_title);
-    labels->addWidget(m_summary);
-    header->addLayout(labels, 1);
-    header->addWidget(m_replaceAll);
-    header->addWidget(close, 0, Qt::AlignTop);
+    m_header->addWidget(m_replaceAll);
 
     m_tree->setHeaderHidden(true);
     m_tree->setColumnCount(1);
     m_tree->setRootIsDecorated(true);
+    m_tree->setIndentation(16);
+    m_tree->setMouseTracking(true);   // survol
+    AppStyle::setAiry(m_tree);
     // Pas de colonne ajustée au contenu ni de hauteurs variables : avec des milliers de
     // lignes, chaque changement ferait remesurer toutes les lignes (gel de l'interface).
     // Les lignes sont déjà raccourcies autour de l'occurrence.
@@ -78,13 +61,13 @@ SearchResultsView::SearchResultsView(QWidget *parent)
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
-    layout->addLayout(header);
+    layout->addWidget(m_header);
     layout->addWidget(m_tree, 1);
 
     connect(m_tree, &QTreeWidget::itemClicked, this, &SearchResultsView::onItemActivated);
     connect(m_tree, &QTreeWidget::itemActivated, this, &SearchResultsView::onItemActivated);
     connect(m_replaceAll, &QPushButton::clicked, this, &SearchResultsView::replaceAllRequested);
-    connect(close, &QToolButton::clicked, this, &SearchResultsView::closeRequested);
+    connect(m_header, &PanelHeader::closeRequested, this, &SearchResultsView::closeRequested);
 }
 
 void SearchResultsView::setTheme(const Theme &theme)
@@ -97,8 +80,8 @@ void SearchResultsView::begin(const QString &title)
 {
     m_files.clear();
     m_tree->clear();
-    m_title->setText(title);
-    m_summary->clear();
+    m_header->setTitle(title);
+    m_header->setSummary({});
     m_replaceAll->setEnabled(false);
 }
 
@@ -125,9 +108,8 @@ QTreeWidgetItem *SearchResultsView::makeFileItem(const FileHits &file, int fileI
     auto *item = new QTreeWidgetItem;
     item->setText(0, QStringLiteral("%1 (%2)").arg(file.displayName).arg(file.hits.size()));
     item->setToolTip(0, ToolTip::plain(file.path));
-    QFont bold = m_tree->font();
-    bold.setBold(true);
-    item->setFont(0, bold);
+    item->setData(0, SearchResultDelegate::FileRole, file.displayName);
+    item->setData(0, SearchResultDelegate::CountRole, int(file.hits.size()));
     item->setData(0, FileIndexRole, fileIndex);
     for (int i = 0; i < file.hits.size(); ++i) {
         auto *child = new QTreeWidgetItem(item);
@@ -160,7 +142,7 @@ void SearchResultsView::fillHitItem(QTreeWidgetItem *item, const SearchHit &hit)
 
 void SearchResultsView::setSummary(const QString &summary)
 {
-    m_summary->setText(summary);
+    m_header->setSummary(summary);
 }
 
 void SearchResultsView::setReplacement(const QString &replacement, bool regex, bool enabled)
@@ -200,12 +182,12 @@ int SearchResultsView::hitCount() const
 
 QString SearchResultsView::title() const
 {
-    return m_title->text();
+    return m_header->title();
 }
 
 QString SearchResultsView::summary() const
 {
-    return m_summary->text();
+    return m_header->summary();
 }
 
 QString SearchResultsView::displayedText(int file, int hit) const

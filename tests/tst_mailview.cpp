@@ -51,6 +51,8 @@ private Q_SLOTS:
         model.setMessages({{5, QStringLiteral("<img src=x>"), {}, {}, false}});
         QCOMPARE(model.index(0, MailListModel::SubjectColumn).data().toString(), QStringLiteral("(sans objet)"));
         QVERIFY(model.index(0, MailListModel::DateColumn).data().toString().isEmpty());
+        QVERIFY(!model.index(0, 0).data(MailListModel::SeenRole).toBool());
+        QVERIFY(!model.index(0, 0).data(MailListModel::TimeRole).toDateTime().isValid());
         QVERIFY(model.index(0, 0).data(Qt::FontRole).value<QFont>().bold());
         QVERIFY(!model.index(0, 0).data(Qt::ToolTipRole).toString().contains("<img"));
         QCOMPARE(model.rowOf(5), 0);
@@ -72,7 +74,8 @@ private Q_SLOTS:
 
         view.tree()->setCurrentIndex(view.model()->index(0, 0));
         QTRY_VERIFY_WITH_TIMEOUT(view.text()->toPlainText().contains(QStringLiteral("À demain (salle {3}).")), 5000);
-        QVERIFY(view.text()->toPlainText().contains(QStringLiteral("De : René <rene@example.org>")));
+        QVERIFY(view.details().contains(QStringLiteral("De : René <rene@example.org>")));
+        view.grab();   // dessin des lignes
         QVERIFY(view.text()->isReadOnly());
 
         // Dossier vide : liste et texte vidés.
@@ -80,6 +83,7 @@ private Q_SLOTS:
         QTRY_VERIFY_WITH_TIMEOUT(view.summary().contains("Aucun message"), 5000);
         QCOMPARE(view.model()->rowCount(), 0);
         QVERIFY(view.text()->toPlainText().isEmpty());
+        QVERIFY(view.details().isEmpty());
 
         // Cachée : connexion fermée, messages oubliés ; rouverte : même dossier.
         view.hide();

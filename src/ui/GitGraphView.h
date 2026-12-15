@@ -14,11 +14,12 @@
 
 #include <QWidget>
 
+class DetailHeader;
 class GitGraphDelegate;
 class GitLog;
 class GitLogModel;
 class GitShow;
-class QLabel;
+class PanelHeader;
 class QSplitter;
 class QTimer;
 class QTreeView;
@@ -69,20 +70,16 @@ private:
     void showCurrent(bool force = false);
     void onShown(const QString &text);
     void setDiffText(const QString &text);
-    // Sujet et détail au-dessus des modifications ; vides : masqués.
-    void showDetails(const QString &subject, const QString &details);
 
     GitLog *m_log;   // enfants Qt de la page
     GitLogModel *m_model;
     GitGraphDelegate *m_delegate;
     GitShow *m_show;
-    QLabel *m_title;
-    QLabel *m_summary;
+    PanelHeader *m_header;
     QSplitter *m_split;
     QTreeView *m_tree;
     QsciScintilla *m_diff;
-    QLabel *m_subject;
-    QLabel *m_details;
+    DetailHeader *m_detail;
     QsciLexerDiff *m_lexer;
     QTimer *m_showTimer;
     QString m_shownKey;   // ligne montrée : oid, ou WorkingKey ; vide : aucune

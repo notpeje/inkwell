@@ -13,7 +13,11 @@ class MailListModel : public QAbstractTableModel
 
 public:
     enum Column { FromColumn, SubjectColumn, DateColumn, ColumnCount };
-    enum Role { UidRole = Qt::UserRole + 1 };
+    enum Role {
+        UidRole = Qt::UserRole + 1,
+        SeenRole,   // bool : déjà lu
+        TimeRole,   // QDateTime ; invalide si absente
+    };
 
     explicit MailListModel(QObject *parent = nullptr);
 

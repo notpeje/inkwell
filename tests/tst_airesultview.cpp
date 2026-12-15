@@ -1,6 +1,7 @@
 // Tests d'AiResultView : en-tête, attente, réponse Markdown (HTML brut ignoré), erreur,
 // échap pour fermer, ctrl-c laissé au texte.
 
+#include "editor/CodeFont.h"
 #include "ui/AiResultView.h"
 
 #include <QKeyEvent>
@@ -8,6 +9,7 @@
 #include <QSignalSpy>
 #include <QTest>
 #include <QTextBrowser>
+#include <QTextCursor>
 
 class TestAiResultView : public QObject
 {
@@ -27,6 +29,21 @@ private Q_SLOTS:
         QVERIFY(text.contains("ligne 2 — élevée : b / 0"));   // Markdown rendu, sans ** ni `
         QVERIFY(!text.contains("**"));
         QVERIFY(text.contains("deux"));
+    }
+
+    // Code : police et fond de l'éditeur ; suit le thème.
+    void code()
+    {
+        AiResultView view;
+        const Theme theme = Theme::dark();
+        view.setTheme(theme);
+        view.showAnswer(QStringLiteral("texte `court`\n\n```cpp\nint a;\n```\n"));
+        const QTextCursor found = view.browser()->document()->find(QStringLiteral("int a;"));
+        QVERIFY(!found.isNull());
+        QCOMPARE(found.blockFormat().background().color(), theme.background);
+        QCOMPARE(found.charFormat().fontFamilies().toStringList().value(0), CodeFont::font().family());
+        const QTextCursor plain = view.browser()->document()->find(QStringLiteral("texte"));
+        QVERIFY(plain.charFormat().background().style() == Qt::NoBrush);
     }
 
     void htmlBrutNonInterprete()

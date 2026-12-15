@@ -1,7 +1,8 @@
 #include "git/GitLogModel.h"
 
+#include "ui/ShortDate.h"
+
 #include <QDateTime>
-#include <QLocale>
 
 GitLogModel::GitLogModel(QObject *parent)
     : QAbstractTableModel(parent)
@@ -53,15 +54,6 @@ QString GitLogModel::formatTime(qint64 secs)
     return QDateTime::fromSecsSinceEpoch(secs).toString(QStringLiteral("yyyy-MM-dd HH:mm"));
 }
 
-QString GitLogModel::shortTime(qint64 secs, const QDate &today)
-{
-    const QDateTime time = QDateTime::fromSecsSinceEpoch(secs);
-    if (time.date() == today)
-        return time.toString(QStringLiteral("HH:mm"));
-    return QLocale().toString(time.date(), time.date().year() == today.year() ? QStringLiteral("d MMM")
-                                                                              : QStringLiteral("d MMM yyyy"));
-}
-
 int GitLogModel::rowCount(const QModelIndex &parent) const
 {
     return parent.isValid() ? 0 : static_cast<int>(m_commits.size());
@@ -100,7 +92,7 @@ QVariant GitLogModel::data(const QModelIndex &index, int role) const
     case AuthorColumn:
         return c.author;
     case DateColumn:
-        return shortTime(c.time, QDate::currentDate());
+        return ShortDate::format(QDateTime::fromSecsSinceEpoch(c.time));
     case OidColumn:
         return c.oid.left(7);
     default:

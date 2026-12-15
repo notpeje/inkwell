@@ -183,13 +183,13 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Police du code : JetBrains Mono si elle est installée, même interligne avec toutes les polices (tests CodeFont)
 
 ## Étape 25 — Nouveau look : panneaux de droite et terminal
-- [ ] Résultats de recherche : panneau flottant, compteur par fichier
+- [x] Résultats de recherche : panneau flottant, compteur par fichier
 - [x] Graphe Git : sujet et date courte par ligne ; auteur, commit et date complète au-dessus des modifications
-- [ ] Mails : deux lignes par message, point de couleur pour les non lus
+- [x] Mails : deux lignes par message, point de couleur pour les non lus
 - [x] Terminal : fond de la couleur de l'arbre, marges, sans ligatures
-- [ ] Réponse de l'IA dans le même style
+- [x] Réponse de l'IA dans le même style
 - [x] Tests GitGraphView, GitShow, TerminalPanel
-- [ ] Tests SearchResultsView, MailView, AiResultView
+- [x] Tests SearchResultsView, MailView, AiResultView
 
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)

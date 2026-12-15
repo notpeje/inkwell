@@ -2,13 +2,14 @@
 // remplacements (littéral, regex, saut de ligne), bouton « Tout remplacer », clic.
 
 #include "project/SearchHits.h"
+#include "ui/PanelButton.h"
+#include "ui/SearchResultDelegate.h"
 #include "ui/SearchResultsView.h"
 
 #include <QElapsedTimer>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QTest>
-#include <QToolButton>
 #include <QTreeWidget>
 
 namespace {
@@ -52,6 +53,7 @@ private Q_SLOTS:
         QCOMPARE(view.hitCount(), 3);
         QCOMPARE(view.tree()->topLevelItemCount(), 2);
         QCOMPARE(view.tree()->topLevelItem(0)->text(0), QStringLiteral("a.cpp (2)"));
+        QCOMPARE(view.tree()->topLevelItem(0)->data(0, SearchResultDelegate::CountRole).toInt(), 2);
         QVERIFY(view.tree()->topLevelItem(0)->isExpanded());
         QCOMPARE(view.displayedText(0, 0), QStringLiteral("int [foo];"));   // indentation retirée
         QCOMPARE(view.displayedText(1, 0), QStringLiteral("x [foo]"));
@@ -154,8 +156,8 @@ private Q_SLOTS:
 
         QTest::mouseClick(replaceButton(view), Qt::LeftButton);
         QCOMPARE(replaceAll.size(), 1);
-        for (QToolButton *b : view.findChildren<QToolButton *>())
-            if (b->text() == QStringLiteral("×"))
+        for (PanelButton *b : view.findChildren<PanelButton *>())
+            if (b->glyph() == PanelButton::Glyph::Close)
                 QTest::mouseClick(b, Qt::LeftButton);
         QCOMPARE(closed.size(), 1);
     }

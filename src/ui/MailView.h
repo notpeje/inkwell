@@ -14,10 +14,11 @@
 
 #include <QWidget>
 
+class DetailHeader;
 class ImapClient;
 class MailListModel;
+class PanelHeader;
 class QComboBox;
-class QLabel;
 class QPlainTextEdit;
 class QTimer;
 class QToolButton;
@@ -42,6 +43,8 @@ public:
     QComboBox *folders() const { return m_folders; }
     QPlainTextEdit *text() const { return m_text; }
     QString summary() const;
+    // Expéditeur, destinataire, date et pièces jointes du message montré.
+    QString details() const;
     void focusList();
 
 Q_SIGNALS:
@@ -64,10 +67,10 @@ private:
 
     ImapClient *m_client;   // enfants Qt de la page
     MailListModel *m_model;
-    QLabel *m_title;
-    QLabel *m_summary;
+    PanelHeader *m_header;
     QComboBox *m_folders;
     QTreeView *m_tree;
+    DetailHeader *m_detail;
     QPlainTextEdit *m_text;
     QTimer *m_showTimer;
     MailSettings m_settings;

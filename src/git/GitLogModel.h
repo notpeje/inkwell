@@ -11,7 +11,6 @@
 #include "git/GitLog.h"
 
 #include <QAbstractTableModel>
-#include <QDate>
 
 class GitLogModel : public QAbstractTableModel
 {
@@ -37,8 +36,6 @@ public:
 
     // « 2026-12-13 14:05 », heure locale.
     static QString formatTime(qint64 secs);
-    // Pour une ligne : « 14:05 » le jour même, « 13 déc. » la même année, sinon « 13 déc. 2025 ».
-    static QString shortTime(qint64 secs, const QDate &today);
 
     int rowCount(const QModelIndex &parent = {}) const override;
     int columnCount(const QModelIndex &parent = {}) const override;
