@@ -921,3 +921,10 @@ depuis `docs/CONFIG.md`.
   (1,3 Mo : 0,3 s après correction).
 
 **Limites** : JSX et TypeScript non gérés ; un fichier à 2 espaces passe à `tabWidth`.
+
+## 2026-12-15 — Publication de la version 0.1.4
+
+- Version 0.1.4 (`/release`) : réindentation (étape 22) et mails en lecture seule, annoncés
+  comme un essai (étape 21) ; section `v0.1.4` dans `docs/CHANGELOG.md`, tag `v0.1.4`.
+- Mesures hors écran (5 fichiers), avant / après la réindentation : démarrage 96 / 97 ms,
+  PSS 43,3 / 43,4 Mo.

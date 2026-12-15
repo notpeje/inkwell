@@ -4,6 +4,36 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.1.4 — 2026-12-15
+
+**Nouveau : réindenter** (ctrl-alt-i, ou Édition → Réindenter)
+- Remet l'indentation d'aplomb sur les lignes sélectionnées, sinon sur tout le fichier, sans
+  outil à installer ; ctrl-z annule d'un coup.
+- D'après les blocs : C, C++, Java, JavaScript, JSON, CSS, Bash, CMake, HTML et XML.
+- Python, YAML et Ansible : les niveaux existants deviennent réguliers. Si la structure
+  risquait de changer, rien n'est modifié et un message le dit.
+- Seuls les blancs de début de ligne changent : contenu des chaînes et des heredocs intact,
+  alignements faits à la main gardés. Largeur réglée par `tabWidth` et `softTabs` (toujours
+  2 espaces en YAML).
+
+**Nouveau : lire ses mails (essai, lecture seule)** (ctrl-shift-m)
+- Une boîte IMAP dans une page à droite des éditeurs : dossiers, 100 derniers messages,
+  message choisi. Rien n'est modifié sur le serveur.
+- Réglage dans la section `mail` de `config.json` (à ajouter à la main dans un fichier déjà
+  créé, voir `docs/CONFIG.md`). Sans serveur, les mails restent désactivés ; la connexion ne
+  se fait que page ouverte.
+- Fonction encore à l'essai : testée avec un serveur simulé, pas avec une vraie boîte.
+
+**Correctifs**
+- JavaScript : les textes entre `` ` `` sont colorés comme des chaînes, aussi sur plusieurs
+  lignes.
+
+**Sécurité**
+- `config.json` est créé lisible par vous seul ; avertissement si un fichier qui contient un
+  mot de passe de messagerie est lisible par d'autres (il y est écrit en clair).
+- Mails : certificat invalide refusé ; messages montrés en texte brut, sans image distante ni
+  lien cliquable.
+
 ## v0.1.3 — 2026-12-14
 
 **Nouveau : l'IA dans l'éditeur** (toute API compatible OpenAI : OpenAI, Mistral, Ollama,
