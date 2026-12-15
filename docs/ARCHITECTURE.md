@@ -26,6 +26,7 @@
 | `src/editor` | `EditorTab` | hérite de QsciScintilla, un par fichier : chargement, QSaveFile, état modifié | ✓ |
 | | `EditorTabs` | QTabWidget, ouverture sans doublon, `●`, confirmations, ordre d'utilisation (ctrl-tab) | ✓ |
 | | `LexerFactory` | nom, extension ou `#!` → langage → QsciLexer, + syntaxe de commentaire | ✓ |
+| | `CodeFont` | police du code par défaut (JetBrains Mono si installée, sinon système), variante sans ligatures, interligne égal | ✓ |
 | | `Theme` | couleurs d'un thème appliquées aux lexers, aux marges et à la palette de l'application | ✓ |
 | | `ThemeCatalog` | les 11 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
 | | `MultiCursor` | un par éditeur : ctrl-d, alt-f3, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
@@ -52,7 +53,8 @@
 | | `MailTypes` | structures partagées (dossier, en-tête de message) | essai |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
 | | `GitStatusProxy` | QIdentityProxyModel entre le modèle de fichiers et FileTree : noms colorés d'après l'état Git (modifié, nouveau, conflit, ignoré), dossiers parents compris | ✓ |
-| | `FileIconProvider` | icônes de l'arbre dessinées à la volée : dossier, étiquette colorée par langage, image, page | ✓ |
+| | `FileIconProvider` | icônes de l'arbre dessinées à la volée : dossier, image, page ; grises, accent sur la ligne choisie | ✓ |
+| | `FileTreeDelegate` | ligne de l'arbre : nom estompé sauf le fichier courant, état Git en point à droite | ✓ |
 | | `FileSearch` | recherche récursive dans un dossier, fil de fond ; remplacement sur le disque | ✓ |
 | | `SearchHits` | structures des résultats (occurrences par fichier) | ✓ |
 | | `ProjectIndex` | liste des fichiers du projet, construite en fond au premier ctrl-p, reparcourue à chaque ouverture | ✓ |
@@ -62,20 +64,23 @@
 | `src/config` | `AiSettings` | struct de la section `ai` (url, model, apiKey) ; `model` vide = IA désactivée | ✓ |
 | `src/config` | `MailSettings` | struct de la section `mail` (host, port, user, password, security) ; `host` vide = désactivés | essai |
 | `src/config` | `TerminalSettings` | struct de la section `terminal` (shell, police, taille, couleurs) | ✓ |
-| `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : croix de fermeture des onglets sobre | ✓ |
-| | `StatusItem` | élément de la barre d'état : texte réduit, couleur estompée suivant le thème, cliquable au besoin | ✓ |
+| `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : onglets en pastilles et leur croix, barres de défilement fines, menus, champs et boutons plats, chevrons, lignes aérées (`setAiry`) | ✓ |
+| | `RoundedPanel` | panneaux flottants : coins arrondis posés sur un widget, fond de la fenêtre (`backdrop`) | ✓ |
+| | `StatusItem` | élément de la barre d'état : texte réduit, couleur estompée suivant le thème, cliquable au besoin (fond au survol) | ✓ |
 | | `EditorStatus` | barre d'état de l'éditeur courant : chemin, `ligne:colonne` (sélections), LF/CRLF (clic : conversion), encodage, langage (clic : ctrl-shift-l) | ✓ |
 | | `GitBranchIndicator` | branche Git (« ⎇ main ↑1 ↓2 ») dans la barre d'état, masquée hors dépôt | ✓ |
 | | `BranchSelector` | popup floue au clic sur la branche (ou `git:switch-branch`) : branches locales (actuelle en tête), distantes non suivies, « Créer la branche « nom » » en dernier ; erreur de git dans la barre d'état | ✓ |
 | | `GitGraphView` | page du graphe Git à droite des éditeurs (place des résultats de recherche, l'un ou l'autre) : en-tête, liste des commits, et dessous le diff de la ligne choisie (QsciScintilla en lecture seule, QsciLexerDiff) ; ctrl-c copie le commit, échap ferme | ✓ |
-| | `GitGraphDelegate` | dessin des voies (QPainter), des badges (branche, distante, étiquette, HEAD) et du sujet | ✓ |
+| | `GitGraphDelegate` | dessin des voies (QPainter), des badges (branche, distante, étiquette, HEAD), du sujet et de la date courte | ✓ |
 | | `ToolTip` | infobulle en texte brut (HTML échappé) pour tout texte venu du projet : chemins, lignes, branches | ✓ |
 | | `AiIndicator` | état de l'IA dans la barre d'état (○ non configurée, ● prête, … en cours, ✕ erreur) ; clic : test de connexion (`GET /models`) | ✓ |
+| | `MenuButton` | bouton ☰ : menu de la fenêtre (pas de barre de menus), en haut de l'arbre ou à gauche des onglets si l'arbre est caché | ✓ |
+| | `MailIndicator` | connexion mail dans la barre d'état (○ non connectée, … en cours, ● connectée, ✕ échec), d'après `ImapClient::linkChanged` ; clic : `mail:toggle` | essai |
 | | `AiResultView` | page de réponse de l'IA à droite des éditeurs (place des résultats et du graphe, une seule à la fois) : titre, origine, Markdown sans HTML brut (QTextBrowser, liens non suivis) ; échap ferme | ✓ |
 | | `MailView` | page des mails à droite des éditeurs : dossier, messages récents, message choisi en texte brut ; cachée = connexion fermée | essai |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
 | | `FuzzyMatcher` | score flou à la fzy (sous-suite sans casse ni accents, bonus début de mot / consécutif, nom de fichier) | ✓ |
-| | `FuzzyPopup` | popup générique en haut de la fenêtre : champ + liste triée, touches, focus rendu | ✓ |
+| | `FuzzyPopup` | popup générique en haut de la fenêtre : champ + liste triée, touches, focus rendu ; coins arrondis et ombre peints dans ses marges | ✓ |
 | | `FuzzyItemDelegate` | dessin d'une ligne : lettres trouvées en gras, raccourci à droite, détail dessous | ✓ |
 | | `FileFinder` | ctrl-p (projet) et ctrl-b (onglets ouverts), « nom:ligne » | ✓ |
 | | `LanguageSelector` | ctrl-shift-l : langage de l'onglet courant (détection automatique, texte brut, langages) | ✓ |
@@ -284,7 +289,8 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **Config invalide** : JSON illisible → valeurs en place gardées (défauts au démarrage),
   message dans la barre d'état ; clé de mauvais type → défaut pour cette clé + avertissement.
 - **Icônes de l'arborescence** : `FileIconProvider` (QAbstractFileIconProvider) ; type tiré
-  du nom seul (`LexerFactory::languageForFile`, aucun fichier lu), images avant XML (svg).
+  du nom seul (aucun fichier lu) : dossier, image ou page. Pas de couleur par langage : avec
+  les couleurs de Git, l'arbre en avait trop (avis de l'utilisateur, étape 23).
   Un `QIconEngine` dessine chaque glyphe à la taille demandée (net en HiDPI) ; les gris
   suivent la palette au moment du dessin. QFileSystemModel appelle le fournisseur depuis son
   fil de collecte : cache sous QMutex, et le modèle (unique_ptr) est détruit avant le
@@ -293,8 +299,22 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   clairs compris depuis l'étape 19 : Solarized Light ou Gruvbox Light teintent la fenêtre).
   Enveloppé par `AppStyle` (QProxyStyle) : Fusion prend la croix
   des onglets dans le thème d'icônes du bureau (rouge vif sous Xubuntu) ; `AppStyle` la
-  dessine en couleur du texte, estompée (onglets d'arrière-plan plus encore), avec un fond
-  léger au survol.
+  dessine en couleur du texte, estompée, avec un fond léger au survol, et la cache sur les
+  onglets d'arrière-plan que la souris ne survole pas.
+- **Panneaux flottants** (étape 23) : `MainWindow::paintEvent` peint `RoundedPanel::backdrop()`
+  (fond de fenêtre du thème, assombri) derrière les panneaux. Coins : quatre petits widgets de
+  la couleur du fond posés sur chaque panneau. QScintilla peint des rectangles pleins et
+  `setMask` n'est pas lissé ; pas d'effet graphique (QGraphicsEffect), qui redessinerait tout
+  hors écran. Barres de défilement : couleur `Base` de la vue, d'où la palette posée par
+  `Theme::applyToEditor`. `FileTree` dessine sa sélection (pleine largeur), dans un panneau qui
+  porte les marges : QTreeView remet à zéro ses propres `viewportMargins`.
+- **Menu ☰** : un seul `QMenu` (`MainWindow::mainMenu`), deux `MenuButton` dont un seul visible.
+  Alt pressé puis relâché seul l'ouvre (filtre sur l'application) ; un raccourci avec alt annule
+  dès `ShortcutOverride`, car Qt n'envoie alors pas de `KeyPress`. Les raccourcis ne dépendent
+  pas du menu : les actions sont posées sur la fenêtre. Place du bouton à gauche des onglets :
+  `AppStyle::setTabInset` (un `cornerWidget` disparaît avec le dernier onglet).
+- **Accent** : `Theme::accent()` = bleu ANSI du thème (mauve pour Dracula), dans
+  `QPalette::Accent` ; d'où Qt 6.6 au minimum (Debian 13 : 6.8).
 - **Enregistrement** : QSaveFile (écriture atomique) ; il change l'inode, donc FileWatcher
   doit réarmer le chemin et ignorer l'événement causé par notre propre écriture.
 - **Surveillance** (`FileWatcher`) : pas de comparaison de date (grain d'une seconde sur

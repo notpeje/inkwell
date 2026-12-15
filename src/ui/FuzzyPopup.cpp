@@ -1,5 +1,6 @@
 #include "ui/FuzzyPopup.h"
 
+#include "ui/AppStyle.h"
 #include "ui/FuzzyItemDelegate.h"
 #include "ui/FuzzyMatcher.h"
 
@@ -9,28 +10,36 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QMainWindow>
+#include <QPainter>
 #include <QStandardItemModel>
 #include <QVBoxLayout>
 
 #include <algorithm>
 
+namespace {
+
+constexpr int Radius = 12;
+
+} // namespace
+
 FuzzyPopup::FuzzyPopup(QWidget *window)
-    : QFrame(window)
+    : QWidget(window)
     , m_field(new QLineEdit(this))
     , m_list(new QListView(this))
     , m_model(new QStandardItemModel(this))
     , m_status(new QLabel(this))
 {
-    setFrameShape(QFrame::StyledPanel);
-    setFrameShadow(QFrame::Raised);
-    setAutoFillBackground(true);
-    setBackgroundRole(QPalette::Window);
-
+    QFont large = m_field->font();
+    large.setPointSizeF(large.pointSizeF() * 1.2);
+    m_field->setFont(large);
+    m_field->setFrame(false);
     m_field->setClearButtonEnabled(false);
     m_field->installEventFilter(this);
     m_list->setModel(m_model);
     m_list->setItemDelegate(new FuzzyItemDelegate(m_list));
     m_list->setFocusPolicy(Qt::NoFocus);   // le focus reste dans le champ
+    m_list->setFrameShape(QFrame::NoFrame);
+    m_list->setMouseTracking(true);   // survol
     m_list->setUniformItemSizes(true);
     m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_list->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -39,8 +48,8 @@ FuzzyPopup::FuzzyPopup(QWidget *window)
     m_status->hide();
 
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(6, 6, 6, 6);
-    layout->setSpacing(4);
+    layout->setContentsMargins(Shadow + 8, Shadow + 8, Shadow + 8, Shadow + 8);
+    layout->setSpacing(13);   // le trait sous le champ est au milieu
     layout->addWidget(m_field);
     layout->addWidget(m_list);
     layout->addWidget(m_status);
@@ -59,7 +68,52 @@ FuzzyPopup::FuzzyPopup(QWidget *window)
     });
     if (window)
         window->installEventFilter(this);   // suivre la taille de la fenêtre
+    applyColors();
     hide();
+}
+
+void FuzzyPopup::applyColors()
+{
+    // Un peu plus clair (thème sombre) que les panneaux : la fenêtre est au-dessus d'eux.
+    const QPalette app = QApplication::palette();
+    QPalette palette = app;
+    const bool dark = app.color(QPalette::Base).lightness() < 128;
+    palette.setColor(QPalette::Base, dark ? AppStyle::blend(app.color(QPalette::Base), app.color(QPalette::Text), 0.05)
+                                          : app.color(QPalette::Base));
+    m_coloring = true;
+    setPalette(palette);
+    m_coloring = false;
+}
+
+void FuzzyPopup::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+    const bool paletteChanged =
+        event->type() == QEvent::PaletteChange || event->type() == QEvent::ApplicationPaletteChange;
+    if (paletteChanged && !m_coloring)
+        applyColors();   // thème changé
+}
+
+void FuzzyPopup::paintEvent(QPaintEvent *)
+{
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    const QRectF box = QRectF(rect()).adjusted(Shadow, Shadow, -Shadow, -Shadow);
+    // Ombre : rectangles de plus en plus petits, très transparents, qui s'additionnent.
+    painter.setPen(Qt::NoPen);
+    const bool dark = palette().color(QPalette::Base).lightness() < 128;
+    painter.setBrush(QColor(0, 0, 0, dark ? 9 : 4));
+    for (int grow = Shadow - 2; grow > 0; grow -= 2)
+        painter.drawRoundedRect(box.adjusted(-grow, 2 - grow, grow, 2 + grow), Radius + grow, Radius + grow);
+    const QColor back = palette().color(QPalette::Base);
+    const QColor line = AppStyle::blend(back, palette().color(QPalette::Text), 0.14);
+    painter.setPen(line);
+    painter.setBrush(back);
+    painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), Radius, Radius);
+    if (m_list->isVisible() || m_status->isVisible()) {
+        const qreal y = m_field->geometry().bottom() + layout()->spacing() / 2 + 0.5;
+        painter.drawLine(QPointF(box.left() + 1, y), QPointF(box.right() - 1, y));
+    }
 }
 
 void FuzzyPopup::popup()
@@ -215,18 +269,18 @@ void FuzzyPopup::place()
     const int rowHeight = rows > 0 ? std::max(m_list->sizeHintForRow(0), 1) : 0;
     m_list->setFixedHeight(rows * rowHeight + 2 * m_list->frameWidth());
 
-    const int width = std::clamp(window->width() / 2, std::min(420, window->width() - 20), 760);
+    const int width = std::clamp(window->width() / 2, std::min(420, window->width() - 20), 760) + 2 * Shadow;
     int top = 0;
     if (auto *main = qobject_cast<QMainWindow *>(window); main && main->centralWidget())
         top = main->centralWidget()->y();
     layout()->activate();
     const int height = layout()->sizeHint().height();
-    setGeometry((window->width() - width) / 2, top + 8, width, height);
+    setGeometry((window->width() - width) / 2, top + 34 - Shadow, width, height);
 }
 
 void FuzzyPopup::showEvent(QShowEvent *event)
 {
-    QFrame::showEvent(event);
+    QWidget::showEvent(event);
     place();
 }
 
@@ -237,7 +291,7 @@ bool FuzzyPopup::eventFilter(QObject *watched, QEvent *event)
         return false;
     }
     if (watched != m_field)
-        return QFrame::eventFilter(watched, event);
+        return QWidget::eventFilter(watched, event);
 
     const auto type = event->type();
     if (type != QEvent::ShortcutOverride && type != QEvent::KeyPress)

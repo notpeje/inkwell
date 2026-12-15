@@ -2,6 +2,7 @@
 
 #include "editor/Autocomplete.h"
 #include "editor/EditorTab.h"
+#include "ui/AppStyle.h"
 #include "ui/ToolTip.h"
 
 #include <QApplication>
@@ -16,6 +17,8 @@ EditorTabs::EditorTabs(QWidget *parent)
     : QTabWidget(parent)
 {
     setDocumentMode(true);
+    tabBar()->setDrawBase(false);
+    setLeadingWidget(nullptr);
     setTabsClosable(true);
     setMovable(true);
     tabBar()->setElideMode(Qt::ElideMiddle);
@@ -31,6 +34,23 @@ EditorTabs::EditorTabs(QWidget *parent)
                     markUsed(editorAt(index));
                 Q_EMIT currentEditorChanged(editorAt(index));
             });
+}
+
+void EditorTabs::setLeadingWidget(QWidget *widget)
+{
+    if (m_leading && m_leading != widget)
+        m_leading->hide();
+    m_leading = widget;
+    if (m_leading)
+        m_leading->show();
+    constexpr int margin = 8;
+    int inset = margin - 2;   // les pastilles ont 2 px de marge
+    if (m_leading) {
+        m_leading->move(margin, margin);
+        m_leading->raise();
+        inset = margin + m_leading->width() + 4;
+    }
+    AppStyle::setTabInset(this, inset);
 }
 
 EditorTab *EditorTabs::editorAt(int index) const

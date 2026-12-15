@@ -46,6 +46,10 @@ public:
     // Message du dossier choisi : messageLoaded().
     void fetchMessage(quint32 uid);
 
+    // Connexion vue de l'extérieur ; Connected : identifié auprès du serveur.
+    enum class Link { Closed, Connecting, Connected };
+    Link link() const { return m_link; }
+
     bool isBusy() const { return m_state != State::Closed && m_state != State::Ready; }
     QByteArray folder() const { return m_folder; }
     void setTimeout(int ms) { m_timeoutMs = ms; }
@@ -57,6 +61,7 @@ Q_SIGNALS:
     // truncated : message coupé à MaxMessageSize.
     void messageLoaded(quint32 uid, const QByteArray &raw, bool truncated);
     void failed(const QString &error);
+    void linkChanged(ImapClient::Link link);
 
 private:
     enum class State { Closed, Connecting, Greeting, Ready, Running };
@@ -68,6 +73,9 @@ private:
         quint32 uid = 0;          // Message
     };
 
+    void setState(State state);
+    // Signale linkChanged si la connexion a changé d'état.
+    void updateLink();
     void connectToServer();
     void dropSocket();
     void onConnected();
@@ -91,6 +99,7 @@ private:
     QTimer *m_timer;
     int m_timeoutMs = DefaultTimeoutMs;
     State m_state = State::Closed;
+    Link m_link = Link::Closed;
     QByteArray m_buffer;
     QList<Command> m_queue;
     Command m_current{Kind::Login};

@@ -23,8 +23,7 @@ QStringList GitShow::commitArguments(const QString &oid)
     return common()
            + QStringList{QStringLiteral("show"), QStringLiteral("--no-color"), QStringLiteral("--no-ext-diff"),
                          QStringLiteral("--no-textconv"), QStringLiteral("--stat"), QStringLiteral("--patch"),
-                         QStringLiteral("--diff-merges=first-parent"),
-                         QStringLiteral("--date=format-local:%Y-%m-%d %H:%M"),
+                         QStringLiteral("--diff-merges=first-parent"), QStringLiteral("--format=%b"),
                          QStringLiteral("--end-of-options"), oid, QStringLiteral("--")};
 }
 
@@ -98,6 +97,11 @@ void GitShow::onFinished(const GitCommand::Result &result)
         text += tr("\n… coupé : plus de %1 Mo\n").arg(MaxBytes / (1024 * 1024));
     switch (m_step) {
     case Step::Commit:
+        // Message d'une seule ligne : ni ligne vide ni séparateur en tête.
+        while (text.startsWith(QLatin1Char('\n')))
+            text.remove(0, 1);
+        if (text.startsWith(QLatin1String("---\n")))   // sépare le message des fichiers
+            text.remove(0, 4);
         finish(text);
         return;
     case Step::WorkingDiff:

@@ -20,7 +20,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 option(IK_BUILD_TESTS "Compiler les tests (Qt Test)" ON)
 option(IK_LTO "Optimisation à l'édition de liens" OFF)
 
-find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets Network)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Widgets Network)
 find_package(QScintilla REQUIRED)
 # Terminal intégré (paquet Debian libqtermwidget-dev).
 find_package(qtermwidget6 REQUIRED)
@@ -55,6 +55,7 @@ add_library(inkwell_core STATIC
     src/config/EditorSettings.h
     src/config/MailSettings.h
     src/config/TerminalSettings.h
+    src/editor/CodeFont.cpp src/editor/CodeFont.h
     src/editor/Autocomplete.cpp src/editor/Autocomplete.h
     src/editor/EditorTab.cpp    src/editor/EditorTab.h
     src/editor/EditorTabs.cpp   src/editor/EditorTabs.h
@@ -90,6 +91,7 @@ add_library(inkwell_core STATIC
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
     src/project/FileTree.cpp    src/project/FileTree.h
+    src/project/FileTreeDelegate.cpp src/project/FileTreeDelegate.h
     src/project/GitStatusProxy.cpp src/project/GitStatusProxy.h
     src/project/FileWatcher.cpp src/project/FileWatcher.h
     src/project/ProjectIndex.cpp src/project/ProjectIndex.h
@@ -112,9 +114,12 @@ add_library(inkwell_core STATIC
     src/ui/GitGraphDelegate.cpp src/ui/GitGraphDelegate.h
     src/ui/GitGraphView.cpp     src/ui/GitGraphView.h
     src/ui/LanguageSelector.cpp src/ui/LanguageSelector.h
+    src/ui/MailIndicator.cpp    src/ui/MailIndicator.h
     src/ui/MailView.cpp         src/ui/MailView.h
+    src/ui/MenuButton.cpp       src/ui/MenuButton.h
     src/ui/PaintedItemDelegate.cpp src/ui/PaintedItemDelegate.h
     src/ui/MemoryIndicator.cpp  src/ui/MemoryIndicator.h
+    src/ui/RoundedPanel.cpp     src/ui/RoundedPanel.h
     src/ui/SearchResultDelegate.cpp src/ui/SearchResultDelegate.h
     src/ui/SearchResultsView.cpp src/ui/SearchResultsView.h
     src/ui/StatusItem.cpp       src/ui/StatusItem.h

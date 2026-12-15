@@ -110,7 +110,13 @@ private Q_SLOTS:
         QCOMPARE(model.columnCount(), int(GitLogModel::ColumnCount));
         QCOMPARE(model.index(0, GitLogModel::DescriptionColumn).data().toString(), QStringLiteral("deux"));
         QCOMPARE(model.index(0, GitLogModel::AuthorColumn).data().toString(), QStringLiteral("Zoé"));
-        QCOMPARE(model.index(0, GitLogModel::DateColumn).data().toString(), GitLogModel::formatTime(1700000000));
+        QCOMPARE(model.index(0, GitLogModel::DateColumn).data().toString(), GitLogModel::shortTime(1700000000, QDate::currentDate()));
+        // Date courte : l'heure le jour même, l'année seulement si elle diffère.
+        const QDateTime when(QDate(2026, 12, 13), QTime(14, 5));
+        const qint64 secs = when.toSecsSinceEpoch();
+        QCOMPARE(GitLogModel::shortTime(secs, QDate(2026, 12, 13)), QStringLiteral("14:05"));
+        QVERIFY(!GitLogModel::shortTime(secs, QDate(2026, 12, 15)).contains(QStringLiteral("2026")));
+        QVERIFY(GitLogModel::shortTime(secs, QDate(2027, 1, 1)).contains(QStringLiteral("2026")));
         QCOMPARE(model.index(0, GitLogModel::OidColumn).data().toString(), QStringLiteral("bbbbbbb"));
         QCOMPARE(model.index(1, 2).data(GitLogModel::OidRole).toString(), QStringLiteral("aaaaaaaaaa"));
         QVERIFY(model.index(0, 0).data(Qt::ToolTipRole).toString().startsWith(QStringLiteral("bbbbbbbbbb\n")));
@@ -164,7 +170,9 @@ private Q_SLOTS:
         // Commit choisi : ses modifications sous le graphe.
         view.tree()->setCurrentIndex(view.model()->index(2, 0));
         QTRY_VERIFY_WITH_TIMEOUT(view.diffView()->text().contains(QStringLiteral("+un")), 10000);
-        QVERIFY(view.diffView()->text().contains(view.model()->commit(2).oid));
+        QVERIFY(view.details().startsWith(view.model()->commit(2).oid.left(7)));
+        QVERIFY(view.details().contains(GitLogModel::formatTime(view.model()->commit(2).time)));
+        QVERIFY(view.details().contains(view.model()->commit(2).author));
         QVERIFY(view.diffView()->isReadOnly());
         // Flèche vers le haut : le commit suivant.
         view.focusList();

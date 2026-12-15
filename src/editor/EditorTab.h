@@ -150,6 +150,8 @@ private:
     // réapplique le style.
     void updateLanguage();
     void applyStyle();
+    // Chevrons dans la marge à la place des carrés et des traits de Scintilla.
+    void applyFoldMarkers();
     void updateLineNumberWidth();
     QFont editorFont() const;
 

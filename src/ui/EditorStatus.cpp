@@ -6,11 +6,13 @@
 #include "ui/ToolTip.h"
 
 #include <QDir>
+#include <QEvent>
 #include <QMenu>
 #include <QStatusBar>
 
 EditorStatus::EditorStatus(QStatusBar *bar, QObject *parent)
     : QObject(parent)
+    , m_bar(bar)
     , m_path(new StatusItem(bar))
     , m_cursor(new StatusItem(bar))
     , m_eol(new StatusItem(bar))
@@ -18,6 +20,7 @@ EditorStatus::EditorStatus(QStatusBar *bar, QObject *parent)
     , m_language(new StatusItem(bar))
 {
     m_path->setTextFormat(Qt::PlainText);
+    bar->installEventFilter(this);
     // Un chemin long est coupé plutôt que d'élargir la fenêtre.
     m_path->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     bar->addWidget(m_path, 1);
@@ -31,6 +34,18 @@ EditorStatus::EditorStatus(QStatusBar *bar, QObject *parent)
     connect(m_eol, &StatusItem::clicked, this, &EditorStatus::showEolMenu);
     connect(m_language, &StatusItem::clicked, this, &EditorStatus::languageClicked);
     refreshAll();
+}
+
+bool EditorStatus::eventFilter(QObject *watched, QEvent *event)
+{
+    // QStatusBar ne cache, à l'arrivée d'un message, que les éléments déjà visibles : un
+    // message donné avant l'ouverture de la fenêtre (« Prêt ») s'écrirait sur le chemin.
+    // L'attribut effacé, comme le fait QStatusBar, lui laisse le soin de le remontrer.
+    if (watched == m_bar && event->type() == QEvent::Show && !m_bar->currentMessage().isEmpty()) {
+        m_path->hide();
+        m_path->setAttribute(Qt::WA_WState_ExplicitShowHide, false);
+    }
+    return QObject::eventFilter(watched, event);
 }
 
 void EditorStatus::setEditor(EditorTab *editor)

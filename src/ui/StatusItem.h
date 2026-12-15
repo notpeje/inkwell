@@ -2,7 +2,7 @@
 
 // Élément de la barre d'état : texte réduit, couleur estompée (à mi-chemin entre le texte
 // et le fond, recalculée au changement de thème). Cliquable au besoin : curseur main,
-// texte souligné au survol, signal clicked().
+// fond léger au survol, signal clicked().
 
 #include <QLabel>
 
@@ -24,13 +24,13 @@ Q_SIGNALS:
 
 protected:
     void changeEvent(QEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
     void enterEvent(QEnterEvent *event) override;
     void leaveEvent(QEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
 
 private:
     void updateColor();
-    void setUnderline(bool underline);
 
     bool m_clickable = false;
     bool m_updatingColor = false;

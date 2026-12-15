@@ -3,6 +3,8 @@
 #include "app/CommandRegistry.h"
 #include "app/KeymapManager.h"
 #include "app/MainWindow.h"
+#include "ui/AppStyle.h"
+#include "ui/MenuButton.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
 
@@ -11,8 +13,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMenu>
-#include <QMenuBar>
 #include <QTemporaryDir>
+#include <QTabBar>
 #include <QTest>
 
 class TestCommandRegistry : public QObject
@@ -104,13 +106,50 @@ private Q_SLOTS:
         for (const KeymapManager::Binding &b : KeymapManager::defaultBindings())
             QVERIFY2(registry->contains(b.first), qPrintable(b.first));
 
-        const QList<QAction *> menus = window.menuBar()->actions();
+        const QList<QAction *> menus = window.mainMenu()->actions();
         QCOMPARE(menus.size(), MainWindow::menuLayout().size());
         QVERIFY(menus.first()->menu()->actions().contains(registry->action(QStringLiteral("core:save"))));
         QCOMPARE(registry->action(QStringLiteral("core:save"))->shortcut(), QKeySequence(QStringLiteral("Ctrl+S")));
         // Toutes les actions sont aussi sur la fenêtre : leurs raccourcis y sont actifs.
         for (QAction *a : registry->actions())
             QVERIFY(window.actions().contains(a));
+    }
+
+    // Bouton ☰ : en haut de l'arbre, à gauche des onglets si l'arbre est caché ; alt seul.
+    void boutonMenu()
+    {
+        QApplication::setStyle(new AppStyle);   // place du bouton à gauche des onglets
+        QTemporaryDir tmp;
+        MainWindow window(tmp.filePath(QStringLiteral("config.json")));
+        window.show();
+        window.activateWindow();
+        if (!QTest::qWaitForWindowActive(&window))
+            QSKIP("fenêtre non activable sur cette plateforme");
+        QVERIFY(window.menuButton()->isVisible());   // sans projet ni onglet
+        QVERIFY(window.editorTabs()->isAncestorOf(window.menuButton()));
+        window.openProject(tmp.path());
+        QVERIFY(window.menuButton()->isVisible());
+        QVERIFY(!window.editorTabs()->isAncestorOf(window.menuButton()));
+        window.commands()->run(QStringLiteral("tree-view:toggle"));
+        QVERIFY(window.menuButton()->isVisible());
+        QVERIFY(window.editorTabs()->isAncestorOf(window.menuButton()));
+        // Les onglets commencent après le bouton.
+        window.editorTabs()->newFile();
+        QTRY_VERIFY(window.editorTabs()->findChild<QTabBar *>()->x() >= window.menuButton()->geometry().right());
+
+        QWidget *editor = window.editorTabs()->currentEditor();
+        editor->setFocus();
+        QTest::keyPress(editor, Qt::Key_Alt);
+        QTest::keyRelease(editor, Qt::Key_Alt);
+        QVERIFY(window.mainMenu()->isVisible());
+        window.mainMenu()->close();
+        // Alt avec une autre touche ou un clic : pas de menu.
+        QTest::keyClick(editor, Qt::Key_F3, Qt::AltModifier);
+        QVERIFY(!window.mainMenu()->isVisible());
+        QTest::keyPress(editor, Qt::Key_Alt);
+        QTest::mouseClick(window.editorTabs()->currentEditor()->viewport(), Qt::LeftButton);
+        QTest::keyRelease(editor, Qt::Key_Alt);
+        QVERIFY(!window.mainMenu()->isVisible());
     }
 
     void commandeNouveauFichierEtOnglets()

@@ -8,6 +8,7 @@
 #include <memory>
 
 class FileIconProvider;
+class FileTreeDelegate;
 class GitRepository;
 class GitStatusProxy;
 class QFileSystemModel;
@@ -33,6 +34,8 @@ public:
 
     void setGitRepository(GitRepository *repository);
     void setTheme(const Theme &theme);
+    // Fichier de l'onglet courant, mis en avant (vide : aucun).
+    void setCurrentFile(const QString &path);
 
     // Menu du clic droit pour cet élément (invalide : la racine). « Rechercher dans le
     // dossier… » : le dossier lui-même, ou celui du fichier.
@@ -47,6 +50,9 @@ Q_SIGNALS:
 
 protected:
     void contextMenuEvent(QContextMenuEvent *event) override;
+    // Sélection arrondie sur toute la largeur, sous la ligne.
+    void drawRow(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
+    void selectionChanged(const QItemSelection &selected, const QItemSelection &deselected) override;
 
 private:
     void onActivated(const QModelIndex &index);
@@ -61,4 +67,5 @@ private:
     std::unique_ptr<FileIconProvider> m_icons;
     std::unique_ptr<QFileSystemModel> m_model;
     std::unique_ptr<GitStatusProxy> m_gitStatus;
+    FileTreeDelegate *m_delegate;   // enfant Qt
 };

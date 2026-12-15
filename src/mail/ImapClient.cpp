@@ -70,17 +70,36 @@ void ImapClient::dropSocket()
     m_continuation.clear();
     m_examined.clear();
     m_body.clear();
-    if (!m_socket)
+    if (QSslSocket *socket = std::exchange(m_socket, nullptr)) {
+        socket->disconnect(this);
+        QTimer::singleShot(1000, socket, &QObject::deleteLater);   // ferme s'il est encore ouvert
+    }
+    updateLink();   // en dernier : le signal peut relancer une connexion
+}
+
+void ImapClient::setState(State state)
+{
+    m_state = state;
+    updateLink();
+}
+
+void ImapClient::updateLink()
+{
+    Link link = Link::Connected;
+    if (m_state == State::Closed)
+        link = Link::Closed;
+    else if (m_state == State::Connecting || m_state == State::Greeting
+             || (m_state == State::Running && m_current.kind == Kind::Login))
+        link = Link::Connecting;
+    if (link == m_link)
         return;
-    QSslSocket *socket = m_socket;
-    m_socket = nullptr;
-    socket->disconnect(this);
-    QTimer::singleShot(1000, socket, &QObject::deleteLater);   // ferme s'il est encore ouvert
+    m_link = link;
+    Q_EMIT linkChanged(link);
 }
 
 void ImapClient::connectToServer()
 {
-    m_state = State::Connecting;
+    setState(State::Connecting);
     m_socket = new QSslSocket(this);
     connect(m_socket, &QSslSocket::readyRead, this, &ImapClient::onReadyRead);
     connect(m_socket, &QSslSocket::errorOccurred, this, &ImapClient::onSocketError);
@@ -98,7 +117,7 @@ void ImapClient::connectToServer()
 
 void ImapClient::onConnected()
 {
-    m_state = State::Greeting;
+    setState(State::Greeting);
 }
 
 void ImapClient::onSocketError()
@@ -185,7 +204,7 @@ void ImapClient::onResponse(const QByteArray &response)
         if (response.left(4).toUpper() == "* OK") {
             login();
         } else if (response.left(9).toUpper() == "* PREAUTH") {
-            m_state = State::Ready;
+            setState(State::Ready);
             runNext();
         } else {
             fail(tr("connexion refusée par %1 : %2").arg(m_settings.host, serverText(response.mid(2).trimmed())));
@@ -252,13 +271,13 @@ void ImapClient::onTagged(const QByteArray &response)
         }
         // Le reste de la file dépendait peut-être de cette commande (dossier non ouvert).
         m_queue.clear();
-        m_state = State::Ready;
+        setState(State::Ready);
         Q_EMIT failed(tr("Mails : %1").arg(reason));
         if (m_state == State::Ready)
             runNext();
         return;
     }
-    m_state = State::Ready;
+    setState(State::Ready);
     finishCommand(command);
     // Un signal a pu fermer la connexion ou lancer la commande suivante.
     if (m_state == State::Ready)
@@ -377,7 +396,7 @@ void ImapClient::send(const Command &command, const QByteArray &line)
 {
     m_current = command;
     m_tag = 'a' + QByteArray::number(++m_tagNumber);
-    m_state = State::Running;
+    setState(State::Running);
     m_timer->start(m_timeoutMs);
     m_socket->write(m_tag + ' ' + line + "\r\n");
 }

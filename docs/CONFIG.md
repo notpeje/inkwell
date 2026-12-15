@@ -26,7 +26,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
   "theme": "dracula",
   "editor": {
     "fontFamily": "",
-    "fontSize": 11,
+    "fontSize": 10,
     "tabWidth": 4,
     "softTabs": true,
     "showLineNumbers": true,
@@ -64,8 +64,8 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | Clé | Type | Défaut | Effet |
 |---|---|---|---|
 | `theme` | identifiant (voir « Thèmes ») | `"dracula"` | thème de l'éditeur, de la fenêtre et du terminal |
-| `editor.fontFamily` | texte | `""` | police ; vide = police à chasse fixe du système |
-| `editor.fontSize` | entier 6–72 | `11` | taille en points |
+| `editor.fontFamily` | texte | `""` | police ; vide = JetBrains Mono si elle est installée, sinon police à chasse fixe du système |
+| `editor.fontSize` | entier 6–72 | `10` | taille en points |
 | `editor.tabWidth` | entier 1–16 | `4` | largeur d'une tabulation et d'un niveau d'indentation |
 | `editor.softTabs` | booléen | `true` | la touche Tab insère des espaces |
 | `editor.showLineNumbers` | booléen | `true` | marge des numéros de ligne |
@@ -78,7 +78,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `editor.autocomplete` | booléen | `true` | liste de complétion pendant la frappe (ctrl-space l'ouvre dans tous les cas) |
 | `editor.autocompleteMinLength` | entier 1–10 | `3` | lettres tapées avant que la liste s'ouvre (sauf préfixe exact d'un snippet, comme `if`) |
 | `terminal.shell` | texte | `""` | programme du terminal ; vide = `$SHELL`, sinon `/bin/bash` (vaut au prochain lancement) |
-| `terminal.fontFamily` | texte | `""` | police du terminal ; vide = celle de l'éditeur |
+| `terminal.fontFamily` | texte | `""` | police du terminal ; vide = celle de l'éditeur (JetBrains Mono : variante NL, sans ligatures) |
 | `terminal.fontSize` | entier 0 ou 6–72 | `0` | taille en points ; 0 = celle de l'éditeur |
 | `terminal.colorScheme` | texte | `""` | vide = couleurs du thème ; sinon un schéma de QTermWidget (`/usr/share/qtermwidget6/color-schemes/`) |
 | `ai.url` | texte | `"https://api.openai.com/v1"` | adresse de base d'une API compatible OpenAI, sans `/chat/completions` (voir « IA ») |

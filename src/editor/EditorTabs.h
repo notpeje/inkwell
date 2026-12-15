@@ -35,6 +35,9 @@ public:
     // Nouvel onglet sans titre.
     EditorTab *newFile();
 
+    // Widget à gauche des onglets (bouton ☰) ; nullptr : aucun. Non propriétaire.
+    void setLeadingWidget(QWidget *widget);
+
     EditorTab *editorAt(int index) const;
     EditorTab *currentEditor() const;
     EditorTab *findEditor(const QString &path) const;
@@ -93,6 +96,7 @@ Q_SIGNALS:
     void editorOpened(EditorTab *editor);
 
 private:
+    QPointer<QWidget> m_leading;
     EditorTab *addEditor(EditorTab *editor);
     void updateTabText(EditorTab *editor);
     // Confirmation pour un fichier modifié ; true si on peut le fermer.

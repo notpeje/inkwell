@@ -2,8 +2,8 @@
 
 // Dessin de la colonne description du graphe Git : les voies (lignes colorées et pastille
 // du commit, lues dans GitLogModel::layoutRow), les badges des références (branches,
-// branches distantes, étiquettes, HEAD), puis le sujet du commit. Les autres colonnes
-// gardent le dessin standard.
+// branches distantes, étiquettes, HEAD), le sujet du commit, et la date courte
+// à droite. Les autres colonnes (cachées dans la page) gardent le dessin standard.
 
 #include "editor/Theme.h"
 

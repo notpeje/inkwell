@@ -1,10 +1,10 @@
 #include "ui/SearchResultsView.h"
 
+#include "editor/CodeFont.h"
 #include "editor/TextSearch.h"
 #include "ui/SearchResultDelegate.h"
 #include "ui/ToolTip.h"
 
-#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
@@ -63,7 +63,7 @@ SearchResultsView::SearchResultsView(QWidget *parent)
     m_tree->setFrameShape(QFrame::NoFrame);
     m_tree->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_tree->header()->setStretchLastSection(true);
-    m_delegate->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    m_delegate->setFont(CodeFont::font());
     m_delegate->setReplacementProvider([this](const QModelIndex &index) -> QVariant {
         if (!m_preview)
             return {};

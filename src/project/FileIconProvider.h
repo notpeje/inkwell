@@ -2,11 +2,8 @@
 
 // Icônes de l'arborescence, dessinées à la volée (nettes à toute taille, aucun fichier
 // d'icône ni thème du bureau) :
-//   - dossier : silhouette grise ;
-//   - langage connu de LexerFactory : étiquette colorée (« py », « JS », « {} », « $ »…) ;
-//   - image : petit tableau ;
-//   - autre fichier : page grise.
-// Les gris suivent la palette de l'application au moment du dessin (thème clair ou sombre).
+// dossier, image ou page, au trait et en gris ; de la couleur d'accent sur la ligne choisie.
+// Elles suivent la palette de l'application au moment du dessin.
 //
 // QFileSystemModel appelle icon() depuis son fil de collecte : le cache est protégé.
 
@@ -23,8 +20,7 @@ public:
     QIcon icon(IconType type) const override;
     QIcon icon(const QFileInfo &info) const override;
 
-    // Clé de l'icône d'un fichier : « folder », « file », « image » ou un identifiant de
-    // langage (« python »…). Sans lecture du fichier.
+    // Clé de l'icône d'un fichier : « folder », « file » ou « image », d'après son nom.
     static QString iconKey(const QFileInfo &info);
 
 private:

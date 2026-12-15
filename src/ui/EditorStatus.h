@@ -52,6 +52,10 @@ public:
 Q_SIGNALS:
     void languageClicked();
 
+protected:
+    // Barre affichée alors qu'un message l'attendait déjà : cache le chemin dessous.
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
     void refreshAll();
     void refreshPath();
@@ -60,6 +64,7 @@ private:
     void refreshEncoding();
     void refreshLanguage();
 
+    QStatusBar *m_bar;        // non propriétaire
     StatusItem *m_path;       // enfants de la barre d'état
     StatusItem *m_cursor;
     StatusItem *m_eol;

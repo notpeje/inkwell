@@ -51,9 +51,9 @@ private Q_SLOTS:
             return FileIconProvider::iconKey(QFileInfo(tmp.filePath(QString::fromUtf8(name))));
         };
         QCOMPARE(key("sous"), QStringLiteral("folder"));
-        QCOMPARE(key("a.py"), QStringLiteral("python"));
-        QCOMPARE(key("CMakeLists.txt"), QStringLiteral("cmake"));
-        QCOMPARE(key("x.HPP"), QStringLiteral("cpp"));
+        QCOMPARE(key("a.py"), QStringLiteral("file"));
+        QCOMPARE(key("CMakeLists.txt"), QStringLiteral("file"));
+        QCOMPARE(key("x.HPP"), QStringLiteral("file"));
         QCOMPARE(key("logo.svg"), QStringLiteral("image"));   // image avant XML
         QCOMPARE(key("photo.JPG"), QStringLiteral("image"));
         QCOMPARE(key("notes.txt"), QStringLiteral("file"));
@@ -64,12 +64,17 @@ private Q_SLOTS:
     {
         FileIconProvider provider;
         QTemporaryDir tmp;
-        const auto [pyCount, pyColor] = inspect(provider.icon(QFileInfo(tmp.filePath(QStringLiteral("a.py")))));
-        QVERIFY(pyCount > 10);
-        QVERIFY(pyColor.blue() > pyColor.red());   // python : bleu
-        const auto [cppCount, cppColor] = inspect(provider.icon(QFileInfo(tmp.filePath(QStringLiteral("a.cpp")))));
-        QVERIFY(cppCount > 10);
-        QVERIFY(cppColor.red() > cppColor.blue());   // C++ : rose
+        // Sobres : grises, la ligne choisie prend la couleur d'accent.
+        QPalette palette;
+        palette.setColor(QPalette::WindowText, Qt::white);
+        palette.setColor(QPalette::Accent, QColor(0x2060ff));
+        QGuiApplication::setPalette(palette);
+        const QIcon file = provider.icon(QFileInfo(tmp.filePath(QStringLiteral("a.py"))));
+        const auto [count, color] = inspect(file);
+        QVERIFY(count > 10);
+        QVERIFY(color.saturation() < 20);
+        const QColor chosen = file.pixmap(32, 32, QIcon::Selected).toImage().pixelColor(8, 16);
+        QVERIFY(chosen.blue() > chosen.red() + 50);
         QVERIFY(inspect(provider.icon(QFileInfo(tmp.path()))).first > 10);                       // dossier
         QVERIFY(inspect(provider.icon(QFileInfo(tmp.filePath(QStringLiteral("x.txt"))))).first > 10);
         QVERIFY(inspect(provider.icon(QAbstractFileIconProvider::Folder)).first > 10);
@@ -84,7 +89,7 @@ private Q_SLOTS:
         const QIcon a = provider.icon(QFileInfo(tmp.filePath(QStringLiteral("a.py"))));
         const QIcon b = provider.icon(QFileInfo(tmp.filePath(QStringLiteral("b.py"))));
         QCOMPARE(a.cacheKey(), b.cacheKey());
-        QVERIFY(a.cacheKey() != provider.icon(QFileInfo(tmp.filePath(QStringLiteral("c.js")))).cacheKey());
+        QVERIFY(a.cacheKey() != provider.icon(QFileInfo(tmp.filePath(QStringLiteral("c.png")))).cacheKey());
     }
 
     void brancheSurLArbre()

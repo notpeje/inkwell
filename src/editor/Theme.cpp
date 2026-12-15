@@ -131,6 +131,15 @@ void Theme::applyToEditor(QsciScintilla *editor) const
     editor->setIndentationGuidesForegroundColor(guides);
     editor->setWhitespaceForegroundColor(whitespace);
     editor->setEdgeColor(guides);
+    // Barres de défilement (AppStyle) de la couleur du texte édité, pas de celle des panneaux.
+    QPalette palette = editor->palette();
+    palette.setColor(QPalette::Base, background);
+    editor->setPalette(palette);
+}
+
+QColor Theme::accent() const
+{
+    return ansi[4];
 }
 
 QPalette Theme::applicationPalette() const
@@ -150,6 +159,7 @@ QPalette Theme::applicationPalette() const
     p.setColor(QPalette::HighlightedText, isDark ? QColor(Qt::white) : foreground);
     p.setColor(QPalette::BrightText, error);
     p.setColor(QPalette::Link, definition);
+    p.setColor(QPalette::Accent, accent());
     p.setColor(QPalette::Mid, selection);
     p.setColor(QPalette::Dark, windowBackground.darker(130));
     p.setColor(QPalette::Light, background.lighter(130));

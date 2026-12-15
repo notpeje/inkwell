@@ -2,7 +2,8 @@
 
 // Modifications à afficher sous le graphe Git, lues avec la commande git (QProcess, sans
 // bloquer), à la demande :
-// - un commit : `git show --stat --patch <oid>` (en-tête, message, fichiers, diff ; une
+// - un commit : `git show --stat --patch <oid>` (suite du message, fichiers, diff ; le sujet,
+//   l'auteur et la date, déjà dans GitLog, sont montrés par la page ; une
 //   fusion est montrée par rapport à son premier parent) ;
 // - les modifications en cours : `git diff HEAD --stat --patch` (`--cached` avant le
 //   premier commit), puis les fichiers non suivis (`git ls-files --others

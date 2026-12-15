@@ -12,17 +12,17 @@
 // Les classes dérivées fournissent les éléments (setItems), peuvent remplacer le tri
 // (filter) et agissent sur l'élément choisi (accept).
 
-#include <QFrame>
 #include <QList>
 #include <QPointer>
 #include <QString>
+#include <QWidget>
 
 class QLabel;
 class QLineEdit;
 class QListView;
 class QStandardItemModel;
 
-class FuzzyPopup : public QFrame
+class FuzzyPopup : public QWidget
 {
     Q_OBJECT
 
@@ -30,7 +30,7 @@ public:
     struct Item
     {
         QString text;       // ligne principale
-        QString detail;     // dessous, estompé (chemin, identifiant) ; peut être vide
+        QString detail;     // à la suite, estompé (chemin, identifiant) ; peut être vide
         QString shortcut;   // à droite ; peut être vide
     };
 
@@ -82,8 +82,14 @@ protected:
 
     bool eventFilter(QObject *watched, QEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    void changeEvent(QEvent *event) override;
+    // Cadre arrondi et ombre ; l'ombre est dans le widget (marge Shadow).
+    void paintEvent(QPaintEvent *event) override;
 
 private:
+    static constexpr int Shadow = 14;
+
+    void applyColors();
     void refilter();
     void moveSelection(int delta, bool wrap);
     void place();
@@ -93,5 +99,6 @@ private:
     QListView *m_list;
     QStandardItemModel *m_model;
     QLabel *m_status;
+    bool m_coloring = false;   // applyColors en cours
     QPointer<QWidget> m_previousFocus;
 };

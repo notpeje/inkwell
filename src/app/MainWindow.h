@@ -30,7 +30,11 @@ class EditorStatus;
 class BranchSelector;
 class GitBranchIndicator;
 class GitGraphView;
+class MailIndicator;
 class MailView;
+class MenuButton;
+class QLabel;
+class QMenu;
 class GitRepository;
 class SearchController;
 class SearchResultsView;
@@ -80,6 +84,7 @@ public:
     // IA : client partagé, état dans la barre d'état ; « commenter » créé au premier usage.
     AiClient *aiClient() const { return m_ai; }
     AiIndicator *aiIndicator() const { return m_aiIndicator; }
+    MailIndicator *mailIndicator() const { return m_mailIndicator; }
     AiCommenter *aiCommenter() const { return m_aiCommenter; }
     AiReviewer *aiReviewer() const { return m_aiReviewer; }
     // Page de réponse de l'IA (expliquer, vérifier) : nullptr tant qu'elle n'a pas servi.
@@ -94,11 +99,19 @@ public:
 
     // Menus de la fenêtre : titre, puis identifiants de commande (« - » : séparateur).
     static const QList<std::pair<QString, QStringList>> &menuLayout();
+    // Menu du bouton ☰ : un sous-menu par titre de menuLayout.
+    QMenu *mainMenu() const { return m_mainMenu.get(); }
+    // Bouton ☰ visible : en haut de l'arbre ou, arbre caché, à gauche des onglets.
+    MenuButton *menuButton() const;
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    // Fond derrière les panneaux (RoundedPanel).
+    void paintEvent(QPaintEvent *event) override;
     // Fenêtre réactivée : l'état Git a pu changer ailleurs.
     void changeEvent(QEvent *event) override;
+    // Alt pressé puis relâché seul : ouvre le menu.
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     // Durée d'un message dans la barre d'état (ms).
@@ -193,6 +206,14 @@ private:
     KeymapManager *m_keymap;
     QStringList m_keymapWarnings;   // dernier KeymapManager::apply
     QSplitter *m_splitter;
+    void setTreeVisible(bool visible);
+
+    std::unique_ptr<QMenu> m_mainMenu;
+    MenuButton *m_treeMenuButton;
+    MenuButton *m_tabsMenuButton;
+    QLabel *m_projectName;
+    bool m_altAlone = false;
+    QWidget *m_treePanel;   // panneau de gauche : l'arbre et ses marges
     FileTree *m_fileTree;
     QSplitter *m_vSplitter;       // éditeurs en haut, terminal dessous
     QWidget *m_editorArea;        // éditeurs et résultats, barre de recherche dessous
@@ -213,6 +234,7 @@ private:
     GitBranchIndicator *m_gitIndicator;
     AiClient *m_ai;
     AiIndicator *m_aiIndicator;
+    MailIndicator *m_mailIndicator;
     AiCommenter *m_aiCommenter = nullptr;   // créés au premier usage
     AiReviewer *m_aiReviewer = nullptr;
     AiResultView *m_aiResult = nullptr;

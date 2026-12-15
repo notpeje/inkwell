@@ -38,15 +38,15 @@ QByteArray TerminalColorScheme::content(const Theme &theme)
         const QByteArray name = "Color" + QByteArray::number(i);
         out += section(name, theme.ansi[i]);
         out += section(name + "Intense", theme.ansi[i + 8]);
-        out += section(name + "Faint", mix(theme.ansi[i], theme.background, 0.6));
+        out += section(name + "Faint", mix(theme.ansi[i], theme.panelBackground, 0.6));
     }
-    out += section("Background", theme.background);
-    out += section("BackgroundIntense", theme.background);
-    out += section("BackgroundFaint", theme.background);
+    out += section("Background", theme.panelBackground);
+    out += section("BackgroundIntense", theme.panelBackground);
+    out += section("BackgroundFaint", theme.panelBackground);
     out += section("Foreground", theme.foreground);
     out += section("ForegroundIntense", theme.isDark ? theme.foreground.lighter(120)
                                                      : theme.foreground.darker(130));
-    out += section("ForegroundFaint", mix(theme.foreground, theme.background, 0.6));
+    out += section("ForegroundFaint", mix(theme.foreground, theme.panelBackground, 0.6));
     out += "[General]\nDescription=Inkwell " + theme.displayName.toUtf8() + "\nOpacity=1\n";
     return out;
 }

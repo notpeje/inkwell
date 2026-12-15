@@ -1,11 +1,14 @@
 #include "editor/EditorTab.h"
 
+#include "editor/CodeFont.h"
 #include "editor/Autocomplete.h"
 #include "editor/LexerFactory.h"
 #include "editor/MultiCursor.h"
 #include "editor/SnippetLibrary.h"
 #include "editor/SnippetSession.h"
 
+#include <QImage>
+#include <QPainter>
 #include <Qsci/qscicommand.h>
 #include <Qsci/qscicommandset.h>
 #include <Qsci/qscilexer.h>
@@ -14,7 +17,6 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QFontDatabase>
 #include <QKeyEvent>
 #include <QMenu>
 #include <QMouseEvent>
@@ -34,6 +36,12 @@ EditorTab::EditorTab(QWidget *parent)
     setMarginWidth(1, 0);   // marge des symboles : inutilisée pour l'instant
     setMarginType(0, NumberMargin);
     connect(this, &QsciScintilla::linesChanged, this, &EditorTab::updateLineNumberWidth);
+    setFrameShape(QFrame::NoFrame);
+    // Un espace entre les marges et le texte.
+    SendScintilla(SCI_SETMARGINLEFT, 0UL, 8L);
+    // Barre horizontale seulement si une ligne affichée dépasse (2000 px par défaut).
+    setScrollWidth(1);
+    setScrollWidthTracking(true);
     applySettings(m_settings, m_theme);
 
     MultiCursor::enable(this);
@@ -215,16 +223,15 @@ void EditorTab::applySettings(const EditorSettings &settings, const Theme &theme
 
 QFont EditorTab::editorFont() const
 {
-    QFont font = m_settings.fontFamily.isEmpty() ? QFontDatabase::systemFont(QFontDatabase::FixedFont)
-                                                 : QFont(m_settings.fontFamily);
-    font.setStyleHint(QFont::Monospace);
-    font.setPointSize(m_settings.fontSize);
-    return font;
+    return CodeFont::font(m_settings.fontFamily, m_settings.fontSize);
 }
 
 void EditorTab::applyStyle()
 {
     const QFont font = editorFont();
+    const int spacing = CodeFont::extraLineSpacing(font);
+    setExtraAscent((spacing + 1) / 2);
+    setExtraDescent(spacing / 2);
     if (m_lexer) {
         m_theme.applyToLexer(m_lexer, font);
         setLexer(m_lexer);   // recopie les styles du lexer dans Scintilla
@@ -240,9 +247,40 @@ void EditorTab::applyStyle()
     setFolding(m_settings.folding && m_lexer ? BoxedTreeFoldStyle : NoFoldStyle, 2);
     // Après setLexer, qui réinitialise marges et accolades.
     m_theme.applyToEditor(this);
+    applyFoldMarkers();
     setMarginsFont(font);
     m_lineNumberDigits = 0;   // la police a pu changer : recalculer la largeur
     updateLineNumberWidth();
+}
+
+void EditorTab::applyFoldMarkers()
+{
+    if (folding() == NoFoldStyle)
+        return;
+    const qreal ratio = devicePixelRatioF();
+    constexpr int size = 12;
+    auto chevron = [&](bool open) {
+        QImage image(QSize(size, size) * ratio, QImage::Format_ARGB32);
+        image.setDevicePixelRatio(ratio);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(m_theme.marginForeground, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        if (open)
+            painter.drawPolyline(QPolygonF{QPointF(2.5, 4.5), QPointF(6, 8), QPointF(9.5, 4.5)});
+        else
+            painter.drawPolyline(QPolygonF{QPointF(4.5, 2.5), QPointF(8, 6), QPointF(4.5, 9.5)});
+        return image;
+    };
+    SendScintilla(SCI_RGBAIMAGESETSCALE, static_cast<unsigned long>(qRound(ratio * 100)));
+    const QImage open = chevron(true);
+    const QImage closed = chevron(false);
+    for (int marker : {SC_MARKNUM_FOLDEROPEN, SC_MARKNUM_FOLDEROPENMID})
+        markerDefine(open, marker);
+    for (int marker : {SC_MARKNUM_FOLDER, SC_MARKNUM_FOLDEREND})
+        markerDefine(closed, marker);
+    for (int marker : {SC_MARKNUM_FOLDERSUB, SC_MARKNUM_FOLDERTAIL, SC_MARKNUM_FOLDERMIDTAIL})
+        markerDefine(Invisible, marker);
 }
 
 void EditorTab::updateLineNumberWidth()

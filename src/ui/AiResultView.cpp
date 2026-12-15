@@ -1,6 +1,7 @@
 #include "ui/AiResultView.h"
 
-#include <QFontDatabase>
+#include "editor/CodeFont.h"
+
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
@@ -61,7 +62,7 @@ void AiResultView::setTheme(const Theme &theme)
     // Blocs de code du Markdown : police à chasse fixe du système.
     m_browser->document()->setDefaultStyleSheet(
         QStringLiteral("code, pre { font-family: \"%1\"; }")
-            .arg(QFontDatabase::systemFont(QFontDatabase::FixedFont).family()));
+            .arg(CodeFont::font().family()));
 }
 
 void AiResultView::showPending(const QString &title, const QString &origin)

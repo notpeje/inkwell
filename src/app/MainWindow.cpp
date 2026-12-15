@@ -32,7 +32,11 @@
 #include "ui/GitGraphView.h"
 #include "ui/FindBar.h"
 #include "ui/MailView.h"
+#include "ui/MailIndicator.h"
 #include "ui/MemoryIndicator.h"
+#include "ui/MenuButton.h"
+#include "ui/RoundedPanel.h"
+#include "ui/ToolTip.h"
 #include "ui/SearchResultsView.h"
 
 #include <QAction>
@@ -41,8 +45,13 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QMenuBar>
+#include <QHBoxLayout>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QMenu>
 #include <QMessageBox>
+#include <QPaintEvent>
+#include <QPainter>
 #include <QSplitter>
 #include <QStatusBar>
 #include <QStyle>
@@ -57,7 +66,9 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_commands(new CommandRegistry(this))
     , m_keymap(new KeymapManager(m_commands, this))
     , m_splitter(new QSplitter(Qt::Horizontal, this))
-    , m_fileTree(new FileTree(m_splitter))
+    , m_mainMenu(std::make_unique<QMenu>())
+    , m_treePanel(new QWidget(m_splitter))
+    , m_fileTree(new FileTree(m_treePanel))
     , m_vSplitter(new QSplitter(Qt::Vertical, m_splitter))
     , m_editorArea(new QWidget(m_vSplitter))
     , m_editorSplitter(new QSplitter(Qt::Horizontal, m_editorArea))
@@ -72,6 +83,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_gitIndicator(new GitBranchIndicator(statusBar()))
     , m_ai(new AiClient(this))
     , m_aiIndicator(new AiIndicator(m_ai, statusBar()))
+    , m_mailIndicator(new MailIndicator(statusBar()))
     , m_snippets(std::make_unique<SnippetLibrary>(SnippetLibrary::pathNextTo(m_config->path())))
     , m_settingsWatcher(new FileWatcher(this))
 {
@@ -86,11 +98,28 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     m_results->hide();
     auto *editorLayout = new QVBoxLayout(m_editorArea);
     editorLayout->setContentsMargins(0, 0, 0, 0);
-    editorLayout->setSpacing(0);
+    editorLayout->setSpacing(RoundedPanel::Gap);
     editorLayout->addWidget(m_diskBar);
     editorLayout->addWidget(m_editorSplitter, 1);
     editorLayout->addWidget(m_findBar);
-    m_splitter->addWidget(m_fileTree);
+    auto *treeLayout = new QVBoxLayout(m_treePanel);
+    treeLayout->setContentsMargins(8, 8, 4, 8);
+    treeLayout->setSpacing(6);
+    // En-tête du panneau : bouton ☰ et nom du projet.
+    m_treeMenuButton = new MenuButton(m_mainMenu.get(), m_treePanel);
+    m_projectName = new QLabel(m_treePanel);
+    m_projectName->setTextFormat(Qt::PlainText);
+    m_projectName->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);   // un nom long est coupé
+    QFont bold = m_projectName->font();
+    bold.setBold(true);
+    m_projectName->setFont(bold);
+    auto *header = new QHBoxLayout;
+    header->setSpacing(8);
+    header->addWidget(m_treeMenuButton);
+    header->addWidget(m_projectName, 1);
+    treeLayout->addLayout(header);
+    treeLayout->addWidget(m_fileTree, 1);
+    m_splitter->addWidget(m_treePanel);
     m_vSplitter->addWidget(m_editorArea);
     m_vSplitter->setChildrenCollapsible(false);
     m_splitter->addWidget(m_vSplitter);
@@ -98,9 +127,21 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     m_splitter->setStretchFactor(1, 1);   // les éditeurs prennent la place restante
     m_splitter->setSizes({250, 950});
     m_splitter->setChildrenCollapsible(false);
+    // Panneaux flottants, séparés par le fond de la fenêtre.
+    for (QSplitter *splitter : {m_splitter, m_vSplitter, m_editorSplitter})
+        splitter->setHandleWidth(RoundedPanel::Gap);
+    m_splitter->setContentsMargins(RoundedPanel::Gap, RoundedPanel::Gap, RoundedPanel::Gap, 0);
+    RoundedPanel::install(m_treePanel);
+    RoundedPanel::install(m_tabs, QPalette::AlternateBase);   // fond de l'éditeur
+    RoundedPanel::install(m_results);
+    RoundedPanel::install(m_findBar);
+    RoundedPanel::install(m_diskBar, QPalette::NoRole);
     setCentralWidget(m_splitter);
 
-    m_fileTree->hide();   // visible seulement quand un projet est ouvert
+    // Arbre caché (aucun projet, ctrl-\\) : le bouton ☰ passe à gauche des onglets.
+    m_tabsMenuButton = new MenuButton(m_mainMenu.get(), m_tabs);
+    setTreeVisible(false);
+    qApp->installEventFilter(this);
     connect(m_fileTree, &FileTree::fileActivated, this, &MainWindow::openFile);
     connect(m_tabs, &EditorTabs::currentEditorChanged, this, &MainWindow::updateTitle);
     connect(m_tabs, &EditorTabs::currentEditorChanged, m_findBar,
@@ -127,8 +168,11 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     buildMenus();
     m_keymapWarnings = m_keymap->apply();   // défauts, même si config.json est illisible
     m_config->setKeymapHelp(m_keymap->configHelp());
-    // Barre d'état : éditeur courant (EditorStatus), puis IA, branche Git et mémoire à droite.
+    // Barre d'état : éditeur courant (EditorStatus), puis IA, mails, branche Git et mémoire à droite.
+    statusBar()->setContentsMargins(RoundedPanel::Gap, 3, RoundedPanel::Gap, 3);
     statusBar()->addPermanentWidget(m_aiIndicator);
+    statusBar()->addPermanentWidget(m_mailIndicator);
+    connect(m_mailIndicator, &StatusItem::clicked, this, &MainWindow::toggleMail);
     statusBar()->addPermanentWidget(m_gitIndicator);
     statusBar()->addPermanentWidget(new MemoryIndicator(statusBar()));
     connect(m_tabs, &EditorTabs::currentEditorChanged, m_editorStatus, &EditorStatus::setEditor);
@@ -477,6 +521,7 @@ AiResultView *MainWindow::ensureAiResult()
     if (m_aiResult)
         return m_aiResult;
     m_aiResult = new AiResultView(m_editorSplitter);
+    RoundedPanel::install(m_aiResult);
     m_editorSplitter->addWidget(m_aiResult);
     m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_aiResult), 2);
     m_aiResult->hide();
@@ -498,14 +543,16 @@ void MainWindow::closeAiResult()
 void MainWindow::buildMenus()
 {
     for (const auto &[title, ids] : menuLayout())
-        m_commands->fillMenu(menuBar()->addMenu(title), ids);
+        m_commands->fillMenu(m_mainMenu->addMenu(title), ids);
 }
 
 void MainWindow::openProject(const QString &dir)
 {
     m_projectDir = QDir(dir).absolutePath();
     m_fileTree->setRootPath(m_projectDir);
-    m_fileTree->show();
+    setTreeVisible(true);
+    m_projectName->setText(QFileInfo(m_projectDir).fileName());
+    m_projectName->setToolTip(ToolTip::plain(m_projectDir));
     m_tabs->setDefaultDir(m_projectDir);
     m_index->setRoot(m_projectDir);   // parcouru au premier ctrl-p
     m_editorStatus->setProjectDir(m_projectDir);
@@ -536,6 +583,11 @@ void MainWindow::closeEvent(QCloseEvent *event)
         event->ignore();
 }
 
+void MainWindow::paintEvent(QPaintEvent *event)
+{
+    QPainter(this).fillRect(event->rect(), RoundedPanel::backdrop());
+}
+
 void MainWindow::changeEvent(QEvent *event)
 {
     QMainWindow::changeEvent(event);
@@ -545,7 +597,44 @@ void MainWindow::changeEvent(QEvent *event)
 
 void MainWindow::toggleFileTree()
 {
-    m_fileTree->setVisible(!m_fileTree->isVisible());
+    setTreeVisible(m_treePanel->isHidden());
+}
+
+void MainWindow::setTreeVisible(bool visible)
+{
+    m_treePanel->setVisible(visible);
+    m_tabs->setLeadingWidget(visible ? nullptr : m_tabsMenuButton);
+}
+
+MenuButton *MainWindow::menuButton() const
+{
+    return m_treePanel->isHidden() ? m_tabsMenuButton : m_treeMenuButton;
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    // Toute autre touche, un clic ou un changement de fenêtre (alt-tab) annule.
+    switch (event->type()) {
+    case QEvent::KeyPress:
+        m_altAlone = static_cast<QKeyEvent *>(event)->key() == Qt::Key_Alt && isActiveWindow();
+        break;
+    case QEvent::ShortcutOverride:   // un raccourci (alt-f3) n'envoie pas de KeyPress
+    case QEvent::MouseButtonPress:
+    case QEvent::Wheel:
+    case QEvent::WindowDeactivate:
+        m_altAlone = false;
+        break;
+    case QEvent::KeyRelease:
+        if (m_altAlone && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Alt) {
+            m_altAlone = false;
+            menuButton()->popup();
+            return true;
+        }
+        break;
+    default:
+        break;
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
 
 TerminalPanel *MainWindow::ensureTerminal()
@@ -553,6 +642,7 @@ TerminalPanel *MainWindow::ensureTerminal()
     if (m_terminal)
         return m_terminal;
     m_terminal = new TerminalPanel(m_vSplitter);
+    RoundedPanel::install(m_terminal, QPalette::NoRole);   // QTermWidget peint son fond
     m_vSplitter->addWidget(m_terminal);
     m_vSplitter->setStretchFactor(0, 2);
     m_vSplitter->setStretchFactor(1, 1);
@@ -612,6 +702,8 @@ MailView *MainWindow::ensureMailView()
     if (m_mail)
         return m_mail;
     m_mail = new MailView(m_editorSplitter);
+    RoundedPanel::install(m_mail);
+    m_mailIndicator->setClient(m_mail->client());
     m_editorSplitter->addWidget(m_mail);
     m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_mail), 2);
     m_mail->hide();
@@ -654,6 +746,7 @@ GitGraphView *MainWindow::ensureGitGraph()
     if (m_gitGraph)
         return m_gitGraph;
     m_gitGraph = new GitGraphView(m_editorSplitter);
+    RoundedPanel::install(m_gitGraph);
     m_editorSplitter->addWidget(m_gitGraph);
     m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_gitGraph), 2);
     m_gitGraph->hide();
@@ -841,6 +934,7 @@ void MainWindow::showError(const QString &title, const QString &message)
 void MainWindow::updateTitle()
 {
     EditorTab *editor = m_tabs->currentEditor();
+    m_fileTree->setCurrentFile(editor && !editor->isUntitled() ? editor->filePath() : QString());
     QStringList parts;
     if (editor)
         parts << editor->displayName() + QStringLiteral("[*]");   // [*] : marque « modifié »
@@ -887,6 +981,7 @@ void MainWindow::applyConfig()
     }
     m_keymapWarnings = m_keymap->apply(m_config->keymap());   // puis applyTerminalSettings
     m_aiIndicator->setSettings(m_config->ai());
+    m_mailIndicator->setSettings(m_config->mail());
 }
 
 void MainWindow::onFileSaved(const QString &path)

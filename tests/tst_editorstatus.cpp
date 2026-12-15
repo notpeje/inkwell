@@ -219,6 +219,22 @@ private Q_SLOTS:
             QSKIP("dossier temporaire dans un dépôt Git");
         QVERIFY(window.gitIndicator()->isHidden());
     }
+
+    // Un message donné avant l'ouverture de la fenêtre (« Prêt ») ne s'écrit pas sur le chemin.
+    void messageAvantOuverture()
+    {
+        QTemporaryDir dir;
+        MainWindow window(dir.filePath(QStringLiteral("config.json")));
+        window.openFile(writeFile(dir, QStringLiteral("a.txt"), "a\n"));
+        window.statusBar()->showMessage(QStringLiteral("Prêt"));
+        auto *path = window.findChild<EditorStatus *>()->pathItem();
+        window.show();
+        QVERIFY(!path->isVisible());
+        window.statusBar()->clearMessage();
+        QVERIFY(path->isVisible());
+        window.statusBar()->showMessage(QStringLiteral("Autre"));
+        QVERIFY(!path->isVisible());
+    }
 };
 
 QTEST_MAIN(TestEditorStatus)

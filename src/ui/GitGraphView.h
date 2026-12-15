@@ -48,6 +48,8 @@ public:
     GitShow *gitShow() const { return m_show; }
     QsciScintilla *diffView() const { return m_diff; }
     QString summary() const;
+    // Ligne « commit · date · auteur » au-dessus des modifications.
+    QString details() const;
     // Donne le focus à la liste.
     void focusList();
 
@@ -67,6 +69,8 @@ private:
     void showCurrent(bool force = false);
     void onShown(const QString &text);
     void setDiffText(const QString &text);
+    // Sujet et détail au-dessus des modifications ; vides : masqués.
+    void showDetails(const QString &subject, const QString &details);
 
     GitLog *m_log;   // enfants Qt de la page
     GitLogModel *m_model;
@@ -77,6 +81,8 @@ private:
     QSplitter *m_split;
     QTreeView *m_tree;
     QsciScintilla *m_diff;
+    QLabel *m_subject;
+    QLabel *m_details;
     QsciLexerDiff *m_lexer;
     QTimer *m_showTimer;
     QString m_shownKey;   // ligne montrée : oid, ou WorkingKey ; vide : aucune

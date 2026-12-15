@@ -107,12 +107,10 @@ private Q_SLOTS:
         text = shownText(show, [&] { show.showWorkingChanges(true); });
         QCOMPARE(text, QStringLiteral("Aucune modification en cours"));
 
-        // Commit : en-tête, message, fichiers, diff.
+        // Commit : fichiers, diff (sujet, auteur et date viennent de GitLog).
         const QString first = run(d, {QStringLiteral("rev-parse"), QStringLiteral("HEAD")});
         text = shownText(show, [&] { show.showCommit(first); });
-        QVERIFY2(text.startsWith(QStringLiteral("commit ") + first), qPrintable(text));
-        QVERIFY(text.contains(QStringLiteral("premier")));
-        QVERIFY(text.contains(QStringLiteral("a.txt | 1 +")));
+        QVERIFY2(text.startsWith(QStringLiteral(" a.txt | 1 +")), qPrintable(text));
         QVERIFY(text.contains(QStringLiteral("+un")));
 
         // Fusion : montrée par rapport à son premier parent (main).
@@ -144,12 +142,12 @@ private Q_SLOTS:
         QVERIFY(spy.wait(10000));
         QTest::qWait(200);
         QCOMPARE(spy.size(), 1);
-        QVERIFY(spy.first().at(0).toString().startsWith(QStringLiteral("commit ") + merge));
+        QVERIFY(spy.first().at(0).toString().contains(QStringLiteral("+branche")));
 
         // Commit inconnu : le message de git.
         text = shownText(show, [&] { show.showCommit(QStringLiteral("0123456789abcdef")); });
         QVERIFY(!text.isEmpty());
-        QVERIFY(!text.startsWith(QStringLiteral("commit")));
+        QVERIFY(!text.contains(QStringLiteral("diff --git")));
     }
 };
 

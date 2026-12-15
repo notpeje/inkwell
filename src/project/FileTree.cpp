@@ -1,7 +1,9 @@
 #include "project/FileTree.h"
 
 #include "project/FileIconProvider.h"
+#include "project/FileTreeDelegate.h"
 #include "project/GitStatusProxy.h"
+#include "ui/AppStyle.h"
 #include "ui/ToolTip.h"
 
 #include <QContextMenuEvent>
@@ -9,12 +11,14 @@
 #include <QFileSystemModel>
 #include <QHeaderView>
 #include <QMenu>
+#include <QPainter>
 
 FileTree::FileTree(QWidget *parent)
     : QTreeView(parent)
     , m_icons(std::make_unique<FileIconProvider>())
     , m_model(std::make_unique<QFileSystemModel>())
     , m_gitStatus(std::make_unique<GitStatusProxy>())
+    , m_delegate(new FileTreeDelegate(m_gitStatus.get(), this))
 {
     m_model->setIconProvider(m_icons.get());
     // Le modèle ne lit rien tant qu'aucune racine n'est posée.
@@ -23,6 +27,7 @@ FileTree::FileTree(QWidget *parent)
 
     m_gitStatus->setSourceModel(m_model.get());
     setModel(m_gitStatus.get());
+    setItemDelegate(m_delegate);
     setHeaderHidden(true);
     // Une seule colonne (le nom) : taille, type et date ne servent pas ici.
     for (int col = 1; col < m_model->columnCount(); ++col)
@@ -33,6 +38,9 @@ FileTree::FileTree(QWidget *parent)
     sortByColumn(0, Qt::AscendingOrder);
     setEditTriggers(QAbstractItemView::NoEditTriggers);
     setRootIsDecorated(true);
+    AppStyle::setAiry(this);
+    setFrameShape(QFrame::NoFrame);
+    setIndentation(16);
     // Un dossier s'ouvre et se ferme d'un simple clic (voir onClicked) : le double-clic
     // n'a plus à le faire, sinon il le basculerait une fois de trop.
     setExpandsOnDoubleClick(false);
@@ -74,6 +82,14 @@ void FileTree::setTheme(const Theme &theme)
     m_gitStatus->setTheme(theme);
 }
 
+void FileTree::setCurrentFile(const QString &path)
+{
+    if (path == m_delegate->currentFile())
+        return;
+    m_delegate->setCurrentFile(path);
+    viewport()->update();
+}
+
 QString FileTree::rootPath() const
 {
     return m_model->rootPath();
@@ -105,6 +121,26 @@ std::unique_ptr<QMenu> FileTree::contextMenuFor(const QModelIndex &index)
     search->setToolTip(ToolTip::plain(dir));
     connect(search, &QAction::triggered, this, [this, dir] { Q_EMIT searchInFolderRequested(dir); });
     return menu;
+}
+
+void FileTree::drawRow(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
+{
+    if (selectionModel()->isSelected(index)) {
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(AppStyle::blend(palette().color(QPalette::Base), palette().color(QPalette::Highlight), 0.7));
+        const QRectF row(0, option.rect.top(), viewport()->width(), option.rect.height());
+        painter->drawRoundedRect(row.adjusted(0, 1, 0, -1), 7, 7);
+        painter->restore();
+    }
+    QTreeView::drawRow(painter, option, index);
+}
+
+void FileTree::selectionChanged(const QItemSelection &selected, const QItemSelection &deselected)
+{
+    QTreeView::selectionChanged(selected, deselected);
+    viewport()->update();   // Qt ne redessine que le nom, pas toute la ligne
 }
 
 void FileTree::contextMenuEvent(QContextMenuEvent *event)

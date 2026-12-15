@@ -104,6 +104,9 @@ private Q_SLOTS:
         const QPalette p = t.applicationPalette();
         QVERIFY2(contrast(p.color(QPalette::HighlightedText), p.color(QPalette::Highlight)) >= 3.0, qPrintable(id));
         QCOMPARE(p.color(QPalette::Base), t.panelBackground);
+        // Accent (dossier ouvert de l'arbre) visible sur le panneau.
+        QCOMPARE(p.color(QPalette::Accent), t.accent());
+        QVERIFY2(contrast(t.accent(), t.panelBackground) >= 2.5, qPrintable(id));
     }
 
     void appliqueSansErreur()
@@ -137,13 +140,13 @@ private Q_SLOTS:
         const QString path = TerminalColorScheme::ensureFile(t, dir.path());
         QCOMPARE(path, dir.filePath(QStringLiteral("gruvbox-dark.colorscheme")));
 
-        // Format de Konsole : fond, texte et 16 couleurs du thème.
+        // Format de Konsole : fond des panneaux, texte et 16 couleurs du thème.
         QSettings scheme(path, QSettings::IniFormat);
         auto color = [&scheme](const QString &group) {
             const QStringList rgb = scheme.value(group + QStringLiteral("/Color")).toStringList();
             return rgb.size() == 3 ? QColor(rgb[0].toInt(), rgb[1].toInt(), rgb[2].toInt()) : QColor();
         };
-        QCOMPARE(color(QStringLiteral("Background")), t.background);
+        QCOMPARE(color(QStringLiteral("Background")), t.panelBackground);
         QCOMPARE(color(QStringLiteral("Foreground")), t.foreground);
         for (int i = 0; i < 8; ++i) {
             QCOMPARE(color(QStringLiteral("Color%1").arg(i)), t.ansi[i]);

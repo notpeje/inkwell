@@ -1,12 +1,15 @@
 #include "ui/FuzzyItemDelegate.h"
 
+#include "ui/AppStyle.h"
+
 #include <QPainter>
 #include <QTextLayout>
 
 namespace {
 
-constexpr int Margin = 8;
-constexpr int Spacing = 2;
+constexpr int Margin = 10;
+constexpr int Padding = 7;            // au-dessus et au-dessous du texte
+constexpr int MinDetailWidth = 40;    // en dessous, le détail n'est pas montré
 
 QFont smallFont(const QFont &font)
 {
@@ -49,49 +52,42 @@ FuzzyItemDelegate::FuzzyItemDelegate(QObject *parent)
 {
 }
 
-QSize FuzzyItemDelegate::sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const
+QSize FuzzyItemDelegate::sizeHint(const QStyleOptionViewItem &option, const QModelIndex &) const
 {
-    int height = QFontMetrics(option.font).height() + 2 * Spacing + 4;
-    if (!index.data(DetailRole).toString().isEmpty())
-        height += QFontMetrics(smallFont(option.font)).height() + Spacing;
-    return {option.rect.width(), height};
+    return {option.rect.width(), QFontMetrics(option.font).height() + 2 * Padding};
 }
 
 void FuzzyItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
 {
-    drawBackground(painter, option, index);
+    drawRoundedBackground(painter, option);
 
     const bool selected = option.state & QStyle::State_Selected;
     const QPalette &pal = option.palette;
     const QColor text = pal.color(selected ? QPalette::HighlightedText : QPalette::Text);
-    const QColor match = selected ? text : pal.color(QPalette::Link);
-    QColor dim = text;
-    dim.setAlphaF(0.6);
+    const QColor match = pal.color(QPalette::Accent);
+    const QColor dim = AppStyle::blend(pal.color(QPalette::Base), text, 0.5);
 
     painter->save();
-    const QRect area = option.rect.adjusted(Margin, Spacing + 2, -Margin, -Spacing);
+    QRect area = option.rect.adjusted(Margin, 0, -Margin, 0);
     const QFont small = smallFont(option.font);
-    const int mainHeight = QFontMetrics(option.font).height();
-    QRect mainRect(area.left(), area.top(), area.width(), mainHeight);
 
     const QString shortcut = index.data(ShortcutRole).toString();
     if (!shortcut.isEmpty()) {
         const int width = QFontMetrics(small).horizontalAdvance(shortcut);
         painter->setFont(small);
         painter->setPen(dim);
-        painter->drawText(QRect(mainRect.right() - width, mainRect.top(), width, mainHeight),
-                          Qt::AlignRight | Qt::AlignVCenter, shortcut);
-        mainRect.setRight(mainRect.right() - width - 2 * Margin);
+        painter->drawText(area, Qt::AlignRight | Qt::AlignVCenter, shortcut);
+        area.setRight(area.right() - width - 2 * Margin);
     }
-    drawMatched(painter, mainRect, option.font, index.data(Qt::DisplayRole).toString(),
-                index.data(TextMatchesRole).value<QList<int>>(), text, match);
+    const QString name = index.data(Qt::DisplayRole).toString();
+    drawMatched(painter, area, option.font, name, index.data(TextMatchesRole).value<QList<int>>(), text, match);
 
+    // Détail à la suite du nom, dans la place qui reste (gras : un peu plus large).
     const QString detail = index.data(DetailRole).toString();
-    if (!detail.isEmpty()) {
-        const QRect detailRect(area.left(), mainRect.bottom() + Spacing, area.width(),
-                               QFontMetrics(small).height());
-        drawMatched(painter, detailRect, small, detail, index.data(DetailMatchesRole).value<QList<int>>(), dim,
-                    match);
-    }
+    QFont bold = option.font;
+    bold.setBold(true);
+    area.setLeft(area.left() + QFontMetrics(bold).horizontalAdvance(name) + Margin);
+    if (!detail.isEmpty() && area.width() > MinDetailWidth)
+        drawMatched(painter, area, small, detail, index.data(DetailMatchesRole).value<QList<int>>(), dim, match);
     painter->restore();
 }

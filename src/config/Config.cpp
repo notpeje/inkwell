@@ -86,7 +86,7 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "    // Police ; \"\" = police à chasse fixe du système. Ex. : \"DejaVu Sans Mono\".\n"
         "    \"fontFamily\": \"\",\n"
         "    // Taille de la police en points, de 6 à 72.\n"
-        "    \"fontSize\": 11,\n"
+        "    \"fontSize\": 10,\n"
         "    // Largeur d'une tabulation et d'un niveau d'indentation, de 1 à 16.\n"
         "    \"tabWidth\": 4,\n"
         "    // true : la touche Tab insère des espaces ; false : un caractère tabulation.\n"

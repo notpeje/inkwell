@@ -7,8 +7,8 @@
 
 struct EditorSettings
 {
-    QString fontFamily;              // vide : police à chasse fixe du système
-    int fontSize = 11;               // en points, borné à [6, 72]
+    QString fontFamily;              // vide : choix de CodeFont
+    int fontSize = 10;               // en points, borné à [6, 72]
     int tabWidth = 4;                // borné à [1, 16]
     bool softTabs = true;            // tabulation = espaces
     bool showLineNumbers = true;

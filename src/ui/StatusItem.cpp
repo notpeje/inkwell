@@ -3,11 +3,12 @@
 #include <QEnterEvent>
 #include <QEvent>
 #include <QMouseEvent>
+#include <QPainter>
 
 StatusItem::StatusItem(QWidget *parent)
     : QLabel(parent)
 {
-    setContentsMargins(6, 0, 6, 0);
+    setContentsMargins(8, 4, 8, 4);
     QFont f = font();
     f.setPointSizeF(f.pointSizeF() * 0.9);
     setFont(f);
@@ -21,7 +22,7 @@ void StatusItem::setClickable(bool clickable)
         setCursor(Qt::PointingHandCursor);
     else
         unsetCursor();
-    setUnderline(false);
+    update();
 }
 
 QColor StatusItem::mutedColor()
@@ -41,17 +42,30 @@ void StatusItem::changeEvent(QEvent *event)
         updateColor();   // thème changé
 }
 
+void StatusItem::paintEvent(QPaintEvent *event)
+{
+    if (m_clickable && underMouse()) {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        QColor back = QPalette().color(QPalette::WindowText);
+        back.setAlphaF(0.1f);
+        painter.setBrush(back);
+        painter.drawRoundedRect(QRectF(rect()).adjusted(0, 1, 0, -1), 6, 6);
+    }
+    QLabel::paintEvent(event);
+}
+
 void StatusItem::enterEvent(QEnterEvent *event)
 {
     QLabel::enterEvent(event);
-    if (m_clickable)
-        setUnderline(true);
+    update();
 }
 
 void StatusItem::leaveEvent(QEvent *event)
 {
     QLabel::leaveEvent(event);
-    setUnderline(false);
+    update();
 }
 
 void StatusItem::mouseReleaseEvent(QMouseEvent *event)
@@ -71,13 +85,4 @@ void StatusItem::updateColor()
     m_updatingColor = true;   // setPalette renvoie un PaletteChange
     setPalette(pal);
     m_updatingColor = false;
-}
-
-void StatusItem::setUnderline(bool underline)
-{
-    QFont f = font();
-    if (f.underline() == underline)
-        return;
-    f.setUnderline(underline);
-    setFont(f);
 }

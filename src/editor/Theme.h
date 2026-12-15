@@ -36,6 +36,9 @@ public:
     // Couleurs de l'éditeur : texte brut, marges, sélection, accolades… (après setLexer,
     // qui réinitialise les styles prédéfinis comme celui des numéros de ligne).
     void applyToEditor(QsciScintilla *editor) const;
+    // Couleur d'accent de l'interface : le bleu du terminal, choisi par chaque thème (mauve
+    // pour Dracula).
+    QColor accent() const;
     // Palette de l'application (fenêtre, arbre, onglets) assortie au thème.
     QPalette applicationPalette() const;
 

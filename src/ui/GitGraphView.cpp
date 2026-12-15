@@ -1,8 +1,10 @@
 #include "ui/GitGraphView.h"
 
+#include "editor/CodeFont.h"
 #include "git/GitLog.h"
 #include "git/GitLogModel.h"
 #include "git/GitShow.h"
+#include "ui/AppStyle.h"
 #include "ui/GitGraphDelegate.h"
 
 #include <Qsci/qscilexerdiff.h>
@@ -11,7 +13,6 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QDir>
-#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QKeyEvent>
@@ -40,6 +41,8 @@ GitGraphView::GitGraphView(QWidget *parent)
     , m_split(new QSplitter(Qt::Vertical, this))
     , m_tree(new QTreeView(m_split))
     , m_diff(new QsciScintilla(m_split))
+    , m_subject(new QLabel(this))
+    , m_details(new QLabel(this))
     , m_lexer(new QsciLexerDiff(m_diff))
     , m_showTimer(new QTimer(this))
 {
@@ -48,6 +51,7 @@ GitGraphView::GitGraphView(QWidget *parent)
     m_title->setFont(bold);
     m_title->setTextFormat(Qt::PlainText);
     m_summary->setTextFormat(Qt::PlainText);
+    m_summary->setForegroundRole(QPalette::PlaceholderText);
     auto *refresh = new QToolButton(this);
     refresh->setText(QStringLiteral("⟳"));
     refresh->setToolTip(tr("Relire l'historique"));
@@ -58,7 +62,7 @@ GitGraphView::GitGraphView(QWidget *parent)
     close->setAutoRaise(true);
 
     auto *header = new QHBoxLayout;
-    header->setContentsMargins(8, 6, 4, 6);
+    header->setContentsMargins(12, 10, 8, 8);
     auto *labels = new QVBoxLayout;
     labels->setSpacing(2);
     labels->addWidget(m_title);
@@ -79,13 +83,35 @@ GitGraphView::GitGraphView(QWidget *parent)
     m_tree->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_tree->setSelectionMode(QAbstractItemView::SingleSelection);
     m_tree->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    QHeaderView *columns = m_tree->header();
-    columns->setStretchLastSection(false);
-    columns->setSectionResizeMode(GitLogModel::DescriptionColumn, QHeaderView::Stretch);
-    const QFontMetrics fm(m_tree->font());
-    columns->resizeSection(GitLogModel::AuthorColumn, fm.horizontalAdvance(QStringLiteral("M")) * 12);
-    columns->resizeSection(GitLogModel::DateColumn, fm.horizontalAdvance(QStringLiteral("2026-12-13 00:00")) + 16);
-    columns->resizeSection(GitLogModel::OidColumn, fm.horizontalAdvance(QStringLiteral("0000000")) + 16);
+    // Une seule colonne : le délégué y met la date ; auteur et commit sont dans le détail.
+    m_tree->setHeaderHidden(true);
+    for (int column = 0; column < GitLogModel::ColumnCount; ++column)
+        m_tree->setColumnHidden(column, column != GitLogModel::DescriptionColumn);
+    m_tree->header()->setStretchLastSection(true);
+    m_tree->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_tree->setMouseTracking(true);   // survol
+    AppStyle::setAiry(m_tree);
+
+    // Détail du commit choisi, au-dessus de ses modifications.
+    QFont strong = m_subject->font();
+    strong.setBold(true);
+    m_subject->setFont(strong);
+    m_subject->setWordWrap(true);
+    for (QLabel *label : {m_subject, m_details}) {
+        label->setTextFormat(Qt::PlainText);
+        label->setContentsMargins(12, 0, 12, 0);
+        label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    }
+    m_details->setForegroundRole(QPalette::PlaceholderText);
+    m_details->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    auto *detail = new QWidget(m_split);
+    auto *detailLayout = new QVBoxLayout(detail);
+    detailLayout->setContentsMargins(0, 10, 0, 0);
+    detailLayout->setSpacing(4);
+    detailLayout->addWidget(m_subject);
+    detailLayout->addWidget(m_details);
+    detailLayout->addSpacing(4);
+    detailLayout->addWidget(m_diff, 1);
     m_tree->installEventFilter(this);
 
     // Modifications : texte en lecture seule, coloration des diffs, sans marges.
@@ -95,12 +121,13 @@ GitGraphView::GitGraphView(QWidget *parent)
     m_diff->setMarginWidth(1, 0);
     m_diff->setMarginWidth(2, 0);
     m_diff->setCaretLineVisible(false);
+    m_diff->SendScintilla(QsciScintillaBase::SCI_SETMARGINLEFT, 0UL, 12L);
     m_diff->setWrapMode(QsciScintilla::WrapNone);
     m_diff->setUtf8(true);
     m_diff->installEventFilter(this);
 
     m_split->addWidget(m_tree);
-    m_split->addWidget(m_diff);
+    m_split->addWidget(detail);
     m_split->setChildrenCollapsible(false);
     m_split->setStretchFactor(0, 1);
     m_split->setStretchFactor(1, 1);
@@ -121,6 +148,7 @@ GitGraphView::GitGraphView(QWidget *parent)
     connect(close, &QToolButton::clicked, this, &GitGraphView::closeRequested);
 
     setTheme(Theme::dark());
+    showDetails({}, {});
     setDiffText(tr("Choisir un commit pour voir ses modifications."));
 }
 
@@ -129,7 +157,7 @@ void GitGraphView::setTheme(const Theme &theme)
     m_delegate->setTheme(theme);
     m_tree->viewport()->update();
 
-    const QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    const QFont font = CodeFont::withoutLigatures(CodeFont::font());   // « +++ » et « --- » tels quels
     theme.applyToLexer(m_lexer, font);
     m_lexer->setColor(theme.comment, QsciLexerDiff::Comment);
     m_lexer->setColor(theme.keyword, QsciLexerDiff::Command);
@@ -146,6 +174,7 @@ void GitGraphView::setDir(const QString &dir)
 {
     if (dir != m_log->dir()) {
         m_shownKey.clear();
+        showDetails({}, {});
         setDiffText(tr("Choisir un commit pour voir ses modifications."));
     }
     m_log->setDir(dir);
@@ -242,10 +271,29 @@ void GitGraphView::showCurrent(bool force)
     if (key.isEmpty() || (key == m_shownKey && !force))
         return;
     m_shownKey = key;
-    if (working)
+    const GitLog::Commit &commit = m_model->commit(current.row());
+    if (working) {
+        showDetails(commit.subject, {});
         m_show->showWorkingChanges(m_hasHead);
-    else
+    } else {
+        showDetails(commit.subject, QStringLiteral("%1 · %2 · %3").arg(key.left(7), GitLogModel::formatTime(commit.time),
+                                                                      commit.author));
         m_show->showCommit(key);
+    }
+}
+
+void GitGraphView::showDetails(const QString &subject, const QString &details)
+{
+    m_subject->setText(subject);
+    m_subject->setVisible(!subject.isEmpty());
+    m_details->setText(details);
+    m_details->setToolTip(details);
+    m_details->setVisible(!details.isEmpty());
+}
+
+QString GitGraphView::details() const
+{
+    return m_details->text();
 }
 
 void GitGraphView::onShown(const QString &text)

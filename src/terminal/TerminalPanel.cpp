@@ -1,10 +1,12 @@
 #include "terminal/TerminalPanel.h"
 
+#include "editor/CodeFont.h"
+
 #include <qtermwidget.h>
 
 #include <QApplication>
-#include <QFontDatabase>
 #include <QKeyEvent>
+#include <QScrollBar>
 #include <QVBoxLayout>
 
 TerminalPanel::TerminalPanel(QWidget *parent)
@@ -37,11 +39,10 @@ QString TerminalPanel::colorScheme(const TerminalSettings &settings, const Theme
 
 QFont TerminalPanel::font(const TerminalSettings &terminal, const EditorSettings &editor)
 {
-    const QString family = terminal.fontFamily.isEmpty() ? editor.fontFamily : terminal.fontFamily;
-    QFont f = family.isEmpty() ? QFontDatabase::systemFont(QFontDatabase::FixedFont) : QFont(family);
-    f.setStyleHint(QFont::Monospace);
-    f.setPointSize(terminal.fontSize > 0 ? terminal.fontSize : editor.fontSize);
-    return f;
+    const int size = terminal.fontSize > 0 ? terminal.fontSize : editor.fontSize;
+    if (!terminal.fontFamily.isEmpty())
+        return CodeFont::font(terminal.fontFamily, size);
+    return CodeFont::withoutLigatures(CodeFont::font(editor.fontFamily, size));
 }
 
 bool TerminalPanel::keyGoesToShell(const QKeyEvent *event, const QList<QKeySequence> &reserved)
@@ -64,7 +65,7 @@ void TerminalPanel::start(const QString &dir)
     m_term->setScrollBarPosition(QTermWidget::ScrollBarRight);
     m_term->setHistorySize(10000);
     m_term->setBlinkingCursor(false);
-    m_term->setMargin(4);
+    m_term->setMargin(12);
     applyLook();
     layout()->addWidget(m_term);
 
@@ -100,6 +101,13 @@ void TerminalPanel::applyLook()
 {
     m_term->setColorScheme(colorScheme(m_settings, m_theme));
     m_term->setTerminalFont(font(m_settings, m_editorSettings));
+    // Barre de défilement de la couleur du terminal (un schéma choisi dans config.json a un
+    // fond que l'on ne connaît pas : elle garde alors celle des panneaux).
+    QPalette palette = QApplication::palette();
+    if (m_settings.colorScheme.isEmpty())
+        palette.setColor(QPalette::Base, m_theme.panelBackground);
+    for (QScrollBar *bar : m_term->findChildren<QScrollBar *>())
+        bar->setPalette(palette);
 }
 
 QString TerminalPanel::shellQuote(const QString &path)

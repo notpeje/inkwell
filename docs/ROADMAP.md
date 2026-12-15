@@ -163,6 +163,34 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Commande `editor:auto-indent` (ctrl-alt-i) : lignes sélectionnées, sinon tout le fichier
 - [x] Tests Reindenter, LineOps
 
+## Étape 23 — Nouveau look : la fenêtre
+- [x] Arbre et éditeur en panneaux flottants aux coins arrondis, fond de fenêtre plus sombre, pour les 11 thèmes
+- [x] Onglets en pastilles, croix sur l'onglet actif ou au survol
+- [x] Arbre aéré : lignes plus hautes, sélection arrondie, icônes au trait grises, noms estompés sauf le fichier courant, état Git en point à droite
+- [x] Barres de défilement fines, sans flèches
+- [x] Barre d'état en texte simple, fond au survol ; « Prêt » ne s'affiche plus par-dessus le chemin du fichier
+- [x] `MailIndicator` : connexion mail dans la barre d'état, comme l'IA (○ non connecté, … connexion, ● connecté, ✕ échec) ; clic : ouvre la page des mails
+- [x] Éditeur : interligne, chevrons de pliage, barre horizontale seulement si une ligne dépasse
+- [x] Tests AppStyle, FileTree, RoundedPanel, Theme, MailIndicator, EditorStatus
+
+## Étape 24 — Nouveau look : menu et fenêtres de recherche
+- [x] Barre de menus remplacée par un bouton ☰ en haut de l'arbre, à gauche des onglets si l'arbre est caché
+- [x] Menu au clavier (Alt pressé seul), raccourcis inchangés
+- [x] Palette de commandes, recherche de fichiers, choix de la branche et du langage : coins arrondis, champ plus grand, une ligne par élément
+- [x] Barre de recherche en panneau flottant ; champs, boutons et menus plats
+- [x] Tests du menu ☰ et des raccourcis
+- [x] Tests des fenêtres de recherche
+- [x] Police du code : JetBrains Mono si elle est installée, même interligne avec toutes les polices (tests CodeFont)
+
+## Étape 25 — Nouveau look : panneaux de droite et terminal
+- [ ] Résultats de recherche : panneau flottant, compteur par fichier
+- [x] Graphe Git : sujet et date courte par ligne ; auteur, commit et date complète au-dessus des modifications
+- [ ] Mails : deux lignes par message, point de couleur pour les non lus
+- [x] Terminal : fond de la couleur de l'arbre, marges, sans ligatures
+- [ ] Réponse de l'IA dans le même style
+- [x] Tests GitGraphView, GitShow, TerminalPanel
+- [ ] Tests SearchResultsView, MailView, AiResultView
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess)
 - [ ] Autres encodages (Latin-1, UTF-16…) : choix au clic dans la barre d'état

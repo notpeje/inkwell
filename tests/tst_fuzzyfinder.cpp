@@ -215,6 +215,25 @@ private Q_SLOTS:
         QCOMPARE(CommandPalette::cleanTitle(QStringLiteral("A && B...")), QStringLiteral("A & B"));
     }
 
+    // Fenêtre flottante : coins et ombre laissent voir l'éditeur, toutes les lignes de même hauteur.
+    void apparence()
+    {
+        MainWindow window(configPath());
+        window.resize(1000, 700);
+        window.show();
+        window.commands()->run(QStringLiteral("command-palette:toggle"));
+        CommandPalette *palette = window.commandPalette();
+        QVERIFY(palette->isOpen());
+        QImage image(palette->size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        palette->render(&image, {}, {}, QWidget::DrawChildren);
+        QCOMPARE(image.pixelColor(0, 0).alpha(), 0);
+        QCOMPARE(image.pixelColor(palette->field()->geometry().center()).alpha(), 255);
+        const QListView *list = palette->list();
+        QCOMPARE(list->sizeHintForRow(0), list->sizeHintForRow(5));
+        QCOMPARE(list->height(), FuzzyPopup::VisibleRows * list->sizeHintForRow(0));
+    }
+
     void touchesDuChampEtFocus()
     {
         MainWindow window(configPath());

@@ -937,3 +937,39 @@ depuis `docs/CONFIG.md`.
 - Commandes essayées sur Debian 13 (aucun avertissement de dépréciation, 54 tests verts) ;
   premier passage sur GitHub en échec : `#include <QElapsedTimer>` manquant dans
   `tst_fuzzymatcher` (inclus par ricochet jusqu'à Qt 6.8). Corrigé, à relancer.
+
+## 2026-12-15 — Nouveau look : la fenêtre (étape 23)
+
+- Maquettes comparées avant de coder ; choix : panneaux flottants, sans barre de menus (celle-ci
+  disparaît à l'étape 24). Étapes 23 à 25 ajoutées à la feuille de route.
+- `RoundedPanel`, `AppStyle` étendu (onglets, barres de défilement, barre de menus, chevrons),
+  arbre aéré, barre d'état en pastilles, `Theme::accent`. Qt 6.6 au minimum (`QPalette::Accent`).
+- `MailIndicator`, à côté de l'IA : il montre la connexion sans jamais l'ouvrir ; clic : page des
+  mails. `ImapClient` signale `linkChanged`.
+- Corrigé : « Prêt » s'écrivait par-dessus le chemin du fichier au démarrage (QStatusBar ne cache
+  que les éléments déjà visibles).
+- Mesures hors écran, avant / après, lancements alternés : démarrage (5 fichiers, 80 lancements)
+  110 / 114 ms pour un écart-type de 20 ms, minimum 87 / 84 ms ; PSS 43,1 / 43,1 Mo ;
+  défilement (médiane par image) environ 3,0 / 2,3 ms.
+
+Premier essai sur un vrai écran, avis de l'utilisateur : aspect « cheap », barre de menus encore
+là. Repris le jour même : menu ☰ (avancé de l'étape 24), interligne, chevrons de pliage à la place
+des carrés, icônes redessinées, onglets teintés par le thème, barre horizontale à la demande,
+menus, champs et boutons plats.
+
+Deuxième avis : encore « cheap ». Passe de soustraction : `FileTreeDelegate` (noms estompés sauf
+le fichier courant, état Git en point et non plus en couleur du nom), icônes grises, barre d'état
+sans pastilles, fond de fenêtre plus proche des panneaux. Police du code : DejaVu Sans Mono par
+défaut du système ; JetBrains Mono proposée à l'essai (`editor.fontFamily`).
+
+Troisième avis : mieux avec JetBrains Mono, sauf le terminal. `CodeFont` choisit la police du code
+(JetBrains Mono si installée) et égalise l'interligne ; terminal en variante NL,
+marges de 12 px, fond de la couleur de l'arbre (demande de l'utilisateur). Taille par défaut 10 au lieu de 11 (jugée trop grosse avec JetBrains Mono). Fenêtres de recherche : ombre et coins peints par `FuzzyPopup`, une ligne par
+élément. Graphe Git : une colonne (voies, badges, sujet, date courte) ; commit, date et auteur
+au-dessus du diff, `git show` ne les répète plus (`--format=%b`).
+
+Icône de l'application redessinée : goutte d'encre violette avec un curseur de texte, sans
+tuile (une tuile sombre se perdait dans une barre sombre) ; choisie par l'utilisateur.
+
+**Reste** : nouvel avis sur écran. Les pages de droite ont les
+coins arrondis mais gardent leur contenu d'avant (étape 25) ; champs et boutons : étape 24.

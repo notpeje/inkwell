@@ -112,10 +112,10 @@ private Q_SLOTS:
             const QImage image = panel->terminal()->grab().toImage();
             return image.pixelColor(image.width() / 2, image.height() - 5);   // bas, hors barre de défilement
         };
-        QTRY_COMPARE(corner(), Theme::byName(QStringLiteral("dracula")).background);
+        QTRY_COMPARE(corner(), Theme::byName(QStringLiteral("dracula")).panelBackground);
         const Theme nord = Theme::byName(QStringLiteral("nord"));
         panel->applySettings(TerminalSettings{}, EditorSettings{}, nord);
-        QTRY_COMPARE(corner(), nord.background);
+        QTRY_COMPARE(corner(), nord.panelBackground);
     }
 
     void shellDansLeProjetPuisExit()
