@@ -935,4 +935,5 @@ depuis `docs/CONFIG.md`.
 - `.github/workflows/debian-testing.yml` : compile, teste et installe le `.deb` dans
   `debian:testing` à chaque tag `v*`, en parallèle de la Release et sans la bloquer.
 - Commandes essayées sur Debian 13 (aucun avertissement de dépréciation, 54 tests verts) ;
-  le workflow lui-même n'a pas encore tourné sur GitHub.
+  premier passage sur GitHub en échec : `#include <QElapsedTimer>` manquant dans
+  `tst_fuzzymatcher` (inclus par ricochet jusqu'à Qt 6.8). Corrigé, à relancer.

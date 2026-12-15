@@ -46,15 +46,16 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_FLAGS=-DQT_WARN_DEPRECATED_UP_TO=0x070000
-          cmake --build build --parallel 2>&1 | tee compilation.log
+          # -k 0 : va au bout malgré les erreurs, pour les voir toutes en une fois.
+          cmake --build build --parallel -- -k 0 2>&1 | tee compilation.log
 
-      - name: Avertissements du compilateur
+      - name: Erreurs et avertissements du compilateur
         if: always()
         run: |
           test -f compilation.log || exit 0
-          grep -E 'warning:' compilation.log | sort -u > avertissements.txt || true
+          grep -E '(warning|error):' compilation.log | sort -u > avertissements.txt || true
           {
-            echo "### Avertissements : $(wc -l < avertissements.txt)"
+            echo "### Erreurs et avertissements : $(wc -l < avertissements.txt)"
             if [ -s avertissements.txt ]; then
               echo '```'
               head -n 100 avertissements.txt

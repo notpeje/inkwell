@@ -4,6 +4,7 @@
 
 #include "ui/FuzzyMatcher.h"
 
+#include <QElapsedTimer>
 #include <QTest>
 
 class TestFuzzyMatcher : public QObject
