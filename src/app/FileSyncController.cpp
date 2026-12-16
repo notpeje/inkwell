@@ -73,6 +73,7 @@ void FileSyncController::keepMine(EditorTab *editor)
 
 void FileSyncController::onFileChanged(const QString &path)
 {
+    Q_EMIT diskChanged();
     EditorTab *editor = m_tabs->findEditor(path);
     if (!editor)
         return;
@@ -83,7 +84,8 @@ void FileSyncController::onFileChanged(const QString &path)
     }
     // Le disque a peut-être reçu exactement le texte de l'éditeur (autre programme,
     // copie…) : plus rien à enregistrer.
-    if (FileWatcher::fingerprint(editor->text().toUtf8()) == m_watcher->reference(path)) {
+    const std::optional<QByteArray> mine = editor->encodedText();
+    if (mine && FileWatcher::fingerprint(*mine) == m_watcher->reference(path)) {
         editor->setModified(false);
         editor->setDiskState(EditorTab::DiskState::Synced);
         return;
@@ -93,12 +95,14 @@ void FileSyncController::onFileChanged(const QString &path)
 
 void FileSyncController::onFileRemoved(const QString &path)
 {
+    Q_EMIT diskChanged();
     if (EditorTab *editor = m_tabs->findEditor(path))
         editor->setDiskState(EditorTab::DiskState::Removed);
 }
 
 void FileSyncController::onFileRestored(const QString &path)
 {
+    Q_EMIT diskChanged();
     EditorTab *editor = m_tabs->findEditor(path);
     if (editor && editor->diskState() == EditorTab::DiskState::Removed)
         editor->setDiskState(EditorTab::DiskState::Synced);

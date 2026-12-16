@@ -20,6 +20,8 @@ struct EditorSettings
     bool wordWrap = false;
     bool autocomplete = true;        // liste de complétion pendant la frappe
     int autocompleteMinLength = 3;   // lettres tapées avant la liste, borné à [1, 10]
+    bool lint = true;                // ruff (Python), shellcheck (Bash), s'ils sont installés
+    bool restoreSession = true;      // onglets du projet rouverts au lancement
 
     bool operator==(const EditorSettings &) const = default;
 };

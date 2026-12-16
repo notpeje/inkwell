@@ -69,6 +69,8 @@ public:
 
 Q_SIGNALS:
     void shellFinished();
+    // Le terminal affiche quelque chose : une commande a pu changer des fichiers.
+    void outputReceived();
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

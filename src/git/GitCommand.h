@@ -2,8 +2,8 @@
 
 // Une commande git lancée sans bloquer (QProcess enfant de l'objet), avec les garde-fous
 // de GitSafety. Deux processus à la suite, sans jamais attendre dans la boucle d'événements :
-//   1. `git config -z --show-scope --get-regexp ^filter\.` dans le dossier : liste des
-//      filtres du dépôt (lire la config n'exécute rien) ;
+//   1. `git config -z --show-scope --get-regexp …` dans le dossier : filtres, programmes de
+//      signature et hooks du dépôt (lire la config n'exécute rien) ;
 //   2. la commande demandée, filtres neutralisés par l'environnement, options fixes devant.
 // La config est relue à chaque commande : une inclusion (include.path) peut pointer vers un
 // fichier suivi, qu'un changement de branche modifie.

@@ -15,6 +15,7 @@
 #include <QWidget>
 
 class DetailHeader;
+class DiffView;
 class GitGraphDelegate;
 class GitLog;
 class GitLogModel;
@@ -23,8 +24,6 @@ class PanelHeader;
 class QSplitter;
 class QTimer;
 class QTreeView;
-class QsciLexerDiff;
-class QsciScintilla;
 
 class GitGraphView : public QWidget
 {
@@ -47,7 +46,7 @@ public:
     GitLogModel *model() const { return m_model; }
     QTreeView *tree() const { return m_tree; }
     GitShow *gitShow() const { return m_show; }
-    QsciScintilla *diffView() const { return m_diff; }
+    DiffView *diffView() const { return m_diff; }
     QString summary() const;
     // Ligne « commit · date · auteur » au-dessus des modifications.
     QString details() const;
@@ -78,9 +77,8 @@ private:
     PanelHeader *m_header;
     QSplitter *m_split;
     QTreeView *m_tree;
-    QsciScintilla *m_diff;
+    DiffView *m_diff;
     DetailHeader *m_detail;
-    QsciLexerDiff *m_lexer;
     QTimer *m_showTimer;
     QString m_shownKey;   // ligne montrée : oid, ou WorkingKey ; vide : aucune
     bool m_hasHead = false;

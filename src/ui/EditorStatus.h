@@ -2,7 +2,7 @@
 
 // Partie de la barre d'état qui suit l'éditeur courant, comme la status-bar de Pulsar :
 // à gauche le chemin du fichier (relatif au projet), à droite la position du curseur
-// (et la sélection), les fins de ligne (clic : conversion LF / CRLF), l'encodage et le
+// (et la sélection), les fins de ligne (clic : conversion LF / CRLF), l'encodage (clic : en changer) et le
 // langage (clic : signal languageClicked, ctrl-shift-l). Sans éditeur : chemin vide, le
 // reste masqué.
 //
@@ -46,6 +46,8 @@ public:
     // « sans titre » pour un chemin vide.
     static QString displayPath(const QString &path, const QString &projectDir);
 
+    // Menu des encodages (clic sur l'encodage) : celui des prochains enregistrements.
+    void showEncodingMenu();
     // Menu LF / CRLF sous les fins de ligne (créé à chaque clic).
     void showEolMenu();
 

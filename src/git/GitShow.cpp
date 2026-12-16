@@ -22,7 +22,7 @@ QStringList GitShow::commitArguments(const QString &oid)
 {
     return common()
            + QStringList{QStringLiteral("show"), QStringLiteral("--no-color"), QStringLiteral("--no-ext-diff"),
-                         QStringLiteral("--no-textconv"), QStringLiteral("--stat"), QStringLiteral("--patch"),
+                         QStringLiteral("--no-textconv"), QStringLiteral("--submodule=short"), QStringLiteral("--stat"), QStringLiteral("--patch"),
                          QStringLiteral("--diff-merges=first-parent"), QStringLiteral("--format=%b"),
                          QStringLiteral("--end-of-options"), oid, QStringLiteral("--")};
 }
@@ -31,7 +31,7 @@ QStringList GitShow::workingArguments(bool hasHead)
 {
     return common()
            + QStringList{QStringLiteral("diff"), QStringLiteral("--no-color"), QStringLiteral("--no-ext-diff"),
-                         QStringLiteral("--no-textconv"), QStringLiteral("--ignore-submodules=dirty"),
+                         QStringLiteral("--no-textconv"), QStringLiteral("--submodule=short"), QStringLiteral("--ignore-submodules=dirty"),
                          QStringLiteral("--stat"), QStringLiteral("--patch"), hasHead ? QStringLiteral("HEAD") : QStringLiteral("--cached"), QStringLiteral("--")};
 }
 

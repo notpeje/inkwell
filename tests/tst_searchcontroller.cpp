@@ -120,8 +120,7 @@ private Q_SLOTS:
         FileTree *tree = window.fileTree();
         const QModelIndex src = tree->indexOf(dir.filePath(QStringLiteral("src")));
         const std::unique_ptr<QMenu> menu = tree->contextMenuFor(src);
-        QCOMPARE(menu->actions().size(), 1);
-        menu->actions().first()->trigger();
+        menu->actions().last()->trigger();   // « Rechercher dans le dossier… »
         FindBar *bar = window.findBar();
         QVERIFY(!bar->isHidden());
         QCOMPARE(bar->scope(), FindBar::Scope::Folder);
@@ -129,7 +128,7 @@ private Q_SLOTS:
         // Clic droit sur un fichier : son dossier.
         const QModelIndex file = tree->indexOf(dir.filePath(QStringLiteral("hors.txt")));
         QSignalSpy requested(tree, &FileTree::searchInFolderRequested);
-        tree->contextMenuFor(file)->actions().first()->trigger();
+        tree->contextMenuFor(file)->actions().last()->trigger();
         QCOMPARE(requested.takeFirst().at(0).toString(), dir.path());
         bar->showFindInFolder(dir.filePath(QStringLiteral("src")));
 

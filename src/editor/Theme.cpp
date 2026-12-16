@@ -1,5 +1,6 @@
 #include "editor/Theme.h"
 
+#include "editor/EditorTab.h"
 #include "editor/TextSearch.h"
 #include "editor/ThemeCatalog.h"
 
@@ -114,6 +115,19 @@ void Theme::applyToEditor(QsciScintilla *editor) const
     editor->SendScintilla(QsciScintillaBase::SCI_INDICSETALPHA, ind, isDark ? 60L : 80L);
     editor->SendScintilla(QsciScintillaBase::SCI_INDICSETOUTLINEALPHA, ind, 180L);
     editor->SendScintilla(QsciScintillaBase::SCI_INDICSETUNDER, ind, 1L);
+    // Changements Git dans la marge : ajouté, modifié, supprimé.
+    const std::array<QColor, 3> changes = {gitAdded, gitModified, gitConflict};
+    for (int i = 0; i < 3; ++i)
+        editor->SendScintilla(QsciScintillaBase::SCI_MARKERSETBACK, static_cast<unsigned long>(EditorTab::AddedMarker + i),
+                              bgr(changes[static_cast<size_t>(i)]));
+    // Problèmes du linter : erreur, remarque, information.
+    const std::array<QColor, 3> problems = {gitConflict, gitModified, accent()};   // error : parfois blanc sur rouge
+    for (int i = 0; i < 3; ++i) {
+        const auto n = static_cast<unsigned long>(EditorTab::ProblemIndicator + i);
+        editor->SendScintilla(QsciScintillaBase::SCI_INDICSETSTYLE, n, i == 2 ? QsciScintillaBase::INDIC_DOTS
+                                                                              : QsciScintillaBase::INDIC_SQUIGGLE);
+        editor->SendScintilla(QsciScintillaBase::SCI_INDICSETFORE, n, bgr(problems[static_cast<size_t>(i)]));
+    }
     editor->setMarginsBackgroundColor(marginBackground);
     editor->setMarginsForegroundColor(marginForeground);
     editor->setFoldMarginColors(foldMargin, foldMargin);

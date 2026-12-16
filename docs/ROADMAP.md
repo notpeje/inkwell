@@ -147,14 +147,14 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] `AiReviewer` + `AiResultView` : « IA : expliquer », « IA : vérifier » (bugs et risques), réponse dans une page à droite
 - [x] Tests AiClient (faux serveur), AiCommenter, AiReviewer, AiResultView, AiIndicator, Config, EditorTab
 
-## Étape 21 — Mails (essai, lecture seule)
+## Étape 21 — Mails (essai, abandonné)
 - [x] Section `mail` de config.json : `host`, `port`, `user`, `password`, `security` (`MailSettings`) ; serveur vide = désactivés
 - [x] `ImapParser`, `ImapClient` (Qt Network) : TLS, LIST, EXAMINE, FETCH par BODY.PEEK, rien de modifié sur le serveur
 - [x] `MimeMessage` : en-têtes encodés, multipart, HTML converti en texte, noms des pièces jointes
 - [x] `MailView` + `MailListModel` : page à droite (dossier, 100 derniers messages, message choisi)
 - [x] Commande `mail:toggle` (ctrl-shift-m), connexion seulement page ouverte
 - [x] Tests ImapParser, MimeMessage, ImapClient (faux serveur), MailView, Config
-- [ ] Essai avec une vraie boîte
+- [x] Abandonné le 2026-12-15 : module retiré (hors du rôle d'un éditeur)
 
 ## Étape 22 — Réindenter
 - [x] `Reindenter` : calcul des blancs de début de ligne, sans outil externe
@@ -191,8 +191,38 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests GitGraphView, GitShow, TerminalPanel
 - [x] Tests SearchResultsView, MailView, AiResultView
 
+## Étape 26 — Ne rien perdre
+- [x] Fichier qui n'est pas en UTF-8 : jamais écrasé, enregistrement refusé avec un message
+- [x] Latin-1 (et Windows-1252) : lu et enregistré dans son encodage
+- [x] Copies de secours du texte non enregistré, proposées après un plantage ou une session coupée
+- [x] Session : onglets et projet rouverts au lancement
+- [x] Tests
+
+## Étape 27 — Erreurs soulignées (Python, Bash)
+- [x] `shellcheck` et `ruff` en arrière-plan, s'ils sont installés (ouverture, enregistrement, pause de frappe)
+- [x] Problèmes soulignés, message au survol, total dans la barre d'état, commande « problème suivant »
+- [x] Sécurité : effet d'une configuration de linter venue du projet
+- [x] Tests
+
+## Étape 28 — Se déplacer et gérer ses fichiers
+- [x] Liste des fonctions et classes du fichier (Python, Bash)
+- [x] Aller à la ligne dans le fichier courant, `ik fichier:42`
+- [x] Arborescence : créer, renommer, mettre à la corbeille
+- [x] Tests
+
+## Étape 29 — Relire les changements (les siens ou ceux d'un agent)
+- [x] État Git à jour quand les fichiers changent depuis le terminal intégré
+- [x] Lignes ajoutées, modifiées, supprimées dans la marge ; changement suivant / précédent
+- [x] Page des fichiers modifiés, nouveaux compris ; clic : ouvre à la bonne ligne
+- [x] Annuler un bloc ; indexer et commiter
+- [x] Tests
+
+## Étape 30 — État de santé
+- [x] `ik --doctor` : outils manquants et commande d'installation, configuration, dossier d'état
+- [x] `.deb` : `shellcheck` recommandé, `ruff` suggéré (absent de Debian 13)
+- [x] Tests
+
 ## Plus tard (hors MVP, architecture prévue)
-- [ ] Client LSP maison (JSON-RPC via QProcess)
-- [ ] Autres encodages (Latin-1, UTF-16…) : choix au clic dans la barre d'état
+- [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas
+- [ ] Autres encodages (UTF-16…) : choix au clic dans la barre d'état
 - [ ] Autres actions IA (corriger, compléter…) sur le modèle d'`AiCommenter` ou d'`AiReviewer`
-- [ ] Mails, si l'essai de l'étape 21 est concluant : marquer lu, archiver, supprimer, envoyer (SMTP), plusieurs comptes

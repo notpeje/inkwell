@@ -84,6 +84,14 @@ private Q_SLOTS:
                                    + record("local", "filter.a.b.clean", "x")
                                    + record("local", "filter.a.b.smudge", "y")
                                    + record("worktree", "filter.w.process", "z");
+        // Programmes de signature et hooks déclarés par le dépôt ; ceux de l'utilisateur gardés.
+        const QList<GitSafety::Setting> programs = GitSafety::filterSettings(
+            record("global", "gpg.program", "gpg2") + record("local", "gpg.program", "/tmp/x")
+            + record("local", "gpg.ssh.defaultkeycommand", "/tmp/x") + record("local", "gpg.format", "ssh")
+            + record("local", "hook.a.b.command", "/tmp/x"));
+        QCOMPARE(programs, (QList<GitSafety::Setting>{{QStringLiteral("gpg.program"), QStringLiteral("gpg")},
+                                                      {QStringLiteral("gpg.ssh.defaultkeycommand"), QString()},
+                                                      {QStringLiteral("hook.a.b.enabled"), QStringLiteral("false")}}));
         const QList<GitSafety::Setting> settings = GitSafety::filterSettings(listing);
         const auto has = [&settings](const char *key, const char *value) {
             return settings.contains(GitSafety::Setting{QLatin1String(key), QLatin1String(value)});

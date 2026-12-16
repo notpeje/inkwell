@@ -20,27 +20,36 @@ class Config;
 class EditorTab;
 class EditorTabs;
 class DiskChangeBar;
+class FileActions;
 class FileFinder;
+class GoToLine;
+class SymbolSelector;
 class LanguageSelector;
 class FileSyncController;
 class FileTree;
 class FileWatcher;
 class FindBar;
 class EditorStatus;
+class BackupStore;
 class BranchSelector;
 class GitBranchIndicator;
+class GitChangesView;
 class GitGraphView;
-class MailIndicator;
-class MailView;
+class GitGutter;
 class MenuButton;
+class NoticeBar;
 class QLabel;
 class QMenu;
 class GitRepository;
 class SearchController;
 class SearchResultsView;
 class KeymapManager;
+class LintController;
+class LintIndicator;
 class ProjectIndex;
 class QSplitter;
+class QTimer;
+class SessionStore;
 class SnippetLibrary;
 class TerminalPanel;
 
@@ -57,8 +66,21 @@ public:
     void openProject(const QString &dir);
     // Ouvre un fichier dans un onglet ; un fichier absent donne un onglet vide.
     void openFile(const QString &path);
+    // Idem, curseur à cette ligne et cette colonne (depuis 1 ; ligne 0 : sans déplacer).
+    void openFileAt(const QString &path, const std::pair<int, int> &position);
+
+    // Lancement sans fichier : ouvre dir (vide : le dernier projet) et rouvre ses onglets,
+    // si editor.restoreSession. La session de ce projet est ensuite tenue à jour.
+    void restoreSession(const QString &dir);
+    // Propose, dans un bandeau, les textes non enregistrés laissés par une fenêtre morte.
+    void offerRecovery();
 
     QString projectDir() const { return m_projectDir; }
+    BackupStore *backups() const { return m_backups; }
+    GitChangesView *gitChanges() const { return m_gitChanges; }   // nullptr avant le premier usage
+    LintController *linter() const { return m_linter; }
+    LintIndicator *lintIndicator() const { return m_lintIndicator; }
+    NoticeBar *recoveryBar() const { return m_recoveryBar; }
     EditorTabs *editorTabs() const { return m_tabs; }
     Config *config() const { return m_config; }
     CommandRegistry *commands() const { return m_commands; }
@@ -74,6 +96,9 @@ public:
     FileFinder *fileFinder() const { return m_fileFinder; }
     CommandPalette *commandPalette() const { return m_palette; }
     LanguageSelector *languageSelector() const { return m_languageSelector; }
+    SymbolSelector *symbolSelector() const { return m_symbolSelector; }
+    GoToLine *goToLine() const { return m_goToLine; }
+    FileActions *fileActions() const { return m_fileActions; }
     BranchSelector *branchSelector() const { return m_branchSelector; }
     // Terminal : nullptr tant que ctrl-` n'a pas servi.
     TerminalPanel *terminalPanel() const { return m_terminal; }
@@ -84,7 +109,6 @@ public:
     // IA : client partagé, état dans la barre d'état ; « commenter » créé au premier usage.
     AiClient *aiClient() const { return m_ai; }
     AiIndicator *aiIndicator() const { return m_aiIndicator; }
-    MailIndicator *mailIndicator() const { return m_mailIndicator; }
     AiCommenter *aiCommenter() const { return m_aiCommenter; }
     AiReviewer *aiReviewer() const { return m_aiReviewer; }
     // Page de réponse de l'IA (expliquer, vérifier) : nullptr tant qu'elle n'a pas servi.
@@ -92,8 +116,6 @@ public:
     GitRepository *gitRepository() const { return m_git; }
     // Graphe Git : nullptr tant que git:graph n'a pas servi.
     GitGraphView *gitGraph() const { return m_gitGraph; }
-    // Page des mails : nullptr tant que mail:toggle n'a pas servi.
-    MailView *mailView() const { return m_mail; }
     // Snippets fournis et snippets.json de l'utilisateur (à côté de config.json).
     SnippetLibrary *snippets() const { return m_snippets.get(); }
 
@@ -154,6 +176,11 @@ private:
     void toggleCommandPalette();
     // ctrl-shift-l : langage de l'onglet courant.
     void toggleLanguageSelector();
+    // ctrl-r : fonctions et classes du fichier ; ctrl-g : ligne.
+    void toggleSymbols();
+    void toggleGoToLine();
+    // Demandes de l'arborescence (clic droit, f2, suppr).
+    void connectFileActions();
     // Clic sur la branche ou git:switch-branch : changer de branche du dépôt.
     void toggleBranchSelector();
     // Une seule popup à la fois : ferme les autres (le focus revient d'abord à l'éditeur).
@@ -170,15 +197,15 @@ private:
     void applyTerminalSettings();
     // git:graph : montre le graphe du dépôt à droite des éditeurs (à la place des
     // résultats de recherche) ; s'il est visible, le cache.
+    // Page des changements, créée au premier usage.
+    GitChangesView *ensureGitChanges();
+    void toggleGitChanges();
+    void closeGitChanges();
+    void revertHunk();
     void toggleGitGraph();
     void closeGitGraph();
     GitGraphView *ensureGitGraph();
-    // mail:toggle : montre la page des mails à droite des éditeurs (et se connecte) ; si elle
-    // est visible, la cache (et ferme la connexion).
-    void toggleMail();
-    void closeMail();
-    MailView *ensureMailView();
-    // Une seule page à droite (résultats, graphe, IA, mails) : cache toutes les autres. Le
+    // Une seule page à droite (résultats, graphe, IA) : cache toutes les autres. Le
     // focus revient à l'éditeur s'il était dans l'une d'elles.
     void hideSidePages(const QWidget *keep);
     // Dépôt changé : graphe visible relu (ou fermé si le dossier n'est plus un dépôt).
@@ -189,6 +216,10 @@ private:
     void sizeSidePage(QWidget *page);
     void showError(const QString &title, const QString &message);
     void updateTitle();
+    // linter:next-problem, linter:previous-problem : curseur et message.
+    void goToProblem(int step);
+    void saveSession();
+    void openSessionFiles();
     // Crée config.json s'il manque, puis le relit (démarrage, enregistrement du fichier).
     void reloadConfig();
     // Thème et réglages de config.json appliqués à l'application et aux éditeurs.
@@ -224,23 +255,34 @@ private:
     SearchController *m_search;
     DiskChangeBar *m_diskBar;           // fichier courant changé ou supprimé sur le disque
     FileSyncController *m_fileSync;
+    NoticeBar *m_recoveryBar;           // textes non enregistrés retrouvés
+    BackupStore *m_backups;
+    std::unique_ptr<SessionStore> m_sessions;
+    QTimer *m_sessionTimer;
+    bool m_sessionActive = false;       // faux : lancé avec des fichiers, rien n'est retenu
     ProjectIndex *m_index;              // parcouru au premier ctrl-p seulement
     FileFinder *m_fileFinder = nullptr; // créées à la demande
     CommandPalette *m_palette = nullptr;
     LanguageSelector *m_languageSelector = nullptr;
+    SymbolSelector *m_symbolSelector = nullptr;
+    GoToLine *m_goToLine = nullptr;
+    FileActions *m_fileActions;
     BranchSelector *m_branchSelector = nullptr;
     TerminalPanel *m_terminal = nullptr;   // créé au premier ctrl-`
     EditorStatus *m_editorStatus;
+    LintController *m_linter;
+    GitGutter *m_gitGutter;
+    QTimer *m_gitPulse;                 // relecture de l'état Git pendant une sortie du terminal
+    GitChangesView *m_gitChanges = nullptr;
+    LintIndicator *m_lintIndicator;
     GitBranchIndicator *m_gitIndicator;
     AiClient *m_ai;
     AiIndicator *m_aiIndicator;
-    MailIndicator *m_mailIndicator;
     AiCommenter *m_aiCommenter = nullptr;   // créés au premier usage
     AiReviewer *m_aiReviewer = nullptr;
     AiResultView *m_aiResult = nullptr;
     GitRepository *m_git = nullptr;        // créé à l'ouverture d'un dossier
     GitGraphView *m_gitGraph = nullptr;    // créé au premier git:graph
-    MailView *m_mail = nullptr;            // créée au premier mail:toggle
     QString m_projectDir;
     std::unique_ptr<SnippetLibrary> m_snippets;
     FileWatcher *m_settingsWatcher;   // config.json et snippets.json, relus s'ils changent

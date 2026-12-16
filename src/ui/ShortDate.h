@@ -1,6 +1,6 @@
 #pragma once
 
-// Date courte d'une ligne de liste (commit, mail).
+// Date courte d'une ligne de liste (commit).
 
 #include <QDateTime>
 #include <QString>

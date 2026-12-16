@@ -8,14 +8,12 @@
 
 #include "editor/EditorTab.h"
 
-#include <QFrame>
+#include "ui/NoticeBar.h"
+
 #include <QMetaObject>
 #include <QPointer>
 
-class QLabel;
-class QPushButton;
-
-class DiskChangeBar : public QFrame
+class DiskChangeBar : public NoticeBar
 {
     Q_OBJECT
 
@@ -26,11 +24,6 @@ public:
     void setEditor(EditorTab *editor);
     EditorTab *editor() const { return m_editor; }
 
-    // Texte affiché et boutons (pour les tests).
-    QString text() const;
-    QPushButton *primaryButton() const { return m_primary; }
-    QPushButton *secondaryButton() const { return m_secondary; }
-
 Q_SIGNALS:
     // Changé sur le disque : relire le fichier (modifications perdues, annulable),
     // ou garder la version de l'éditeur.
@@ -40,9 +33,6 @@ Q_SIGNALS:
     void saveRequested(EditorTab *editor);
     void closeRequested(EditorTab *editor);
 
-protected:
-    void paintEvent(QPaintEvent *event) override;
-
 private:
     void refresh();
     void onPrimary();
@@ -50,7 +40,4 @@ private:
 
     QPointer<EditorTab> m_editor;
     QMetaObject::Connection m_stateConnection;
-    QLabel *m_label;
-    QPushButton *m_primary;
-    QPushButton *m_secondary;
 };

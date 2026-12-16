@@ -1,6 +1,6 @@
 #pragma once
 
-// Au-dessus du détail d'une ligne choisie (commit, mail) : sujet en gras, puis une ou
+// Au-dessus du détail d'une ligne choisie (commit) : sujet en gras, puis une ou
 // plusieurs lignes estompées. Texte brut, sélectionnable ; masqué quand il est vide.
 
 #include <QWidget>

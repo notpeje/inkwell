@@ -1,5 +1,6 @@
 #include "git/GitSafety.h"
 
+#include <QHash>
 #include <QSet>
 
 QStringList GitSafety::baseOptions()
@@ -17,6 +18,14 @@ QList<GitSafety::Setting> GitSafety::filterSettings(const QByteArray &listing)
 {
     // Enregistrements : portée \0 clé \n valeur \0 (clé : filter.<nom>.<propriété>,
     // le nom pouvant contenir des points et des « = »).
+    static const QHash<QByteArray, QString> programs = {
+        {"gpg.program", QStringLiteral("gpg")},
+        {"gpg.openpgp.program", QStringLiteral("gpg")},
+        {"gpg.x509.program", QStringLiteral("gpgsm")},
+        {"gpg.ssh.program", QStringLiteral("ssh-keygen")},
+        {"gpg.ssh.defaultkeycommand", QString()},
+    };
+    QList<Setting> settings;
     QStringList names;
     QSet<QString> seen;
     const QList<QByteArray> fields = listing.split('\0');
@@ -27,6 +36,14 @@ QList<GitSafety::Setting> GitSafety::filterSettings(const QByteArray &listing)
         const QByteArray &entry = fields.at(i + 1);
         const QByteArray key = entry.left(entry.indexOf('\n'));
         const qsizetype dot = key.lastIndexOf('.');
+        if (programs.contains(key)) {
+            settings << Setting{QString::fromLatin1(key), programs.value(key)};
+            continue;
+        }
+        if (key.startsWith("hook.") && dot > 5) {
+            settings << Setting{QString::fromUtf8(key.left(dot)) + QStringLiteral(".enabled"), QStringLiteral("false")};
+            continue;
+        }
         if (!key.startsWith("filter.") || dot <= 7)
             continue;
         const QString name = QString::fromUtf8(key.mid(7, dot - 7));
@@ -36,7 +53,6 @@ QList<GitSafety::Setting> GitSafety::filterSettings(const QByteArray &listing)
         }
     }
     // Valeur vide : git n'exécute pas le filtre ; required=false : pas d'échec pour autant.
-    QList<Setting> settings;
     for (const QString &name : std::as_const(names)) {
         const QString prefix = QStringLiteral("filter.") + name + QLatin1Char('.');
         settings << Setting{prefix + QStringLiteral("clean"), QString()}
@@ -69,5 +85,5 @@ QProcessEnvironment GitSafety::environment(QProcessEnvironment env, const QList<
 QStringList GitSafety::configArguments()
 {
     return {QStringLiteral("config"), QStringLiteral("-z"), QStringLiteral("--show-scope"),
-            QStringLiteral("--get-regexp"), QStringLiteral("^filter\\.")};
+            QStringLiteral("--get-regexp"), QStringLiteral("^(filter|gpg|hook)\\.")};
 }

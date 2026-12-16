@@ -1,6 +1,6 @@
 #pragma once
 
-// En-tête commun aux pages de droite (résultats, graphe Git, mails, réponse de l'IA) : titre
+// En-tête commun aux pages de droite (résultats, graphe Git, réponse de l'IA) : titre
 // en gras, résumé estompé dessous, boutons à droite, « fermer » en dernier. Les textes
 // viennent du projet ou d'un serveur : toujours du texte brut.
 

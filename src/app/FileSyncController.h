@@ -36,6 +36,8 @@ public:
 Q_SIGNALS:
     // Information pour la barre d'état (« x rechargé »).
     void message(const QString &text);
+    // Un fichier ouvert a changé ou disparu sur le disque.
+    void diskChanged();
     void errorOccurred(const QString &title, const QString &message);
 
 private:

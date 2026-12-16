@@ -107,6 +107,15 @@ EditorTab *EditorTabs::openFile(const QString &path)
     return addEditor(editor);
 }
 
+EditorTab *EditorTabs::openRecovered(const QString &path, const QString &text, TextEncoding::Id encoding)
+{
+    EditorTab *editor = path.isEmpty() ? nullptr : openFile(path);
+    if (!editor || editor->isModified())
+        editor = newFile();
+    editor->restoreText(text, encoding);
+    return editor;
+}
+
 EditorTab *EditorTabs::newFile()
 {
     auto *editor = new EditorTab(this);

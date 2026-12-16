@@ -39,15 +39,14 @@ void readInt(const QJsonObject &obj, const QString &section, const char *key, in
     out = static_cast<int>(d);
 }
 
-// trim : espaces du début et de la fin retirés (pas pour un mot de passe).
 void readString(const QJsonObject &obj, const QString &section, const char *key, QString &out,
-                QStringList &warnings, bool trim = true)
+                QStringList &warnings)
 {
     const QJsonValue v = obj.value(QLatin1String(key));
     if (v.isUndefined())
         return;
     if (v.isString())
-        out = trim ? v.toString().trimmed() : v.toString();
+        out = v.toString().trimmed();
     else
         warnings << QObject::tr("%1.%2 : texte attendu").arg(section, QLatin1String(key));
 }
@@ -109,7 +108,13 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "    // (true / false). ctrl-space l'ouvre à la demande dans tous les cas.\n"
         "    \"autocomplete\": true,\n"
         "    // Nombre de lettres tapées avant que la liste s'ouvre, de 1 à 10.\n"
-        "    \"autocompleteMinLength\": 3\n"
+        "    \"autocompleteMinLength\": 3,\n"
+        "    // Souligne les erreurs pendant la frappe : ruff pour Python, shellcheck pour Bash,\n"
+        "    // s'ils sont installés (true / false).\n"
+        "    \"lint\": true,\n"
+        "    // Au lancement, rouvre les onglets du projet ; lancé sans dossier depuis le menu du\n"
+        "    // bureau, rouvre le dernier projet (true / false).\n"
+        "    \"restoreSession\": true\n"
         "  },\n"
         "\n"
         "  // Terminal intégré (ctrl-shift-t).\n"
@@ -137,21 +142,6 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "    \"model\": \"\",\n"
         "    // Clé d'API, en clair dans ce fichier (chmod 600 conseillé) ; \"\" = aucune.\n"
         "    \"apiKey\": \"\"\n"
-        "  },\n"
-        "\n"
-        "  // Mails (essai, ctrl-shift-m) : une boîte IMAP, en lecture seule. Connexion seulement\n"
-        "  // quand la page des mails est ouverte.\n"
-        "  \"mail\": {\n"
-        "    // Serveur IMAP ; \"\" = mails désactivés. Ex. : \"imap.example.org\".\n"
-        "    \"host\": \"\",\n"
-        "    // Port, de 1 à 65535 ; 993 = IMAP chiffré.\n"
-        "    \"port\": 993,\n"
-        "    // Identifiant, souvent l'adresse entière.\n"
-        "    \"user\": \"\",\n"
-        "    // Mot de passe, en clair dans ce fichier (chmod 600).\n"
-        "    \"password\": \"\",\n"
-        "    // \"tls\" ; ou \"none\" (sans chiffrement), accepté seulement vers localhost.\n"
-        "    \"security\": \"tls\"\n"
         "  },\n"
         "\n")
         + (keymapHelp.isEmpty()
@@ -221,9 +211,6 @@ bool Config::load()
         return false;
     }
     apply(doc.object());
-    // Mot de passe lisible par d'autres comptes de la machine : signalé, droits non touchés.
-    if (!m_mail.password.isEmpty() && (file.permissions() & (QFile::ReadGroup | QFile::ReadOther)))
-        m_warnings << tr("mail.password lisible par d'autres utilisateurs (chmod 600 %1)").arg(m_path);
     Q_EMIT changed();
     return true;
 }
@@ -258,6 +245,8 @@ void Config::apply(const QJsonObject &root)
         readBool(e, s, "wordWrap", editor.wordWrap, m_warnings);
         readBool(e, s, "autocomplete", editor.autocomplete, m_warnings);
         readInt(e, s, "autocompleteMinLength", 1, 10, editor.autocompleteMinLength, m_warnings);
+        readBool(e, s, "lint", editor.lint, m_warnings);
+        readBool(e, s, "restoreSession", editor.restoreSession, m_warnings);
     } else if (!editorValue.isUndefined()) {
         m_warnings << tr("editor : objet { … } attendu");
     }
@@ -294,24 +283,6 @@ void Config::apply(const QJsonObject &root)
         m_warnings << tr("ai : objet { … } attendu");
     }
 
-    MailSettings mail;
-    const QJsonValue mailValue = root.value(QLatin1String("mail"));
-    if (mailValue.isObject()) {
-        const QJsonObject o = mailValue.toObject();
-        const QString s = QStringLiteral("mail");
-        readString(o, s, "host", mail.host, m_warnings);
-        readInt(o, s, "port", 1, 65535, mail.port, m_warnings);
-        readString(o, s, "user", mail.user, m_warnings);
-        readString(o, s, "password", mail.password, m_warnings, false);
-        readString(o, s, "security", mail.security, m_warnings);
-        if (mail.security != QLatin1String("tls") && mail.security != QLatin1String("none")) {
-            m_warnings << tr("mail.security : \"tls\" ou \"none\" attendu");
-            mail.security = MailSettings().security;
-        }
-    } else if (!mailValue.isUndefined()) {
-        m_warnings << tr("mail : objet { … } attendu");
-    }
-
     QJsonObject keymap;
     const QJsonValue keymapValue = root.value(QLatin1String("keymap"));
     if (keymapValue.isObject())
@@ -322,7 +293,6 @@ void Config::apply(const QJsonObject &root)
     m_editor = editor;
     m_terminal = terminal;
     m_ai = ai;
-    m_mail = mail;
     m_themeName = themeName;
     m_keymap = keymap;
 }

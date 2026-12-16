@@ -44,16 +44,19 @@ add_library(inkwell_core STATIC
     src/ai/AiClient.cpp         src/ai/AiClient.h
     src/ai/AiCommenter.cpp      src/ai/AiCommenter.h
     src/ai/AiReviewer.cpp       src/ai/AiReviewer.h
+    src/app/BackupStore.cpp src/app/BackupStore.h
     src/app/CommandLine.cpp     src/app/CommandLine.h
     src/app/CommandRegistry.cpp src/app/CommandRegistry.h
+    src/app/FileActions.cpp    src/app/FileActions.h
     src/app/FileSyncController.cpp src/app/FileSyncController.h
+    src/app/HealthCheck.cpp     src/app/HealthCheck.h
     src/app/KeymapManager.cpp   src/app/KeymapManager.h
     src/app/MainWindow.cpp      src/app/MainWindow.h
     src/app/SearchController.cpp src/app/SearchController.h
+    src/app/SessionStore.cpp src/app/SessionStore.h
     src/config/AiSettings.h
     src/config/Config.cpp       src/config/Config.h
     src/config/EditorSettings.h
-    src/config/MailSettings.h
     src/config/TerminalSettings.h
     src/editor/CodeFont.cpp src/editor/CodeFont.h
     src/editor/Autocomplete.cpp src/editor/Autocomplete.h
@@ -72,22 +75,25 @@ add_library(inkwell_core STATIC
     src/editor/Snippet.cpp      src/editor/Snippet.h
     src/editor/SnippetLibrary.cpp src/editor/SnippetLibrary.h
     src/editor/SnippetSession.cpp src/editor/SnippetSession.h
+    src/editor/SymbolList.cpp   src/editor/SymbolList.h
+    src/editor/TextEncoding.cpp src/editor/TextEncoding.h
     src/editor/TextSearch.cpp   src/editor/TextSearch.h
     src/editor/Theme.cpp        src/editor/Theme.h
     src/editor/ThemeCatalog.cpp src/editor/ThemeCatalog.h
     src/git/GitBranches.cpp    src/git/GitBranches.h
+    src/git/GitChanges.cpp      src/git/GitChanges.h
     src/git/GitCommand.cpp     src/git/GitCommand.h
     src/git/GitGraphLayout.cpp src/git/GitGraphLayout.h
+    src/git/GitGutter.cpp       src/git/GitGutter.h
+    src/git/LineDiff.cpp        src/git/LineDiff.h
     src/git/GitLog.cpp         src/git/GitLog.h
     src/git/GitLogModel.cpp    src/git/GitLogModel.h
     src/git/GitShow.cpp        src/git/GitShow.h
     src/git/GitRepository.cpp  src/git/GitRepository.h
     src/git/GitSafety.cpp      src/git/GitSafety.h
-    src/mail/ImapClient.cpp     src/mail/ImapClient.h
-    src/mail/ImapParser.cpp     src/mail/ImapParser.h
-    src/mail/MailListModel.cpp  src/mail/MailListModel.h
-    src/mail/MailTypes.h
-    src/mail/MimeMessage.cpp    src/mail/MimeMessage.h
+    src/lint/LintController.cpp src/lint/LintController.h
+    src/lint/LintProblem.h
+    src/lint/LintTool.cpp src/lint/LintTool.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
     src/project/FileTree.cpp    src/project/FileTree.h
@@ -103,6 +109,7 @@ add_library(inkwell_core STATIC
     src/ui/AppStyle.cpp         src/ui/AppStyle.h
     src/ui/BranchSelector.cpp   src/ui/BranchSelector.h
     src/ui/CommandPalette.cpp   src/ui/CommandPalette.h
+    src/ui/DiffView.cpp         src/ui/DiffView.h
     src/ui/DiskChangeBar.cpp    src/ui/DiskChangeBar.h
     src/ui/EditorStatus.cpp     src/ui/EditorStatus.h
     src/ui/FileFinder.cpp       src/ui/FileFinder.h
@@ -112,21 +119,23 @@ add_library(inkwell_core STATIC
     src/ui/FindBar.cpp          src/ui/FindBar.h
     src/ui/GitBranchIndicator.cpp src/ui/GitBranchIndicator.h
     src/ui/GitGraphDelegate.cpp src/ui/GitGraphDelegate.h
+    src/ui/GitChangesView.cpp   src/ui/GitChangesView.h
     src/ui/GitGraphView.cpp     src/ui/GitGraphView.h
+    src/ui/GoToLine.cpp         src/ui/GoToLine.h
     src/ui/LanguageSelector.cpp src/ui/LanguageSelector.h
-    src/ui/MailIndicator.cpp    src/ui/MailIndicator.h
-    src/ui/MailView.cpp         src/ui/MailView.h
     src/ui/DetailHeader.cpp src/ui/DetailHeader.h
-    src/ui/MailDelegate.cpp src/ui/MailDelegate.h
     src/ui/PanelButton.cpp src/ui/PanelButton.h
     src/ui/PanelHeader.cpp src/ui/PanelHeader.h
     src/ui/ShortDate.cpp src/ui/ShortDate.h
+    src/ui/LintIndicator.cpp src/ui/LintIndicator.h
     src/ui/MenuButton.cpp       src/ui/MenuButton.h
+    src/ui/NoticeBar.cpp src/ui/NoticeBar.h
     src/ui/PaintedItemDelegate.cpp src/ui/PaintedItemDelegate.h
     src/ui/MemoryIndicator.cpp  src/ui/MemoryIndicator.h
     src/ui/RoundedPanel.cpp     src/ui/RoundedPanel.h
     src/ui/SearchResultDelegate.cpp src/ui/SearchResultDelegate.h
     src/ui/SearchResultsView.cpp src/ui/SearchResultsView.h
+    src/ui/SymbolSelector.cpp   src/ui/SymbolSelector.h
     src/ui/StatusItem.cpp       src/ui/StatusItem.h
     src/ui/ToolTip.cpp          src/ui/ToolTip.h
     resources/snippets.qrc
@@ -178,6 +187,8 @@ set(CPACK_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS         # dossiers en 755 quel q
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "notpeje")
 set(CPACK_DEBIAN_PACKAGE_SECTION editors)
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)          # dépendances calculées par dpkg-shlibdeps
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-svg-plugins")
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-svg-plugins, shellcheck")
+# ruff : absent de Debian 13, un Recommends ne servirait à rien (voir ik --doctor).
+set(CPACK_DEBIAN_PACKAGE_SUGGESTS "ruff")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)

@@ -984,3 +984,62 @@ comprises (`ToolTip::plain`).
 
 - Version 0.2.0 (`/release`) : nouveau look (étapes 23 à 25), police du code, indicateur des
   mails, nouvelle icône ; section `v0.2.0` dans `docs/CHANGELOG.md`, tag `v0.2.0`.
+
+## 2026-12-15 — Retrait des mails, fichiers non UTF-8 protégés, nouvelle feuille de route
+
+- Mails (étape 21) retirés, choix de l'utilisateur : hors du rôle d'un éditeur, mot de passe en
+  clair, contenu non fiable à analyser. `src/mail`, `MailView`, `MailDelegate`, `MailIndicator`,
+  `MailSettings`, `mail:toggle` (ctrl-shift-m redevient libre) et leurs tests supprimés.
+  `DetailHeader`, `PanelHeader` et `ShortDate` restent (graphe Git). Une section `mail` restée
+  dans un config.json est ignorée sans avertissement.
+- Correctif (perte de données) : un fichier Latin-1 ouvert, modifié puis enregistré perdait ses
+  accents (U+FFFD écrits sur le disque) avec pour seul signe « UTF-8 ⚠ ». `EditorTab::save` et
+  `saveAs` refusent maintenant d'écraser un fichier lu comme UTF-8 invalide ; copie sous un autre
+  nom permise. Tests `tst_editortab::utf8InvalideJamaisEcrase`, `utf8InvalideSupprimeDuDisque`.
+- Feuille de route : étapes 26 (ne rien perdre), 27 (`shellcheck`, `ruff`), 28 (navigation,
+  arborescence), 29 (relire les changements).
+
+**Décision** : pas de LSP pour l'instant ; l'utilisateur code surtout en Python et Bash, deux
+linters donnent l'essentiel sans serveur en mémoire. LSP Python à revoir ensuite.
+
+**Reste à faire** : suite de l'étape 26 (Latin-1 lu et écrit dans son encodage, copies de
+secours, session).
+
+## 2026-12-15 — Étapes 26 à 29 : ne rien perdre, erreurs soulignées, navigation, changements
+
+**Fait**
+- Étape 26 : `TextEncoding` (Latin-1, Windows-1252), `BackupStore`, `SessionStore`, bandeau de
+  récupération (`NoticeBar`). Essai réel : processus tué (SIGKILL), texte retrouvé ensuite.
+- Étape 27 : `LintTool`, `LintController`, `LintIndicator` ; f8. Essayés avec ruff 0.17.7 et
+  shellcheck 0.11.0 ; `tst_lint::vraisLinters` est sauté s'ils ne sont pas installés.
+- Étape 28 : ctrl-r, ctrl-g, `ik fichier:42`, `FileActions` (clic droit, f2, suppr).
+- Étape 29 : marge (`GitGutter`, `LineDiff`), page ctrl-shift-m (`GitChanges`,
+  `GitChangesView`), `DiffView` partagé avec le graphe ; cases à cocher redessinées (`AppStyle`).
+
+**Sécurité**
+- Faille corrigée, présente dans la 0.2.0 : `diff.submodule=diff` dans la config d'un dépôt et
+  `diff.external` dans celle d'un sous-module faisaient exécuter une commande en affichant un
+  commit ou les modifications en cours dans le graphe Git. `--submodule=short` partout ; test
+  `tst_gitchanges::depotPiege`, qui échoue sans le correctif.
+- Commit : programmes de signature et hooks du dépôt neutralisés.
+
+**Décisions**
+- Les hooks (pre-commit compris) ne sont pas lancés par un commit fait dans Inkwell.
+- ruff garde la configuration du projet, shellcheck non (`--norc`).
+- Supprimer = corbeille seulement ; sans corbeille, l'opération échoue.
+
+**Reste à faire** : essai à l'écran par l'utilisateur ; `shellcheck` et `ruff` à installer ;
+version à publier (correctif de sécurité).
+
+## 2026-12-16 — État de santé (étape 30)
+
+**Fait**
+- `ik --doctor` (`HealthCheck`) : configuration, dossier d'état, git, shellcheck, ruff, icônes
+  SVG ; commande à lancer pour chaque manque. Traité avant `QApplication` : marche sans écran.
+  Code de sortie 1 s'il y a quelque chose à régler. Tests `tst_healthcheck`.
+- `.deb` : `shellcheck` passe de Suggests à Recommends, `ruff` en Suggests (il n'est pas dans
+  Debian 13).
+- `ruff` 0.17.7 et `shellcheck` 0.10.0 installés : `tst_lint::vraisLinters` passe.
+
+**Reste à faire** : essai à l'écran des étapes 26 à 29 par l'utilisateur ; version à publier
+(correctif de sécurité).

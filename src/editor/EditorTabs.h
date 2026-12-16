@@ -8,6 +8,7 @@
 // errorOccurred : c'est la fenêtre qui les affiche.
 
 #include "config/EditorSettings.h"
+#include "editor/TextEncoding.h"
 #include "editor/Theme.h"
 
 #include <QPointer>
@@ -30,6 +31,9 @@ public:
 
     explicit EditorTabs(QWidget *parent = nullptr);
 
+    // Rouvre un texte sauvegardé (copie de secours) : modifié, non enregistré. path vide, ou
+    // illisible, ou déjà ouvert avec d'autres modifications : onglet sans titre.
+    EditorTab *openRecovered(const QString &path, const QString &text, TextEncoding::Id encoding);
     // Ouvre un fichier, ou active son onglet s'il est déjà ouvert. nullptr si échec.
     EditorTab *openFile(const QString &path);
     // Nouvel onglet sans titre.

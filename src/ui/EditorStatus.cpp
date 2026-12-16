@@ -32,6 +32,7 @@ EditorStatus::EditorStatus(QStatusBar *bar, QObject *parent)
     m_language->setToolTip(tr("Langage : cliquer pour le choisir (ctrl-shift-l)"));
     m_language->setClickable(true);
     connect(m_eol, &StatusItem::clicked, this, &EditorStatus::showEolMenu);
+    connect(m_encoding, &StatusItem::clicked, this, &EditorStatus::showEncodingMenu);
     connect(m_language, &StatusItem::clicked, this, &EditorStatus::languageClicked);
     refreshAll();
 }
@@ -195,14 +196,34 @@ void EditorStatus::refreshEncoding()
 {
     if (!m_editor)
         return;
-    if (m_editor->hasInvalidUtf8()) {
-        m_encoding->setText(QStringLiteral("UTF-8 ⚠"));
-        m_encoding->setToolTip(tr("Fichier qui n'est pas de l'UTF-8 valide : les octets invalides "
-                                  "sont remplacés et l'enregistrement les perdra"));
+    const bool invalid = m_editor->hasInvalidUtf8();
+    m_encoding->setClickable(!invalid);
+    if (invalid) {
+        m_encoding->setText(tr("Encodage ⚠"));
+        m_encoding->setToolTip(tr("Fichier binaire ou d'encodage inconnu : les octets illisibles sont "
+                                  "remplacés à l'écran, et l'enregistrement est refusé pour ne pas les perdre"));
         return;
     }
-    m_encoding->setText(m_editor->hasBom() ? QStringLiteral("UTF-8 BOM") : QStringLiteral("UTF-8"));
-    m_encoding->setToolTip(tr("Encodage du fichier"));
+    m_encoding->setText(TextEncoding::name(m_editor->encoding()) + (m_editor->hasBom() ? QStringLiteral(" BOM") : QString()));
+    m_encoding->setToolTip(tr("Encodage du fichier : cliquer pour en changer"));
+}
+
+void EditorStatus::showEncodingMenu()
+{
+    if (!m_editor || m_editor->hasInvalidUtf8())
+        return;
+    QMenu menu;
+    for (TextEncoding::Id id : {TextEncoding::Id::Utf8, TextEncoding::Id::Latin1, TextEncoding::Id::Windows1252}) {
+        QAction *action = menu.addAction(tr("Enregistrer en %1").arg(TextEncoding::name(id)));
+        action->setCheckable(true);
+        action->setChecked(id == m_editor->encoding());
+        connect(action, &QAction::triggered, this, [this, id] {
+            if (m_editor)
+                m_editor->setEncoding(id);
+        });
+    }
+    const QPoint at = m_encoding->mapToGlobal(QPoint(0, 0));
+    menu.exec(at - QPoint(0, menu.sizeHint().height()));
 }
 
 void EditorStatus::refreshLanguage()

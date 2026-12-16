@@ -62,6 +62,26 @@ private Q_SLOTS:
         QCOMPARE(req.files.at(1), QFileInfo(b).absoluteFilePath());
     }
 
+    void fichierEtLigne()
+    {
+        QTemporaryDir tmp;
+        auto create = [&tmp](const char *name) {
+            QFile f(tmp.filePath(QString::fromLatin1(name)));
+            return f.open(QIODevice::WriteOnly) ? f.fileName() : QString();
+        };
+        const QString a = create("a.py");
+        const QString odd = create("b.py:3");
+        OpenRequest req = parseOpenRequest({a + QStringLiteral(":42")});
+        QCOMPARE(req.files, QStringList{a});
+        QCOMPARE(req.positions.value(a), (std::pair{42, 1}));
+        QCOMPARE(req.projectDir, QDir(tmp.path()).absolutePath());
+        req = parseOpenRequest({a + QStringLiteral(":42:7"), odd, a + QStringLiteral(".txt:5")});
+        QCOMPARE(req.positions.value(a), (std::pair{42, 7}));
+        QCOMPARE(req.files.at(1), odd);                              // existe sous ce nom
+        QCOMPARE(req.files.at(2), a + QStringLiteral(".txt:5"));     // a.py.txt n'existe pas
+        QCOMPARE(req.positions.size(), 1);
+    }
+
     void premierDossierGagne()
     {
         QTemporaryDir t1, t2;

@@ -37,7 +37,9 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
     "showWhitespace": false,
     "wordWrap": false,
     "autocomplete": true,
-    "autocompleteMinLength": 3
+    "autocompleteMinLength": 3,
+    "lint": true,
+    "restoreSession": true
   },
   "terminal": {
     "shell": "",
@@ -49,13 +51,6 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
     "url": "https://api.openai.com/v1",
     "model": "",
     "apiKey": ""
-  },
-  "mail": {
-    "host": "",
-    "port": 993,
-    "user": "",
-    "password": "",
-    "security": "tls"
   },
   "keymap": {}
 }
@@ -77,6 +72,8 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `editor.wordWrap` | booléen | `false` | retour à la ligne automatique |
 | `editor.autocomplete` | booléen | `true` | liste de complétion pendant la frappe (ctrl-space l'ouvre dans tous les cas) |
 | `editor.autocompleteMinLength` | entier 1–10 | `3` | lettres tapées avant que la liste s'ouvre (sauf préfixe exact d'un snippet, comme `if`) |
+| `editor.lint` | booléen | `true` | souligne les erreurs pendant la frappe : `ruff` pour Python, `shellcheck` pour Bash, s'ils sont installés |
+| `editor.restoreSession` | booléen | `true` | au lancement sans fichier, rouvre le dernier projet et ses onglets |
 | `terminal.shell` | texte | `""` | programme du terminal ; vide = `$SHELL`, sinon `/bin/bash` (vaut au prochain lancement) |
 | `terminal.fontFamily` | texte | `""` | police du terminal ; vide = celle de l'éditeur (JetBrains Mono : variante NL, sans ligatures) |
 | `terminal.fontSize` | entier 0 ou 6–72 | `0` | taille en points ; 0 = celle de l'éditeur |
@@ -84,11 +81,6 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `ai.url` | texte | `"https://api.openai.com/v1"` | adresse de base d'une API compatible OpenAI, sans `/chat/completions` (voir « IA ») |
 | `ai.model` | texte | `""` | modèle ; vide = IA désactivée |
 | `ai.apiKey` | texte | `""` | clé d'API (en-tête `Authorization: Bearer`) ; vide = aucune (serveur local) |
-| `mail.host` | texte | `""` | serveur IMAP ; vide = mails désactivés (voir « Mails ») |
-| `mail.port` | entier 1–65535 | `993` | port IMAP |
-| `mail.user` | texte | `""` | identifiant, souvent l'adresse entière |
-| `mail.password` | texte | `""` | mot de passe, en clair dans ce fichier |
-| `mail.security` | `"tls"` ou `"none"` | `"tls"` | `"none"` (sans chiffrement) accepté seulement vers `localhost` |
 | `keymap` | objet | `{}` | surcharges de raccourcis (voir plus bas) |
 
 ## IA
@@ -121,33 +113,6 @@ Toute API compatible OpenAI. Rien n'est envoyé tant qu'on ne lance pas une comm
 - La clé est **en clair** dans `config.json` : `chmod 600 ~/.config/inkwell/config.json`, et
   ne pas publier ce fichier (dotfiles). Avec une adresse `http://` distante, la clé circule
   en clair : `https://` pour tout serveur qui n'est pas local.
-
-## Mails (essai)
-
-Une boîte IMAP, en **lecture seule** : rien n'est changé sur le serveur, un message lu dans
-Inkwell y reste non lu. `mail:toggle` (ctrl-shift-m) ouvre la page à droite des éditeurs.
-
-```json
-"mail": {
-  "host": "imap.example.org",
-  "port": 993,
-  "user": "moi@example.org",
-  "password": "…",
-  "security": "tls"
-}
-```
-
-- Section à ajouter à la main dans un config.json déjà créé, puis
-  `chmod 600 ~/.config/inkwell/config.json` : le mot de passe y est **en clair** (avertissement
-  dans la barre d'état si d'autres utilisateurs peuvent lire le fichier). Ne pas publier ce
-  fichier (dotfiles).
-- Page : choix du dossier, 100 messages les plus récents (non lus en gras), message choisi
-  dessous. Connexion seulement tant que la page est ouverte ; ⟳ relit le dossier ; échap ferme.
-- Messages montrés en texte brut : pas d'image distante, pas de lien cliquable. Un message
-  seulement en HTML est converti en texte (les adresses de ses liens n'apparaissent pas).
-  Pièces jointes : nom seulement. Au plus 2 Mo lus par message.
-- Certificat invalide (autosigné, périmé, autre nom) : connexion refusée.
-- Pas encore : envoi, marquer lu, archiver, supprimer, STARTTLS (port 143), plusieurs comptes.
 
 ## Thèmes
 
@@ -288,6 +253,11 @@ Linux). La section `keymap` change ses raccourcis :
 | `fuzzy-finder:toggle-buffer-finder` | `ctrl-b` | Fichier | trouver un onglet ouvert (le précédent en tête) |
 | `command-palette:toggle` | `ctrl-shift-p` | Affichage | palette de commandes : titre, identifiant et raccourci de chaque commande |
 | `grammar-selector:show` | `ctrl-shift-l` | Affichage | choisir le langage de l'onglet (forcé jusqu'à sa fermeture ; « Détection automatique » pour revenir) |
+| `encoding-selector:show` | `ctrl-shift-u` | Affichage | encodage d'enregistrement (UTF-8, Latin-1, Windows-1252) |
+| `symbols-view:toggle-file-symbols` | `ctrl-r` | Fichier | fonctions et classes du fichier (Python, Bash) |
+| `go-to-line:toggle` | `ctrl-g` | Fichier | aller à la ligne : `42` ou `42:7` |
+| `linter:next-problem` | `f8` | Sélection | problème suivant signalé par ruff ou shellcheck |
+| `linter:previous-problem` | `shift-f8` | Sélection | problème précédent |
 | `core:undo` | `ctrl-z` | Édition | annuler |
 | `core:redo` | `ctrl-y`, `ctrl-shift-z` | Édition | rétablir |
 | `core:cut` | `ctrl-x` | Édition | couper |
@@ -331,7 +301,10 @@ Linux). La section `keymap` change ses raccourcis :
 | `terminal:toggle` | `ctrl-shift-t`, `ctrl-\``, `ctrl-²` | Affichage | montrer le terminal et y aller ; s'il est visible, le cacher |
 | `terminal:focus` | `alt-\``, `alt-²` | Affichage | passer de l'éditeur au terminal (montré au besoin) et retour |
 | `git:graph` | `ctrl-shift-g` | Affichage | graphe Git du dépôt à droite des éditeurs (à la place des résultats de recherche) ; s'il est visible, le cacher. Dans la page : clic ou ↑↓ montre les modifications du commit (ligne « Modifications en cours » en tête), ctrl-c copie le commit, échap ferme |
-| `mail:toggle` | `ctrl-shift-m` | Affichage | mails à droite des éditeurs, en lecture seule (voir « Mails ») ; s'ils sont visibles, les cacher. Dans la page : clic ou ↑↓ montre le message, échap ferme |
+| `git:changes` | `ctrl-shift-m` | Affichage | page des changements : fichiers modifiés et nouveaux (case : indexé), différences, message, commit (ctrl-entrée ; les hooks Git ne sont pas lancés). Clic dans les différences ou double-clic sur un fichier : l'ouvrir à la bonne ligne |
+| `git-diff:move-to-next-diff` | `alt-g down` | Affichage | changement suivant dans le fichier |
+| `git-diff:move-to-previous-diff` | `alt-g up` | Affichage | changement précédent |
+| `git-diff:revert-hunk` | `ctrl-alt-z` | Affichage | rendre au bloc sous le curseur son texte de l'index (ctrl-z annule) |
 | `pane:show-next-item` | `ctrl-pagedown` | Affichage | onglet suivant (ordre des onglets) |
 | `pane:show-previous-item` | `ctrl-pageup` | Affichage | onglet précédent (ordre des onglets) |
 | `pane:show-next-recently-used-item` | `ctrl-tab` | Affichage | onglet utilisé juste avant ; ctrl tenu, chaque tab remonte plus loin |
@@ -356,6 +329,9 @@ Dans l'éditeur (touches fixes, hors config) : tab déploie le snippet dont le p
 précède le curseur, puis passe au champ suivant ; shift-tab revient au précédent ; échap
 ferme la liste de complétion ou termine le snippet avant de réduire les sélections.
 Dans la liste de complétion : haut / bas, tab ou entrée = choisir, échap = fermer.
+
+Dans l'arborescence : `f2` renomme, `suppr` met à la corbeille (touches fixes ; aussi au clic
+droit, avec nouveau fichier et nouveau dossier).
 
 Dans les popups de recherche floue (ctrl-p, ctrl-b, ctrl-shift-p ; touches fixes) :
 haut / bas (en boucle), page haut / bas, entrée ou clic = choisir, échap = fermer. Le motif

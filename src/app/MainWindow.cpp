@@ -3,10 +3,13 @@
 #include "ai/AiClient.h"
 #include "ai/AiCommenter.h"
 #include "ai/AiReviewer.h"
+#include "app/BackupStore.h"
 #include "app/CommandRegistry.h"
+#include "app/FileActions.h"
 #include "app/FileSyncController.h"
 #include "app/KeymapManager.h"
 #include "app/SearchController.h"
+#include "app/SessionStore.h"
 
 #include "config/Config.h"
 #include "editor/Autocomplete.h"
@@ -15,7 +18,10 @@
 #include "editor/LineOps.h"
 #include "editor/MultiCursor.h"
 #include "editor/SnippetLibrary.h"
+#include "editor/SymbolList.h"
+#include "git/GitGutter.h"
 #include "git/GitRepository.h"
+#include "lint/LintController.h"
 #include "project/FileTree.h"
 #include "project/FileWatcher.h"
 #include "project/ProjectIndex.h"
@@ -29,12 +35,15 @@
 #include "ui/AiResultView.h"
 #include "ui/BranchSelector.h"
 #include "ui/GitBranchIndicator.h"
+#include "ui/GitChangesView.h"
 #include "ui/GitGraphView.h"
 #include "ui/FindBar.h"
-#include "ui/MailView.h"
-#include "ui/MailIndicator.h"
+#include "ui/GoToLine.h"
+#include "ui/LintIndicator.h"
+#include "ui/SymbolSelector.h"
 #include "ui/MemoryIndicator.h"
 #include "ui/MenuButton.h"
+#include "ui/NoticeBar.h"
 #include "ui/RoundedPanel.h"
 #include "ui/ToolTip.h"
 #include "ui/SearchResultsView.h"
@@ -52,6 +61,7 @@
 #include <QMessageBox>
 #include <QPaintEvent>
 #include <QPainter>
+#include <QPushButton>
 #include <QSplitter>
 #include <QStatusBar>
 #include <QStyle>
@@ -59,6 +69,17 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+
+namespace {
+
+// Sessions et copies de secours : dossier d'état, ou à côté d'un config.json donné (tests).
+QString stateDir(const QString &configPath)
+{
+    return configPath.isEmpty() ? SessionStore::defaultStateDir()
+                                : QFileInfo(configPath).absolutePath() + QStringLiteral("/state");
+}
+
+} // namespace
 
 MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     : QMainWindow(parent)
@@ -78,12 +99,20 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_search(new SearchController(m_findBar, m_results, m_tabs, this))
     , m_diskBar(new DiskChangeBar(m_editorArea))
     , m_fileSync(new FileSyncController(m_tabs, m_diskBar, this))
+    , m_recoveryBar(new NoticeBar(m_editorArea))
+    , m_backups(new BackupStore(stateDir(configPath), m_tabs, this))
+    , m_sessions(std::make_unique<SessionStore>(stateDir(configPath)))
+    , m_sessionTimer(new QTimer(this))
     , m_index(new ProjectIndex(this))
+    , m_fileActions(new FileActions(m_tabs, this))
     , m_editorStatus(new EditorStatus(statusBar(), this))
+    , m_linter(new LintController(m_tabs, this))
+    , m_gitGutter(new GitGutter(m_tabs, this))
+    , m_gitPulse(new QTimer(this))
+    , m_lintIndicator(new LintIndicator(statusBar()))
     , m_gitIndicator(new GitBranchIndicator(statusBar()))
     , m_ai(new AiClient(this))
     , m_aiIndicator(new AiIndicator(m_ai, statusBar()))
-    , m_mailIndicator(new MailIndicator(statusBar()))
     , m_snippets(std::make_unique<SnippetLibrary>(SnippetLibrary::pathNextTo(m_config->path())))
     , m_settingsWatcher(new FileWatcher(this))
 {
@@ -99,6 +128,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     auto *editorLayout = new QVBoxLayout(m_editorArea);
     editorLayout->setContentsMargins(0, 0, 0, 0);
     editorLayout->setSpacing(RoundedPanel::Gap);
+    editorLayout->addWidget(m_recoveryBar);
     editorLayout->addWidget(m_diskBar);
     editorLayout->addWidget(m_editorSplitter, 1);
     editorLayout->addWidget(m_findBar);
@@ -136,6 +166,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     RoundedPanel::install(m_results);
     RoundedPanel::install(m_findBar);
     RoundedPanel::install(m_diskBar, QPalette::NoRole);
+    RoundedPanel::install(m_recoveryBar, QPalette::NoRole);
     setCentralWidget(m_splitter);
 
     // Arbre caché (aucun projet, ctrl-\\) : le bouton ☰ passe à gauche des onglets.
@@ -154,6 +185,18 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
         sizeSidePage(m_results);
     });
     connect(m_fileTree, &FileTree::searchInFolderRequested, m_search, &SearchController::searchInFolder);
+    connectFileActions();
+    // Commande dans le terminal, fichier ouvert réécrit : état Git relu, au plus toutes les 3 s.
+    m_gitPulse->setSingleShot(true);
+    m_gitPulse->setInterval(3000);
+    connect(m_gitPulse, &QTimer::timeout, this, [this] {
+        if (m_git)
+            m_git->refresh();
+    });
+    connect(m_fileSync, &FileSyncController::diskChanged, this, [this] {
+        if (!m_gitPulse->isActive())
+            m_gitPulse->start();
+    });
     connect(m_tabs, &EditorTabs::errorOccurred, this, &MainWindow::showError);
     connect(m_fileSync, &FileSyncController::errorOccurred, this, &MainWindow::showError);
     connect(m_fileSync, &FileSyncController::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
@@ -164,15 +207,27 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
         applyTerminalSettings();
     });
 
+    // Onglets du projet retenus peu après chaque changement (et à la fermeture).
+    m_sessionTimer->setSingleShot(true);
+    m_sessionTimer->setInterval(1000);
+    connect(m_sessionTimer, &QTimer::timeout, this, &MainWindow::saveSession);
+    connect(m_tabs, &EditorTabs::currentEditorChanged, m_sessionTimer, qOverload<>(&QTimer::start));
+    connect(m_tabs, &EditorTabs::editorOpened, m_sessionTimer, [this](EditorTab *editor) {
+        connect(editor, &QObject::destroyed, m_sessionTimer, qOverload<>(&QTimer::start));
+    });
+
     registerCommands();
     buildMenus();
     m_keymapWarnings = m_keymap->apply();   // défauts, même si config.json est illisible
     m_config->setKeymapHelp(m_keymap->configHelp());
-    // Barre d'état : éditeur courant (EditorStatus), puis IA, mails, branche Git et mémoire à droite.
+    // Barre d'état : éditeur courant (EditorStatus), puis IA, branche Git et mémoire à droite.
     statusBar()->setContentsMargins(RoundedPanel::Gap, 3, RoundedPanel::Gap, 3);
+    statusBar()->addPermanentWidget(m_lintIndicator);
+    connect(m_linter, &LintController::updated, this, [this] {
+        m_lintIndicator->show(m_linter->toolName(), m_linter->error(), m_tabs->currentEditor());
+    });
+    connect(m_lintIndicator, &StatusItem::clicked, this, [this] { goToProblem(1); });
     statusBar()->addPermanentWidget(m_aiIndicator);
-    statusBar()->addPermanentWidget(m_mailIndicator);
-    connect(m_mailIndicator, &StatusItem::clicked, this, &MainWindow::toggleMail);
     statusBar()->addPermanentWidget(m_gitIndicator);
     statusBar()->addPermanentWidget(new MemoryIndicator(statusBar()));
     connect(m_tabs, &EditorTabs::currentEditorChanged, m_editorStatus, &EditorStatus::setEditor);
@@ -206,6 +261,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
          {QStringLiteral("application:new-file"), QStringLiteral("application:open-file"),
           QStringLiteral("application:open-folder"), QStringLiteral("-"),
           QStringLiteral("fuzzy-finder:toggle-file-finder"), QStringLiteral("fuzzy-finder:toggle-buffer-finder"),
+          QStringLiteral("symbols-view:toggle-file-symbols"), QStringLiteral("go-to-line:toggle"),
           QStringLiteral("-"), QStringLiteral("core:save"),
           QStringLiteral("core:save-as"), QStringLiteral("core:close"), QStringLiteral("-"),
           QStringLiteral("application:quit")}},
@@ -225,7 +281,8 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("find-and-replace:select-skip"), QStringLiteral("find-and-replace:select-undo"),
           QStringLiteral("-"), QStringLiteral("editor:add-selection-above"),
           QStringLiteral("editor:add-selection-below"), QStringLiteral("editor:select-line"), QStringLiteral("-"),
-          QStringLiteral("editor:consolidate-selections")}},
+          QStringLiteral("editor:consolidate-selections"), QStringLiteral("-"),
+          QStringLiteral("linter:next-problem"), QStringLiteral("linter:previous-problem")}},
         {tr("&Rechercher"),
          {QStringLiteral("find-and-replace:show"), QStringLiteral("find-and-replace:show-replace"),
           QStringLiteral("project-find:show"),
@@ -240,10 +297,12 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("find-and-replace:toggle-whole-word-option"),
           QStringLiteral("find-and-replace:toggle-regex-option")}},
         {tr("&Affichage"),
-         {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"), QStringLiteral("-"),
+         {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"),
+          QStringLiteral("encoding-selector:show"), QStringLiteral("-"),
           QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
+          QStringLiteral("git:changes"), QStringLiteral("git-diff:move-to-next-diff"),
+          QStringLiteral("git-diff:move-to-previous-diff"), QStringLiteral("git-diff:revert-hunk"),
           QStringLiteral("git:graph"), QStringLiteral("git:switch-branch"),
-          QStringLiteral("mail:toggle"),
           QStringLiteral("-"), QStringLiteral("pane:show-next-item"),
           QStringLiteral("pane:show-previous-item"), QStringLiteral("pane:show-next-recently-used-item"),
           QStringLiteral("pane:show-previous-recently-used-item")}},
@@ -304,6 +363,9 @@ void MainWindow::registerFileCommands()
            [this] { showFileFinder(false); });
     c->add(QStringLiteral("fuzzy-finder:toggle-buffer-finder"), tr("Trouver un onglet ouvert…"),
            [this] { showFileFinder(true); });
+    c->add(QStringLiteral("symbols-view:toggle-file-symbols"), tr("Aller à une fonction ou une classe…"),
+           [this] { toggleSymbols(); });
+    c->add(QStringLiteral("go-to-line:toggle"), tr("Aller à la ligne…"), [this] { toggleGoToLine(); });
 }
 
 void MainWindow::registerEditCommands()
@@ -362,6 +424,19 @@ void MainWindow::registerEditCommands()
     c->add(QStringLiteral("application:open-your-snippets"), tr("Mes snippets"), [this] { openUserSnippets(); });
 }
 
+void MainWindow::goToProblem(int step)
+{
+    EditorTab *editor = m_tabs->currentEditor();
+    if (!editor)
+        return;
+    if (const LintProblem *p = editor->goToProblem(step)) {
+        flash(p->code.isEmpty() ? p->message : p->code + QStringLiteral(" : ") + p->message, MessageTime::Long);
+        editor->setFocus(Qt::ShortcutFocusReason);
+    } else {
+        flash(tr("Aucun problème signalé"), MessageTime::Short);
+    }
+}
+
 void MainWindow::registerSelectionCommands()
 {
     addEditorCommand(QStringLiteral("find-and-replace:select-next"), tr("Sélectionner l'occurrence suivante"),
@@ -378,6 +453,8 @@ void MainWindow::registerSelectionCommands()
                      [](EditorTab *e) { e->multiCursor()->addSelectionBelow(); });
     addEditorCommand(QStringLiteral("editor:select-line"), tr("Sélectionner la ligne"),
                      [](EditorTab *e) { LineOps::selectLines(e); });
+    m_commands->add(QStringLiteral("linter:next-problem"), tr("Problème suivant"), [this] { goToProblem(1); });
+    m_commands->add(QStringLiteral("linter:previous-problem"), tr("Problème précédent"), [this] { goToProblem(-1); });
     // Échap : ferme d'abord la barre de recherche, puis réduit les sélections.
     m_commands->add(QStringLiteral("editor:consolidate-selections"), tr("Une seule sélection"), [this] {
         if (!m_findBar->isHidden())
@@ -429,10 +506,20 @@ void MainWindow::registerViewCommands()
     c->add(QStringLiteral("tree-view:toggle"), tr("Afficher/masquer l'arborescence"), [this] { toggleFileTree(); });
     c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { toggleTerminal(); });
     c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"), [this] { toggleTerminalFocus(); });
+    c->add(QStringLiteral("git:changes"), tr("Relire et commiter les changements"), [this] { toggleGitChanges(); });
+    c->add(QStringLiteral("git-diff:move-to-next-diff"), tr("Changement Git suivant"), [this] {
+        if (!m_gitGutter->goToChange(1))
+            flash(tr("Aucun changement Git dans ce fichier"), MessageTime::Short);
+    });
+    c->add(QStringLiteral("git-diff:move-to-previous-diff"), tr("Changement Git précédent"), [this] {
+        if (!m_gitGutter->goToChange(-1))
+            flash(tr("Aucun changement Git dans ce fichier"), MessageTime::Short);
+    });
+    c->add(QStringLiteral("git-diff:revert-hunk"), tr("Annuler le bloc modifié"), [this] { revertHunk(); });
     c->add(QStringLiteral("git:graph"), tr("Afficher/masquer le graphe Git"), [this] { toggleGitGraph(); });
     c->add(QStringLiteral("git:switch-branch"), tr("Changer de branche…"), [this] { toggleBranchSelector(); });
-    c->add(QStringLiteral("mail:toggle"), tr("Afficher/masquer les mails"), [this] { toggleMail(); });
     c->add(QLatin1String(CommandPalette::ToggleId), tr("Palette de commandes…"), [this] { toggleCommandPalette(); });
+    c->add(QStringLiteral("encoding-selector:show"), tr("Choisir l'encodage…"), [this] { m_editorStatus->showEncodingMenu(); });
     c->add(QStringLiteral("grammar-selector:show"), tr("Choisir le langage…"), [this] { toggleLanguageSelector(); });
     c->add(QStringLiteral("pane:show-next-item"), tr("Onglet suivant"), [this] { m_tabs->showNextTab(); });
     c->add(QStringLiteral("pane:show-previous-item"), tr("Onglet précédent"), [this] { m_tabs->showPreviousTab(); });
@@ -561,6 +648,11 @@ void MainWindow::openProject(const QString &dir)
         m_git = new GitRepository(this);
         m_gitIndicator->setRepository(m_git);
         m_fileTree->setGitRepository(m_git);
+        m_gitGutter->setRepository(m_git);
+        connect(m_git, &GitRepository::refreshed, this, [this] {
+            if (m_gitChanges && !m_gitChanges->isHidden())
+                m_gitChanges->reload();
+        });
         connect(m_git, &GitRepository::changed, this, &MainWindow::onGitChanged);
     }
     QTimer::singleShot(0, m_git, [git = m_git, dir = m_projectDir] { git->setRoot(dir); });
@@ -575,12 +667,123 @@ void MainWindow::openFile(const QString &path)
     m_tabs->openFile(path);
 }
 
+void MainWindow::openFileAt(const QString &path, const std::pair<int, int> &position)
+{
+    EditorTab *editor = m_tabs->openFile(path);
+    if (editor && position.first > 0)
+        editor->goTo(position.first - 1, position.second - 1);
+}
+
+void MainWindow::connectFileActions()
+{
+    connect(m_fileTree, &FileTree::newFileRequested, m_fileActions, &FileActions::newFile);
+    connect(m_fileTree, &FileTree::newFolderRequested, m_fileActions, &FileActions::newFolder);
+    connect(m_fileTree, &FileTree::renameRequested, m_fileActions, &FileActions::rename);
+    connect(m_fileTree, &FileTree::trashRequested, m_fileActions, &FileActions::trash);
+    connect(m_fileActions, &FileActions::errorOccurred, this, &MainWindow::showError);
+    connect(m_fileActions, &FileActions::created, this, [this](const QString &path, bool isDir) {
+        m_fileTree->reveal(path);
+        if (!isDir)
+            openFile(path);
+    });
+    connect(m_fileActions, &FileActions::renamed, this,
+            [this](const QString &, const QString &to) { m_fileTree->reveal(to); });
+    connect(m_fileActions, &FileActions::changed, this, [this] {
+        if (m_git)
+            m_git->refresh();
+    });
+}
+
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (m_tabs->confirmCloseAll())
-        event->accept();
-    else
+    if (!m_tabs->confirmCloseAll()) {
         event->ignore();
+        return;
+    }
+    saveSession();
+    m_sessionActive = false;
+    m_backups->finish();   // tout est enregistré, ou abandonné exprès
+    event->accept();
+}
+
+void MainWindow::restoreSession(const QString &dir)
+{
+    const bool enabled = m_config->editor().restoreSession;
+    const QString project = dir.isEmpty() && enabled ? m_sessions->last().project : dir;
+    if (!project.isEmpty() && QFileInfo(project).isDir())
+        openProject(project);
+    if (!enabled)
+        return;
+    openSessionFiles();
+    m_sessionActive = true;
+}
+
+void MainWindow::openSessionFiles()
+{
+    const SessionStore::Session session = m_sessions->session(m_projectDir);
+    EditorTab *current = nullptr;
+    for (qsizetype i = 0; i < session.files.size(); ++i) {
+        const SessionStore::File &file = session.files.at(i);
+        if (!QFileInfo(file.path).isFile())
+            continue;   // supprimé depuis
+        EditorTab *editor = m_tabs->openFile(file.path);
+        if (!editor)
+            continue;
+        editor->goTo(file.line, file.column);
+        if (i == session.current)
+            current = editor;
+    }
+    if (current)
+        m_tabs->setCurrentWidget(current);
+}
+
+void MainWindow::saveSession()
+{
+    if (!m_sessionActive || !m_config->editor().restoreSession)
+        return;
+    SessionStore::Session session;
+    session.project = m_projectDir;
+    for (EditorTab *editor : m_tabs->editors()) {
+        if (editor->isUntitled())
+            continue;
+        int line = 0;
+        int column = 0;
+        editor->getCursorPosition(&line, &column);
+        if (editor == m_tabs->currentEditor())
+            session.current = static_cast<int>(session.files.size());
+        session.files << SessionStore::File{editor->filePath(), line, column};
+    }
+    m_sessions->save(session);
+}
+
+void MainWindow::offerRecovery()
+{
+    const QList<BackupStore::Backup> &found = m_backups->findOrphans();
+    if (found.isEmpty())
+        return;
+    QStringList names;
+    for (const BackupStore::Backup &b : found) {
+        if (names.size() == 5) {
+            names << QStringLiteral("…");
+            break;
+        }
+        names << (b.path.isEmpty() ? tr("sans titre") : QFileInfo(b.path).fileName());
+    }
+    m_recoveryBar->setText(tr("%1 texte(s) non enregistré(s) retrouvé(s) : %2")
+                               .arg(found.size()).arg(names.join(QStringLiteral(", "))));
+    m_recoveryBar->primaryButton()->setText(tr("Restaurer"));
+    m_recoveryBar->primaryButton()->setToolTip(tr("Rouvrir ces textes sans toucher aux fichiers"));
+    m_recoveryBar->secondaryButton()->setText(tr("Jeter"));
+    m_recoveryBar->secondaryButton()->setToolTip(tr("Effacer définitivement ces copies de secours"));
+    connect(m_recoveryBar->primaryButton(), &QPushButton::clicked, this, [this] {
+        m_recoveryBar->hide();
+        m_backups->restoreOrphans();
+    });
+    connect(m_recoveryBar->secondaryButton(), &QPushButton::clicked, this, [this] {
+        m_recoveryBar->hide();
+        m_backups->discardOrphans();
+    });
+    m_recoveryBar->show();
 }
 
 void MainWindow::paintEvent(QPaintEvent *event)
@@ -649,6 +852,10 @@ TerminalPanel *MainWindow::ensureTerminal()
     m_terminal->hide();
     applyTerminalSettings();
     // exit ou ctrl-d : le panneau se ferme, le prochain ctrl-` relance un shell.
+    connect(m_terminal, &TerminalPanel::outputReceived, this, [this] {
+        if (!m_gitPulse->isActive())
+            m_gitPulse->start();
+    });
     connect(m_terminal, &TerminalPanel::shellFinished, this, [this] {
         const bool hadFocus = m_terminal->isAncestorOf(QApplication::focusWidget());
         m_terminal->hide();
@@ -684,7 +891,7 @@ void MainWindow::sizeSidePage(QWidget *page)
 void MainWindow::hideSidePages(const QWidget *keep)
 {
     bool hadFocus = false;
-    for (QWidget *page : std::initializer_list<QWidget *>{m_results, m_gitGraph, m_aiResult, m_mail}) {
+    for (QWidget *page : std::initializer_list<QWidget *>{m_results, m_gitGraph, m_gitChanges, m_aiResult}) {
         if (!page || page == keep || page->isHidden())
             continue;
         hadFocus = hadFocus || page->isAncestorOf(QApplication::focusWidget());
@@ -693,50 +900,6 @@ void MainWindow::hideSidePages(const QWidget *keep)
         else
             page->hide();
     }
-    if (hadFocus)
-        focusEditor();
-}
-
-MailView *MainWindow::ensureMailView()
-{
-    if (m_mail)
-        return m_mail;
-    m_mail = new MailView(m_editorSplitter);
-    RoundedPanel::install(m_mail);
-    m_mailIndicator->setClient(m_mail->client());
-    m_editorSplitter->addWidget(m_mail);
-    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_mail), 2);
-    m_mail->hide();
-    m_mail->setTheme(Theme::byName(m_config->themeName()));
-    connect(m_mail, &MailView::closeRequested, this, &MainWindow::closeMail);
-    return m_mail;
-}
-
-void MainWindow::toggleMail()
-{
-    if (m_mail && m_mail->isVisible()) {
-        closeMail();
-        return;
-    }
-    if (!m_config->mail().isConfigured()) {
-        flash(tr("Mails non configurés : section « mail » de config.json (host, user, password)"), MessageTime::Long);
-        return;
-    }
-    MailView *page = ensureMailView();
-    page->setSettings(m_config->mail());
-    hideSidePages(page);
-    page->show();
-    sizeSidePage(page);
-    page->open();
-    page->focusList();
-}
-
-void MainWindow::closeMail()
-{
-    if (!m_mail)
-        return;
-    const bool hadFocus = m_mail->isAncestorOf(QApplication::focusWidget());
-    m_mail->hide();
     if (hadFocus)
         focusEditor();
 }
@@ -754,6 +917,64 @@ GitGraphView *MainWindow::ensureGitGraph()
     connect(m_gitGraph, &GitGraphView::closeRequested, this, &MainWindow::closeGitGraph);
     connect(m_gitGraph, &GitGraphView::message, this, [this](const QString &text) { flash(text, MessageTime::Short); });
     return m_gitGraph;
+}
+
+GitChangesView *MainWindow::ensureGitChanges()
+{
+    if (m_gitChanges)
+        return m_gitChanges;
+    m_gitChanges = new GitChangesView(m_editorSplitter);
+    RoundedPanel::install(m_gitChanges);
+    m_editorSplitter->addWidget(m_gitChanges);
+    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_gitChanges), 2);
+    m_gitChanges->hide();
+    m_gitChanges->setTheme(Theme::byName(m_config->themeName()));
+    connect(m_gitChanges, &GitChangesView::closeRequested, this, &MainWindow::closeGitChanges);
+    connect(m_gitChanges, &GitChangesView::message, this, [this](const QString &text) { flash(text, MessageTime::Short); });
+    connect(m_gitChanges, &GitChangesView::errorOccurred, this,
+            [this](const QString &error) { flash(tr("Git : %1").arg(error), MessageTime::Long); });
+    connect(m_gitChanges, &GitChangesView::openRequested, this,
+            [this](const QString &path, int line) { openFileAt(path, {line, 1}); });
+    connect(m_gitChanges, &GitChangesView::repositoryChanged, this, [this] {
+        if (m_git)
+            m_git->refresh();
+    });
+    return m_gitChanges;
+}
+
+void MainWindow::toggleGitChanges()
+{
+    if (m_gitChanges && m_gitChanges->isVisible()) {
+        closeGitChanges();
+        return;
+    }
+    if (!m_git || !m_git->isRepository()) {
+        flash(tr("Pas de dépôt Git dans le dossier ouvert"), MessageTime::Short);
+        return;
+    }
+    GitChangesView *page = ensureGitChanges();
+    page->setDir(m_git->topLevel());
+    page->reload();
+    hideSidePages(page);
+    page->show();
+    sizeSidePage(page);
+    page->focusList();
+}
+
+void MainWindow::closeGitChanges()
+{
+    if (!m_gitChanges)
+        return;
+    const bool hadFocus = m_gitChanges->isAncestorOf(QApplication::focusWidget());
+    m_gitChanges->hide();
+    if (hadFocus)
+        focusEditor();
+}
+
+void MainWindow::revertHunk()
+{
+    flash(m_gitGutter->revertHunk() ? tr("Bloc rétabli (ctrl-z pour revenir)") : tr("Aucun changement Git sous le curseur"),
+          MessageTime::Short);
 }
 
 void MainWindow::toggleGitGraph()
@@ -788,6 +1009,11 @@ void MainWindow::closeGitGraph()
 
 void MainWindow::onGitChanged()
 {
+    if (m_gitChanges) {
+        m_gitChanges->setDir(m_git->topLevel());   // autre projet : jamais le dépôt d'avant
+        if (!m_git->isRepository())
+            closeGitChanges();
+    }
     if (!m_gitGraph || m_gitGraph->isHidden())
         return;
     if (!m_git->isRepository()) {
@@ -850,8 +1076,13 @@ void MainWindow::focusEditor()
 void MainWindow::chooseProject()
 {
     const QString dir = QFileDialog::getExistingDirectory(this, tr("Ouvrir un dossier"), m_projectDir);
-    if (!dir.isEmpty())
-        openProject(dir);
+    if (dir.isEmpty())
+        return;
+    saveSession();   // celle du projet quitté
+    openProject(dir);
+    m_sessionActive = true;
+    if (m_tabs->count() == 0 && m_config->editor().restoreSession)
+        openSessionFiles();
 }
 
 void MainWindow::chooseFile()
@@ -896,6 +1127,28 @@ void MainWindow::toggleLanguageSelector()
     m_languageSelector->toggle(editor);
 }
 
+void MainWindow::toggleSymbols()
+{
+    EditorTab *editor = m_tabs->currentEditor();
+    const bool open = m_symbolSelector && m_symbolSelector->isOpen();
+    if (!open && (!editor || !SymbolList::supports(editor->language()))) {
+        flash(tr("Liste des fonctions : fichiers Python et Bash seulement"), MessageTime::Short);
+        return;
+    }
+    if (!m_symbolSelector)
+        m_symbolSelector = new SymbolSelector(this);
+    dismissPopupsExcept(m_symbolSelector);
+    m_symbolSelector->toggle(editor);
+}
+
+void MainWindow::toggleGoToLine()
+{
+    if (!m_goToLine)
+        m_goToLine = new GoToLine(this);
+    dismissPopupsExcept(m_goToLine);
+    m_goToLine->toggle(m_tabs->currentEditor());
+}
+
 void MainWindow::toggleBranchSelector()
 {
     const bool open = m_branchSelector && m_branchSelector->isOpen();
@@ -920,7 +1173,8 @@ void MainWindow::dismissPopupsExcept(const QWidget *keep)
 {
     for (FuzzyPopup *popup : {static_cast<FuzzyPopup *>(m_fileFinder), static_cast<FuzzyPopup *>(m_palette),
                               static_cast<FuzzyPopup *>(m_languageSelector),
-                              static_cast<FuzzyPopup *>(m_branchSelector)}) {
+                              static_cast<FuzzyPopup *>(m_branchSelector), static_cast<FuzzyPopup *>(m_symbolSelector),
+                              static_cast<FuzzyPopup *>(m_goToLine)}) {
         if (popup && popup != keep && popup->isOpen())
             popup->dismiss();
     }
@@ -968,20 +1222,18 @@ void MainWindow::applyConfig()
     const Theme theme = Theme::byName(m_config->themeName());
     QApplication::setPalette(theme.applicationPalette());
     m_tabs->applySettings(m_config->editor(), theme);
+    m_linter->setEnabled(m_config->editor().lint);
     m_findBar->setTheme(theme);
     m_results->setTheme(theme);
     m_fileTree->setTheme(theme);
     if (m_gitGraph)
         m_gitGraph->setTheme(theme);
+    if (m_gitChanges)
+        m_gitChanges->setTheme(theme);
     if (m_aiResult)
         m_aiResult->setTheme(theme);
-    if (m_mail) {
-        m_mail->setTheme(theme);
-        m_mail->setSettings(m_config->mail());   // compte changé : reconnexion si visible
-    }
     m_keymapWarnings = m_keymap->apply(m_config->keymap());   // puis applyTerminalSettings
     m_aiIndicator->setSettings(m_config->ai());
-    m_mailIndicator->setSettings(m_config->mail());
 }
 
 void MainWindow::onFileSaved(const QString &path)

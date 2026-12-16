@@ -90,6 +90,7 @@ private Q_SLOTS:
         QTemporaryDir tmp;
         const QString crlf = writeFile(tmp, QStringLiteral("w.py"), "x = 1\r\n");
         const QString bad = writeFile(tmp, QStringLiteral("l.txt"), "caf\xe9\n");
+        const QString binary = writeFile(tmp, QStringLiteral("b.bin"), "caf\xe9\x81\n");
         QStatusBar bar;
         EditorStatus status(&bar);
         status.setProjectDir(tmp.path());
@@ -120,7 +121,14 @@ private Q_SLOTS:
         EditorTab other;
         QVERIFY(other.load(bad));
         status.setEditor(&other);
+        QCOMPARE(status.encodingItem()->text(), QStringLiteral("Latin-1"));
+        QVERIFY(status.encodingItem()->isClickable());
+        EditorTab unreadable;
+        QVERIFY(unreadable.load(binary));
+        status.setEditor(&unreadable);
         QVERIFY(status.encodingItem()->text().contains(QStringLiteral("⚠")));
+        QVERIFY(!status.encodingItem()->isClickable());
+        status.setEditor(&other);
         // L'ancien éditeur ne met plus rien à jour.
         tab.setCursorPosition(0, 0);
         QCOMPARE(status.pathItem()->text(), QStringLiteral("l.txt"));

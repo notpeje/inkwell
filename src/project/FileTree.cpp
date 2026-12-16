@@ -10,6 +10,7 @@
 #include <QFileInfo>
 #include <QFileSystemModel>
 #include <QHeaderView>
+#include <QKeyEvent>
 #include <QMenu>
 #include <QPainter>
 
@@ -117,6 +118,19 @@ std::unique_ptr<QMenu> FileTree::contextMenuFor(const QModelIndex &index)
     auto menu = std::make_unique<QMenu>();
     if (dir.isEmpty())
         return menu;
+    connect(menu->addAction(tr("Nouveau fichier…")), &QAction::triggered, this,
+            [this, dir] { Q_EMIT newFileRequested(dir); });
+    connect(menu->addAction(tr("Nouveau dossier…")), &QAction::triggered, this,
+            [this, dir] { Q_EMIT newFolderRequested(dir); });
+    if (index.isValid()) {
+        const QString path = filePath(index);
+        menu->addSeparator();
+        connect(menu->addAction(tr("Renommer…")), &QAction::triggered, this,
+                [this, path] { Q_EMIT renameRequested(path); });
+        connect(menu->addAction(tr("Mettre à la corbeille")), &QAction::triggered, this,
+                [this, path] { Q_EMIT trashRequested(path); });
+    }
+    menu->addSeparator();
     QAction *search = menu->addAction(tr("Rechercher dans le dossier…"));
     search->setToolTip(ToolTip::plain(dir));
     connect(search, &QAction::triggered, this, [this, dir] { Q_EMIT searchInFolderRequested(dir); });
@@ -141,6 +155,31 @@ void FileTree::selectionChanged(const QItemSelection &selected, const QItemSelec
 {
     QTreeView::selectionChanged(selected, deselected);
     viewport()->update();   // Qt ne redessine que le nom, pas toute la ligne
+}
+
+void FileTree::reveal(const QString &path)
+{
+    const QModelIndex index = indexOf(path);
+    if (!index.isValid())
+        return;
+    setCurrentIndex(index);
+    scrollTo(index);
+}
+
+void FileTree::keyPressEvent(QKeyEvent *event)
+{
+    const QModelIndex index = currentIndex();
+    if (index.isValid() && event->modifiers() == Qt::NoModifier) {
+        if (event->key() == Qt::Key_F2) {
+            Q_EMIT renameRequested(filePath(index));
+            return;
+        }
+        if (event->key() == Qt::Key_Delete) {
+            Q_EMIT trashRequested(filePath(index));
+            return;
+        }
+    }
+    QTreeView::keyPressEvent(event);
 }
 
 void FileTree::contextMenuEvent(QContextMenuEvent *event)

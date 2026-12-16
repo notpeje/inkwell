@@ -19,6 +19,10 @@ Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xr
   snippets personnels dans `~/.config/inkwell/snippets.json`.
 - Terminal intégré sous les éditeurs (ctrl-shift-t), dans le dossier du projet.
 - Fichiers surveillés : rechargés s'ils changent sur le disque, bandeau en cas de conflit.
+- Rien ne se perd : textes non enregistrés retrouvés après un plantage, onglets rouverts au
+  lancement, fichiers Latin-1 et Windows-1252 gardés dans leur encodage.
+- Erreurs soulignées pendant la frappe en Python (`ruff`) et Bash (`shellcheck`).
+- Git : lignes changées dans la marge, page pour relire, indexer et commiter, graphe.
 - Mémoire utilisée affichée dans la barre d'état.
 
 ## Paquets à installer (Debian 13 / Ubuntu)
@@ -29,6 +33,8 @@ sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-base-dev-too
 ```
 
 Facultatif :
+- `shellcheck` (paquet, installé par défaut avec le `.deb`) et `ruff` (`uv tool install ruff` ou `pipx install ruff`) : erreurs
+  soulignées en Bash et en Python ;
 - `qt6-svg-plugins` : icône d'Inkwell dans la barre de titre et la barre des tâches ;
 - `desktop-file-utils` : validation du fichier `.desktop` par les tests.
 
@@ -53,6 +59,7 @@ Depuis une Release GitHub (Debian 13 / Ubuntu, amd64) :
 
 ```
 sudo apt install ./inkwell_X.Y.Z_amd64.deb
+ik --doctor           # ce qui reste à installer (ruff, absent de Debian 13)
 ```
 
 Depuis les sources :
@@ -92,6 +99,7 @@ ik                    # ouvre le répertoire courant comme projet (sauf ~ et /)
 ik <dossier>          # ouvre le dossier comme projet
 ik <fichier> [...]    # ouvre les fichiers ; leur dossier devient le projet
 ik --version
+ik --doctor           # vérifie l'installation et dit quoi installer (code 1 s'il y a à faire)
 ```
 
 ## Raccourcis principaux
@@ -107,12 +115,16 @@ palette de commandes (ctrl-shift-p) les montre aussi.
 | ctrl-w | fermer l'onglet |
 | ctrl-p (ou ctrl-t) | trouver un fichier du projet ; `nom:42` ouvre à la ligne 42 |
 | ctrl-b | trouver un onglet ouvert |
+| ctrl-r / ctrl-g | aller à une fonction / à une ligne |
 | ctrl-q | quitter |
 
 | Affichage | |
 |---|---|
 | ctrl-shift-p | palette de commandes |
 | ctrl-shift-l | choisir le langage de l'onglet |
+| ctrl-shift-m / ctrl-shift-g | changements à relire et commiter / graphe Git |
+| alt-g down / alt-g up | changement Git suivant / précédent |
+| f8 / shift-f8 | erreur suivante / précédente |
 | ctrl-\ | afficher / masquer l'arborescence |
 | ctrl-shift-t (ou ctrl-`, ctrl-²) | afficher / masquer le terminal |
 | alt-` (alt-²) | passer de l'éditeur au terminal et retour |

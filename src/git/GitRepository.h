@@ -69,6 +69,8 @@ public:
 Q_SIGNALS:
     // Dépôt trouvé ou perdu, ou état changé.
     void changed();
+    // État relu, même inchangé : un fichier déjà modifié a pu changer encore.
+    void refreshed();
 
 private:
     using Handler = void (GitRepository::*)(const GitCommand::Result &);

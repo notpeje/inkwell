@@ -129,6 +129,32 @@ void AppStyle::drawPrimitive(PrimitiveElement element, const QStyleOption *optio
                     blend(back, tint, (on ? 0.3 : 0.08) + (down ? 0.12 : hovered ? 0.06 : 0)));
         return;
     }
+    case PE_IndicatorCheckBox:
+    case PE_IndicatorItemViewItemCheck: {
+        // Contour visible même vide ; pleine une fois cochée, un tiret si elle l'est à moitié.
+        const bool on = option->state & State_On;
+        const bool partly = option->state & State_NoChange;
+        const QColor base = option->palette.color(QPalette::Base);
+        const QColor text = option->palette.color(QPalette::Text);
+        const QColor accent = option->palette.color(QPalette::Accent);
+        const QPointF c = QRectF(option->rect).center();
+        const QRectF box(c.x() - 6.5, c.y() - 6.5, 13, 13);
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        if (!(option->state & State_Enabled))
+            painter->setOpacity(0.5);
+        painter->setPen(QPen(on || partly ? accent : blend(base, text, 0.5), 1.2));
+        painter->setBrush(on || partly ? accent : base);
+        painter->drawRoundedRect(box, 3, 3);
+        painter->setBrush(Qt::NoBrush);
+        painter->setPen(QPen(base, 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        if (on)
+            painter->drawPolyline(QPolygonF{c + QPointF(-3, 0), c + QPointF(-0.8, 2.6), c + QPointF(3.2, -2.6)});
+        else if (partly)
+            painter->drawLine(c + QPointF(-3, 0), c + QPointF(3, 0));
+        painter->restore();
+        return;
+    }
     case PE_IndicatorBranch: {
         if (!(option->state & State_Children))
             return;

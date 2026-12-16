@@ -309,26 +309,75 @@ private Q_SLOTS:
         QCOMPARE(tab.text(), QStringLiteral("a\r\nb\r\n"));
     }
 
-    void utf8InvalideSignale()
+    void latin1LuEtEnregistreTelQuel()
     {
         QTemporaryDir tmp;
         const QString path = tmp.filePath(QStringLiteral("latin1.txt"));
-        writeFile(path, "caf\xe9\n");   // « café » en Latin-1
+        writeFile(path, "caf\xe9\n");
         EditorTab tab;
         QSignalSpy spy(&tab, &EditorTab::encodingChanged);
         QVERIFY(tab.load(path));
-        QVERIFY(tab.hasInvalidUtf8());
+        QCOMPARE(tab.text(), QStringLiteral("café\n"));
+        QCOMPARE(tab.encoding(), TextEncoding::Id::Latin1);
+        QVERIFY(!tab.hasInvalidUtf8());
         QCOMPARE(spy.count(), 1);
-        // Relu en UTF-8 valide : plus d'alerte.
-        writeFile(path, "café\n");
-        QVERIFY(tab.reload());
-        QVERIFY(!tab.hasInvalidUtf8());
-        // Relu invalide, puis enregistré : le texte écrit est valide.
-        writeFile(path, "caf\xe9\n");
-        QVERIFY(tab.reload());
-        QVERIFY(tab.hasInvalidUtf8());
+        tab.insertAt(QStringLiteral("d\u00e9j\u00e0 "), 0, 0);
         QVERIFY(tab.save());
+        QCOMPARE(readFile(path), QByteArray("d\xe9j\xe0 caf\xe9\n"));
+
+        // Caractère absent de Latin-1 : refusé avec un message, fichier intact.
+        tab.insertAt(QStringLiteral("€"), 0, 0);
+        QString error;
+        QVERIFY(!tab.save(&error));
+        QVERIFY(error.contains(QStringLiteral("€")));
+        QCOMPARE(readFile(path), QByteArray("d\xe9j\xe0 caf\xe9\n"));
+        tab.setEncoding(TextEncoding::Id::Windows1252);
+        QVERIFY(tab.save());
+        QCOMPARE(readFile(path), QByteArray("\x80" "d\xe9j\xe0 caf\xe9\n"));
+        tab.setEncoding(TextEncoding::Id::Utf8);
+        QVERIFY(tab.save());
+        QCOMPARE(readFile(path), QStringLiteral("€déjà café\n").toUtf8());
+        QVERIFY(tab.reload());
+        QCOMPARE(tab.encoding(), TextEncoding::Id::Utf8);
+    }
+
+    void utf8InvalideJamaisEcrase()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("binaire.bin"));
+        const QByteArray original("caf\xe9\0\n", 6);
+        writeFile(path, original);
+        EditorTab tab;
+        QVERIFY(tab.load(path));
+        tab.insertAt(QStringLiteral("x"), 0, 0);
+        QString error;
+        QVERIFY(!tab.save(&error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(tab.isModified());
+        error.clear();
+        QVERIFY(!tab.saveAs(path, &error));   // même fichier : refusé aussi
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(readFile(path), original);
+
+        // Copie sous un autre nom : UTF-8 valide, original intact, puis enregistrement normal.
+        const QString copy = tmp.filePath(QStringLiteral("copie.txt"));
+        QVERIFY(tab.saveAs(copy));
         QVERIFY(!tab.hasInvalidUtf8());
+        QVERIFY(readFile(copy).startsWith("xcaf\xEF\xBF\xBD"));
+        QCOMPARE(readFile(path), original);
+        QVERIFY(tab.save());
+    }
+
+    void utf8InvalideSupprimeDuDisque()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("binaire.bin"));
+        writeFile(path, QByteArray("caf\xe9\0\n", 6));
+        EditorTab tab;
+        QVERIFY(tab.load(path));
+        QVERIFY(QFile::remove(path));
+        QVERIFY(tab.save());   // plus rien à protéger : le texte est recréé
+        QVERIFY(QFile::exists(path));
     }
 
     void bomGarde()

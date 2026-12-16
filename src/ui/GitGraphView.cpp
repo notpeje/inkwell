@@ -1,17 +1,14 @@
 #include "ui/GitGraphView.h"
 
-#include "editor/CodeFont.h"
 #include "git/GitLog.h"
 #include "git/GitLogModel.h"
 #include "git/GitShow.h"
 #include "ui/AppStyle.h"
 #include "ui/DetailHeader.h"
+#include "ui/DiffView.h"
 #include "ui/GitGraphDelegate.h"
 #include "ui/PanelButton.h"
 #include "ui/PanelHeader.h"
-
-#include <Qsci/qscilexerdiff.h>
-#include <Qsci/qsciscintilla.h>
 
 #include <QApplication>
 #include <QClipboard>
@@ -39,9 +36,8 @@ GitGraphView::GitGraphView(QWidget *parent)
     , m_header(new PanelHeader(tr("Fermer le graphe"), this))
     , m_split(new QSplitter(Qt::Vertical, this))
     , m_tree(new QTreeView(m_split))
-    , m_diff(new QsciScintilla(m_split))
+    , m_diff(new DiffView(m_split))
     , m_detail(new DetailHeader(this))
-    , m_lexer(new QsciLexerDiff(m_diff))
     , m_showTimer(new QTimer(this))
 {
     m_header->setTitle(tr("Graphe Git"));
@@ -77,16 +73,6 @@ GitGraphView::GitGraphView(QWidget *parent)
     detailLayout->addWidget(m_diff, 1);
     m_tree->installEventFilter(this);
 
-    // Modifications : texte en lecture seule, coloration des diffs, sans marges.
-    m_diff->setReadOnly(true);
-    m_diff->setFrameShape(QFrame::NoFrame);
-    m_diff->setMarginWidth(0, 0);
-    m_diff->setMarginWidth(1, 0);
-    m_diff->setMarginWidth(2, 0);
-    m_diff->setCaretLineVisible(false);
-    m_diff->SendScintilla(QsciScintillaBase::SCI_SETMARGINLEFT, 0UL, 12L);
-    m_diff->setWrapMode(QsciScintilla::WrapNone);
-    m_diff->setUtf8(true);
     m_diff->installEventFilter(this);
 
     m_split->addWidget(m_tree);
@@ -120,17 +106,7 @@ void GitGraphView::setTheme(const Theme &theme)
     m_delegate->setTheme(theme);
     m_tree->viewport()->update();
 
-    const QFont font = CodeFont::withoutLigatures(CodeFont::font());   // « +++ » et « --- » tels quels
-    theme.applyToLexer(m_lexer, font);
-    m_lexer->setColor(theme.comment, QsciLexerDiff::Comment);
-    m_lexer->setColor(theme.keyword, QsciLexerDiff::Command);
-    m_lexer->setColor(theme.definition, QsciLexerDiff::Header);
-    m_lexer->setColor(theme.operatorColor, QsciLexerDiff::Position);
-    m_lexer->setColor(theme.gitAdded, QsciLexerDiff::LineAdded);
-    m_lexer->setColor(theme.gitConflict, QsciLexerDiff::LineRemoved);
-    m_lexer->setColor(theme.gitModified, QsciLexerDiff::LineChanged);
-    m_diff->setLexer(m_lexer);
-    theme.applyToEditor(m_diff);
+    m_diff->setTheme(theme);
 }
 
 void GitGraphView::setDir(const QString &dir)
@@ -257,13 +233,7 @@ void GitGraphView::onShown(const QString &text)
 
 void GitGraphView::setDiffText(const QString &text)
 {
-    // Relecture du même texte (modifications en cours inchangées) : la position reste.
-    if (text == m_diff->text())
-        return;
-    m_diff->setReadOnly(false);
-    m_diff->setText(text);
-    m_diff->setReadOnly(true);
-    m_diff->setCursorPosition(0, 0);
+    m_diff->showText(text);   // relu à l'identique : la position reste
 }
 
 bool GitGraphView::eventFilter(QObject *watched, QEvent *event)

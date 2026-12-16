@@ -2,6 +2,9 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QRegularExpression>
+
+#include <algorithm>
 
 OpenRequest parseOpenRequest(const QStringList &args, const QString &currentDir)
 {
@@ -20,6 +23,14 @@ OpenRequest parseOpenRequest(const QStringList &args, const QString &currentDir)
             if (req.projectDir.isEmpty())
                 req.projectDir = info.absoluteFilePath();
         } else {
+            static const QRegularExpression re(QStringLiteral("^(.+?):(\\d{1,9})(?::(\\d{1,9}))?:?$"));
+            const QRegularExpressionMatch m = re.match(arg);
+            if (!info.exists() && m.hasMatch() && QFileInfo(m.captured(1)).isFile()) {
+                const QString path = QFileInfo(m.captured(1)).absoluteFilePath();
+                req.files << path;
+                req.positions.insert(path, {std::max(1, m.captured(2).toInt()), std::max(1, m.captured(3).toInt())});
+                continue;
+            }
             // Un fichier inexistant est accepté : il sera créé au premier enregistrement.
             req.files << info.absoluteFilePath();
         }

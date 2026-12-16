@@ -129,40 +129,26 @@ private Q_SLOTS:
         QCOMPARE(config.ai(), AiSettings{});
     }
 
-    void sectionMail()
+    void fichierCreeLisibleParLUtilisateurSeul()
     {
         QTemporaryDir tmp;
         const QString path = tmp.filePath(QStringLiteral("config.json"));
         Config config(path);
         QVERIFY(config.ensureFileExists());
-        // Créé lisible par l'utilisateur seul.
+        // Il peut recevoir une clé d'API.
         QVERIFY(!(QFile::permissions(path) & (QFile::ReadGroup | QFile::ReadOther)));
-        QVERIFY(config.load());
-        QCOMPARE(config.mail(), MailSettings{});
-        QVERIFY(!config.mail().isConfigured());
+    }
 
-        writeFile(path, R"({"mail": {"host": " imap.example.org ", "port": 1993, "user": "u", "password": " p "}})");
+    // Section « mail » des versions 0.1.4 et 0.2.0 : ignorée sans avertissement.
+    void ancienneSectionMailIgnoree()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        writeFile(path, R"({"theme": "nord", "mail": {"host": "imap.example.org"}})");
+        Config config(path);
         QVERIFY(config.load());
         QVERIFY(config.warnings().isEmpty());
-        QCOMPARE(config.mail().host, QStringLiteral("imap.example.org"));
-        QCOMPARE(config.mail().port, 1993);
-        QCOMPARE(config.mail().password, QStringLiteral(" p "));   // espaces gardés
-        QCOMPARE(config.mail().security, QStringLiteral("tls"));
-        QVERIFY(config.mail().isConfigured());
-
-        // Lisible par d'autres : signalé, sans montrer le mot de passe.
-        QVERIFY(QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadOther));
-        QVERIFY(config.load());
-        QCOMPARE(config.warnings().size(), 1);
-        QVERIFY(config.warnings().first().contains("chmod 600"));
-
-        writeFile(path, R"({"mail": {"port": 0, "security": "ssl"}})");
-        QVERIFY(config.load());
-        QCOMPARE(config.warnings().size(), 2);
-        QCOMPARE(config.mail(), MailSettings{});
-        writeFile(path, R"({"mail": 3})");
-        QVERIFY(config.load());
-        QCOMPARE(config.warnings().size(), 1);
+        QCOMPARE(config.themeName(), QStringLiteral("nord"));
     }
 
     void jsonInvalideGardeLesValeursPrecedentes()
@@ -296,7 +282,8 @@ private Q_SLOTS:
         const QStringList editorKeys = {
             "fontFamily", "fontSize", "tabWidth", "softTabs", "showLineNumbers",
             "highlightCurrentLine", "matchBraces", "folding", "indentGuides",
-            "showWhitespace", "wordWrap", "autocomplete", "autocompleteMinLength"};
+            "showWhitespace", "wordWrap", "autocomplete", "autocompleteMinLength",
+            "lint", "restoreSession"};
         QStringList keys = doc.object().value("editor").toObject().keys();
         keys.sort();
         QStringList expected = editorKeys;
@@ -308,9 +295,7 @@ private Q_SLOTS:
         QStringList aiKeys = doc.object().value("ai").toObject().keys();
         aiKeys.sort();
         QCOMPARE(aiKeys, (QStringList{"apiKey", "model", "url"}));
-        QStringList mailKeys = doc.object().value("mail").toObject().keys();
-        mailKeys.sort();
-        QCOMPARE(mailKeys, (QStringList{"host", "password", "port", "security", "user"}));
+        QVERIFY(!doc.object().contains("mail"));
         QVERIFY(doc.object().contains("theme"));
         QVERIFY(doc.object().contains("keymap"));
         // Liste des thèmes, avec leur lien, juste au-dessus de la clé.

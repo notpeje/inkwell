@@ -34,11 +34,14 @@ public:
 
     void setGitRepository(GitRepository *repository);
     void setTheme(const Theme &theme);
+    // Sélectionne un élément et le montre (dossiers parents ouverts).
+    void reveal(const QString &path);
     // Fichier de l'onglet courant, mis en avant (vide : aucun).
     void setCurrentFile(const QString &path);
 
     // Menu du clic droit pour cet élément (invalide : la racine). « Rechercher dans le
-    // dossier… » : le dossier lui-même, ou celui du fichier.
+    // dossier… », « Nouveau fichier… » : le dossier lui-même, ou celui du fichier. Renommer et
+    // corbeille : l'élément (f2 et suppr au clavier). L'arbre n'agit pas : il émet des demandes.
     std::unique_ptr<QMenu> contextMenuFor(const QModelIndex &index);
 
 Q_SIGNALS:
@@ -47,9 +50,14 @@ Q_SIGNALS:
     void fileActivated(const QString &path);
     // « Rechercher dans le dossier… » du clic droit.
     void searchInFolderRequested(const QString &dir);
+    void newFileRequested(const QString &dir);
+    void newFolderRequested(const QString &dir);
+    void renameRequested(const QString &path);
+    void trashRequested(const QString &path);
 
 protected:
     void contextMenuEvent(QContextMenuEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
     // Sélection arrondie sur toute la largeur, sous la ligne.
     void drawRow(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
     void selectionChanged(const QItemSelection &selected, const QItemSelection &deselected) override;

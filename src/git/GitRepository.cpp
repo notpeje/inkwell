@@ -174,6 +174,7 @@ void GitRepository::onStatusFinished(const GitCommand::Result &result)
             m_statusRead = true;
             Q_EMIT changed();
         }
+        Q_EMIT refreshed();
     }
     if (m_pending)
         startStatus();

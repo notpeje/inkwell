@@ -73,6 +73,7 @@ void TerminalPanel::start(const QString &dir)
     m_display = m_term->focusProxy() ? m_term->focusProxy() : m_term;
     m_display->installEventFilter(this);
     connect(m_term, &QTermWidget::finished, this, &TerminalPanel::onFinished);
+    connect(m_term, &QTermWidget::receivedData, this, &TerminalPanel::outputReceived);
     m_term->startShellProgram();
 }
 

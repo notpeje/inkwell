@@ -14,11 +14,11 @@
 #include "git/GitRepository.h"
 #include "git/GitShow.h"
 #include "ui/GitGraphDelegate.h"
+#include "ui/DiffView.h"
 #include "ui/GitGraphView.h"
 #include "ui/ShortDate.h"
 #include "ui/SearchResultsView.h"
 
-#include <Qsci/qsciscintilla.h>
 
 #include <QApplication>
 #include <QClipboard>

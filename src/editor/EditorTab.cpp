@@ -6,6 +6,7 @@
 #include "editor/MultiCursor.h"
 #include "editor/SnippetLibrary.h"
 #include "editor/SnippetSession.h"
+#include "ui/ToolTip.h"
 
 #include <QImage>
 #include <QPainter>
@@ -21,7 +22,7 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QSaveFile>
-#include <QStringDecoder>
+#include <QToolTip>
 
 #include <algorithm>
 
@@ -33,7 +34,12 @@ EditorTab::EditorTab(QWidget *parent)
     setAutoIndent(true);
     setBackspaceUnindents(true);
     setTabIndents(true);
-    setMarginWidth(1, 0);   // marge des symboles : inutilisée pour l'instant
+    // Marge des changements Git : toujours là, pour que le texte ne bouge pas.
+    setMarginWidth(1, 4);
+    setMarginType(1, SymbolMargin);
+    setMarginMarkerMask(1, 1 << AddedMarker | 1 << ModifiedMarker | 1 << DeletedMarker);
+    for (int marker : {AddedMarker, ModifiedMarker, DeletedMarker})
+        markerDefine(FullRectangle, marker);
     setMarginType(0, NumberMargin);
     connect(this, &QsciScintilla::linesChanged, this, &EditorTab::updateLineNumberWidth);
     setFrameShape(QFrame::NoFrame);
@@ -64,6 +70,14 @@ EditorTab::EditorTab(QWidget *parent)
     connect(this, &QsciScintilla::cursorPositionChanged, this, [this] { m_snippets->caretMoved(); });
     connect(this, &QsciScintilla::userListActivated, this,
             [this](int id, const QString &text) { m_autocomplete->choose(id, text); });
+    // Message d'un problème au survol.
+    SendScintilla(SCI_SETMOUSEDWELLTIME, 400);
+    connect(this, &QsciScintillaBase::SCN_DWELLSTART, this, [this](int position, int x, int y) {
+        const QString text = position < 0 ? QString() : problemTextAt(position);
+        if (!text.isEmpty())
+            QToolTip::showText(viewport()->mapToGlobal(QPoint(x, y)), ToolTip::plain(text), this);
+    });
+    connect(this, &QsciScintillaBase::SCN_DWELLEND, this, [] { QToolTip::hideText(); });
     for (const QsciCommand *cmd : standardCommands()->commands())
         m_defaultCommandKeys << std::pair{cmd->key(), cmd->alternateKey()};
 }
@@ -187,6 +201,146 @@ LineOps::CommentSyntax EditorTab::commentSyntax() const
     if (!lang)
         return {};
     return {lang->lineComment, lang->blockStart, lang->blockEnd};
+}
+
+void EditorTab::goTo(int line, int column)
+{
+    line = std::clamp(line, 0, std::max(0, lines() - 1));
+    const auto l = static_cast<unsigned long>(line);
+    const long end = SendScintilla(SCI_GETLINEENDPOSITION, l);
+    const long target = SendScintilla(SCI_POSITIONRELATIVE, SendScintilla(SCI_POSITIONFROMLINE, l), std::max(0, column));
+    SendScintilla(SCI_ENSUREVISIBLE, l);
+    // Colonne trop grande : fin de la ligne (0 : au-delà du document).
+    SendScintilla(SCI_GOTOPOS, static_cast<unsigned long>(target > end || (target == 0 && column > 0) ? end : target));
+    // Une ligne hors de la vue arrive au milieu, pas au bord.
+    const long visible = SendScintilla(SCI_VISIBLEFROMDOCLINE, l);
+    const long first = SendScintilla(SCI_GETFIRSTVISIBLELINE);
+    const long shown = SendScintilla(SCI_LINESONSCREEN);
+    if (visible < first + 2 || visible > first + shown - 3)
+        SendScintilla(SCI_SETFIRSTVISIBLELINE, static_cast<unsigned long>(std::max(0L, visible - shown / 2)));
+}
+
+void EditorTab::setProblems(const QList<LintProblem> &problems)
+{
+    const long length = SendScintilla(SCI_GETLENGTH);
+    for (int i = 0; i < 3 && !m_problems.isEmpty(); ++i) {
+        SendScintilla(SCI_SETINDICATORCURRENT, static_cast<unsigned long>(ProblemIndicator + i));
+        SendScintilla(SCI_INDICATORCLEARRANGE, 0UL, length);
+    }
+    m_problems.clear();
+    // Ligne et colonne en caractères → octets ; hors du texte : fin de la ligne.
+    auto position = [this](int line, int column) {
+        if (line >= lines())
+            return SendScintilla(SCI_GETLENGTH);
+        const auto l = static_cast<unsigned long>(line);
+        const long start = SendScintilla(SCI_POSITIONFROMLINE, l);
+        const long end = SendScintilla(SCI_GETLINEENDPOSITION, l);
+        const long p = SendScintilla(SCI_POSITIONRELATIVE, static_cast<unsigned long>(start), column);
+        return p > end || (p == 0 && column > 0) ? end : p;
+    };
+    for (const LintProblem &problem : problems) {
+        LocatedProblem located{position(problem.line, problem.column), position(problem.endLine, problem.endColumn), problem};
+        // Étendue vide : un caractère, sinon rien ne serait visible (le dernier en fin de ligne).
+        if (located.end <= located.start) {
+            const long lineEnd = position(problem.line, length > 0 ? static_cast<int>(length) : 0);
+            if (located.start < lineEnd)
+                located.end = SendScintilla(SCI_POSITIONAFTER, located.start);
+            else {
+                located.end = located.start;
+                located.start = std::max(position(problem.line, 0), SendScintilla(SCI_POSITIONBEFORE, located.start));
+            }
+        }
+        m_problems << located;
+        SendScintilla(SCI_SETINDICATORCURRENT, static_cast<unsigned long>(ProblemIndicator + static_cast<int>(problem.severity)));
+        SendScintilla(SCI_INDICATORFILLRANGE, static_cast<unsigned long>(located.start), located.end - located.start);
+    }
+}
+
+const LintProblem *EditorTab::goToProblem(int step)
+{
+    if (m_problems.isEmpty())
+        return nullptr;
+    const long caret = SendScintilla(SCI_GETCURRENTPOS);
+    const LocatedProblem *target = nullptr;
+    if (step > 0) {
+        for (const LocatedProblem &p : std::as_const(m_problems)) {
+            if (p.start > caret) {
+                target = &p;
+                break;
+            }
+        }
+        if (!target)
+            target = &m_problems.constFirst();
+    } else {
+        for (const LocatedProblem &p : std::as_const(m_problems)) {
+            if (p.start < caret)
+                target = &p;
+        }
+        if (!target)
+            target = &m_problems.constLast();
+    }
+    const long line = SendScintilla(SCI_LINEFROMPOSITION, static_cast<unsigned long>(target->start));
+    const long start = SendScintilla(SCI_POSITIONFROMLINE, static_cast<unsigned long>(line));
+    goTo(static_cast<int>(line), static_cast<int>(SendScintilla(SCI_COUNTCHARACTERS, static_cast<unsigned long>(start), target->start)));
+    return &target->problem;
+}
+
+QString EditorTab::problemTextAt(long position) const
+{
+    QStringList lines;
+    for (const LocatedProblem &p : m_problems) {
+        // Le souligné fait foi : il suit le texte depuis l'analyse.
+        const auto indicator = static_cast<unsigned long>(ProblemIndicator + static_cast<int>(p.problem.severity));
+        if (position >= p.start && position < p.end && SendScintilla(SCI_INDICATORVALUEAT, indicator, position))
+            lines << (p.problem.code.isEmpty() ? p.problem.message : p.problem.code + QStringLiteral(" : ") + p.problem.message);
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+void EditorTab::setChanges(const QList<LineDiff::Hunk> &hunks)
+{
+    if (hunks == m_changes && hunks.isEmpty())
+        return;
+    for (int marker : {AddedMarker, ModifiedMarker, DeletedMarker})
+        markerDeleteAll(marker);
+    m_changes = hunks;
+    for (const LineDiff::Hunk &h : hunks) {
+        if (h.newCount == 0)
+            markerAdd(std::max(0, h.newStart - 1), DeletedMarker);
+        // Autant de lignes modifiées que d'anciennes, le reste est ajouté.
+        for (int i = 0; i < h.newCount; ++i)
+            markerAdd(h.newStart + i, i < h.oldCount ? ModifiedMarker : AddedMarker);
+    }
+}
+
+void EditorTab::replaceLines(int first, int count, const QStringList &lines)
+{
+    const QByteArray eol = eolMode() == EolWindows ? "\r\n" : eolMode() == EolMac ? "\r" : "\n";
+    QByteArray text = lines.join(QLatin1Char('\n')).toUtf8().replace('\n', eol);
+    const int total = this->lines();
+    auto startOf = [this](int line) { return SendScintilla(SCI_POSITIONFROMLINE, static_cast<unsigned long>(line)); };
+    const long length = SendScintilla(SCI_GETLENGTH);
+    long from = first < total ? startOf(first) : length;
+    long to = from;
+    if (count > 0 && !lines.isEmpty()) {
+        to = SendScintilla(SCI_GETLINEENDPOSITION, static_cast<unsigned long>(first + count - 1));
+    } else if (count > 0) {
+        // Lignes retirées avec leur saut de ligne : le suivant, ou le précédent en fin de texte.
+        if (first + count < total) {
+            to = startOf(first + count);
+        } else {
+            to = length;
+            if (first > 0)
+                from = SendScintilla(SCI_GETLINEENDPOSITION, static_cast<unsigned long>(first - 1));
+        }
+    } else if (!lines.isEmpty()) {
+        text = first < total ? QByteArray(text + eol) : QByteArray(eol + text);
+    }
+    SendScintilla(SCI_BEGINUNDOACTION);
+    SendScintilla(SCI_SETTARGETRANGE, static_cast<unsigned long>(from), to);
+    SendScintilla(SCI_REPLACETARGET, static_cast<unsigned long>(text.size()), text.constData());
+    SendScintilla(SCI_ENDUNDOACTION);
+    goTo(std::min(first, this->lines() - 1));
 }
 
 void EditorTab::setReservedKeys(const QList<QKeySequence> &keys)
@@ -393,27 +547,64 @@ void EditorTab::setLineEndings(EolMode mode)
 
 QString EditorTab::decode(const QByteArray &data)
 {
-    // Le décodeur retire le BOM initial ; il est remis à l'enregistrement.
-    QStringDecoder decoder(QStringDecoder::Utf8);
-    QString text = decoder(data);
-    setEncodingState(decoder.hasError(), data.startsWith("\xEF\xBB\xBF"));
-    return text;
+    const TextEncoding::Decoded decoded = TextEncoding::decode(data);
+    setEncodingState(decoded.encoding, decoded.invalid, decoded.bom);
+    return decoded.text;
 }
 
-void EditorTab::setEncodingState(bool invalidUtf8, bool bom)
+void EditorTab::setEncodingState(TextEncoding::Id encoding, bool invalidUtf8, bool bom)
 {
-    if (invalidUtf8 == m_invalidUtf8 && bom == m_bom)
+    if (encoding == m_encoding && invalidUtf8 == m_invalidUtf8 && bom == m_bom)
         return;
+    m_encoding = encoding;
     m_invalidUtf8 = invalidUtf8;
     m_bom = bom;
     Q_EMIT encodingChanged();
+}
+
+void EditorTab::setEncoding(TextEncoding::Id encoding)
+{
+    if (!m_invalidUtf8 && encoding != m_encoding)
+        setEncodingState(encoding, false, false);
+}
+
+std::optional<QByteArray> EditorTab::encodedText(QString *error) const
+{
+    const QString content = text();
+    qsizetype at = 0;
+    std::optional<QByteArray> data = TextEncoding::encode(content, m_encoding, m_bom, &at);
+    if (!data && error) {
+        // Caractère hors du plan de base (emoji) : les deux moitiés ensemble.
+        const QString character = content.mid(at, content.at(at).isHighSurrogate() ? 2 : 1);
+        *error = tr("Le caractère « %1 » (ligne %2) n'existe pas en %3. Cliquer sur l'encodage dans la "
+                    "barre d'état pour enregistrer en UTF-8.")
+                     .arg(character).arg(content.left(at).count(QLatin1Char('\n')) + 1)
+                     .arg(TextEncoding::name(m_encoding));
+    }
+    return data;
+}
+
+void EditorTab::replaceAllText(const QString &text)
+{
+    const QByteArray utf8 = text.toUtf8();
+    SendScintilla(SCI_TARGETWHOLEDOCUMENT);
+    SendScintilla(SCI_REPLACETARGET, static_cast<unsigned long>(utf8.size()), utf8.constData());
+}
+
+void EditorTab::restoreText(const QString &text, TextEncoding::Id encoding)
+{
+    beginUndoAction();
+    replaceAllText(text);
+    endUndoAction();
+    setEncoding(encoding);
+    updateLanguage();
 }
 
 bool EditorTab::load(const QString &path, QString *error)
 {
     if (!QFile::exists(path)) {
         clear();
-        setEncodingState(false, false);
+        setEncodingState(TextEncoding::Id::Utf8, false, false);
     } else {
         QByteArray data;
         if (!readFile(path, &data, error))
@@ -449,9 +640,7 @@ bool EditorTab::reload(QString *error)
     // Remplacement de tout le texte comme une seule modification : ctrl-z rend la
     // version d'avant le rechargement (comme Pulsar).
     setEolModeFrom(data);
-    const QByteArray utf8 = decode(data).toUtf8();   // octets invalides remplacés, sans BOM
-    SendScintilla(SCI_TARGETWHOLEDOCUMENT);
-    SendScintilla(SCI_REPLACETARGET, static_cast<unsigned long>(utf8.size()), utf8.constData());
+    replaceAllText(decode(data));
     setModified(false);
 
     line = std::min(line, std::max(0, lines() - 1));
@@ -478,12 +667,24 @@ bool EditorTab::save(QString *error)
             *error = tr("Fichier sans titre : choisir un nom.");
         return false;
     }
-    return writeTo(m_filePath, error);
+    return !wouldLoseBytes(m_filePath, error) && writeTo(m_filePath, error);
+}
+
+bool EditorTab::wouldLoseBytes(const QString &path, QString *error) const
+{
+    // Fichier disparu du disque : plus rien à protéger, autant garder le texte.
+    if (!m_invalidUtf8 || !QFile::exists(path) || normalizedPath(path) != m_filePath)
+        return false;
+    if (error)
+        *error = tr("Ce fichier est binaire ou d'un encodage inconnu : l'enregistrer abîmerait "
+                    "les caractères affichés « \uFFFD ». Il n'a pas été modifié.\n"
+                    "« Enregistrer sous » un autre nom en fait une copie en UTF-8, sans ces caractères.");
+    return true;
 }
 
 bool EditorTab::saveAs(const QString &path, QString *error)
 {
-    if (!writeTo(path, error))
+    if (wouldLoseBytes(path, error) || !writeTo(path, error))
         return false;
     setFilePath(normalizedPath(path));
     updateLanguage();   // l'extension a pu changer
@@ -492,6 +693,9 @@ bool EditorTab::saveAs(const QString &path, QString *error)
 
 bool EditorTab::writeTo(const QString &path, QString *error)
 {
+    const std::optional<QByteArray> data = encodedText(error);
+    if (!data)
+        return false;
     // QSaveFile écrit dans un fichier temporaire puis le renomme : jamais de fichier
     // à moitié écrit. Repli en écriture directe si le dossier n'accepte pas de
     // fichier temporaire (fichier modifiable dans un dossier protégé).
@@ -502,10 +706,7 @@ bool EditorTab::writeTo(const QString &path, QString *error)
             *error = file.errorString();
         return false;
     }
-    QByteArray data = text().toUtf8();
-    if (m_bom)
-        data.prepend("\xEF\xBB\xBF");
-    if (file.write(data) != data.size() || !file.commit()) {
+    if (file.write(*data) != data->size() || !file.commit()) {
         if (error)
             *error = file.errorString();
         file.cancelWriting();
@@ -513,9 +714,15 @@ bool EditorTab::writeTo(const QString &path, QString *error)
     }
     setModified(false);
     setDiskState(DiskState::Synced);
-    setEncodingState(false, m_bom);   // le texte écrit est de l'UTF-8 valide
+    setEncodingState(m_encoding, false, m_bom);
     Q_EMIT saved(normalizedPath(path));
     return true;
+}
+
+void EditorTab::relocate(const QString &path)
+{
+    setFilePath(normalizedPath(path));
+    updateLanguage();   // l'extension a pu changer
 }
 
 void EditorTab::setFilePath(const QString &path)

@@ -5,7 +5,9 @@
 // peuvent faire exécuter des commandes à git (core.fsmonitor, hooks, filtres clean /
 // smudge / process). Toute commande git d'Inkwell est lancée par GitCommand, qui s'en sert.
 //
-// Restent à la charge de chaque appel : --no-ext-diff et --no-textconv pour show / diff,
+// Restent à la charge de chaque appel : --no-ext-diff, --no-textconv et --submodule=short
+// (sinon diff.submodule=diff lance git dans un sous-module, avec son diff.external) pour
+// show / diff,
 // --ignore-submodules=dirty pour status / diff et -q pour switch (sinon git relance
 // status dans un sous-module modifié, avec les filtres de sa config à lui),
 // --end-of-options avant un nom venu du dépôt ou de l'utilisateur.
@@ -23,15 +25,17 @@ class GitSafety
 public:
     using Setting = std::pair<QString, QString>;   // clé, valeur
 
-    // Arguments qui listent les filtres de la config (lancés avant chaque commande).
+    // Arguments qui listent les filtres, programmes de signature et hooks de la config
+    // (lancés avant chaque commande).
     static QStringList configArguments();
 
     // Options fixes : moniteur de fichiers, hooks et descente dans les sous-modules coupés.
     static QStringList baseOptions();
 
-    // Réglages qui neutralisent les filtres définis dans la config du dépôt (portées
+    // Réglages qui neutralisent les filtres, les programmes de signature (gpg.program…,
+    // remis à ceux de git) et les hooks déclarés (hook.<nom>.command) définis dans la config du dépôt (portées
     // « local » et « worktree »), d'après la sortie de
-    // `git config -z --show-scope --get-regexp ^filter\.`. Ceux de l'utilisateur
+    // `git config -z --show-scope --get-regexp`. Ceux de l'utilisateur
     // (global, système : git-lfs…) sont gardés.
     static QList<Setting> filterSettings(const QByteArray &listing);
 

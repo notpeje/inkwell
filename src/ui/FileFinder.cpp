@@ -161,10 +161,7 @@ void FileFinder::accept(int item)
         editor = m_tabs->openFile(m_paths.at(item));
     if (!editor)
         return;
-    if (line > 0) {
-        const int target = std::min(line, editor->lines()) - 1;
-        editor->setCursorPosition(target, 0);
-        editor->ensureLineVisible(target);
-    }
+    if (line > 0)
+        editor->goTo(line - 1);
     editor->setFocus(Qt::OtherFocusReason);
 }
