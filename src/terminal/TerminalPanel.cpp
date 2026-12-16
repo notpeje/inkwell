@@ -73,6 +73,7 @@ void TerminalPanel::start(const QString &dir)
     applyLook();
     // Taille définitive avant le lancement : le shell part avec la bonne largeur.
     m_term->setGeometry(rect());
+    m_term->lower();   // sous les coins arrondis du panneau (RoundedPanel), déjà en place
     m_term->show();
     m_hasOutput = false;
 

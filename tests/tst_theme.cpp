@@ -44,7 +44,7 @@ private Q_SLOTS:
     void catalogue()
     {
         const QStringList ids = ThemeCatalog::ids();
-        QCOMPARE(ids.size(), 11);
+        QCOMPARE(ids.size(), 15);
         QCOMPARE(ids.first(), QStringLiteral("dark"));
         QCOMPARE(ids.at(1), QStringLiteral("light"));
         QCOMPARE(QSet<QString>(ids.begin(), ids.end()).size(), ids.size());   // pas de doublon
@@ -53,7 +53,8 @@ private Q_SLOTS:
             const Theme t = ThemeCatalog::byId(id);
             QCOMPARE(t.name, id);
             QVERIFY(!t.displayName.isEmpty());
-            QVERIFY(t.url.startsWith(QLatin1String("https://")));
+            // Sans lien : thème propre à Inkwell.
+            QVERIFY(t.url.isEmpty() || t.url.startsWith(QLatin1String("https://")));
         }
         // Inconnu : thème par défaut, Dracula.
         QCOMPARE(ThemeCatalog::defaultId(), QStringLiteral("dracula"));
@@ -187,9 +188,10 @@ private Q_SLOTS:
             const QString &line = lines.at(i);
             QVERIFY(line.startsWith(QLatin1String("  //   \"") + t.name + QLatin1Char('"')));
             QVERIFY(line.contains(t.displayName + (t.isDark ? QStringLiteral(" (sombre)") : QStringLiteral(" (clair)"))));
-            QVERIFY(line.endsWith(t.url));
+            const QString link = t.url.isEmpty() ? QStringLiteral("propre à Inkwell") : t.url;
+            QVERIFY(line.endsWith(link));
             // Colonnes alignées : le lien commence au même endroit sur chaque ligne.
-            QCOMPARE(line.indexOf(QLatin1String("https://")), lines.first().indexOf(QLatin1String("https://")));
+            QCOMPARE(line.indexOf(link), lines.first().indexOf(QLatin1String("https://")));
         }
     }
 };

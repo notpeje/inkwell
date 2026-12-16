@@ -5,7 +5,7 @@ QScintilla. Exécutable : `ik`. Licence GPL-3.0.
 
 Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xrdp, X forwarding).
 
-- Onglets, arborescence du projet avec icônes, 11 thèmes sombres ou clairs (One Dark, Dracula,
+- Onglets, arborescence du projet avec icônes, 15 thèmes sombres ou clairs (Encre, Papier, Dracula,
   Nord, Gruvbox, Solarized, Tokyo Night…), terminal compris.
 - Coloration de Python, Java, C/C++, Bash, JavaScript, JSON, YAML (et Ansible), Markdown, SQL, HTML,
   CSS, XML, TOML, INI, CMake, Makefile.

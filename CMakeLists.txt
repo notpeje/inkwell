@@ -142,6 +142,7 @@ add_library(inkwell_core STATIC
     src/ui/SearchResultsView.cpp src/ui/SearchResultsView.h
     src/ui/SymbolSelector.cpp   src/ui/SymbolSelector.h
     src/ui/StatusItem.cpp       src/ui/StatusItem.h
+    src/ui/ThemeIndicator.cpp src/ui/ThemeIndicator.h
     src/ui/ToolTip.cpp          src/ui/ToolTip.h
     resources/snippets.qrc
 )

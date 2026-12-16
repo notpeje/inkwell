@@ -1182,3 +1182,18 @@ l'historique, rendu à la fermeture de l'onglet.
 **Fait**
 - Étapes 26 à 32, retrait des mails, deux correctifs de sécurité. Notes dans
   `docs/CHANGELOG.md`, validation et `.deb` vérifiés avant le tag.
+
+## 2026-12-16 — Correctif : coins du terminal
+
+- Coins carrés depuis la 0.3.0 : le QTermWidget, créé une fois le panneau affiché, passait
+  au-dessus des masques de `RoundedPanel`. Placé dessous (`lower`) ; test dans `tst_terminalpanel`.
+
+## 2026-12-16 — Étape 33 : thèmes d'Inkwell et menu des thèmes
+
+**Fait**
+- Encre, Papier (clair), Braise et Vice dans `ThemeCatalog`.
+- `ThemeIndicator` dans la barre d'état et `theme-selector:show` ; `Config::writeTheme` ne change
+  que la valeur de `theme` dans le texte du fichier. JSON invalide : rien n'est écrit.
+- Tests dans `tst_config`, `tst_settingsreload`, `tst_theme`.
+
+**Reste à faire** : avis de l'utilisateur à l'usage.

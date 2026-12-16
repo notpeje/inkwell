@@ -236,6 +236,11 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Sécurité : caractères de contrôle refusés dans ce qui est tapé au terminal
 - [x] Tests
 
+## Étape 33 — Thèmes d'Inkwell et menu des thèmes
+- [x] Quatre thèmes maison : Encre, Papier, Braise, Vice
+- [x] Nom du thème dans la barre d'état : clic, menu, choix écrit dans config.json (commentaires gardés)
+- [x] Tests
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas
 - [ ] Autres encodages (UTF-16…) : choix au clic dans la barre d'état

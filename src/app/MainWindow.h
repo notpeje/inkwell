@@ -53,6 +53,7 @@ class QTimer;
 class SessionStore;
 class SnippetLibrary;
 class TerminalPanel;
+class ThemeIndicator;
 
 class MainWindow : public QMainWindow
 {
@@ -201,6 +202,8 @@ private:
     // Terminal créé au premier usage, page à droite des éditeurs.
     TerminalPanel *ensureTerminal();
     void applyTerminalSettings();
+    // Menu des thèmes : choix écrit dans config.json, appliqué aussitôt.
+    void chooseTheme(const QString &id);
     // git:graph : montre le graphe du dépôt à droite des éditeurs (à la place des
     // résultats de recherche) ; s'il est visible, le cache.
     // Page des changements, créée au premier usage.
@@ -287,6 +290,7 @@ private:
     GitChangesView *m_gitChanges = nullptr;
     LintIndicator *m_lintIndicator;
     GitBranchIndicator *m_gitIndicator;
+    ThemeIndicator *m_themeIndicator;
     AiClient *m_ai;
     AiIndicator *m_aiIndicator;
     AiCommenter *m_aiCommenter = nullptr;   // créés au premier usage

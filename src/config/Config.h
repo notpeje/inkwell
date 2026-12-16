@@ -1,7 +1,7 @@
 #pragma once
 
 // Configuration utilisateur : ~/.config/inkwell/config.json, seul moyen de régler Inkwell
-// (aucun écran de configuration). Créé au premier lancement avec toutes les clés, chacune
+// (aucun écran de configuration ; le menu des thèmes écrit dans ce fichier). Créé au premier lancement avec toutes les clés, chacune
 // commentée avec ses valeurs possibles : les commentaires // et /* */ sont acceptés.
 //
 // Fichier absent : valeurs par défaut. JSON invalide : l'erreur est gardée dans
@@ -42,6 +42,10 @@ public:
     // Crée le fichier avec defaultJson() s'il n'existe pas, lisible par l'utilisateur seul
     // (il peut recevoir une clé d'API). false si l'écriture échoue.
     bool ensureFileExists(QString *error = nullptr);
+    // Écrit la clé « theme » dans le fichier (créé au besoin), et elle seule : commentaires et
+    // mise en forme gardés. Ne relit pas : load() ensuite. false (et message) si le JSON est
+    // invalide ou le fichier non inscriptible : rien n'est alors changé.
+    bool writeTheme(const QString &id, QString *error = nullptr);
     // Commentaires de la section keymap du fichier créé par ensureFileExists.
     void setKeymapHelp(const QByteArray &help) { m_keymapHelp = help; }
 

@@ -11,6 +11,7 @@
 #include "editor/EditorTabs.h"
 #include "terminal/TerminalPanel.h"
 #include "ui/MarkdownView.h"
+#include "ui/RoundedPanel.h"
 
 #include <qtermwidget.h>
 
@@ -24,6 +25,8 @@
 #include <QSplitter>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <algorithm>
 
 namespace {
 
@@ -268,6 +271,21 @@ private Q_SLOTS:
         QCOMPARE(splitter->orientation(), Qt::Horizontal);
         QVERIFY(panel->x() >= window.editorTabs()->geometry().right());
         QVERIFY(panel->width() > 300);
+        // Coins arrondis : au-dessus du terminal, y compris d'un shell relancé.
+        auto cornerOnTop = [panel] {
+            // children() suit l'ordre d'empilement, du dessous au dessus.
+            const QObjectList children = panel->children();
+            const auto corners = panel->findChildren<RoundedPanel *>(Qt::FindDirectChildrenOnly);
+            return corners.size() == 4 && std::all_of(corners.begin(), corners.end(), [&](RoundedPanel *corner) {
+                return children.indexOf(corner) > children.indexOf(panel->terminal());
+            });
+        };
+        QVERIFY(cornerOnTop());
+        panel->terminal()->sendText(QStringLiteral("exit\n"));
+        QTRY_VERIFY(!panel->isRunning());
+        window.commands()->run(QStringLiteral("terminal:toggle"));
+        QVERIFY(panel->isRunning());
+        QVERIFY(cornerOnTop());
 
         // Largeur choisie à la souris : gardée quand on y revient par alt-`.
         QList<int> sizes = splitter->sizes();

@@ -51,6 +51,53 @@ void readString(const QJsonObject &obj, const QString &section, const char *key,
         warnings << QObject::tr("%1.%2 : texte attendu").arg(section, QLatin1String(key));
 }
 
+struct Span
+{
+    qsizetype start = -1;
+    qsizetype length = 0;
+};
+
+// Valeur (guillemets compris) de la clé de premier niveau dans un JSON valide, sans
+// commentaires. Clé répétée : la dernière, comme QJsonDocument. start = -1 : absente.
+Span rootValue(const QByteArray &json, const QByteArray &key)
+{
+    Span found;
+    int depth = 0;
+    bool wanted = false;   // la valeur qui vient est celle de la clé
+    for (qsizetype i = 0; i < json.size(); ++i) {
+        const char c = json[i];
+        if (c == '"') {
+            const qsizetype start = i++;
+            while (i < json.size() && json[i] != '"')
+                i += json[i] == '\\' ? 2 : 1;
+            qsizetype next = i + 1;
+            while (next < json.size() && QByteArrayView(" \t\r\n").contains(json[next]))
+                ++next;
+            const bool isKey = next < json.size() && json[next] == ':';
+            if (wanted)
+                found = {start, i + 1 - start};
+            wanted = depth == 1 && isKey && json.mid(start + 1, i - start - 1) == key;
+            if (isKey)
+                i = next;
+        } else if (c == '{' || c == '[') {
+            ++depth;
+            wanted = false;
+        } else if (c == '}' || c == ']') {
+            --depth;
+            wanted = false;
+        } else if (wanted && !QByteArrayView(" \t\r\n").contains(c)) {
+            // Ni texte ni objet (nombre, true, null…) : jusqu'au séparateur.
+            const qsizetype start = i;
+            while (i < json.size() && !QByteArrayView(" \t\r\n,}").contains(json[i]))
+                ++i;
+            found = {start, i - start};
+            wanted = false;
+            --i;
+        }
+    }
+    return found;
+}
+
 } // namespace
 
 Config::Config(const QString &path, QObject *parent)
@@ -314,5 +361,43 @@ bool Config::ensureFileExists(QString *error)
             *error = file.errorString();
         return false;
     }
+    return true;
+}
+
+bool Config::writeTheme(const QString &id, QString *error)
+{
+    auto fail = [error](const QString &message) {
+        if (error)
+            *error = message;
+        return false;
+    };
+    if (!ThemeCatalog::contains(id))
+        return fail(tr("thème « %1 » inconnu").arg(id));
+    if (!ensureFileExists(error))
+        return false;
+    QFile current(m_path);
+    if (!current.open(QIODevice::ReadOnly))
+        return fail(current.errorString());
+    QByteArray data = current.readAll();
+    current.close();
+    const QByteArray json = stripComments(data);   // mêmes positions que data
+    const QJsonDocument doc = QJsonDocument::fromJson(json);
+    if (!doc.isObject())
+        return fail(tr("config.json contient une erreur, à corriger d'abord"));
+
+    const QByteArray value = '"' + id.toUtf8() + '"';
+    const Span old = rootValue(json, "theme");
+    if (old.start >= 0)
+        data.replace(old.start, old.length, value);
+    else
+        data.insert(json.indexOf('{') + 1, "\n  \"theme\": " + value + (doc.object().isEmpty() ? "\n" : ","));
+    // Dernière sécurité : on n'écrit que ce qui se relit avec le bon thème.
+    if (QJsonDocument::fromJson(stripComments(data)).object().value(QLatin1String("theme")).toString() != id)
+        return fail(tr("clé « theme » à changer à la main dans config.json"));
+
+    // Droits et lien symbolique (dotfiles) gardés par QSaveFile.
+    QSaveFile file(m_path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit())
+        return fail(file.errorString());
     return true;
 }

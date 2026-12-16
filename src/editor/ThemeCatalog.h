@@ -1,11 +1,13 @@
 #pragma once
 
-// Thèmes intégrés : One Dark et One Light (ceux d'Atom), puis des classiques sombres
+// Thèmes intégrés : One Dark et One Light (ceux d'Atom), ceux d'Inkwell (Encre, Papier,
+// Braise, Vice), puis des classiques sombres
 // (Dracula, Monokai, Nord, Gruvbox Dark, Solarized Dark, Tokyo Night) et clairs
 // (GitHub Light, Gruvbox Light, Solarized Light).
 //
-// Pas d'écran de choix : le thème se règle par la clé « theme » de config.json, dont le
-// commentaire (configHelp) liste chaque identifiant avec un lien qui montre le thème.
+// Le thème se règle par la clé « theme » de config.json, dont le commentaire (configHelp)
+// liste chaque identifiant avec un lien qui montre le thème ; le menu de la barre d'état
+// (ThemeIndicator) écrit cette même clé.
 // Chaque thème est construit à la demande (quelques couleurs, rien de chargé au démarrage).
 
 #include "editor/Theme.h"

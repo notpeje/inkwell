@@ -119,10 +119,17 @@ Toute API compatible OpenAI. Rien n'est envoyé tant qu'on ne lance pas une comm
 Le fichier généré liste ces thèmes en commentaire au-dessus de `"theme"` (texte produit par
 `ThemeCatalog::configHelp`). Défaut, et repli d'un nom inconnu : `dracula`. Enregistrer `config.json` (dans Inkwell ou ailleurs) applique le thème aussitôt.
 
+Plus rapide : cliquer sur le nom du thème dans la barre d'état (ou « Choisir le thème… »). Le choix
+est écrit dans `config.json` : seule la valeur de `theme` change, les commentaires restent.
+
 | `theme` | Nom | Genre | Exemple |
 |---|---|---|---|
 | `dark` | One Dark | sombre | https://github.com/atom/one-dark-syntax |
 | `light` | One Light | clair | https://github.com/atom/one-light-syntax |
+| `encre` | Encre | sombre | propre à Inkwell |
+| `papier` | Papier | clair | propre à Inkwell |
+| `braise` | Braise | sombre | propre à Inkwell |
+| `vice` | Vice | sombre | propre à Inkwell |
 | `dracula` | Dracula | sombre | https://draculatheme.com |
 | `monokai` | Monokai | sombre | https://github.com/ku1ik/vim-monokai |
 | `nord` | Nord | sombre | https://www.nordtheme.com |
@@ -255,6 +262,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `fuzzy-finder:toggle-buffer-finder` | `ctrl-b` | Fichier | trouver un onglet ouvert (le précédent en tête) |
 | `command-palette:toggle` | `ctrl-shift-p` | Affichage | palette de commandes : titre, identifiant et raccourci de chaque commande |
 | `grammar-selector:show` | `ctrl-shift-l` | Affichage | choisir le langage de l'onglet (forcé jusqu'à sa fermeture ; « Détection automatique » pour revenir) |
+| `theme-selector:show` | — | Affichage | menu des thèmes, écrit dans config.json |
 | `encoding-selector:show` | `ctrl-shift-u` | Affichage | encodage d'enregistrement (UTF-8, Latin-1, Windows-1252) |
 | `symbols-view:toggle-file-symbols` | `ctrl-r` | Fichier | fonctions et classes du fichier (Python, Bash) |
 | `go-to-line:toggle` | `ctrl-g` | Fichier | aller à la ligne : `42` ou `42:7` |

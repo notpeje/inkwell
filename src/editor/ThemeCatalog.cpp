@@ -25,7 +25,8 @@ struct Spec
     QRgb ansi[16];
 };
 
-// Ordre de la liste de config.json : les deux thèmes d'origine, les sombres, les clairs.
+// Ordre de la liste de config.json : les deux thèmes d'origine, ceux d'Inkwell, les sombres,
+// les clairs.
 const Spec specs[] = {
     {
         // Tons du thème « One Dark » d'Atom.
@@ -56,6 +57,66 @@ const Spec specs[] = {
         .operatorColor = 0x0184bc, .preprocessor = 0xc18401, .definition = 0x4078f2, .error = 0xe45649,
         .ansi = {0x383a42, 0xe45649, 0x50a14f, 0xc18401, 0x4078f2, 0xa626a4, 0x0184bc, 0xa0a1a7,
                  0x4f525e, 0xe06c75, 0x98c379, 0xe5c07b, 0x61afef, 0xc678dd, 0x56b6c2, 0xffffff},
+    },
+    {
+        // Bleu nuit, texte neutre, mots-clés bleu encre (la goutte de l'icône).
+        .id = "encre", .name = "Encre", .url = "",
+        .dark = true,
+        .background = 0x12151c, .foreground = 0xd5dae6, .caret = 0x8aa4ff,
+        .selection = 0x2a3550, .currentLine = 0x181d28, .marginForeground = 0x56607a,
+        .braceMatch = 0x3a4768, .braceBad = 0xff7a8a, .guides = 0x222838,
+        .whitespace = 0x323a4e, .findMatch = 0xf2c879,
+        .windowBackground = 0x0d1016, .panelBackground = 0x171b24, .highlight = 0x2c3a60,
+        .gitAdded = 0x9ed9a5, .gitModified = 0xf2b482, .gitConflict = 0xff7a8a, .gitIgnored = 0x5a6478,
+        .comment = 0x7a859c, .keyword = 0x8aa4ff, .string = 0x9ed9a5, .number = 0xf2b482,
+        .operatorColor = 0xaab3c8, .preprocessor = 0xc3a6f5, .definition = 0x6fd6e8, .error = 0xff7a8a,
+        .ansi = {0x222838, 0xff7a8a, 0x9ed9a5, 0xf2c879, 0x8aa4ff, 0xc3a6f5, 0x6fd6e8, 0xd5dae6,
+                 0x5a6478, 0xff98a5, 0xb5e6bb, 0xf7d89b, 0xa9bcff, 0xd5bffa, 0x95e3f0, 0xffffff},
+    },
+    {
+        // « Encre » en clair, sur fond ivoire.
+        .id = "papier", .name = "Papier", .url = "",
+        .dark = false,
+        .background = 0xfaf8f4, .foreground = 0x2a3040, .caret = 0x3350c8,
+        .selection = 0xd9e0f5, .currentLine = 0xf2efe8, .marginForeground = 0xa09a8e,
+        .braceMatch = 0xcdd4ea, .braceBad = 0xc0303f, .guides = 0xe8e4da,
+        .whitespace = 0xd2ccbe, .findMatch = 0xc98a1b,
+        .windowBackground = 0xebe7de, .panelBackground = 0xf3f0e9, .highlight = 0xcdd7f4,
+        .gitAdded = 0x3f7d4a, .gitModified = 0xa8681a, .gitConflict = 0xc0303f, .gitIgnored = 0xa09a8e,
+        .comment = 0x716e68, .keyword = 0x3350c8, .string = 0x3b7546, .number = 0xa5561a,
+        .operatorColor = 0x565e70, .preprocessor = 0x7a4bb0, .definition = 0x0f7285, .error = 0xc0303f,
+        .ansi = {0x2a3040, 0xc0303f, 0x3b7546, 0x94650f, 0x3350c8, 0x7a4bb0, 0x0f7285, 0x8a867d,
+                 0x6b6f7a, 0xd24a58, 0x4c8f58, 0xa8771f, 0x4b68dc, 0x9163c8, 0x1f8a9e, 0x2a3040},
+    },
+    {
+        // Sombre et chaud : brun, terracotta, ambre.
+        .id = "braise", .name = "Braise", .url = "",
+        .dark = true,
+        .background = 0x1f1a18, .foreground = 0xe8dcd0, .caret = 0xff9e64,
+        .selection = 0x4a3830, .currentLine = 0x29221f, .marginForeground = 0x7d6c62,
+        .braceMatch = 0x5c463b, .braceBad = 0xff6b5a, .guides = 0x352c28,
+        .whitespace = 0x4a3e38, .findMatch = 0xffc66d,
+        .windowBackground = 0x191412, .panelBackground = 0x251f1c, .highlight = 0x5a4034,
+        .gitAdded = 0xb3c274, .gitModified = 0xffb454, .gitConflict = 0xff6b5a, .gitIgnored = 0x7d6c62,
+        .comment = 0x94826f, .keyword = 0xe8825a, .string = 0xb3c274, .number = 0xffc66d,
+        .operatorColor = 0xcdb8a6, .preprocessor = 0xd99ab0, .definition = 0xf0b074, .error = 0xff6b5a,
+        .ansi = {0x352c28, 0xff6b5a, 0xb3c274, 0xffc66d, 0xe8825a, 0xd99ab0, 0x8fbfae, 0xe8dcd0,
+                 0x7d6c62, 0xff8a7c, 0xc8d68e, 0xffd68f, 0xf39b76, 0xe8b3c5, 0xa9d4c5, 0xfff6ec},
+    },
+    {
+        // Nuit violette, rose néon, turquoise, orange de coucher de soleil.
+        .id = "vice", .name = "Vice", .url = "",
+        .dark = true,
+        .background = 0x1a1130, .foreground = 0xf4e8ff, .caret = 0xff5fb0,
+        .selection = 0x4a2a6e, .currentLine = 0x231740, .marginForeground = 0x7c67a8,
+        .braceMatch = 0x5d3a8a, .braceBad = 0xff4d6d, .guides = 0x2f2050,
+        .whitespace = 0x46326e, .findMatch = 0xffe07a,
+        .windowBackground = 0x130b24, .panelBackground = 0x211539, .highlight = 0x6a2f80,
+        .gitAdded = 0x45e6c8, .gitModified = 0xffad5c, .gitConflict = 0xff4d6d, .gitIgnored = 0x7c67a8,
+        .comment = 0x8f7abf, .keyword = 0xff5fb0, .string = 0xffb27a, .number = 0xffe07a,
+        .operatorColor = 0x7fd8ff, .preprocessor = 0xc792ff, .definition = 0x45e6d4, .error = 0xff4d6d,
+        .ansi = {0x2f2050, 0xff4d6d, 0x45e6a8, 0xffe07a, 0xff6ac1, 0xc792ff, 0x45e6d4, 0xf4e8ff,
+                 0x7c67a8, 0xff7a92, 0x7cf5c6, 0xffeca6, 0xff94d4, 0xdab8ff, 0x8af5e8, 0xffffff},
     },
     {
         .id = "dracula", .name = "Dracula", .url = "https://draculatheme.com",
@@ -279,7 +340,7 @@ QByteArray ThemeCatalog::configHelp()
         const QString id = QLatin1Char('"') + QLatin1String(s.id) + QLatin1Char('"');
         help += QStringLiteral("  //   %1  %2  %3\n")
                     .arg(id.leftJustified(idWidth), names.at(i++).leftJustified(nameWidth),
-                         QLatin1String(s.url));
+                         *s.url ? QString(QLatin1String(s.url)) : QStringLiteral("propre à Inkwell"));
     }
     return help.toUtf8();
 }

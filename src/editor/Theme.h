@@ -44,7 +44,7 @@ public:
 
     QString name;          // identifiant de la config (« gruvbox-dark »)
     QString displayName;   // nom affiché (« Gruvbox Dark »)
-    QString url;           // page qui montre le thème d'origine
+    QString url;           // page qui montre le thème d'origine ; vide : propre à Inkwell
     bool isDark = true;
 
     QColor background, foreground, caret, selection, currentLine;

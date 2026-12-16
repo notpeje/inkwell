@@ -30,7 +30,7 @@
 | | `LexerFactory` | nom, extension ou `#!` → langage → QsciLexer, + syntaxe de commentaire | ✓ |
 | | `CodeFont` | police du code par défaut (JetBrains Mono si installée, sinon système), variante sans ligatures, interligne égal | ✓ |
 | | `Theme` | couleurs d'un thème appliquées aux lexers, aux marges et à la palette de l'application | ✓ |
-| | `ThemeCatalog` | les 11 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
+| | `ThemeCatalog` | les 15 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
 | | `MultiCursor` | un par éditeur : ctrl-d, alt-f3, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
 | | `LineOps` | commenter, supprimer, déplacer, dupliquer, joindre, sélectionner des lignes (toutes les sélections) | ✓ |
 | | `Reindenter` | calcul de l'indentation d'un texte selon le langage ; règles par famille dans `ReindentBlocks`, `ReindentScripts`, `ReindentMarkup`, `ReindentLevels` (interface interne `ReindentRules.h`) | ✓ |
@@ -63,6 +63,7 @@
 | `src/config` | `TerminalSettings` | struct de la section `terminal` (shell, police, taille, couleurs) | ✓ |
 | `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : onglets en pastilles et leur croix, barres de défilement fines, menus, champs et boutons plats, chevrons, lignes aérées (`setAiry`) | ✓ |
 | | `RoundedPanel` | panneaux flottants : coins arrondis posés sur un widget, fond de la fenêtre (`backdrop`) | ✓ |
+| | `ThemeIndicator` | nom du thème dans la barre d'état, menu pour en changer (`Config::writeTheme`) | ✓ |
 | | `StatusItem` | élément de la barre d'état : texte réduit, couleur estompée suivant le thème, cliquable au besoin (fond au survol) | ✓ |
 | | `EditorStatus` | barre d'état de l'éditeur courant : chemin, `ligne:colonne` (sélections), LF/CRLF (clic : conversion), encodage, langage (clic : ctrl-shift-l) | ✓ |
 | | `GitBranchIndicator` | branche Git (« ⎇ main ↑1 ↓2 ») dans la barre d'état, masquée hors dépôt | ✓ |
@@ -297,10 +298,12 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   d'après sa description QScintilla (« Comment », « Double-quoted string »…) dans un rôle
   (commentaire, mot-clé, chaîne…), qui a une couleur. Un nouveau lexer est coloré sans code.
 - **Thèmes** (`ThemeCatalog`) : une table de couleurs par thème, en C++ (pas de fichier à
-  lire au démarrage, pas de thème perso : choix de l'utilisateur). Pas d'écran de choix :
+  lire au démarrage, pas de thème perso : choix de l'utilisateur). Réglé par
   la clé `theme` de config.json, dont le commentaire liste les thèmes avec un lien d'exemple,
   généré depuis la table (`configHelp`) pour ne jamais diverger. Thème par défaut (et repli
   d'un nom inconnu) : `ThemeCatalog::defaultId()` = `dracula`, choix de l'utilisateur.
+  Le menu de la barre d'état écrit cette clé (`Config::writeTheme`) en ne remplaçant que sa
+  valeur dans le texte : réécrire le JSON perdrait les commentaires.
   Ajouter un thème = une entrée de `specs` ; `tst_theme` vérifie contrastes et cohérence sombre/clair.
 - **Ordre d'application du style** (`EditorTab::applyStyle`) : thème sur le lexer, `setLexer`,
   `setFolding`, puis `Theme::applyToEditor`. `setLexer` réinitialise les styles prédéfinis

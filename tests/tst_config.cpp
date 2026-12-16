@@ -4,6 +4,7 @@
 #include "editor/ThemeCatalog.h"
 
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -269,6 +270,73 @@ private Q_SLOTS:
         QCOMPARE(config.warnings().size(), 1);
         QVERIFY(config.warnings().first().contains(QLatin1String("Dracula")));
         QCOMPARE(config.themeName(), QStringLiteral("dracula"));
+    }
+
+    void changeLeTheme_data()
+    {
+        QTest::addColumn<QByteArray>("before");
+        QTest::addColumn<QByteArray>("after");
+        QTest::newRow("commentaires gardés")
+            << QByteArray("// \"theme\": \"x\"\n{\n  // \"theme\": \"y\"\n  \"theme\" : \"nord\", // ici\n  \"editor\": {\"tabWidth\": 2}\n}\n")
+            << QByteArray("// \"theme\": \"x\"\n{\n  // \"theme\": \"y\"\n  \"theme\" : \"vice\", // ici\n  \"editor\": {\"tabWidth\": 2}\n}\n");
+        QTest::newRow("clé imbriquée ou en valeur")
+            << QByteArray("{\"editor\": {\"theme\": \"a\"}, \"x\": [\"theme\", {\"theme\": 1}], \"y\": \"theme\", \"theme\": \"nord\"}")
+            << QByteArray("{\"editor\": {\"theme\": \"a\"}, \"x\": [\"theme\", {\"theme\": 1}], \"y\": \"theme\", \"theme\": \"vice\"}");
+        QTest::newRow("clé répétée") << QByteArray("{\"theme\": \"dark\", \"theme\": \"nord\"}")
+                                     << QByteArray("{\"theme\": \"dark\", \"theme\": \"vice\"}");
+        QTest::newRow("mauvais type") << QByteArray("{\"theme\": 12, \"a\": 1}") << QByteArray("{\"theme\": \"vice\", \"a\": 1}");
+        QTest::newRow("échappement") << QByteArray("{\"a\": \"\\\\\\\"}\", \"theme\": \"no\\\"rd\"}")
+                                     << QByteArray("{\"a\": \"\\\\\\\"}\", \"theme\": \"vice\"}");
+        QTest::newRow("absente") << QByteArray("// {\n{\n  \"a\": 1\n}\n")
+                                 << QByteArray("// {\n{\n  \"theme\": \"vice\",\n  \"a\": 1\n}\n");
+        QTest::newRow("objet vide") << QByteArray("{}") << QByteArray("{\n  \"theme\": \"vice\"\n}");
+        // Rien d'écrit : erreur de JSON, ou valeur à reprendre à la main.
+        QTest::newRow("invalide") << QByteArray("{\"theme\": \"nord\",}") << QByteArray("{\"theme\": \"nord\",}");
+        QTest::newRow("objet") << QByteArray("{\"theme\": {\"a\": 1}}") << QByteArray("{\"theme\": {\"a\": 1}}");
+    }
+    void changeLeTheme()
+    {
+        QFETCH(QByteArray, before);
+        QFETCH(QByteArray, after);
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        writeFile(path, before);
+        QVERIFY(QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner));
+        Config config(path);
+        QString error;
+        const bool changed = config.writeTheme(QStringLiteral("vice"), &error);
+        QCOMPARE(changed, before != after);
+        QCOMPARE(error.isEmpty(), changed);
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), after);
+        // Le fichier peut contenir une clé d'API : droits gardés.
+        QVERIFY(!(QFile::permissions(path) & (QFile::ReadGroup | QFile::ReadOther)));
+        if (changed) {
+            QVERIFY(config.load());
+            QCOMPARE(config.themeName(), QStringLiteral("vice"));
+        }
+    }
+
+    void changeLeThemeSansFichierOuParLien()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        Config config(path);
+        QVERIFY(!config.writeTheme(QStringLiteral("violet")));
+        QVERIFY(!QFile::exists(path));
+        QVERIFY(config.writeTheme(QStringLiteral("papier")));   // créé, avec ses commentaires
+        QVERIFY(config.load());
+        QCOMPARE(config.themeName(), QStringLiteral("papier"));
+
+        // Lien symbolique (dotfiles) : la cible change, le lien reste.
+        const QString link = tmp.filePath(QStringLiteral("lien.json"));
+        QVERIFY(QFile::link(path, link));
+        Config linked(link);
+        QVERIFY(linked.writeTheme(QStringLiteral("encre")));
+        QVERIFY(QFileInfo(link).isSymLink());
+        QVERIFY(config.load());
+        QCOMPARE(config.themeName(), QStringLiteral("encre"));
     }
 
     void fichierParDefautCompletEtCommente()

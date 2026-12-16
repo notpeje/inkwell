@@ -47,6 +47,7 @@
 #include "ui/MenuButton.h"
 #include "ui/NoticeBar.h"
 #include "ui/RoundedPanel.h"
+#include "ui/ThemeIndicator.h"
 #include "ui/ToolTip.h"
 #include "ui/SearchResultsView.h"
 
@@ -113,6 +114,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_gitPulse(new QTimer(this))
     , m_lintIndicator(new LintIndicator(statusBar()))
     , m_gitIndicator(new GitBranchIndicator(statusBar()))
+    , m_themeIndicator(new ThemeIndicator(statusBar()))
     , m_ai(new AiClient(this))
     , m_aiIndicator(new AiIndicator(m_ai, statusBar()))
     , m_snippets(std::make_unique<SnippetLibrary>(SnippetLibrary::pathNextTo(m_config->path())))
@@ -230,6 +232,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     connect(m_lintIndicator, &StatusItem::clicked, this, [this] { goToProblem(1); });
     statusBar()->addPermanentWidget(m_aiIndicator);
     statusBar()->addPermanentWidget(m_gitIndicator);
+    statusBar()->addPermanentWidget(m_themeIndicator);
+    connect(m_themeIndicator, &ThemeIndicator::themeChosen, this, &MainWindow::chooseTheme);
     statusBar()->addPermanentWidget(new MemoryIndicator(statusBar()));
     connect(m_tabs, &EditorTabs::currentEditorChanged, m_editorStatus, &EditorStatus::setEditor);
     connect(m_editorStatus, &EditorStatus::languageClicked, this, &MainWindow::toggleLanguageSelector);
@@ -299,7 +303,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("find-and-replace:toggle-regex-option")}},
         {tr("&Affichage"),
          {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"),
-          QStringLiteral("encoding-selector:show"), QStringLiteral("-"),
+          QStringLiteral("encoding-selector:show"), QStringLiteral("theme-selector:show"), QStringLiteral("-"),
           QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
           QStringLiteral("script:run"),
           QStringLiteral("markdown-preview:toggle"),
@@ -525,6 +529,7 @@ void MainWindow::registerViewCommands()
     c->add(QStringLiteral("git:switch-branch"), tr("Changer de branche…"), [this] { toggleBranchSelector(); });
     c->add(QLatin1String(CommandPalette::ToggleId), tr("Palette de commandes…"), [this] { toggleCommandPalette(); });
     c->add(QStringLiteral("encoding-selector:show"), tr("Choisir l'encodage…"), [this] { m_editorStatus->showEncodingMenu(); });
+    c->add(QStringLiteral("theme-selector:show"), tr("Choisir le thème…"), [this] { m_themeIndicator->showMenu(); });
     c->add(QStringLiteral("grammar-selector:show"), tr("Choisir le langage…"), [this] { toggleLanguageSelector(); });
     c->add(QStringLiteral("pane:show-next-item"), tr("Onglet suivant"), [this] { m_tabs->showNextTab(); });
     c->add(QStringLiteral("pane:show-previous-item"), tr("Onglet précédent"), [this] { m_tabs->showPreviousTab(); });
@@ -1311,10 +1316,23 @@ void MainWindow::reloadConfig()
         flash(tr("Configuration : %1").arg(warnings.join(QStringLiteral(" ; "))), MessageTime::Long);
 }
 
+void MainWindow::chooseTheme(const QString &id)
+{
+    QString error;
+    if (!m_config->writeTheme(id, &error)) {
+        flash(tr("Thème non changé : %1").arg(error), MessageTime::Long);
+        return;
+    }
+    // Comme onFileSaved : relu une seule fois.
+    reloadConfig();
+    m_settingsWatcher->watch(m_config->path());
+}
+
 void MainWindow::applyConfig()
 {
     const Theme theme = Theme::byName(m_config->themeName());
     QApplication::setPalette(theme.applicationPalette());
+    m_themeIndicator->setTheme(theme.name);
     m_tabs->applySettings(m_config->editor(), theme);
     m_linter->setEnabled(m_config->editor().lint);
     m_findBar->setTheme(theme);
