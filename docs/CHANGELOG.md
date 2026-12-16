@@ -4,6 +4,55 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.3.0 — 2026-12-16
+
+**Nouveau : exécuter le script** (ctrl-shift-r)
+- Enregistre puis lance le script Python ou Bash de l'onglet dans le terminal, depuis son
+  dossier. La ligne `#!` est respectée ; un `.venv` ou `venv` du script ou du projet est utilisé.
+- Le terminal s'ouvre maintenant à droite des éditeurs, comme les autres pages.
+
+**Nouveau : aperçu Markdown** (ctrl-shift-m)
+- À droite du texte, mis à jour pendant la frappe : code coloré, tableaux, images du projet. Les
+  commentaires HTML et les marques de Pandoc (`:::`, `{width=…}`) n'encombrent plus la lecture.
+  Aucun accès au réseau.
+
+**Nouveau : relire et commiter ses changements** (alt-shift-g)
+- Lignes ajoutées, modifiées et supprimées dans la marge ; alt-g ↓ / ↑ d'un changement à l'autre,
+  ctrl-alt-z annule un bloc.
+- Page des fichiers modifiés : différences, choix des fichiers, message et commit. Les hooks Git
+  du dépôt ne sont pas lancés.
+
+**Nouveau : erreurs soulignées** en Python (`ruff`) et Bash (`shellcheck`), s'ils sont installés
+- Message au survol, f8 / shift-f8 pour passer de l'une à l'autre.
+
+**Nouveau : se déplacer et gérer ses fichiers**
+- ctrl-r : fonctions et classes du fichier ; ctrl-g : aller à la ligne ; `ik fichier:42`.
+- Arborescence : créer, renommer (f2), mettre à la corbeille (suppr).
+
+**Ne rien perdre**
+- Textes non enregistrés proposés après un plantage ; projet et onglets rouverts au lancement
+  (`editor.restoreSession`).
+- Fichiers Latin-1 et Windows-1252 lus et enregistrés dans leur encodage (ctrl-shift-u pour en
+  changer).
+
+**Aussi**
+- `ik --doctor` vérifie l'installation et dit quoi installer.
+- Snippets Python revus pour Python 3.13.
+
+**Retiré** : la lecture des mails. La section `mail` de `config.json` est ignorée : la supprimer,
+elle peut contenir un mot de passe.
+
+**Correctifs**
+- Un fichier qui n'est pas en UTF-8 perdait ses accents à l'enregistrement.
+- Plantage quand la liste de complétion s'ouvrait avec le curseur hors de l'écran.
+- Un fichier ouvert réécrit sans cesse faisait grossir la mémoire.
+
+**Sécurité** (mise à jour conseillée)
+- Un dépôt Git piégé pouvait faire exécuter une commande à l'affichage d'un commit ou des
+  modifications en cours dans le graphe Git.
+- Un dossier au nom piégé pouvait taper une commande dans le terminal déjà ouvert, en l'ouvrant
+  comme projet.
+
 ## v0.2.0 — 2026-12-15
 
 **Nouveau look**
