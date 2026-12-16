@@ -4,6 +4,24 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.4.0 — 2026-12-16
+
+**Nouveau : quatre thèmes propres à Inkwell**
+- Encre : bleu nuit, calme, mots-clés bleu encre.
+- Papier : sa version claire, sur fond ivoire.
+- Braise : sombre et chaud, terracotta et ambre.
+- Vice : nuit violette, rose néon et turquoise.
+
+**Nouveau : changer de thème d'un clic**
+- Le nom du thème est dans la barre d'état ; un clic ouvre la liste. Aussi dans le menu Affichage
+  et la palette de commandes (« Choisir le thème… »).
+- Le choix s'applique aussitôt, terminal compris, et s'écrit dans `config.json` sans toucher au
+  reste du fichier ni à ses commentaires.
+- Dracula reste le thème par défaut.
+
+**Correctif**
+- Les coins du terminal sont de nouveau arrondis.
+
 ## v0.3.0 — 2026-12-16
 
 **Nouveau : exécuter le script** (ctrl-shift-r)

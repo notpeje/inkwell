@@ -1197,3 +1197,9 @@ l'historique, rendu à la fermeture de l'onglet.
 - Tests dans `tst_config`, `tst_settingsreload`, `tst_theme`.
 
 **Reste à faire** : avis de l'utilisateur à l'usage.
+
+## 2026-12-16 — Publication de la version 0.4.0
+
+**Fait**
+- Étape 33 (thèmes d'Inkwell, menu des thèmes) et coins du terminal. Notes dans
+  `docs/CHANGELOG.md`, validation et `.deb` vérifiés avant le tag.
