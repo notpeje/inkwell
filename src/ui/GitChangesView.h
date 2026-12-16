@@ -1,6 +1,6 @@
 #pragma once
 
-// Page des changements, à droite des éditeurs (ctrl-shift-m) : fichiers modifiés et nouveaux
+// Page des changements, à droite des éditeurs (alt-shift-g) : fichiers modifiés et nouveaux
 // avec une case (cochée : indexé, à moitié : en partie), sous eux les différences du fichier
 // choisi avec le dernier commit, puis le message et le bouton du commit.
 //

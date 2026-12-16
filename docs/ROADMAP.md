@@ -222,6 +222,12 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] `.deb` : `shellcheck` recommandé, `ruff` suggéré (absent de Debian 13)
 - [x] Tests
 
+## Étape 31 — Aperçu Markdown
+- [x] Page à droite des éditeurs (ctrl-shift-m), suit l'onglet et la frappe ; changements Git sur alt-shift-g
+- [x] Liens : fichiers du projet, titres, adresses web
+- [x] Sécurité : pas de HTML ni de réseau, images du projet seulement
+- [x] Tests
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas
 - [ ] Autres encodages (UTF-16…) : choix au clic dans la barre d'état

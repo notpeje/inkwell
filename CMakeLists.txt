@@ -128,6 +128,8 @@ add_library(inkwell_core STATIC
     src/ui/PanelHeader.cpp src/ui/PanelHeader.h
     src/ui/ShortDate.cpp src/ui/ShortDate.h
     src/ui/LintIndicator.cpp src/ui/LintIndicator.h
+    src/ui/MarkdownBrowser.cpp  src/ui/MarkdownBrowser.h
+    src/ui/MarkdownView.cpp     src/ui/MarkdownView.h
     src/ui/MenuButton.cpp       src/ui/MenuButton.h
     src/ui/NoticeBar.cpp src/ui/NoticeBar.h
     src/ui/PaintedItemDelegate.cpp src/ui/PaintedItemDelegate.h

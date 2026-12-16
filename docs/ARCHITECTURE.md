@@ -71,6 +71,8 @@
 | | `AiIndicator` | état de l'IA dans la barre d'état (○ non configurée, ● prête, … en cours, ✕ erreur) ; clic : test de connexion (`GET /models`) | ✓ |
 | | `MenuButton` | bouton ☰ : menu de la fenêtre (pas de barre de menus), en haut de l'arbre ou à gauche des onglets si l'arbre est caché | ✓ |
 | | `AiResultView` | page de réponse de l'IA à droite des éditeurs (place des résultats et du graphe, une seule à la fois) : titre, origine, Markdown sans HTML brut (QTextBrowser, liens non suivis) ; échap ferme | ✓ |
+| | `MarkdownBrowser` | Markdown rendu aux couleurs du thème (QTextBrowser), commun à l'aperçu et à l'IA : HTML brut montré en texte, images du projet seulement, ancres des titres | ✓ |
+| | `MarkdownView` | aperçu de l'onglet Markdown courant, à droite des éditeurs : frappe suivie (délai selon la durée du rendu), liens | ✓ |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
 | | `FuzzyMatcher` | score flou à la fzy (sous-suite sans casse ni accents, bonus début de mot / consécutif, nom de fichier) | ✓ |
 | | `PanelHeader` | en-tête des pages de droite : titre, résumé, boutons, fermer | ✓ |
@@ -193,9 +195,11 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **Touches de Scintilla retirées** : QScintilla réclame (ShortcutOverride) toute touche liée
   à l'une de ses commandes internes (ctrl-d dupliquer, ctrl-u minuscules, ctrl-l couper la
   ligne, échap, alt-shift-↑/↓ sélection rectangulaire…), avant les raccourcis de la fenêtre.
-  À chaque `KeymapManager::apply` (signal `shortcutsApplied`), toutes les frappes des
-  raccourcis posés sont retirées des commandes internes de chaque éditeur
-  (`EditorTab::setReservedKeys`) ; les autres retrouvent leur touche d'origine.
+  À chaque `KeymapManager::apply` (signal `shortcutsApplied`), la première frappe
+  des raccourcis posés est retirée des commandes internes de chaque éditeur
+  (`EditorTab::setReservedKeys`) ; les autres retrouvent leur touche d'origine. La suite
+  d'une séquence n'est pas retirée : Qt la donne au raccourci sans consulter l'éditeur, et
+  `alt-g down` priverait sinon l'éditeur de la flèche ↓.
 - **Raccourcis** : de portée fenêtre (`Qt::WindowShortcut`). Les touches que QScintilla
   réclamerait lui sont retirées (voir plus haut) ; vraies frappes testées dans l'éditeur.
 - **ctrl-tab (ordre d'utilisation)** : `EditorTabs` tient la liste des onglets du plus
@@ -413,6 +417,9 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   permanents dans l'ordre curseur, fins de ligne, encodage, langage, branche, mémoire.
   Colonne en caractères (`SCI_COUNTCHARACTERS`), sélection « (lignes, caractères) » ou
   « (n sélections) ».
+- **Aperçu Markdown** : `loadResource` ne renvoie jamais un résultat vide, sinon Qt ouvre lui-même
+  le chemin de l'image (un tube nommé bloquerait l'éditeur) : image refusée = cadre vide. Seuls
+  http, https et mailto partent vers le bureau, après un clic. Tests : `tst_markdownview`.
 - **Encodage** : UTF-8 seulement. Le BOM est retiré du texte de l'éditeur (positions et
   `text()` cohérents) et remis à l'enregistrement ; un fichier invalide est décodé avec
   remplacement (U+FFFD) et signalé (« UTF-8 ⚠ »). `EditorTab` refuse alors d'écraser ce

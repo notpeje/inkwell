@@ -9,8 +9,8 @@
 
 #include <QWidget>
 
+class MarkdownBrowser;
 class PanelHeader;
-class QTextBrowser;
 
 class AiResultView : public QWidget
 {
@@ -28,20 +28,13 @@ public:
 
     QString title() const;
     QString origin() const;
-    QTextBrowser *browser() const { return m_browser; }
+    MarkdownBrowser *browser() const { return m_browser; }
     void focusText();
 
 Q_SIGNALS:
     void closeRequested();
 
-protected:
-    bool eventFilter(QObject *watched, QEvent *event) override;
-
 private:
-    // Police et fond des morceaux de code de la réponse.
-    void styleCode();
-
     PanelHeader *m_header;   // enfants Qt
-    QTextBrowser *m_browser;
-    QColor m_codeBackground = Theme::dark().background;
+    MarkdownBrowser *m_browser;
 };

@@ -3,6 +3,7 @@
 
 #include "editor/CodeFont.h"
 #include "ui/AiResultView.h"
+#include "ui/MarkdownBrowser.h"
 
 #include <QKeyEvent>
 #include <QLabel>

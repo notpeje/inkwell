@@ -76,14 +76,11 @@ private Q_SLOTS:
         e.setSnippetLibrary(&lib);
         QTest::keyClicks(&e, QStringLiteral("class"));
         QTest::keyClick(&e, Qt::Key_Tab);
-        QVERIFY(e.text().startsWith(QStringLiteral("class ClassName(Base):\n    \"\"\"Docstring for ClassName.\"\"\"")));
+        QVERIFY(e.text().startsWith(QStringLiteral("class ClassName:\n    \"\"\"Docstring for ClassName.\"\"\"")));
         // $1 et son miroir dans la docstring, sélectionnés ensemble.
         QCOMPARE(selectedTexts(e), (QStringList{QStringLiteral("ClassName"), QStringLiteral("ClassName")}));
         QTest::keyClicks(&e, QStringLiteral("Chat"));
-        QVERIFY(e.text().startsWith(QStringLiteral("class Chat(Base):\n    \"\"\"Docstring for Chat.\"\"\"")));
-        QTest::keyClick(&e, Qt::Key_Tab);
-        QCOMPARE(selectedTexts(e), QStringList{QStringLiteral("(Base)")});
-        QTest::keyClick(&e, Qt::Key_Delete);   // pas de classe de base : $3 disparaît avec
+        QVERIFY(e.text().startsWith(QStringLiteral("class Chat:\n    \"\"\"Docstring for Chat.\"\"\"")));
         QTest::keyClick(&e, Qt::Key_Tab);
         QCOMPARE(selectedTexts(e), QStringList{QStringLiteral("Docstring for Chat.")});
         QTest::keyClick(&e, Qt::Key_Tab);
@@ -92,9 +89,42 @@ private Q_SLOTS:
         QVERIFY(e.text().contains(QStringLiteral("def __init__(self, nom):")));
         QVERIFY(e.text().contains(QStringLiteral("self.nom = nom")));
         QTest::keyClick(&e, Qt::Key_Tab);
+        QCOMPARE(selectedTexts(e), QStringList{QStringLiteral("Initialize the instance.")});
         QTest::keyClick(&e, Qt::Key_Tab);   // $0 : fin de la session
         QVERIFY(!e.snippetSession()->isActive());
-        QVERIFY(e.text().startsWith(QStringLiteral("class Chat:\n")));
+        QVERIFY(!e.text().contains(QStringLiteral("super()")));
+    }
+
+    // Fonction : docstring (PEP 257), puis le curseur dans le corps.
+    void fonctionPythonDocumentee()
+    {
+        EditorTab e;
+        SnippetLibrary lib;
+        e.forceLanguage(QStringLiteral("python"));
+        e.setSnippetLibrary(&lib);
+        QTest::keyClicks(&e, QStringLiteral("def"));
+        for (int i = 0; i < 4; ++i)
+            QTest::keyClick(&e, Qt::Key_Tab);
+        QVERIFY(!e.snippetSession()->isActive());
+        QCOMPARE(e.text(), QStringLiteral("def function_name(arg):\n    \"\"\"Do something.\"\"\"\n    "));
+        QCOMPARE(caret(e), static_cast<long>(e.text().size()));
+    }
+
+    // « classh » : variante avec classe parente, à remplacer (deuxième champ).
+    void classePythonAvecParent()
+    {
+        EditorTab e;
+        SnippetLibrary lib;
+        e.forceLanguage(QStringLiteral("python"));
+        e.setSnippetLibrary(&lib);
+        QTest::keyClicks(&e, QStringLiteral("classh"));
+        QTest::keyClick(&e, Qt::Key_Tab);
+        QTest::keyClicks(&e, QStringLiteral("Chat"));
+        QTest::keyClick(&e, Qt::Key_Tab);
+        QCOMPARE(selectedTexts(e), QStringList{QStringLiteral("Parent")});
+        QTest::keyClicks(&e, QStringLiteral("Animal"));
+        QVERIFY(e.text().startsWith(QStringLiteral("class Chat(Animal):\n")));
+        QVERIFY(e.text().contains(QStringLiteral("super().__init__()")));
     }
 
     void envDonnePython3()

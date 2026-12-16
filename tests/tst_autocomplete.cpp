@@ -128,7 +128,7 @@ private Q_SLOTS:
         QTest::keyClicks(&e, QStringLiteral("ifm"));   // « ifmain »
         QVERIFY(e.isListActive());
         QTest::keyClick(&e, Qt::Key_Tab);
-        QCOMPARE(e.text(), QStringLiteral("if __name__ == '__main__':\n    main()"));
+        QCOMPARE(e.text(), QStringLiteral("if __name__ == \"__main__\":\n    main()"));
         QVERIFY(e.snippetSession()->isActive());
         const MultiCursor::Range r = MultiCursor::ranges(&e).first();
         QCOMPARE(e.text(static_cast<int>(r.start()), static_cast<int>(r.end())), QStringLiteral("main()"));
@@ -156,6 +156,27 @@ private Q_SLOTS:
         f.applySettings(withMinLength(3), Theme::dark());
         QTest::keyClicks(&f, QStringLiteral("va"));
         QVERIFY(!f.isListActive());
+    }
+
+    // « if » puis flèche bas, une seule fois : le deuxième choix (« ifmain »).
+    void flecheBasChoisitLeDeuxieme()
+    {
+        EditorTab e;
+        SnippetLibrary lib;
+        e.forceLanguage(QStringLiteral("python"));
+        e.setSnippetLibrary(&lib);
+        e.applySettings(withMinLength(3), Theme::dark());
+        e.resize(600, 400);
+        e.show();
+        QTest::keyClicks(&e, QStringLiteral("if"));
+        QVERIFY(e.isListActive());
+        // Le premier choix est sélectionné d'emblée.
+        QCOMPARE(e.SendScintilla(QsciScintillaBase::SCI_AUTOCGETCURRENT), 0L);
+        QTest::keyClick(&e, Qt::Key_Down);
+        QVERIFY(e.isListActive());
+        QCOMPARE(e.SendScintilla(QsciScintillaBase::SCI_AUTOCGETCURRENT), 1L);
+        QTest::keyClick(&e, Qt::Key_Return);
+        QCOMPARE(e.text(), QStringLiteral("if __name__ == \"__main__\":\n    main()"));
     }
 
     void reglages()
@@ -224,6 +245,47 @@ private Q_SLOTS:
         QVERIFY(e->isListActive());
         QTest::keyClick(e, Qt::Key_Tab);
         QCOMPARE(e->text(), QStringLiteral("variable_longue\nvariable_longue"));
+    }
+
+    // Les séquences (« alt-g down ») ne privent pas l'éditeur des flèches seules.
+    void flechesDansLaFenetre()
+    {
+        QTemporaryDir tmp;
+        MainWindow window(tmp.filePath(QStringLiteral("config.json")));
+        EditorTab *e = window.editorTabs()->newFile();
+        e->forceLanguage(QStringLiteral("python"));
+        window.show();
+        window.activateWindow();
+        if (!QTest::qWaitForWindowActive(&window))
+            QSKIP("fenêtre non activable sur cette plateforme");
+        e->setFocus();
+        QTest::keyClicks(e, QStringLiteral("if"));
+        QVERIFY(e->isListActive());
+        QTest::keyClick(e, Qt::Key_Down);
+        QTest::keyClick(e, Qt::Key_Return);
+        QCOMPARE(e->text(), QStringLiteral("if __name__ == \"__main__\":\n    main()"));
+
+        // Sans liste : le curseur change de ligne.
+        e->setText(QStringLiteral("a\nb\nc"));
+        e->setCursorPosition(0, 0);
+        int line = -1;
+        int index = -1;
+        QTest::keyClick(e, Qt::Key_Down);
+        QTest::keyClick(e, Qt::Key_Down);
+        QTest::keyClick(e, Qt::Key_Up);
+        e->getCursorPosition(&line, &index);
+        QCOMPARE(line, 1);
+
+        // La séquence, elle, va au raccourci : le curseur ne bouge pas.
+        QTest::keyClick(e, Qt::Key_G, Qt::AltModifier);
+        QTest::keyClick(e, Qt::Key_Down);
+        e->getCursorPosition(&line, &index);
+        QCOMPARE(line, 1);
+        QCOMPARE(e->text(), QStringLiteral("a\nb\nc"));
+        // Séquence finie : la flèche revient à l'éditeur.
+        QTest::keyClick(e, Qt::Key_Down);
+        e->getCursorPosition(&line, &index);
+        QCOMPARE(line, 2);
     }
 
     // snippets.json enregistré dans Inkwell : relu aussitôt.

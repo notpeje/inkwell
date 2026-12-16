@@ -36,6 +36,7 @@ class GitBranchIndicator;
 class GitChangesView;
 class GitGraphView;
 class GitGutter;
+class MarkdownView;
 class MenuButton;
 class NoticeBar;
 class QLabel;
@@ -113,6 +114,8 @@ public:
     AiReviewer *aiReviewer() const { return m_aiReviewer; }
     // Page de réponse de l'IA (expliquer, vérifier) : nullptr tant qu'elle n'a pas servi.
     AiResultView *aiResultView() const { return m_aiResult; }
+    // Aperçu Markdown : nullptr tant que markdown-preview:toggle n'a pas servi.
+    MarkdownView *markdownView() const { return m_markdown; }
     GitRepository *gitRepository() const { return m_git; }
     // Graphe Git : nullptr tant que git:graph n'a pas servi.
     GitGraphView *gitGraph() const { return m_gitGraph; }
@@ -202,6 +205,12 @@ private:
     void toggleGitChanges();
     void closeGitChanges();
     void revertHunk();
+    // markdown-preview:toggle : aperçu de l'onglet Markdown courant, à droite des éditeurs.
+    MarkdownView *ensureMarkdown();
+    void toggleMarkdown();
+    void closeMarkdown();
+    // Aperçu visible : suit l'onglet Markdown courant, se ferme avec son onglet.
+    void followMarkdown(EditorTab *current);
     void toggleGitGraph();
     void closeGitGraph();
     GitGraphView *ensureGitGraph();
@@ -281,6 +290,7 @@ private:
     AiCommenter *m_aiCommenter = nullptr;   // créés au premier usage
     AiReviewer *m_aiReviewer = nullptr;
     AiResultView *m_aiResult = nullptr;
+    MarkdownView *m_markdown = nullptr;
     GitRepository *m_git = nullptr;        // créé à l'ouverture d'un dossier
     GitGraphView *m_gitGraph = nullptr;    // créé au premier git:graph
     QString m_projectDir;

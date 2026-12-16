@@ -195,8 +195,10 @@ exemple commenté et l'ouvre ; chaque enregistrement, dans Inkwell ou ailleurs, 
   d'état. Snippet incomplet : ignoré ; langage inconnu : gardé ; avertissement dans les deux cas.
 - Snippets fournis : ceux des paquets de langage de Pulsar (Python, Bash, C, C++, Java,
   JavaScript, HTML, CSS, Markdown, XML, et `lorem` / `legal` pour le texte brut et Markdown),
-  modernisés : `env` donne `#!/usr/bin/env python3`, `class` sans `(object)`, `bp` pour
-  `breakpoint()`, JUnit 5 en Java…
+  modernisés : `env` donne `#!/usr/bin/env python3`, `bp` pour `breakpoint()`,
+  JUnit 5 en Java… En Python (3.13, celui de Debian 13) : `class` sans héritage, `classh` avec
+  une classe parente, et en plus `adef` (`async def`), `match` et `witho` (`with open`).
+  Style des PEP 8 et 257 : docstrings, exception précise, guillemets doubles.
 - Snippets Ansible (écrits pour Inkwell, Pulsar n'en a pas) : modules en nom complet
   `ansible.builtin.*`, indentation de 2 espaces, à taper en début de ligne de tâche :
   `play`, `playroles`, `task`, `handler`, `block`, `apt`, `copy`, `copyc`, `template`, `file`,
@@ -301,7 +303,8 @@ Linux). La section `keymap` change ses raccourcis :
 | `terminal:toggle` | `ctrl-shift-t`, `ctrl-\``, `ctrl-²` | Affichage | montrer le terminal et y aller ; s'il est visible, le cacher |
 | `terminal:focus` | `alt-\``, `alt-²` | Affichage | passer de l'éditeur au terminal (montré au besoin) et retour |
 | `git:graph` | `ctrl-shift-g` | Affichage | graphe Git du dépôt à droite des éditeurs (à la place des résultats de recherche) ; s'il est visible, le cacher. Dans la page : clic ou ↑↓ montre les modifications du commit (ligne « Modifications en cours » en tête), ctrl-c copie le commit, échap ferme |
-| `git:changes` | `ctrl-shift-m` | Affichage | page des changements : fichiers modifiés et nouveaux (case : indexé), différences, message, commit (ctrl-entrée ; les hooks Git ne sont pas lancés). Clic dans les différences ou double-clic sur un fichier : l'ouvrir à la bonne ligne |
+| `markdown-preview:toggle` | `ctrl-shift-m` | Affichage | aperçu de l'onglet Markdown à droite des éditeurs, mis à jour pendant la frappe ; s'il est visible, le cacher. Clic sur un lien : fichier du projet, titre ou adresse web ; échap ferme. Images du projet seulement (pas de SVG ni d'image distante) |
+| `git:changes` | `alt-shift-g` | Affichage | page des changements : fichiers modifiés et nouveaux (case : indexé), différences, message, commit (ctrl-entrée ; les hooks Git ne sont pas lancés). Clic dans les différences ou double-clic sur un fichier : l'ouvrir à la bonne ligne |
 | `git-diff:move-to-next-diff` | `alt-g down` | Affichage | changement suivant dans le fichier |
 | `git-diff:move-to-previous-diff` | `alt-g up` | Affichage | changement précédent |
 | `git-diff:revert-hunk` | `ctrl-alt-z` | Affichage | rendre au bloc sous le curseur son texte de l'index (ctrl-z annule) |

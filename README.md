@@ -23,6 +23,7 @@ Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xr
   lancement, fichiers Latin-1 et Windows-1252 gardés dans leur encodage.
 - Erreurs soulignées pendant la frappe en Python (`ruff`) et Bash (`shellcheck`).
 - Git : lignes changées dans la marge, page pour relire, indexer et commiter, graphe.
+- Aperçu Markdown à droite du texte, mis à jour pendant la frappe, sans accès au réseau.
 - Mémoire utilisée affichée dans la barre d'état.
 
 ## Paquets à installer (Debian 13 / Ubuntu)
@@ -122,7 +123,8 @@ palette de commandes (ctrl-shift-p) les montre aussi.
 |---|---|
 | ctrl-shift-p | palette de commandes |
 | ctrl-shift-l | choisir le langage de l'onglet |
-| ctrl-shift-m / ctrl-shift-g | changements à relire et commiter / graphe Git |
+| ctrl-shift-m | aperçu Markdown |
+| alt-shift-g / ctrl-shift-g | changements à relire et commiter / graphe Git |
 | alt-g down / alt-g up | changement Git suivant / précédent |
 | f8 / shift-f8 | erreur suivante / précédente |
 | ctrl-\ | afficher / masquer l'arborescence |

@@ -7,6 +7,8 @@
 #include "editor/EditorTabs.h"
 #include "editor/MultiCursor.h"
 
+#include <QAction>
+#include <QMainWindow>
 #include <Qsci/qscicommandset.h>
 
 #include <QApplication>
@@ -257,12 +259,38 @@ private Q_SLOTS:
         const int esc = QKeyCombination(Qt::Key_Escape).toCombined();
         QVERIFY(e.standardCommands()->boundTo(ctrlD));   // Scintilla : dupliquer la sélection
         QVERIFY(e.standardCommands()->boundTo(esc));
-        e.setReservedKeys({QKeySequence(QStringLiteral("Ctrl+K, Ctrl+D")), QKeySequence(Qt::Key_Escape)});
+        e.setReservedKeys({QKeySequence(QStringLiteral("Ctrl+D, Down")), QKeySequence(Qt::Key_Escape)});
         QVERIFY(!e.standardCommands()->boundTo(ctrlD));
         QVERIFY(!e.standardCommands()->boundTo(esc));
+        QVERIFY(e.standardCommands()->boundTo(Qt::Key_Down));   // suite de séquence : gardée
         e.setReservedKeys({});   // touches rendues
         QVERIFY(e.standardCommands()->boundTo(ctrlD));
         QVERIFY(e.standardCommands()->boundTo(esc));
+    }
+
+    // Suite d'une séquence : au raccourci seul, même si Scintilla connaît la touche.
+    void suiteDeSequence()
+    {
+        QMainWindow window;
+        auto *e = new EditorTab(&window);
+        window.setCentralWidget(e);
+        e->setText(QStringLiteral("foo\nbar"));
+        const QKeySequence seq(QStringLiteral("Ctrl+K, Ctrl+D"));
+        int triggered = 0;
+        auto *action = new QAction(&window);
+        action->setShortcut(seq);
+        connect(action, &QAction::triggered, &window, [&triggered] { ++triggered; });
+        window.addAction(action);
+        e->setReservedKeys({seq});
+        window.show();
+        window.activateWindow();
+        if (!QTest::qWaitForWindowActive(&window))
+            QSKIP("fenêtre non activable sur cette plateforme");
+        e->setFocus();
+        QTest::keyClick(e, Qt::Key_K, Qt::ControlModifier);
+        QTest::keyClick(e, Qt::Key_D, Qt::ControlModifier);
+        QCOMPARE(triggered, 1);
+        QCOMPARE(e->text(), QStringLiteral("foo\nbar"));   // pas de duplication
     }
 
     // Vraies frappes dans la fenêtre : ctrl-d, ctrl-u, alt-shift-bas, échap atteignent

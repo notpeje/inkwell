@@ -345,12 +345,12 @@ void EditorTab::replaceLines(int first, int count, const QStringList &lines)
 
 void EditorTab::setReservedKeys(const QList<QKeySequence> &keys)
 {
-    // Toutes les frappes d'une séquence : pendant « ctrl-k ctrl-d », Scintilla
-    // recevrait aussi ctrl-d.
+    // Première frappe seulement : une séquence commencée, Qt donne la suite aux raccourcis
+    // sans consulter l'éditeur. Réserver « down » pour « alt-g down » couperait la flèche.
     QList<int> reserved;
     for (const QKeySequence &seq : keys) {
-        for (int i = 0; i < seq.count(); ++i)
-            reserved << seq[i].toCombined();
+        if (!seq.isEmpty())
+            reserved << seq[0].toCombined();
     }
     const QList<QsciCommand *> &cmds = standardCommands()->commands();
     for (qsizetype i = 0; i < cmds.size() && i < m_defaultCommandKeys.size(); ++i) {

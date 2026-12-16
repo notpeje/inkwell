@@ -42,6 +42,7 @@
 #include "ui/LintIndicator.h"
 #include "ui/SymbolSelector.h"
 #include "ui/MemoryIndicator.h"
+#include "ui/MarkdownView.h"
 #include "ui/MenuButton.h"
 #include "ui/NoticeBar.h"
 #include "ui/RoundedPanel.h"
@@ -51,6 +52,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -175,6 +177,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     qApp->installEventFilter(this);
     connect(m_fileTree, &FileTree::fileActivated, this, &MainWindow::openFile);
     connect(m_tabs, &EditorTabs::currentEditorChanged, this, &MainWindow::updateTitle);
+    connect(m_tabs, &EditorTabs::currentEditorChanged, this, &MainWindow::followMarkdown);
     connect(m_tabs, &EditorTabs::currentEditorChanged, m_findBar,
             [this](EditorTab *editor) { m_findBar->setEditor(editor); });
     connect(m_findBar, &FindBar::message, this, [this](const QString &text) { flash(text, MessageTime::Short); });
@@ -300,6 +303,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
          {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"),
           QStringLiteral("encoding-selector:show"), QStringLiteral("-"),
           QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
+          QStringLiteral("markdown-preview:toggle"),
           QStringLiteral("git:changes"), QStringLiteral("git-diff:move-to-next-diff"),
           QStringLiteral("git-diff:move-to-previous-diff"), QStringLiteral("git-diff:revert-hunk"),
           QStringLiteral("git:graph"), QStringLiteral("git:switch-branch"),
@@ -506,6 +510,7 @@ void MainWindow::registerViewCommands()
     c->add(QStringLiteral("tree-view:toggle"), tr("Afficher/masquer l'arborescence"), [this] { toggleFileTree(); });
     c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { toggleTerminal(); });
     c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"), [this] { toggleTerminalFocus(); });
+    c->add(QStringLiteral("markdown-preview:toggle"), tr("Afficher/masquer l'aperçu Markdown"), [this] { toggleMarkdown(); });
     c->add(QStringLiteral("git:changes"), tr("Relire et commiter les changements"), [this] { toggleGitChanges(); });
     c->add(QStringLiteral("git-diff:move-to-next-diff"), tr("Changement Git suivant"), [this] {
         if (!m_gitGutter->goToChange(1))
@@ -891,7 +896,7 @@ void MainWindow::sizeSidePage(QWidget *page)
 void MainWindow::hideSidePages(const QWidget *keep)
 {
     bool hadFocus = false;
-    for (QWidget *page : std::initializer_list<QWidget *>{m_results, m_gitGraph, m_gitChanges, m_aiResult}) {
+    for (QWidget *page : std::initializer_list<QWidget *>{m_results, m_gitGraph, m_gitChanges, m_aiResult, m_markdown}) {
         if (!page || page == keep || page->isHidden())
             continue;
         hadFocus = hadFocus || page->isAncestorOf(QApplication::focusWidget());
@@ -969,6 +974,64 @@ void MainWindow::closeGitChanges()
     m_gitChanges->hide();
     if (hadFocus)
         focusEditor();
+}
+
+MarkdownView *MainWindow::ensureMarkdown()
+{
+    if (m_markdown)
+        return m_markdown;
+    m_markdown = new MarkdownView(m_editorSplitter);
+    RoundedPanel::install(m_markdown);
+    m_editorSplitter->addWidget(m_markdown);
+    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_markdown), 2);
+    m_markdown->hide();
+    m_markdown->setTheme(Theme::byName(m_config->themeName()));
+    connect(m_markdown, &MarkdownView::closeRequested, this, &MainWindow::closeMarkdown);
+    connect(m_markdown, &MarkdownView::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
+    connect(m_markdown, &MarkdownView::openRequested, this, &MainWindow::openFile);
+    connect(m_markdown, &MarkdownView::externalRequested, this, [](const QUrl &url) { QDesktopServices::openUrl(url); });
+    return m_markdown;
+}
+
+void MainWindow::toggleMarkdown()
+{
+    if (m_markdown && m_markdown->isVisible()) {
+        closeMarkdown();
+        return;
+    }
+    EditorTab *editor = m_tabs->currentEditor();
+    if (!MarkdownView::supports(editor)) {
+        flash(tr("L'onglet courant n'est pas du Markdown"), MessageTime::Short);
+        return;
+    }
+    // Le focus reste à l'éditeur : l'aperçu suit la frappe.
+    MarkdownView *page = ensureMarkdown();
+    hideSidePages(page);
+    page->show();
+    sizeSidePage(page);
+    page->setEditor(nullptr, {});   // cachée par une autre page : texte peut-être ancien
+    page->setEditor(editor, m_projectDir);
+}
+
+void MainWindow::closeMarkdown()
+{
+    if (!m_markdown)
+        return;
+    const bool hadFocus = m_markdown->isAncestorOf(QApplication::focusWidget());
+    m_markdown->hide();
+    m_markdown->setEditor(nullptr, {});
+    if (hadFocus)
+        focusEditor();
+}
+
+void MainWindow::followMarkdown(EditorTab *current)
+{
+    if (!m_markdown || m_markdown->isHidden())
+        return;
+    if (MarkdownView::supports(current))
+        m_markdown->setEditor(current, m_projectDir);
+    else if (!m_tabs->editors().contains(m_markdown->editor()))
+        closeMarkdown();
 }
 
 void MainWindow::revertHunk()
@@ -1232,6 +1295,8 @@ void MainWindow::applyConfig()
         m_gitChanges->setTheme(theme);
     if (m_aiResult)
         m_aiResult->setTheme(theme);
+    if (m_markdown)
+        m_markdown->setTheme(theme);
     m_keymapWarnings = m_keymap->apply(m_config->keymap());   // puis applyTerminalSettings
     m_aiIndicator->setSettings(m_config->ai());
 }

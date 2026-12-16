@@ -1043,3 +1043,43 @@ version à publier (correctif de sécurité).
 
 **Reste à faire** : essai à l'écran des étapes 26 à 29 par l'utilisateur ; version à publier
 (correctif de sécurité).
+
+## 2026-12-16 — Aperçu Markdown (étape 31)
+
+**Fait**
+- `markdown-preview:toggle` (ctrl-shift-m, comme Pulsar) : `MarkdownView`, suit l'onglet et la
+  frappe. `git:changes` passe de ctrl-shift-m à alt-shift-g (choix de l'utilisateur).
+- `MarkdownBrowser`, tiré d'`AiResultView` : les réponses de l'IA ont aussi les tableaux à
+  filets et les citations estompées, et ne lisent plus aucune image locale.
+
+**Décisions**
+- Pas de moteur web : ni Mermaid, ni formules, ni HTML. Pas d'image SVG (elle peut faire lire
+  d'autres fichiers) ni distante.
+
+**Reste à faire** : essai à l'écran ; coloration des blocs de code et défilement synchronisé si
+le besoin se confirme.
+
+## 2026-12-16 — Correctif : flèches ↑ / ↓ dans l'éditeur
+
+**Fait**
+- Signalé par l'utilisateur : liste de complétion (« if » en Python) impossible à parcourir
+  avec ↓. Cause : `alt-g down` / `alt-g up` faisaient retirer ↓ et ↑ seules à Scintilla.
+  `EditorTab::setReservedKeys` ne retire plus que la première frappe d'une séquence.
+- Tests dans la fenêtre : `flechesDansLaFenetre` (`tst_autocomplete`), `suiteDeSequence`
+  (`tst_multicursor`).
+
+## 2026-12-16 — Snippets Python revus (Python 3.13)
+
+**Fait**
+- `class` ne propose plus d'hériter de `Base` (nom inexistant, signalé par ruff) ; `classh`
+  pour hériter. Ajouts : `adef`, `match`, `witho`.
+- Corrigés : `im` / `fim` (`package/module` n'est pas du Python), `dc` (`.items()` manquait),
+  `asr` (forme `with`), `tryef` (`e` inutilisée), `pdb` (`breakpoint()`), `ipdb` / `pudb` (une
+  instruction par ligne).
+- Texte par défaut de chaque snippet compilé avec Python 3.13 et passé à ruff : il ne reste
+  que les noms d'exemple à remplacer (`condition`, `variable`, `Parent`…).
+- Alignés ensuite sur les PEP 8 et 257 (demandé) : docstring dans `def`, `defs`, `adef` et
+  `__init__` (le curseur finit dans le corps, sans `pass`) ; famille `try` avec une exception
+  précise (`ValueError`) et `raise` seul ; guillemets doubles ; noms d'exemple parlants
+  (`item`, `iterable`, `mapping`). Contrôlés avec les règles E, W, F, D (pep257), N, UP, B,
+  SIM, PIE, RUF, C4 et `ruff format`.
