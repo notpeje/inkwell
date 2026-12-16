@@ -127,6 +127,7 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("terminal:toggle"),
          {QStringLiteral("ctrl-shift-t"), QStringLiteral("ctrl-`"), QStringLiteral("ctrl-²")}},
         {QStringLiteral("terminal:focus"), {QStringLiteral("alt-`"), QStringLiteral("alt-²")}},
+        {QStringLiteral("script:run"), {QStringLiteral("ctrl-shift-r")}},
         {QStringLiteral("symbols-view:toggle-file-symbols"), {QStringLiteral("ctrl-r")}},
         {QStringLiteral("go-to-line:toggle"), {QStringLiteral("ctrl-g")}},
         {QStringLiteral("markdown-preview:toggle"), {QStringLiteral("ctrl-shift-m")}},

@@ -1,6 +1,6 @@
 #pragma once
 
-// Panneau du terminal intégré, sous les éditeurs : un seul shell, dans un QTermWidget
+// Panneau du terminal intégré, à droite des éditeurs : un seul shell, dans un QTermWidget
 // (bibliothèque de QTerminal / LXQt).
 //
 // Créé au premier ctrl-` par MainWindow, jamais au démarrage. Le shell n'est lancé que
@@ -12,6 +12,11 @@
 // (ShortcutOverride) toute frappe sans ctrl+shift, sauf les touches réservées (celles des
 // commandes du terminal) : ctrl-shift-* reste à Inkwell (palette, ctrl-shift-f…).
 // ctrl-shift-c / ctrl-shift-v copient et collent dans le terminal.
+//
+// Taille : QTermWidget coupe les lignes déjà affichées quand il rétrécit, et une bascule
+// entre pages de droite fait passer le panneau par des largeurs quelconques, dont 0. Le
+// terminal n'est donc pas dans un layout : il prend la taille du panneau une fois celle-ci
+// stable, et jamais tant qu'il est caché.
 
 #include "config/EditorSettings.h"
 #include "config/TerminalSettings.h"
@@ -25,6 +30,7 @@
 class QFont;
 class QKeyEvent;
 class QTermWidget;
+class QTimer;
 
 class TerminalPanel : public QWidget
 {
@@ -46,10 +52,20 @@ public:
     void setReservedKeys(const QList<QKeySequence> &keys) { m_reserved = keys; }
 
     // Envoie « cd dir » au shell s'il attend à l'invite (aucune commande au premier plan).
-    // false s'il ne tourne pas ou s'il est occupé : rien n'est envoyé.
+    // false s'il ne tourne pas ou s'il est occupé, ou si dir contient un caractère de
+    // contrôle : rien n'est envoyé.
     bool changeDir(const QString &dir);
+    // Tape la commande et entrée, aux mêmes conditions (une saisie commencée est effacée).
+    // Shell tout juste lancé : la commande attend l'invite dans le tty.
+    bool run(const QString &command);
+    // Faux si text contient un caractère de contrôle : tapé dans le terminal, il agirait
+    // comme une touche (entrée, ctrl-c…), même entre apostrophes.
+    static bool isSafeToType(const QString &text);
     // Chemin entre apostrophes pour le shell (' → '\'').
     static QString shellQuote(const QString &path);
+
+    // Largeur à redonner au panneau quand on le remontre ; 0 : aucun shell ne tourne.
+    int terminalWidth() const;
 
     void focusTerminal();
     // Vrai si le focus clavier est dans le terminal.
@@ -74,13 +90,20 @@ Q_SIGNALS:
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 
 private:
     void applyLook();
+    void fitTerminal();
     void onFinished();
+    // Aucune commande au premier plan.
+    bool isAtPrompt() const;
 
     QTermWidget *m_term = nullptr;   // enfant Qt du panneau
+    QTimer *m_fitTimer;              // taille du panneau stable
     QWidget *m_display = nullptr;    // affichage du terminal (focus, filtre des touches)
+    bool m_hasOutput = false;        // le shell lancé a déjà affiché quelque chose
     QList<QKeySequence> m_reserved;
     TerminalSettings m_settings;
     EditorSettings m_editorSettings;

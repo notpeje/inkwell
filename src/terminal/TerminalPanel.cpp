@@ -7,13 +7,17 @@
 #include <QApplication>
 #include <QKeyEvent>
 #include <QScrollBar>
-#include <QVBoxLayout>
+#include <QTimer>
+
+#include <algorithm>
 
 TerminalPanel::TerminalPanel(QWidget *parent)
     : QWidget(parent)
+    , m_fitTimer(new QTimer(this))
 {
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
+    m_fitTimer->setSingleShot(true);
+    m_fitTimer->setInterval(0);
+    connect(m_fitTimer, &QTimer::timeout, this, &TerminalPanel::fitTerminal);
     setFocusPolicy(Qt::NoFocus);
 }
 
@@ -67,14 +71,43 @@ void TerminalPanel::start(const QString &dir)
     m_term->setBlinkingCursor(false);
     m_term->setMargin(12);
     applyLook();
-    layout()->addWidget(m_term);
+    // Taille définitive avant le lancement : le shell part avec la bonne largeur.
+    m_term->setGeometry(rect());
+    m_term->show();
+    m_hasOutput = false;
 
     // L'affichage reçoit le focus et les frappes (focus proxy du QTermWidget).
     m_display = m_term->focusProxy() ? m_term->focusProxy() : m_term;
     m_display->installEventFilter(this);
     connect(m_term, &QTermWidget::finished, this, &TerminalPanel::onFinished);
-    connect(m_term, &QTermWidget::receivedData, this, &TerminalPanel::outputReceived);
+    connect(m_term, &QTermWidget::receivedData, this, [this] {
+        m_hasOutput = true;
+        Q_EMIT outputReceived();
+    });
     m_term->startShellProgram();
+}
+
+void TerminalPanel::fitTerminal()
+{
+    if (m_term && isVisible() && width() > 0)
+        m_term->setGeometry(rect());
+}
+
+int TerminalPanel::terminalWidth() const
+{
+    return m_term ? m_term->width() : 0;
+}
+
+void TerminalPanel::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    m_fitTimer->start();
+}
+
+void TerminalPanel::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    m_fitTimer->start();
 }
 
 void TerminalPanel::onFinished()
@@ -118,9 +151,35 @@ QString TerminalPanel::shellQuote(const QString &path)
     return QLatin1Char('\'') + quoted + QLatin1Char('\'');
 }
 
+bool TerminalPanel::isSafeToType(const QString &text)
+{
+    return std::none_of(text.cbegin(), text.cend(),
+                        [](QChar c) { return c.category() == QChar::Other_Control; });
+}
+
+bool TerminalPanel::isAtPrompt() const
+{
+    return m_term && m_term->getForegroundProcessId() == m_term->getShellPID();
+}
+
+bool TerminalPanel::run(const QString &command)
+{
+    if (!m_term || !isSafeToType(command))
+        return false;
+    if (!m_hasOutput) {
+        m_term->sendText(command + QLatin1Char('\n'));
+        return true;
+    }
+    if (!isAtPrompt())
+        return false;
+    // ctrl-u : efface la saisie commencée, sinon la commande s'y collerait.
+    m_term->sendText(QChar(0x15) + command + QLatin1Char('\n'));
+    return true;
+}
+
 bool TerminalPanel::changeDir(const QString &dir)
 {
-    if (!m_term || m_term->getForegroundProcessId() != m_term->getShellPID())
+    if (!isAtPrompt() || !isSafeToType(dir))
         return false;
     // Espace devant : hors de l'historique de bash (HISTCONTROL=ignorespace / ignoreboth).
     m_term->sendText(QStringLiteral(" cd -- %1\n").arg(shellQuote(dir)));

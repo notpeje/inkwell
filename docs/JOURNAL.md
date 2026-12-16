@@ -1151,3 +1151,28 @@ mémoire stable après le premier passage, temps par action constant.
 
 **Limite** : un fichier entièrement différent à chaque réécriture fait encore grossir
 l'historique, rendu à la fermeture de l'onglet.
+
+## 2026-12-16 — Étape 32 : terminal à droite, exécuter le script
+
+**Fait**
+- Terminal déplacé du bas vers la droite, avec les autres pages : une seule visible à la fois, le
+  shell continue caché. `m_vSplitter` supprimé.
+- `script:run` (ctrl-shift-r) et `ScriptRunner` (nouveau) : enregistre, puis tape la commande dans
+  le terminal. Tests `tst_scriptrunner`, `tst_terminalpanel` complété.
+
+**Corrigé**
+- `TerminalPanel::changeDir` : un dossier dont le nom contient un caractère de contrôle (retour à
+  la ligne, ctrl-c) pouvait taper une commande à l'ouverture du projet. Refusé.
+
+- Lignes du terminal coupées en passant d'une page de droite à l'autre (signalé par
+  l'utilisateur) : il n'est plus retaillé pendant la bascule ni caché, et garde sa largeur.
+
+**Limite** : réduire le terminal à la souris coupe toujours les lignes trop longues (QTermWidget).
+
+**Décisions** (utilisateur)
+- Terminal toujours à droite, sans réglage ; script lancé dans son dossier, enregistré d'office,
+  focus au terminal.
+- Passage du dépôt en public retiré de la feuille de route : à revoir après plusieurs semaines
+  d'utilisation.
+
+**Reste à faire** : avis de l'utilisateur à l'usage.

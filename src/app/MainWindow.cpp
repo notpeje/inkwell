@@ -25,6 +25,7 @@
 #include "project/FileTree.h"
 #include "project/FileWatcher.h"
 #include "project/ProjectIndex.h"
+#include "terminal/ScriptRunner.h"
 #include "terminal/TerminalPanel.h"
 #include "ui/CommandPalette.h"
 #include "ui/FileFinder.h"
@@ -92,8 +93,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_mainMenu(std::make_unique<QMenu>())
     , m_treePanel(new QWidget(m_splitter))
     , m_fileTree(new FileTree(m_treePanel))
-    , m_vSplitter(new QSplitter(Qt::Vertical, m_splitter))
-    , m_editorArea(new QWidget(m_vSplitter))
+    , m_editorArea(new QWidget(m_splitter))
     , m_editorSplitter(new QSplitter(Qt::Horizontal, m_editorArea))
     , m_tabs(new EditorTabs(m_editorSplitter))
     , m_results(new SearchResultsView(m_editorSplitter))
@@ -152,15 +152,13 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     treeLayout->addLayout(header);
     treeLayout->addWidget(m_fileTree, 1);
     m_splitter->addWidget(m_treePanel);
-    m_vSplitter->addWidget(m_editorArea);
-    m_vSplitter->setChildrenCollapsible(false);
-    m_splitter->addWidget(m_vSplitter);
+    m_splitter->addWidget(m_editorArea);
     m_splitter->setStretchFactor(0, 0);   // l'arbre garde sa largeur
     m_splitter->setStretchFactor(1, 1);   // les éditeurs prennent la place restante
     m_splitter->setSizes({250, 950});
     m_splitter->setChildrenCollapsible(false);
     // Panneaux flottants, séparés par le fond de la fenêtre.
-    for (QSplitter *splitter : {m_splitter, m_vSplitter, m_editorSplitter})
+    for (QSplitter *splitter : {m_splitter, m_editorSplitter})
         splitter->setHandleWidth(RoundedPanel::Gap);
     m_splitter->setContentsMargins(RoundedPanel::Gap, RoundedPanel::Gap, RoundedPanel::Gap, 0);
     RoundedPanel::install(m_treePanel);
@@ -303,6 +301,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
          {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"),
           QStringLiteral("encoding-selector:show"), QStringLiteral("-"),
           QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
+          QStringLiteral("script:run"),
           QStringLiteral("markdown-preview:toggle"),
           QStringLiteral("git:changes"), QStringLiteral("git-diff:move-to-next-diff"),
           QStringLiteral("git-diff:move-to-previous-diff"), QStringLiteral("git-diff:revert-hunk"),
@@ -510,6 +509,7 @@ void MainWindow::registerViewCommands()
     c->add(QStringLiteral("tree-view:toggle"), tr("Afficher/masquer l'arborescence"), [this] { toggleFileTree(); });
     c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { toggleTerminal(); });
     c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"), [this] { toggleTerminalFocus(); });
+    c->add(QStringLiteral("script:run"), tr("Exécuter le script"), [this] { runScript(); });
     c->add(QStringLiteral("markdown-preview:toggle"), tr("Afficher/masquer l'aperçu Markdown"), [this] { toggleMarkdown(); });
     c->add(QStringLiteral("git:changes"), tr("Relire et commiter les changements"), [this] { toggleGitChanges(); });
     c->add(QStringLiteral("git-diff:move-to-next-diff"), tr("Changement Git suivant"), [this] {
@@ -849,11 +849,10 @@ TerminalPanel *MainWindow::ensureTerminal()
 {
     if (m_terminal)
         return m_terminal;
-    m_terminal = new TerminalPanel(m_vSplitter);
+    m_terminal = new TerminalPanel(m_editorSplitter);
     RoundedPanel::install(m_terminal, QPalette::NoRole);   // QTermWidget peint son fond
-    m_vSplitter->addWidget(m_terminal);
-    m_vSplitter->setStretchFactor(0, 2);
-    m_vSplitter->setStretchFactor(1, 1);
+    m_editorSplitter->addWidget(m_terminal);
+    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_terminal), 2);
     m_terminal->hide();
     applyTerminalSettings();
     // exit ou ctrl-d : le panneau se ferme, le prochain ctrl-` relance un shell.
@@ -867,9 +866,6 @@ TerminalPanel *MainWindow::ensureTerminal()
         if (hadFocus || !QApplication::focusWidget())
             focusEditor();
     });
-    // Un tiers de la hauteur à la première ouverture ; ensuite le séparateur garde sa place.
-    const int height = m_vSplitter->height();
-    m_vSplitter->setSizes({height - height / 3, height / 3});
     return m_terminal;
 }
 
@@ -883,20 +879,23 @@ void MainWindow::applyTerminalSettings()
                                 + m_keymap->shortcuts(QStringLiteral("terminal:focus")));
 }
 
-void MainWindow::sizeSidePage(QWidget *page)
+void MainWindow::sizeSidePage(QWidget *page, int pageWidth)
 {
     // Tailles données pour chaque page du séparateur (les cachées comptent aussi).
     const int width = m_editorSplitter->width();
     QList<int> sizes(m_editorSplitter->count(), 0);
-    sizes[0] = width * 3 / 5;
-    sizes[m_editorSplitter->indexOf(page)] = width - width * 3 / 5;
+    // Fenêtre rétrécie entre-temps : les éditeurs gardent au moins un cinquième.
+    const int side = pageWidth > 0 ? std::min(pageWidth, width * 4 / 5) : width - width * 3 / 5;
+    sizes[0] = width - side - m_editorSplitter->handleWidth();
+    sizes[m_editorSplitter->indexOf(page)] = side;
     m_editorSplitter->setSizes(sizes);
 }
 
 void MainWindow::hideSidePages(const QWidget *keep)
 {
     bool hadFocus = false;
-    for (QWidget *page : std::initializer_list<QWidget *>{m_results, m_gitGraph, m_gitChanges, m_aiResult, m_markdown}) {
+    for (QWidget *page : std::initializer_list<QWidget *>{m_results, m_gitGraph, m_gitChanges, m_aiResult, m_markdown,
+                                                        m_terminal}) {
         if (!page || page == keep || page->isHidden())
             continue;
         hadFocus = hadFocus || page->isAncestorOf(QApplication::focusWidget());
@@ -1100,12 +1099,44 @@ void MainWindow::updateWorkingChanges()
 void MainWindow::showTerminal()
 {
     TerminalPanel *terminal = ensureTerminal();
+    hideSidePages(terminal);
+    // Largeur gardée d'une fois à l'autre : rétréci, le terminal couperait ses lignes.
+    if (terminal->isHidden()) {
+        terminal->show();
+        sizeSidePage(terminal, terminal->terminalWidth());
+    }
     if (!terminal->isRunning()) {
         const QString dir = currentFolder();
         terminal->start(dir.isEmpty() ? QDir::homePath() : dir);
     }
-    terminal->show();
     terminal->focusTerminal();
+}
+
+void MainWindow::runScript()
+{
+    EditorTab *editor = m_tabs->currentEditor();
+    auto supported = [this, editor] {
+        if (editor && ScriptRunner::supports(editor->language()))
+            return true;
+        flash(tr("Exécution : fichiers Python et Bash seulement"), MessageTime::Short);
+        return false;
+    };
+    if (!supported())
+        return;
+    if (editor->isModified() || editor->isUntitled() || !QFileInfo::exists(editor->filePath())) {
+        // Enregistré sous un autre nom : le langage a pu changer.
+        if (!m_tabs->save(editor) || !supported())
+            return;
+    }
+    const std::optional<QString> command =
+        ScriptRunner::command(editor->language(), editor->filePath(), editor->text(0).trimmed(), m_projectDir);
+    if (!command) {
+        flash(tr("Script non lancé : caractère de contrôle dans son nom ou sa ligne #!"), MessageTime::Long);
+        return;
+    }
+    showTerminal();
+    if (!m_terminal->run(*command))
+        flash(tr("Terminal occupé : script non lancé"), MessageTime::Normal);
 }
 
 void MainWindow::toggleTerminal()

@@ -73,7 +73,6 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] README complet (apt, compilation, installation, raccourcis, config)
 - [x] Mesure RAM (< 50 Mo avec 5 fichiers) et temps de démarrage
 - [x] `cmake --install` vérifié (binaire, .desktop, icône)
-- [ ] Passage du dépôt en public : audit de l'historique, adresses e-mail masquées
 
 ## Étape 11 — Choix du langage
 - [x] ctrl-shift-l (grammar-selector de Pulsar) : langage forcé sur l'onglet, détection automatique
@@ -229,6 +228,13 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests
 - [x] Rendu propre d'un vrai support : commentaires HTML, `:::` et `{width=…}` de Pandoc, titres invisibles, images
 - [x] Blocs de code colorés comme dans l'éditeur, sessions `>>>` comprises
+
+## Étape 32 — Terminal à droite, exécuter le script
+- [x] Terminal à droite des éditeurs, comme les autres pages (une seule visible, le shell continue caché)
+- [x] ctrl-shift-r : enregistre puis exécute le script Python ou Bash, dans son dossier, au terminal
+- [x] Interpréteur : ligne `#!`, environnement virtuel, sinon `python3` ou `bash`
+- [x] Sécurité : caractères de contrôle refusés dans ce qui est tapé au terminal
+- [x] Tests
 
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas

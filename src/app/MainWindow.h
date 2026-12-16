@@ -194,8 +194,11 @@ private:
     // terminal:focus : passe le focus de l'éditeur au terminal (montré au besoin) et retour.
     void toggleTerminalFocus();
     void showTerminal();
+    // script:run : enregistre le script de l'onglet courant s'il le faut, puis l'exécute
+    // dans le terminal, depuis son dossier.
+    void runScript();
     void focusEditor();
-    // Terminal créé au premier usage, dans le séparateur vertical sous les éditeurs.
+    // Terminal créé au premier usage, page à droite des éditeurs.
     TerminalPanel *ensureTerminal();
     void applyTerminalSettings();
     // git:graph : montre le graphe du dépôt à droite des éditeurs (à la place des
@@ -214,15 +217,15 @@ private:
     void toggleGitGraph();
     void closeGitGraph();
     GitGraphView *ensureGitGraph();
-    // Une seule page à droite (résultats, graphe, IA) : cache toutes les autres. Le
+    // Une seule page à droite (résultats, Git, IA, aperçu, terminal) : cache toutes les autres. Le
     // focus revient à l'éditeur s'il était dans l'une d'elles.
     void hideSidePages(const QWidget *keep);
     // Dépôt changé : graphe visible relu (ou fermé si le dossier n'est plus un dépôt).
     void onGitChanged();
     // Ligne « Modifications en cours » du graphe, d'après l'état lu par GitRepository.
     void updateWorkingChanges();
-    // Page de droite : deux cinquièmes de la largeur.
-    void sizeSidePage(QWidget *page);
+    // Page de droite : pageWidth, ou deux cinquièmes de la largeur (0).
+    void sizeSidePage(QWidget *page, int pageWidth = 0);
     void showError(const QString &title, const QString &message);
     void updateTitle();
     // linter:next-problem, linter:previous-problem : curseur et message.
@@ -255,7 +258,6 @@ private:
     bool m_altAlone = false;
     QWidget *m_treePanel;   // panneau de gauche : l'arbre et ses marges
     FileTree *m_fileTree;
-    QSplitter *m_vSplitter;       // éditeurs en haut, terminal dessous
     QWidget *m_editorArea;        // éditeurs et résultats, barre de recherche dessous
     QSplitter *m_editorSplitter;  // onglets | pages de droite (une visible au plus)
     EditorTabs *m_tabs;

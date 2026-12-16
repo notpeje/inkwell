@@ -56,8 +56,9 @@
 | | `SearchHits` | structures des résultats (occurrences par fichier) | ✓ |
 | | `ProjectIndex` | liste des fichiers du projet, construite en fond au premier ctrl-p, reparcourue à chaque ouverture | ✓ |
 | | `FileWatcher` | QFileSystemWatcher + dossiers parents, empreinte du contenu connu, événements regroupés | ✓ |
+| `src/terminal` | `ScriptRunner` | commande qui exécute un script Python ou Bash (interpréteur, environnement virtuel, apostrophes) ; pur, ne lance rien | ✓ |
 | `src/terminal` | `TerminalColorScheme` | schéma .colorscheme assorti au thème, écrit dans ~/.cache/inkwell/terminal à l'ouverture du terminal | ✓ |
-| | `TerminalPanel` | panneau sous les éditeurs : un QTermWidget, shell lancé au premier ctrl-`, touches laissées au shell | ✓ |
+| | `TerminalPanel` | page à droite des éditeurs : un QTermWidget, shell lancé au premier ctrl-`, touches laissées au shell | ✓ |
 | `src/config` | `AiSettings` | struct de la section `ai` (url, model, apiKey) ; `model` vide = IA désactivée | ✓ |
 | `src/config` | `TerminalSettings` | struct de la section `terminal` (shell, police, taille, couleurs) | ✓ |
 | `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : onglets en pastilles et leur croix, barres de défilement fines, menus, champs et boutons plats, chevrons, lignes aérées (`setAiry`) | ✓ |
@@ -152,8 +153,8 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   `unwatch`. `FileWatcher::fileChanged` → rechargement si l'éditeur n'est pas modifié, sinon
   `DiskState::Changed` ; `fileRemoved` → `Removed` (onglet « (supprimé) ») ; `fileRestored`
   → `Synced`. `DiskChangeBar` suit l'onglet courant et se montre hors de `Synced`.
-- **Terminal** : `m_editorArea` est dans un QSplitter vertical (`m_vSplitter`). Premier
-  ctrl-` → `MainWindow::ensureTerminal` crée le `TerminalPanel` (un tiers de la hauteur)
+- **Terminal** : page de droite comme les autres (`m_editorSplitter`, `hideSidePages`). Premier
+  ctrl-` → `MainWindow::ensureTerminal` crée le `TerminalPanel` (deux cinquièmes de la largeur)
   puis `start` lance le shell dans le projet, sinon le dossier du fichier courant, sinon
   `$HOME`. `QTermWidget::finished` (exit) → le QTermWidget est jeté (`deleteLater`), le
   panneau caché, le focus rendu à l'éditeur ; le ctrl-` suivant relance un shell.
@@ -161,6 +162,15 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   `openProject` avec un shell lancé → `TerminalPanel::changeDir` : ` cd -- '<dossier>'`
   envoyé seulement si le shell est à l'invite (`getForegroundProcessId() == getShellPID()`),
   espace devant pour rester hors de l'historique ; occupé : message dans la barre d'état.
+- **Taille du terminal** : QTermWidget coupe les lignes affichées quand il rétrécit. Une bascule
+  de page passe par des largeurs quelconques (dont 0) : `TerminalPanel` ne retaille le terminal
+  qu'une fois la taille stable (minuterie à 0) et jamais caché ; `showTerminal` lui rend sa largeur.
+- **Exécuter le script** : ctrl-shift-r → `MainWindow::runScript` : langage, enregistrement au
+  besoin, `ScriptRunner::command`, `showTerminal`, `TerminalPanel::run`. `env -C` plutôt que `cd` :
+  le shell garde son dossier, et la syntaxe vaut pour bash, zsh et fish. Shell tout juste lancé
+  (rien affiché) : la commande est envoyée quand même, le tty la garde jusqu'à l'invite. Un
+  caractère de contrôle (`isSafeToType`) agirait comme une touche même entre apostrophes : refusé
+  dans `run` et `changeDir`.
 - **Recherche floue** : ctrl-p / ctrl-b / ctrl-shift-p → `MainWindow` crée la popup au premier
   usage (enfant de la fenêtre, rien au démarrage). ctrl-p fixe la racine de `ProjectIndex`
   (projet, sinon dossier du fichier courant) et le reparcourt en fond ; la liste précédente
@@ -533,7 +543,7 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   final de la sélection ; un bloc ``` éventuel est retiré.
 
 ## Dépôt et publication
-- Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Privé, public plus tard.
+- Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Privé ; passage en public non prévu pour l'instant.
 - Identité des commits fixée dans la config git **locale** du dépôt :
   `notpeje <3115145+notpeje@users.noreply.github.com>` (adresse masquée de GitHub).
 - Règles, puisque tout l'historique sera public :

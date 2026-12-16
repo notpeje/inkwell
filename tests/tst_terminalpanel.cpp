@@ -1,6 +1,7 @@
 // Tests du terminal intégré : créé au premier ctrl-` seulement, shell lancé dans le dossier
 // du projet, panneau caché et shell relancé après exit, touches laissées au shell
-// (ctrl-w, ctrl-p…) ou à la fenêtre (ctrl-shift-*, ctrl-`), réglages de config.json.
+// (ctrl-w, ctrl-p…) ou à la fenêtre (ctrl-shift-*, ctrl-`), réglages de config.json,
+// place à droite des éditeurs, exécution du script courant (ctrl-shift-r).
 
 #include "app/CommandRegistry.h"
 #include "app/KeymapManager.h"
@@ -9,14 +10,18 @@
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
 #include "terminal/TerminalPanel.h"
+#include "ui/MarkdownView.h"
 
 #include <qtermwidget.h>
 
 #include <QAction>
+#include <QBuffer>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QKeyEvent>
 #include <QSignalSpy>
+#include <QSplitter>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -237,6 +242,196 @@ private Q_SLOTS:
         QTest::keyClick(editor, Qt::Key_T, Qt::ControlModifier | Qt::ShiftModifier);
         QVERIFY(!panel->isVisible());
         QVERIFY(editor->hasFocus());
+    }
+
+    // Page de droite comme les autres : une seule visible, le shell continue caché.
+    void aDroiteDesOnglets()
+    {
+        QTemporaryDir project;
+        writeFile(project.filePath(QStringLiteral("a.md")), "# Titre\n");
+        MainWindow window(configPath());
+        window.resize(1400, 800);
+        window.openProject(project.path());
+        window.openFile(project.filePath(QStringLiteral("a.md")));
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        window.commands()->run(QStringLiteral("markdown-preview:toggle"));
+        auto *markdown = window.findChild<MarkdownView *>();
+        QVERIFY(markdown && markdown->isVisible());
+
+        window.commands()->run(QStringLiteral("terminal:toggle"));
+        TerminalPanel *panel = window.terminalPanel();
+        QVERIFY(panel->isVisible());
+        QVERIFY(!markdown->isVisible());
+        auto *splitter = qobject_cast<QSplitter *>(panel->parentWidget());
+        QVERIFY(splitter);
+        QCOMPARE(splitter->orientation(), Qt::Horizontal);
+        QVERIFY(panel->x() >= window.editorTabs()->geometry().right());
+        QVERIFY(panel->width() > 300);
+
+        // Largeur choisie à la souris : gardée quand on y revient par alt-`.
+        QList<int> sizes = splitter->sizes();
+        const int index = splitter->indexOf(panel);
+        sizes[0] -= 100;
+        sizes[index] += 100;
+        splitter->setSizes(sizes);
+        const int width = panel->width();
+        window.editorTabs()->currentEditor()->setFocus();
+        window.commands()->run(QStringLiteral("terminal:focus"));
+        QCOMPARE(panel->width(), width);
+
+        window.commands()->run(QStringLiteral("markdown-preview:toggle"));
+        QVERIFY(markdown->isVisible());
+        QVERIFY(!panel->isVisible());
+        QVERIFY(shellRuns(panel, project.path(), QStringLiteral("a.txt")));
+    }
+
+    // QTermWidget coupe les lignes quand il rétrécit : une bascule ne doit pas le retailler.
+    void basculeSansPerte()
+    {
+        QTemporaryDir project;
+        writeFile(project.filePath(QStringLiteral("a.md")), "# Titre\n");
+        MainWindow window(configPath());
+        window.resize(1400, 800);
+        window.openProject(project.path());
+        window.openFile(project.filePath(QStringLiteral("a.md")));
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        window.commands()->run(QStringLiteral("terminal:toggle"));
+        TerminalPanel *panel = window.terminalPanel();
+        QTermWidget *term = panel->terminal();
+        // Plus large que par défaut : la largeur aussi doit revenir.
+        auto *splitter = qobject_cast<QSplitter *>(panel->parentWidget());
+        QVERIFY(splitter);
+        QList<int> sizes = splitter->sizes();
+        sizes[0] -= 100;
+        sizes[splitter->indexOf(panel)] += 100;
+        splitter->setSizes(sizes);
+        QTRY_COMPARE(term->width(), panel->width());
+        const QSize size = term->size();
+
+        auto text = [term] {
+            QBuffer buffer;
+            buffer.open(QIODevice::ReadWrite);
+            term->saveHistory(&buffer);
+            return buffer.data();
+        };
+        term->sendText(QStringLiteral("for i in $(seq 1 100); do echo $i-%1; done; echo fi''ni\n")
+                           .arg(QString(120, QLatin1Char('x'))));
+        QTRY_VERIFY(text().contains("fini"));
+        QTest::qWait(200);
+        const QByteArray before = text();
+
+        for (int i = 0; i < 2; ++i) {   // la première fois crée l'aperçu
+            window.commands()->run(QStringLiteral("markdown-preview:toggle"));
+            QTest::qWait(50);
+            QVERIFY(!panel->isVisible());
+            QCOMPARE(term->size(), size);
+            window.commands()->run(QStringLiteral("terminal:toggle"));
+            QTest::qWait(50);
+            QVERIFY(panel->isVisible());
+            QCOMPARE(term->size(), size);
+            QCOMPARE(text(), before);
+        }
+        window.commands()->run(QStringLiteral("terminal:toggle"));
+        window.commands()->run(QStringLiteral("terminal:toggle"));
+        QTest::qWait(50);
+        QCOMPARE(term->size(), size);
+        QCOMPARE(text(), before);
+    }
+
+    void executeLeScript()
+    {
+        QTemporaryDir project;
+        QVERIFY(QDir(project.path()).mkdir(QStringLiteral("l'été")));
+        const QString dir = project.filePath(QStringLiteral("l'été"));
+        const QString script = dir + QStringLiteral("/un script.sh");
+        const QString out = dir + QStringLiteral("/sortie");
+        writeFile(script, "pwd > sortie\n");
+        MainWindow window(configPath());
+        window.openProject(project.path());
+        window.openFile(script);
+        window.show();
+        window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        EditorTab *editor = window.editorTabs()->currentEditor();
+        QCOMPARE(editor->language(), QStringLiteral("bash"));
+        editor->setFocus();
+        QTRY_VERIFY(editor->hasFocus());
+
+        // Vraie frappe, texte modifié, terminal pas encore créé.
+        editor->append(QStringLiteral("echo un >> sortie\n"));
+        QVERIFY(editor->isModified());
+        QTest::keyClick(editor, Qt::Key_R, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(!editor->isModified());
+        const QByteArray here = QFileInfo(dir).canonicalFilePath().toUtf8();
+        QTRY_COMPARE(readFile(out), here + "\nun\n");
+        TerminalPanel *panel = window.terminalPanel();
+        QVERIFY(panel && panel->isVisible());
+        QTRY_VERIFY(panel->hasTerminalFocus());
+
+        // Le shell n'a pas changé de dossier.
+        QVERIFY(shellRuns(panel, project.path(), QStringLiteral("a.txt")));
+
+        // Relance depuis le terminal, malgré une saisie commencée.
+        QVERIFY(QFile::remove(out));
+        panel->terminal()->sendText(QStringLiteral("saisie en cours"));
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_R, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_COMPARE(readFile(out), here + "\nun\n");
+
+        // Terminal occupé : rien n'est envoyé.
+        QTermWidget *term = panel->terminal();
+        QTRY_VERIFY(term->getForegroundProcessId() == term->getShellPID());
+        QVERIFY(QFile::remove(out));
+        term->sendText(QStringLiteral("sleep 1\n"));
+        QTRY_VERIFY(term->getForegroundProcessId() != term->getShellPID());
+        window.commands()->run(QStringLiteral("script:run"));
+        QTRY_VERIFY(term->getForegroundProcessId() == term->getShellPID());
+        QTest::qWait(300);
+        QVERIFY(!QFile::exists(out));
+    }
+
+    void scriptNonLance()
+    {
+        QTemporaryDir project;
+        const QString text = project.filePath(QStringLiteral("a.txt"));
+        writeFile(text, "texte\n");
+        MainWindow window(configPath());
+        window.commands()->run(QStringLiteral("script:run"));   // aucun onglet
+        QVERIFY(!window.terminalPanel());
+
+        window.openFile(text);
+        window.editorTabs()->currentEditor()->append(QStringLiteral("suite"));
+        window.commands()->run(QStringLiteral("script:run"));
+        QVERIFY(!window.terminalPanel());
+        QCOMPARE(readFile(text), QByteArray("texte\n"));   // pas enregistré non plus
+
+        // Sans titre : nom demandé, annulé.
+        int asked = 0;
+        window.editorTabs()->setPathAsker([&asked](EditorTab *) {
+            ++asked;
+            return QString();
+        });
+        window.editorTabs()->newFile()->forceLanguage(QStringLiteral("python"));
+        window.commands()->run(QStringLiteral("script:run"));
+        QCOMPARE(asked, 1);
+        QVERIFY(!window.terminalPanel());
+    }
+
+    // Un nom de dossier ne doit pas pouvoir taper une commande.
+    void caractereDeControleRefuse()
+    {
+        QTemporaryDir project;
+        MainWindow window(configPath());
+        window.openProject(project.path());
+        window.commands()->run(QStringLiteral("terminal:toggle"));
+        TerminalPanel *panel = window.terminalPanel();
+        QVERIFY(shellRuns(panel, project.path(), QStringLiteral("a.txt")));
+        QTermWidget *term = panel->terminal();
+        QTRY_VERIFY(term->getForegroundProcessId() == term->getShellPID());
+        QVERIFY(!panel->changeDir(QStringLiteral("/tmp/a\x03touch b\n")));
+        QVERIFY(!panel->run(QStringLiteral("echo a\necho b")));
+        QVERIFY(panel->changeDir(project.path()));
     }
 
     void touchesDuShell()

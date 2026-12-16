@@ -103,6 +103,7 @@ add_library(inkwell_core STATIC
     src/project/FileWatcher.cpp src/project/FileWatcher.h
     src/project/ProjectIndex.cpp src/project/ProjectIndex.h
     src/project/SearchHits.h
+    src/terminal/ScriptRunner.cpp src/terminal/ScriptRunner.h
     src/terminal/TerminalColorScheme.cpp src/terminal/TerminalColorScheme.h
     src/terminal/TerminalPanel.cpp src/terminal/TerminalPanel.h
     src/ui/AiIndicator.cpp      src/ui/AiIndicator.h
