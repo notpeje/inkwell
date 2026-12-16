@@ -26,6 +26,7 @@
 | | `EditorSettings` | struct des réglages de la section `editor` (valeurs par défaut) | ✓ |
 | `src/editor` | `EditorTab` | hérite de QsciScintilla, un par fichier : chargement, QSaveFile, état modifié | ✓ |
 | | `EditorTabs` | QTabWidget, ouverture sans doublon, `●`, confirmations, ordre d'utilisation (ctrl-tab) | ✓ |
+| | `CodeHighlighter` | couleurs d'un bloc de code hors de l'éditeur (aperçu Markdown, réponses de l'IA) : lexers et thème des onglets dans un éditeur caché, créé au premier besoin ; blocs inchangés gardés d'un rendu à l'autre | ✓ |
 | | `LexerFactory` | nom, extension ou `#!` → langage → QsciLexer, + syntaxe de commentaire | ✓ |
 | | `CodeFont` | police du code par défaut (JetBrains Mono si installée, sinon système), variante sans ligatures, interligne égal | ✓ |
 | | `Theme` | couleurs d'un thème appliquées aux lexers, aux marges et à la palette de l'application | ✓ |
@@ -72,6 +73,7 @@
 | | `MenuButton` | bouton ☰ : menu de la fenêtre (pas de barre de menus), en haut de l'arbre ou à gauche des onglets si l'arbre est caché | ✓ |
 | | `AiResultView` | page de réponse de l'IA à droite des éditeurs (place des résultats et du graphe, une seule à la fois) : titre, origine, Markdown sans HTML brut (QTextBrowser, liens non suivis) ; échap ferme | ✓ |
 | | `MarkdownBrowser` | Markdown rendu aux couleurs du thème (QTextBrowser), commun à l'aperçu et à l'IA : HTML brut montré en texte, images du projet seulement, ancres des titres | ✓ |
+| | `MarkdownSource` | Markdown préparé pour Qt, hors du code : commentaires retirés, `:::` et attributs de Pandoc, largeur et texte des images | ✓ |
 | | `MarkdownView` | aperçu de l'onglet Markdown courant, à droite des éditeurs : frappe suivie (délai selon la durée du rendu), liens | ✓ |
 | | `MemoryIndicator` | mémoire résidente (« 38 Mo ») en gris pâle à droite de la barre d'état | ✓ |
 | | `FuzzyMatcher` | score flou à la fzy (sous-suite sans casse ni accents, bonus début de mot / consécutif, nom de fichier) | ✓ |
@@ -420,6 +422,9 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **Aperçu Markdown** : `loadResource` ne renvoie jamais un résultat vide, sinon Qt ouvre lui-même
   le chemin de l'image (un tube nommé bloquerait l'éditeur) : image refusée = cadre vide. Seuls
   http, https et mailto partent vers le bureau, après un clic. Tests : `tst_markdownview`.
+  Les retouches de style se font dans un seul `beginEditBlock` : faites une par une, Qt laisse des
+  paragraphes sans mise en page (hauteur nulle, invisibles). Fonds et filets sont dessinés sous le
+  texte (`paintEvent`), pas portés par les formats.
 - **Encodage** : UTF-8 seulement. Le BOM est retiré du texte de l'éditeur (positions et
   `text()` cohérents) et remis à l'enregistrement ; un fichier invalide est décodé avec
   remplacement (U+FFFD) et signalé (« UTF-8 ⚠ »). `EditorTab` refuse alors d'écraser ce

@@ -6,9 +6,12 @@
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
 #include "ui/MarkdownBrowser.h"
+#include "ui/MarkdownSource.h"
 #include "ui/MarkdownView.h"
 
+#include <QAbstractTextDocumentLayout>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QImage>
 #include <QScrollBar>
@@ -178,6 +181,107 @@ private Q_SLOTS:
         QCOMPARE(cell.firstCursorPosition().block().text(), QStringLiteral("A"));   // pas de ligne vide avant
         QCOMPARE(cell.lastCursorPosition().charFormat().fontWeight(), int(QFont::Bold));
         QCOMPARE(table->cellAt(1, 1).firstCursorPosition().block().text(), QStringLiteral("2"));
+    }
+
+    // Texte préparé : commentaires et ajouts de Pandoc, jamais dans le code.
+    void source_data()
+    {
+        QTest::addColumn<QString>("in");
+        QTest::addColumn<QString>("out");
+        auto row = [](const char *name, const char *in, const char *out) {
+            QTest::newRow(name) << QString::fromUtf8(in) << QString::fromUtf8(out);
+        };
+        row("commentaire", "a <!-- x --> b", "a  b");
+        row("commentaire avec code", "<!--\n```python\nx\n-->\n# T", "\n# T");
+        row("deux commentaires", "<!-- a --><!-- b\nc -->d", "d");
+        row("commentaire non fermé", "a <!-- b\nc", "a <!-- b\nc");
+        row("commentaire en code", "`<!-- x -->`", "`<!-- x -->`");
+        row("bloc de code", "```\n<!-- x -->\n::: {.a}\n![](a){width=1}\n```", "```\n<!-- x -->\n::: {.a}\n![](a){width=1}\n```");
+        row("marques plus longues", "````\n```\n<!-- x -->\n````\n<!-- y -->z", "````\n```\n<!-- x -->\n````\nz");
+        row("code indenté", "a\n\n    <!-- x -->\n    ::: b\n\nc", "a\n\n    <!-- x -->\n    ::: b\n\nc");
+        row("image en liste", "- a\n\n    ![](b.png)", "- a\n\n    ![image](b.png)");
+        row("langage du bloc", "```{.python .x}\na {.b}\n```", "```python\na {.b}\n```");
+        row("largeur", "![](a.png){width=2.54cm}", "![image](a.png#w=96)");
+        row("pourcentage", "![x](<a b.png> \"t\"){#f width=50%}", "![x](<a b.png#wp=50> \"t\")");
+        row("titre", "# T {#id .c}", "# T");
+        row("lien et texte", "[a](b){.c} [d]{.e} `f`{.g}", "[a](b) d `f`");
+        row("accolades ordinaires", "{a} {x: 1} f(x){y} [z]", "{a} {x: 1} f(x){y} [z]");
+        row("::: seul", "a\n:::\nb", "a\n:::\nb");
+        row("en-tête", "---\na: \"<!-- b -->\"\n---\nc", "---\na: \"<!-- b -->\"\n---\nc");
+        row("vide", "", "");
+    }
+
+    void source()
+    {
+        QFETCH(QString, in);
+        QFETCH(QString, out);
+        QCOMPARE(MarkdownSource::prepare(in), out);
+    }
+
+    void sourceTordueRapide()
+    {
+        QElapsedTimer clock;
+        clock.start();
+        for (const char *piece : {"<!--", "![", "`", "{#a", "[a]{.b ", "![a](b", "<!--\n", "``` \n", "::: a\n"})
+            MarkdownSource::prepare(QString::fromLatin1(piece).repeated(50'000));
+        QVERIFY2(clock.elapsed() < 10'000, qPrintable(QString::number(clock.elapsed())));
+    }
+
+    // Qt laissait des paragraphes sans hauteur après les retouches de style.
+    void toutEstVisible()
+    {
+        MarkdownBrowser browser;
+        browser.resize(500, 400);
+        browser.show();
+        const QString part = QStringLiteral("## Titre\n\ntexte `code`\n\n```\nx\ny\n```\n\n1. a\n2. b\n\n"
+                                            "::: {.corrige #c1}\n\n> note\n\n```\nz\n```\n\n:::\n\n| A |\n|---|\n| 1 |\n\n");
+        browser.showMarkdown(part.repeated(20));
+        int labels = 0;
+        for (QTextBlock b = browser.document()->begin(); b.isValid(); b = b.next()) {
+            if (!b.text().isEmpty())
+                QVERIFY2(browser.document()->documentLayout()->blockBoundingRect(b).height() > 5, qPrintable(b.text()));
+            labels += b.text() == QStringLiteral("corrige · c1");
+        }
+        QCOMPARE(labels, 20);
+        QVERIFY(!browser.toPlainText().contains(QStringLiteral(":::")));
+        browser.grab();
+    }
+
+    void couleursDuCode()
+    {
+        const Theme theme = Theme::byName(QStringLiteral("dracula"));
+        MarkdownBrowser browser;
+        browser.setTheme(theme);
+        browser.showMarkdown(QStringLiteral("```python\ndef été(x):\n```\n```resultat\ndef rien\n```\n\n"
+                                            "```\n>>> \"é\" if 1 else 2\nif sortie\n```\n\nif texte\n"));
+        auto color = [&browser](const char *text) {
+            return browser.document()->find(QString::fromUtf8(text)).charFormat().foreground().color();
+        };
+        QCOMPARE(color("def"), theme.keyword);
+        QCOMPARE(color("else"), theme.keyword);
+        QCOMPARE(color("\"é\""), theme.string);
+        QVERIFY(color("def rien") != theme.keyword);
+        QVERIFY(color("if sortie") != theme.keyword);
+        QVERIFY(color("if texte") != theme.keyword);
+        // Thème changé : recoloré.
+        const Theme light = Theme::light();
+        browser.setTheme(light);
+        QCOMPARE(color("def"), light.keyword);
+    }
+
+    void largeurDImage()
+    {
+        QTemporaryDir tmp;
+        QImage small(100, 10, QImage::Format_RGB32);
+        small.fill(Qt::red);
+        QVERIFY(small.save(tmp.filePath("p.png")));
+        MarkdownBrowser browser;
+        browser.resize(400, 300);
+        browser.show();
+        browser.showMarkdown(QStringLiteral("![](p.png)"), tmp.path(), tmp.path());
+        QCOMPARE(image(browser, QStringLiteral("p.png")).width(), 100);
+        QCOMPARE(image(browser, QStringLiteral("p.png#w=200")).size(), QSize(200, 20));
+        QVERIFY(image(browser, QStringLiteral("p.png#w=99999")).width() <= 400);   // jamais plus que la page
     }
 
     void defilementGarde()

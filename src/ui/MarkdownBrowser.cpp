@@ -1,6 +1,7 @@
 #include "ui/MarkdownBrowser.h"
 
 #include "editor/CodeFont.h"
+#include "ui/MarkdownSource.h"
 
 #include <QAbstractTextDocumentLayout>
 #include <QDir>
@@ -8,13 +9,15 @@
 #include <QHash>
 #include <QImageReader>
 #include <QKeyEvent>
-#include <QResizeEvent>
+#include <QPaintEvent>
 #include <QPainter>
+#include <QResizeEvent>
 #include <QScrollBar>
 #include <QTextBlock>
 #include <QTextCursor>
-#include <QTextTable>
 #include <QTextDocument>
+#include <QTextList>
+#include <QTextTable>
 #include <QTimer>
 #include <QUrl>
 
@@ -23,7 +26,9 @@
 
 namespace {
 
-constexpr int Margin = 12;
+constexpr int Margin = 16;
+constexpr int CodePadding = 8;
+constexpr int QuoteIndent = 16;   // par niveau de citation
 constexpr qint64 MaxImageFile = 20 * 1024 * 1024;
 constexpr qint64 MaxImagePixels = 50'000'000;
 
@@ -83,6 +88,8 @@ void MarkdownBrowser::setTheme(const Theme &theme)
     };
     m_faint = mix(65);
     m_line = mix(25);
+    m_accent = theme.accent();
+    m_highlighter.setTheme(theme);
     if (!m_markdown.isEmpty())
         render();   // couleur des liens comprise
 }
@@ -99,6 +106,7 @@ void MarkdownBrowser::showText(const QString &text)
 {
     m_markdown.clear();
     m_hasImages = false;
+    m_runs.clear();
     m_resizeTimer->stop();
     setPlainText(text);
 }
@@ -108,13 +116,76 @@ void MarkdownBrowser::render()
     const int scroll = verticalScrollBar()->value();
     m_hasImages = false;
     // HTML brut ignoré : montré en texte, jamais interprété.
-    document()->setMarkdown(m_markdown, QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub
-                                                                        | QTextDocument::MarkdownNoHTML));
+    document()->setMarkdown(MarkdownSource::prepare(m_markdown),
+                            QTextDocument::MarkdownFeatures(QTextDocument::MarkdownDialectGitHub
+                                                            | QTextDocument::MarkdownNoHTML));
+    m_runs.clear();
+    // Une seule modification : retouché bloc par bloc, Qt laisse des paragraphes sans mise en
+    // page (hauteur nulle, donc invisibles).
+    QTextCursor edit(document());
+    edit.beginEditBlock();
+    styleDivs();
+    styleSpacing();
+    styleQuotes();
     styleCode();
     styleTables();
-    styleQuotes();
+    edit.endEditBlock();
     document()->documentLayout()->documentSize();   // mise en page faite : barre à jour
     verticalScrollBar()->setValue(scroll);
+}
+
+void MarkdownBrowser::styleDivs()
+{
+    QList<int> open;   // débuts des blocs « ::: » en cours
+    QTextCharFormat label;
+    label.setForeground(m_accent);
+    label.setFontWeight(QFont::Bold);
+    QTextBlockFormat end;   // fin : petit espace
+    end.setTopMargin(0);
+    end.setBottomMargin(0);
+    end.setLineHeight(4, QTextBlockFormat::FixedHeight);
+    int number = 0;
+    for (QTextBlock block = document()->begin(); block.isValid(); block = block.next(), ++number) {
+        const QString text = block.text();
+        if (!text.startsWith(MarkdownSource::DivOpen) && !text.startsWith(MarkdownSource::DivClose))
+            continue;
+        QTextCursor cursor(block);
+        cursor.deleteChar();
+        if (text.startsWith(MarkdownSource::DivOpen)) {
+            open << number;
+            cursor.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+            cursor.mergeCharFormat(label);
+        } else if (!open.isEmpty()) {
+            cursor.mergeBlockFormat(end);
+            m_runs << Run{Run::Kind::Div, open.takeLast(), number, 5.0 + 4.0 * open.size()};
+        }
+    }
+}
+
+void MarkdownBrowser::styleSpacing()
+{
+    for (QTextBlock block = document()->begin(); block.isValid(); block = block.next()) {
+        const int level = block.blockFormat().headingLevel();
+        QTextBlockFormat format;
+        if (level > 0) {
+            format.setTopMargin(block == document()->begin() ? 0 : level == 1 ? 26 : level == 2 ? 20 : 14);
+            format.setBottomMargin(level <= 2 ? 6 : 4);
+        } else if (block.textList()) {
+            const bool first = !block.previous().textList();
+            const bool last = !block.next().textList();
+            format.setTopMargin(first ? 6 : 2);
+            format.setBottomMargin(last ? 6 : 2);
+        } else {
+            continue;
+        }
+        QTextCursor(block).mergeBlockFormat(format);
+    }
+}
+
+qreal MarkdownBrowser::blockLeft(const QTextBlock &block) const
+{
+    const QTextBlockFormat format = block.blockFormat();
+    return document()->documentMargin() + format.leftMargin() + format.indent() * document()->indentWidth();
 }
 
 void MarkdownBrowser::styleCode()
@@ -122,10 +193,20 @@ void MarkdownBrowser::styleCode()
     // Code du Markdown (Qt lui met la police à chasse fixe du système) : police du code, et
     // fond de l'éditeur pour le distinguer du texte.
     const QStringList families{CodeFont::font().family()};
-    for (QTextBlock block = document()->begin(); block.isValid(); block = block.next()) {
+    const auto isCode = [](const QTextBlock &block) {
         const QTextBlockFormat format = block.blockFormat();
-        const bool codeBlock =
-            format.hasProperty(QTextFormat::BlockCodeFence) || format.hasProperty(QTextFormat::BlockCodeLanguage);
+        return block.isValid()
+               && (format.hasProperty(QTextFormat::BlockCodeFence) || format.hasProperty(QTextFormat::BlockCodeLanguage));
+    };
+    const auto tag = [](const QTextBlock &block) {
+        return block.blockFormat().stringProperty(QTextFormat::BlockCodeLanguage);
+    };
+    int number = 0;
+    int first = 0;
+    int firstPosition = 0;
+    QStringList lines;   // bloc de code en cours
+    for (QTextBlock block = document()->begin(); block.isValid(); block = block.next(), ++number) {
+        const bool codeBlock = isCode(block);
         // Positions d'abord : changer un format pendant le parcours invalide l'itérateur.
         QList<std::pair<int, int>> ranges;
         for (auto it = block.begin(); !it.atEnd(); ++it) {
@@ -135,19 +216,45 @@ void MarkdownBrowser::styleCode()
         QTextCursor cursor(document());
         QTextCharFormat code;
         code.setFontFamilies(families);
-        code.setBackground(m_codeBackground);
+        if (!codeBlock)   // bloc : fond dessiné d'une pièce
+            code.setBackground(m_codeBackground);
         for (const auto &[from, to] : std::as_const(ranges)) {
             cursor.setPosition(from);
             cursor.setPosition(to, QTextCursor::KeepAnchor);
             cursor.mergeCharFormat(code);
         }
-        if (codeBlock) {
-            cursor.setPosition(block.position());
-            QTextBlockFormat back;
-            back.setBackground(m_codeBackground);
-            cursor.mergeBlockFormat(back);
+        if (!codeBlock)
+            continue;
+        // Deux blocs qui se suivent sans texte (script, puis résultat) : séparés par leur langage.
+        const bool starts = !isCode(block.previous()) || tag(block.previous()) != tag(block);
+        const bool ends = !isCode(block.next()) || tag(block.next()) != tag(block);
+        if (starts) {
+            first = number;
+            firstPosition = block.position();
+            lines.clear();
+        }
+        lines << block.text();
+        const qreal left = blockLeft(block);
+        QTextBlockFormat format;
+        format.setLeftMargin(block.blockFormat().leftMargin() + CodePadding);
+        // Marges voisines confondues par Qt : place pour les deux fonds.
+        format.setTopMargin(!starts ? 0 : isCode(block.previous()) ? 2 * CodePadding + 6 : CodePadding + 6);
+        format.setBottomMargin(ends ? CodePadding + 6 : 0);
+        cursor.setPosition(block.position());
+        cursor.mergeBlockFormat(format);
+        if (!ends)
+            continue;
+        m_runs << Run{Run::Kind::Code, first, number, left};
+        const QList<CodeHighlighter::Span> spans = m_highlighter.highlight(tag(block), lines.join(QLatin1Char('\n')));
+        for (const CodeHighlighter::Span &span : spans) {
+            cursor.setPosition(firstPosition + span.start);
+            cursor.setPosition(firstPosition + span.start + span.length, QTextCursor::KeepAnchor);
+            QTextCharFormat color;
+            color.setForeground(span.color);
+            cursor.mergeCharFormat(color);
         }
     }
+    m_highlighter.endPass();
 }
 
 void MarkdownBrowser::styleTables()
@@ -197,16 +304,57 @@ void MarkdownBrowser::styleTables()
 
 void MarkdownBrowser::styleQuotes()
 {
+    const auto level = [](const QTextBlock &block) {
+        return block.isValid() ? block.blockFormat().intProperty(QTextFormat::BlockQuoteLevel) : 0;
+    };
     QTextCharFormat faint;
     faint.setForeground(m_faint);
-    faint.setFontItalic(true);
-    for (QTextBlock block = document()->begin(); block.isValid(); block = block.next()) {
-        if (block.blockFormat().intProperty(QTextFormat::BlockQuoteLevel) == 0)
+    int number = 0;
+    int first = 0;
+    for (QTextBlock block = document()->begin(); block.isValid(); block = block.next(), ++number) {
+        const int depth = level(block);
+        if (depth == 0)
             continue;
+        if (level(block.previous()) == 0)
+            first = number;
         QTextCursor cursor(block);
+        QTextBlockFormat format;   // Qt : 40 px de chaque côté
+        format.setLeftMargin(depth * QuoteIndent);
+        format.setRightMargin(0);
+        cursor.mergeBlockFormat(format);
         cursor.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
         cursor.mergeCharFormat(faint);
+        if (level(block.next()) == 0)
+            m_runs << Run{Run::Kind::Quote, first, number, document()->documentMargin()};
     }
+}
+
+void MarkdownBrowser::paintEvent(QPaintEvent *event)
+{
+    {
+        QPainter painter(viewport());
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.translate(-horizontalScrollBar()->value(), -verticalScrollBar()->value());
+        const QRectF visible = QRectF(event->rect()).translated(horizontalScrollBar()->value(), verticalScrollBar()->value());
+        const QAbstractTextDocumentLayout *layout = document()->documentLayout();
+        const qreal right = std::max<qreal>(viewport()->width(), document()->size().width()) - document()->documentMargin();
+        for (const Run &run : std::as_const(m_runs)) {
+            const qreal top = layout->blockBoundingRect(document()->findBlockByNumber(run.first)).top();
+            const QRectF lastRect = layout->blockBoundingRect(document()->findBlockByNumber(run.last));
+            const qreal bottom = run.kind == Run::Kind::Div ? lastRect.top() : lastRect.bottom();   // repère de fin exclu
+            if (bottom + CodePadding < visible.top() || top - CodePadding > visible.bottom())
+                continue;
+            if (run.kind == Run::Kind::Code) {
+                painter.setBrush(m_codeBackground);
+                painter.drawRoundedRect(QRectF(run.left, top - CodePadding, right - run.left, bottom - top + 2 * CodePadding), 5, 5);
+            } else {
+                painter.setBrush(run.kind == Run::Kind::Div ? m_accent : m_line);
+                painter.drawRoundedRect(QRectF(run.left, top, 3, bottom - top), 1.5, 1.5);
+            }
+        }
+    }
+    QTextBrowser::paintEvent(event);
 }
 
 QString MarkdownBrowser::localFile(const QUrl &url, const QString &baseDir, const QString &rootDir)
@@ -230,12 +378,12 @@ QVariant MarkdownBrowser::loadResource(int type, const QUrl &name)
         return {};
     m_hasImages = true;
     const QString file = localFile(name, m_baseDir, m_rootDir);
-    QImage image = file.isEmpty() ? QImage() : loadImage(file);
+    QImage image = file.isEmpty() ? QImage() : loadImage(file, name.fragment());
     // Jamais de résultat vide : Qt ouvrirait alors lui-même le chemin, sans contrôle.
     return image.isNull() ? placeholder() : image;
 }
 
-QImage MarkdownBrowser::loadImage(const QString &path) const
+QImage MarkdownBrowser::loadImage(const QString &path, const QString &fragment) const
 {
     if (QFileInfo(path).size() > MaxImageFile)
         return {};
@@ -247,12 +395,14 @@ QImage MarkdownBrowser::loadImage(const QString &path) const
     if (size.isEmpty() || qint64(size.width()) * size.height() > MaxImagePixels)
         return {};
     const QImage image = reader.read();
-    const int width = std::max(50, viewport()->width() - 2 * Margin);
-    if (image.width() <= width)
+    const int page = std::max(50, viewport()->width() - 2 * Margin);
+    const int wanted = MarkdownSource::imageWidth(fragment, page);
+    const int width = wanted > 0 ? wanted : std::min(image.width(), page);
+    // Image très plate : jamais moins d'un pixel de haut ; très haute : jamais agrandie à l'excès.
+    const qint64 height = std::max<qint64>(1, qint64(image.height()) * width / image.width());
+    if (width == image.width() || height * width > MaxImagePixels)
         return image;
-    // Image très plate : jamais moins d'un pixel de haut.
-    const int height = std::max(1, int(qint64(image.height()) * width / image.width()));
-    return image.scaled(width, height, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    return image.scaled(width, int(height), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
 }
 
 bool MarkdownBrowser::scrollToHeading(const QString &anchor)

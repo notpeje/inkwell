@@ -1083,3 +1083,55 @@ le besoin se confirme.
   précise (`ValueError`) et `raise` seul ; guillemets doubles ; noms d'exemple parlants
   (`item`, `iterable`, `mapping`). Contrôlés avec les règles E, W, F, D (pep257), N, UP, B,
   SIM, PIE, RUF, C4 et `ruff format`.
+
+## 2026-12-16 — Aperçu Markdown : rendu à corriger (diagnostic, rien de corrigé)
+
+Signalé par l'utilisateur sur `~/git/python_init/sources/tp-python-initiation.md` (Markdown
+pour Pandoc). Reproduit hors écran avec `MarkdownBrowser` (thème dracula, 760 px) et `grab()`.
+
+**Constaté**
+- Commentaire `<!-- … -->` affiché en texte ; celui du début contient ` ```python `, qui ouvre
+  un faux bloc de code : le début du document est avalé, et les blocs suivants décalés.
+- `::: {.corrige #…}` et `:::` affichés tels quels.
+- Images `![](x.png){width=13cm}` : l'image n'apparaît pas, `{width=13cm}` reste en texte. Qt
+  supprime une image sans texte alternatif ; avec `![alt](x.png)`, elle est bien dans le document.
+- Plus bas dans la page, des titres (« 3. Opérations arithmétiques ») et des lignes
+  `::: {.corrige …}` ne sont pas dessinés (une place vide), alors que `setMarkdown` seul les met
+  bien dans le document. Cause non trouvée ; à chercher dans `render()` (`styleCode`,
+  `styleTables`, `styleQuotes`) ou dans la mise en page.
+- Liens en bleu foncé, presque illisibles sur le fond sombre (couleur `Link` non réglée dans
+  `setTheme`).
+- Mise en forme serrée : pas d'espace avant les titres, blocs de code sans marge intérieure,
+  citations sans filet à gauche.
+
+**Pistes (non décidées)** : préparer le texte avant `setMarkdown`, hors des blocs de code :
+retirer les commentaires, traiter `:::` et les attributs `{…}`, donner un texte aux images sans
+`alt`. Puis espacements et couleur des liens.
+
+**Reste à faire** : tout ce qui précède, avec des tests dans `tst_markdownview`.
+
+## 2026-12-16 — Aperçu Markdown : rendu corrigé
+
+**Fait**
+- `MarkdownSource` (nouveau) : prépare le texte hors du code. Commentaires HTML retirés, `:::`
+  montrés par un filet et leur nom (« corrige · c03-2 »), attributs `{…}` retirés, largeur des
+  images respectée, images sans texte alternatif affichées.
+- Titres invisibles : Qt laissait des blocs de hauteur nulle après les retouches faites une par
+  une ; tout passe dans un seul `beginEditBlock`.
+- Mise en forme : espace avant les titres, blocs de code arrondis avec marge, filet des
+  citations (sans italique), listes resserrées. Vaut aussi pour les réponses de l'IA.
+- Liens bleu foncé du diagnostic : défaut de l'essai seulement (palette de l'application non
+  posée) ; rien à corriger.
+
+**Reste à faire** : avis de l'utilisateur à l'écran ; coloration du code si besoin.
+
+## 2026-12-16 — Aperçu Markdown : code coloré
+
+**Fait**
+- `CodeHighlighter` (nouveau) : lexers et thème des onglets. Sessions `>>>` reconnues sans
+  langage, résultats non colorés. Vaut aussi pour les réponses de l'IA. Tests
+  `tst_codehighlighter`.
+- Deux blocs de code qui se suivent (script, puis résultat) ont chacun leur fond.
+
+**Mesures** (hors écran, support de 1 600 lignes) : rendu après une frappe 85 ms au lieu de 40,
+premier rendu 200 ms au lieu de 135 ; environ 13 Mo de plus, seulement si l'aperçu sert.

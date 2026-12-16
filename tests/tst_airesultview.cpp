@@ -41,7 +41,13 @@ private Q_SLOTS:
         view.showAnswer(QStringLiteral("texte `court`\n\n```cpp\nint a;\n```\n"));
         const QTextCursor found = view.browser()->document()->find(QStringLiteral("int a;"));
         QVERIFY(!found.isNull());
-        QCOMPARE(found.blockFormat().background().color(), theme.background);
+        // Fond de l'éditeur, dessiné derrière tout le bloc (donc aussi loin après le texte).
+        view.resize(500, 300);
+        view.show();
+        const QRect line = view.browser()->cursorRect(found);
+        const QImage shown = view.browser()->viewport()->grab().toImage();
+        QCOMPARE(shown.pixelColor(line.right() + 100, line.center().y()), theme.background);
+        QCOMPARE(shown.pixelColor(2, line.center().y()), theme.panelBackground);
         QCOMPARE(found.charFormat().fontFamilies().toStringList().value(0), CodeFont::font().family());
         const QTextCursor plain = view.browser()->document()->find(QStringLiteral("texte"));
         QVERIFY(plain.charFormat().background().style() == Qt::NoBrush);

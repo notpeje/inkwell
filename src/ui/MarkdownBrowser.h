@@ -3,11 +3,15 @@
 // Texte Markdown rendu, en lecture seule, aux couleurs du thème : aperçu d'un fichier
 // (MarkdownView) et réponse de l'IA (AiResultView). Échap demande la fermeture de la page.
 //
+// Texte préparé par MarkdownSource (commentaires, ajouts de Pandoc). Fond des blocs de code,
+// filet des citations et des blocs « ::: » dessinés sous le texte (paintEvent).
+//
 // Le Markdown peut venir de n'importe qui : HTML brut montré tel quel, aucun lien suivi ici,
 // aucun accès au réseau. Images : PNG, JPEG, GIF, WebP et BMP du dossier permis seulement
 // (liens symboliques résolus) ; les autres sont remplacées par un cadre vide. Pas de SVG :
 // il peut faire lire d'autres fichiers.
 
+#include "editor/CodeHighlighter.h"
 #include "editor/Theme.h"
 
 #include <QTextBrowser>
@@ -41,15 +45,30 @@ Q_SIGNALS:
 protected:
     bool event(QEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
 
 private:
+    // Suite de blocs décorée ensemble : fond (code) ou filet à gauche (citation, « ::: »).
+    struct Run {
+        enum class Kind { Code, Quote, Div } kind;
+        int first;       // numéros de blocs
+        int last;
+        qreal left;      // bord gauche, dans le document
+    };
+
     void render();
-    // Police et fond des morceaux de code.
+    // Repères de MarkdownSource : nom du bloc « ::: » en tête, fin réduite à un espace.
+    void styleDivs();
+    // Espace avant les titres, listes resserrées.
+    void styleSpacing();
+    qreal blockLeft(const QTextBlock &block) const;
+    // Police, fond et couleurs des morceaux de code.
     void styleCode();
     // Tableaux : filets, en-tête en gras ; citations estompées.
     void styleTables();
     void styleQuotes();
-    QImage loadImage(const QString &path) const;
+    // fragment : largeur demandée (MarkdownSource::imageWidth).
+    QImage loadImage(const QString &path, const QString &fragment) const;
 
     QString m_markdown;
     QString m_baseDir;
@@ -57,6 +76,9 @@ private:
     QColor m_codeBackground = Theme::dark().background;
     QColor m_faint = Theme::dark().foreground;    // citations
     QColor m_line = Theme::dark().selection;      // filets des tableaux
+    QColor m_accent = Theme::dark().foreground;   // blocs « ::: »
+    CodeHighlighter m_highlighter;
+    QList<Run> m_runs;
     QTimer *m_resizeTimer;      // images remises à la largeur de la page
     bool m_hasImages = false;
 };

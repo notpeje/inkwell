@@ -62,6 +62,7 @@ add_library(inkwell_core STATIC
     src/editor/Autocomplete.cpp src/editor/Autocomplete.h
     src/editor/EditorTab.cpp    src/editor/EditorTab.h
     src/editor/EditorTabs.cpp   src/editor/EditorTabs.h
+    src/editor/CodeHighlighter.cpp src/editor/CodeHighlighter.h
     src/editor/LexerFactory.cpp src/editor/LexerFactory.h
     src/editor/LineOps.cpp      src/editor/LineOps.h
     src/editor/MultiCursor.cpp  src/editor/MultiCursor.h
@@ -129,6 +130,7 @@ add_library(inkwell_core STATIC
     src/ui/ShortDate.cpp src/ui/ShortDate.h
     src/ui/LintIndicator.cpp src/ui/LintIndicator.h
     src/ui/MarkdownBrowser.cpp  src/ui/MarkdownBrowser.h
+    src/ui/MarkdownSource.cpp   src/ui/MarkdownSource.h
     src/ui/MarkdownView.cpp     src/ui/MarkdownView.h
     src/ui/MenuButton.cpp       src/ui/MenuButton.h
     src/ui/NoticeBar.cpp src/ui/NoticeBar.h

@@ -227,6 +227,8 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Liens : fichiers du projet, titres, adresses web
 - [x] Sécurité : pas de HTML ni de réseau, images du projet seulement
 - [x] Tests
+- [x] Rendu propre d'un vrai support : commentaires HTML, `:::` et `{width=…}` de Pandoc, titres invisibles, images
+- [x] Blocs de code colorés comme dans l'éditeur, sessions `>>>` comprises
 
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas
