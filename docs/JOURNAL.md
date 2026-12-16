@@ -1135,3 +1135,19 @@ retirer les commentaires, traiter `:::` et les attributs `{…}`, donner un text
 
 **Mesures** (hors écran, support de 1 600 lignes) : rendu après une frappe 85 ms au lieu de 40,
 premier rendu 200 ms au lieu de 135 ; environ 13 Mo de plus, seulement si l'aperçu sert.
+
+## 2026-12-16 — Longue session : mémoire mesurée, deux défauts corrigés
+
+**Mesures** (fenêtre réelle hors écran, usage accéléré) : onglets, frappe, analyse, pages Git,
+recherche, popups, aperçu Markdown et terminal répétés des dizaines à des centaines de fois :
+mémoire stable après le premier passage, temps par action constant.
+
+**Corrigé**
+- Fichier ouvert réécrit sans cesse : chaque rechargement gardait l'ancien et le nouveau texte
+  entiers dans l'historique d'annulation. `EditorTab::replaceAllText` ne remplace plus que les
+  lignes entre le début et la fin communs ; ctrl-z rend toujours la version d'avant.
+- Plantage de QScintilla quand la liste de complétion s'ouvre avec le curseur hors de tout écran
+  (fenêtre qui déborde) : `Autocomplete` n'ouvre pas la liste dans ce cas.
+
+**Limite** : un fichier entièrement différent à chaque réécriture fait encore grossir
+l'historique, rendu à la fermeture de l'onglet.

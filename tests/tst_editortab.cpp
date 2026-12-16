@@ -405,6 +405,53 @@ private Q_SLOTS:
         QCOMPARE(readFile(path), QByteArray("salut\n"));
     }
 
+    // Fichier réécrit sans cesse (journal, agent) : l'historique ne garde que les lignes changées.
+    void rechargementLimiteAuxLignesChangees_data()
+    {
+        QTest::addColumn<QByteArray>("before");
+        QTest::addColumn<QByteArray>("after");
+        QTest::addColumn<int>("touched");   // octets retirés + ajoutés
+        QTest::newRow("milieu") << QByteArray("un\ndeux\ntrois\n") << QByteArray("un\nDEUX\ntrois\n") << 10;
+        QTest::newRow("ajout a la fin") << QByteArray("un\ndeux\n") << QByteArray("un\ndeux\ntrois\n") << 6;
+        QTest::newRow("ajout au debut") << QByteArray("un\n") << QByteArray("zero\nun\n") << 5;
+        QTest::newRow("ligne repetee") << QByteArray("a\na\n") << QByteArray("a\na\na\n") << 2;
+        QTest::newRow("ligne retiree") << QByteArray("a\na\na\n") << QByteArray("a\na\n") << 2;
+        QTest::newRow("identique") << QByteArray("un\n") << QByteArray("un\n") << 0;
+        QTest::newRow("vide") << QByteArray("un\n") << QByteArray() << 3;
+        QTest::newRow("depuis vide") << QByteArray() << QByteArray("un\n") << 3;
+        QTest::newRow("accents") << QByteArray("é\nè") << QByteArray("é\né") << 4;
+        QTest::newRow("crlf") << QByteArray("a\r\nb\r\nc\r\n") << QByteArray("a\r\nB\r\nc\r\n") << 6;
+        QTest::newRow("sans saut final") << QByteArray("a\nb") << QByteArray("a\nb\nc") << 4;
+    }
+
+    void rechargementLimiteAuxLignesChangees()
+    {
+        QFETCH(QByteArray, before);
+        QFETCH(QByteArray, after);
+        QFETCH(int, touched);
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("a.txt"));
+        writeFile(path, before);
+        EditorTab tab;
+        QVERIFY(tab.load(path));
+        int bytes = 0;
+        connect(&tab, &QsciScintillaBase::SCN_MODIFIED, &tab, [&bytes](int, int type, const char *, int length) {
+            if (type & (QsciScintillaBase::SC_MOD_INSERTTEXT | QsciScintillaBase::SC_MOD_DELETETEXT))
+                bytes += length;
+        });
+        writeFile(path, after);
+        QVERIFY(tab.reload());
+        QCOMPARE(tab.text(), QString::fromUtf8(after));
+        QCOMPARE(bytes, touched);
+        QVERIFY(!tab.isModified());
+        if (touched == 0)
+            return;
+        tab.undo();   // une seule action rend la version d'avant
+        QCOMPARE(tab.text(), QString::fromUtf8(before));
+        tab.redo();
+        QCOMPARE(tab.text(), QString::fromUtf8(after));
+    }
+
     void menuContextuelAvecLesActionsAjoutees()
     {
         EditorTab editor;

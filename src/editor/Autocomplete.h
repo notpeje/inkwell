@@ -67,6 +67,7 @@ private:
     // Montre la liste pour ce préfixe ; force : même sous la longueur minimale.
     void show(const QString &prefix, bool force);
     void showList(const QList<Candidate> &list, long replaceFrom);
+    bool caretOnScreen() const;
     bool hasSingleSelection() const;
     // Préfixe exact d'un snippet du langage (« if », « bp ») : liste ouverte même sous la
     // longueur minimale.

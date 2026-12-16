@@ -5,8 +5,10 @@
 #include "editor/SnippetSession.h"
 #include "ui/FuzzyMatcher.h"
 
+#include <QGuiApplication>
 #include <QPainter>
 #include <QPixmap>
+#include <QScreen>
 #include <QSet>
 
 #include <algorithm>
@@ -178,9 +180,18 @@ bool Autocomplete::isSnippetPrefix(const QString &prefix) const
                        [&prefix](const SnippetLibrary::Entry &e) { return e.prefix == prefix; });
 }
 
+bool Autocomplete::caretOnScreen() const
+{
+    const long caret = m_editor->SendScintilla(Sci::SCI_GETCURRENTPOS);
+    const QPoint point(int(m_editor->SendScintilla(Sci::SCI_POINTXFROMPOSITION, 0UL, caret)),
+                       int(m_editor->SendScintilla(Sci::SCI_POINTYFROMPOSITION, 0UL, caret)));
+    return QGuiApplication::screenAt(m_editor->viewport()->mapToGlobal(point)) != nullptr;
+}
+
 void Autocomplete::showList(const QList<Candidate> &list, long replaceFrom)
 {
-    if (list.isEmpty()) {
+    // QScintilla plante si le curseur est hors de tout écran (fenêtre qui déborde).
+    if (list.isEmpty() || !caretOnScreen()) {
         m_editor->cancelList();
         return;
     }

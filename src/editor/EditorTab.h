@@ -187,7 +187,7 @@ private:
     // Décode data (BOM retiré) et note son encodage ; encodingChanged si changé.
     QString decode(const QByteArray &data);
     void setEncodingState(TextEncoding::Id encoding, bool invalidUtf8, bool bom);
-    // Remplace tout le document en une seule modification annulable.
+    // Remplace le document en une seule modification annulable, limitée aux lignes qui changent.
     void replaceAllText(const QString &text);
     // Fin de ligne du fichier conservée pour les nouvelles lignes.
     void setEolModeFrom(const QByteArray &data);

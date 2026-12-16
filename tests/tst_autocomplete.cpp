@@ -107,6 +107,27 @@ private Q_SLOTS:
         QVERIFY(!e.isListActive());
     }
 
+    // QScintilla plante si la liste s'ouvre alors que le curseur est hors de tout écran.
+    void pasDeListeHorsDeLEcran()
+    {
+        EditorTab e;
+        e.setText(QStringLiteral("variable_longue\n"));
+        e.resize(600, 300);
+        e.show();
+        e.move(-400, 20);
+        QTRY_VERIFY(e.mapToGlobal(QPoint(0, 0)).x() < -300);
+        e.setCursorPosition(1, 0);
+        QTest::keyClicks(&e, QStringLiteral("var"));
+        QVERIFY(!e.isListActive());
+        e.autocomplete()->activate();
+        QVERIFY(!e.isListActive());
+        QCOMPARE(e.text(), QStringLiteral("variable_longue\nvar"));
+        e.move(20, 20);   // revenue à l'écran : la liste aussi
+        QTRY_VERIFY(e.mapToGlobal(QPoint(0, 0)).x() >= 0);
+        e.autocomplete()->activate();
+        QVERIFY(e.isListActive());
+    }
+
     void espaceFermeLaListe()
     {
         EditorTab e;

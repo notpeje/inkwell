@@ -587,8 +587,34 @@ std::optional<QByteArray> EditorTab::encodedText(QString *error) const
 void EditorTab::replaceAllText(const QString &text)
 {
     const QByteArray utf8 = text.toUtf8();
-    SendScintilla(SCI_TARGETWHOLEDOCUMENT);
-    SendScintilla(SCI_REPLACETARGET, static_cast<unsigned long>(utf8.size()), utf8.constData());
+    const qsizetype oldSize = SendScintilla(SCI_GETLENGTH);
+    const auto *old = static_cast<const char *>(SendScintillaPtrResult(SCI_GETCHARACTERPOINTER));
+    // Lignes identiques au début et à la fin laissées en place : l'historique d'annulation garde
+    // tout ce qui est remplacé, et un fichier réécrit sans cesse le ferait grossir sans fin.
+    // Coupé seulement après un « \n » : ni caractère UTF-8 ni « \r\n » partagé en deux.
+    const qsizetype shortest = std::min(oldSize, utf8.size());
+    qsizetype head = 0;
+    for (qsizetype i = 0; i < shortest && old[i] == utf8.at(i); ++i) {
+        if (utf8.at(i) == '\n')
+            head = i + 1;
+    }
+    qsizetype tail = 0;
+    for (qsizetype i = 1; i <= shortest - head && old[oldSize - i] == utf8.at(utf8.size() - i); ++i) {
+        // Le « \n » trouvé reste avant la coupure.
+        if (utf8.at(utf8.size() - i) == '\n')
+            tail = i - 1;
+    }
+    // Début commun suivi directement de la fin commune (lignes ajoutées ou retirées seulement).
+    const qsizetype rest = shortest - head;
+    if (std::equal(old + oldSize - rest, old + oldSize, utf8.cend() - rest))
+        tail = rest;
+    const qsizetype size = utf8.size() - head - tail;
+    if (size == 0 && oldSize == head + tail)
+        return;
+    beginUndoAction();
+    SendScintilla(SCI_SETTARGETRANGE, static_cast<unsigned long>(head), static_cast<long>(oldSize - tail));
+    SendScintilla(SCI_REPLACETARGET, static_cast<unsigned long>(size), utf8.constData() + head);
+    endUndoAction();
 }
 
 void EditorTab::restoreText(const QString &text, TextEncoding::Id encoding)
