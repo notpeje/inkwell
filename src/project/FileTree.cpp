@@ -52,6 +52,12 @@ FileTree::FileTree(QWidget *parent)
 
 FileTree::~FileTree() = default;
 
+void FileTree::setHiddenFilesShown(bool shown)
+{
+    const QDir::Filters filter = QDir::AllEntries | QDir::NoDotAndDotDot;
+    m_model->setFilter(shown ? filter | QDir::Hidden : filter);
+}
+
 void FileTree::setRootPath(const QString &path)
 {
     setRootIndex(m_gitStatus->mapFromSource(m_model->setRootPath(path)));

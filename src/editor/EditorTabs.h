@@ -81,6 +81,9 @@ public:
     // Actions du clic droit des éditeurs ouverts et à venir (EditorTab::setContextActions).
     void setContextActions(const QList<QAction *> &actions);
 
+    // Enregistrement automatique (cahier) : « ● » seulement s'il est suspendu (fichier changé
+    // ou supprimé sur le disque).
+    void setAutoSaved(bool autoSaved) { m_autoSaved = autoSaved; }
     // Dossier proposé par « Enregistrer sous » pour un fichier sans titre.
     void setDefaultDir(const QString &dir) { m_defaultDir = dir; }
     void setCloseAsker(CloseAsker asker) { m_askClose = std::move(asker); }
@@ -120,6 +123,7 @@ private:
     QList<QAction *> m_contextActions;   // non propriétaire : registre de commandes
     Theme m_theme = Theme::dark();
     QString m_defaultDir;
+    bool m_autoSaved = false;
     CloseAsker m_askClose;
     PathAsker m_askPath;
 };

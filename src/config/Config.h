@@ -11,6 +11,7 @@
 
 #include "config/AiSettings.h"
 #include "config/EditorSettings.h"
+#include "config/NotebookSettings.h"
 #include "config/TerminalSettings.h"
 #include "editor/ThemeCatalog.h"
 
@@ -46,6 +47,8 @@ public:
     // mise en forme gardés. Ne relit pas : load() ensuite. false (et message) si le JSON est
     // invalide ou le fichier non inscriptible : rien n'est alors changé.
     bool writeTheme(const QString &id, QString *error = nullptr);
+    // Idem pour « notebook.path » (section ajoutée si elle manque).
+    bool writeNotebookPath(const QString &path, QString *error = nullptr);
     // Commentaires de la section keymap du fichier créé par ensureFileExists.
     void setKeymapHelp(const QByteArray &help) { m_keymapHelp = help; }
 
@@ -55,6 +58,7 @@ public:
     const EditorSettings &editor() const { return m_editor; }
     const TerminalSettings &terminal() const { return m_terminal; }
     const AiSettings &ai() const { return m_ai; }
+    const NotebookSettings &notebook() const { return m_notebook; }
     QString themeName() const { return m_themeName; }
     // Surcharges de raccourcis, appliquées par KeymapManager.
     QJsonObject keymap() const { return m_keymap; }
@@ -64,6 +68,8 @@ Q_SIGNALS:
 
 private:
     void apply(const QJsonObject &root);
+    // Écrit un texte dans la clé donnée, de premier niveau (section vide) ou d'une section.
+    bool writeString(const QByteArray &section, const QByteArray &key, const QString &value, QString *error);
 
     QString m_path;
     QString m_lastError;
@@ -71,6 +77,7 @@ private:
     EditorSettings m_editor;
     TerminalSettings m_terminal;
     AiSettings m_ai;
+    NotebookSettings m_notebook;
     QString m_themeName = ThemeCatalog::defaultId();
     QJsonObject m_keymap;
     QByteArray m_keymapHelp;

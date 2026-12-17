@@ -1,0 +1,120 @@
+#pragma once
+
+// Le cahier : second espace de la fenêtre, étanche au projet. Il assemble les mêmes briques
+// que le mode code (onglets, arborescence, recherche, ctrl-p, aperçu) sur son propre dossier,
+// sans terminal, Git, IA ni analyse du code. Créé à la première bascule (MainWindow).
+//
+// Tout son état (onglets ouverts, copies de secours) est dans <cahier>/.inkwell, jamais dans
+// l'état d'Inkwell : les notes ne laissent rien hors de leur dossier.
+
+#include "app/SessionStore.h"
+#include "config/EditorSettings.h"
+#include "editor/Theme.h"
+
+#include <QWidget>
+
+class BackupStore;
+class DiskChangeBar;
+class EditorTab;
+class EditorTabs;
+class FileActions;
+class FileFinder;
+class FileSyncController;
+class FileTree;
+class FindBar;
+class MarkdownView;
+class MenuButton;
+class NoteSaver;
+class NoticeBar;
+class ProjectIndex;
+class QMenu;
+class QSplitter;
+class QTimer;
+class SearchController;
+class SearchResultsView;
+class SnippetLibrary;
+
+class NotebookSpace : public QWidget
+{
+    Q_OBJECT
+
+public:
+    // dir : dossier existant ; menu : menu de la fenêtre (non propriétaire).
+    NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent = nullptr);
+    ~NotebookSpace() override;
+
+    QString dir() const { return m_dir; }
+    // Dossier d'état, dans le cahier.
+    static QString stateDir(const QString &dir);
+
+    // Rouvre les notes de la dernière fois, puis propose les textes retrouvés.
+    void restore();
+    // Enregistre notes et onglets ouverts ; faux s'il reste une note en conflit.
+    bool saveAll();
+    // Avant de disparaître : enregistre, et demande quoi faire des conflits. Faux : annulé.
+    bool prepareClose();
+
+    void applySettings(const EditorSettings &settings, const Theme &theme);
+    void setReservedKeys(const QList<QKeySequence> &keys);
+    void setSnippetLibrary(const SnippetLibrary *library);
+
+    // Commandes de la fenêtre, quand le cahier est affiché.
+    void newNote();
+    void toggleTree();
+    void toggleMarkdown();
+    void toggleFinder(bool openNotesOnly);
+    void findInNotebook();
+    void focusEditor();
+    MenuButton *menuButton() const;
+
+    EditorTabs *tabs() const { return m_tabs; }
+    FindBar *findBar() const { return m_findBar; }
+    SearchController *search() const { return m_search; }
+    FileTree *fileTree() const { return m_fileTree; }
+    FileActions *fileActions() const { return m_fileActions; }
+    FileSyncController *fileSync() const { return m_fileSync; }
+    NoteSaver *saver() const { return m_saver; }
+    NoticeBar *recoveryBar() const { return m_recoveryBar; }
+    // nullptr tant qu'ils n'ont pas servi.
+    FileFinder *finder() const { return m_finder; }
+    MarkdownView *markdownView() const { return m_markdown; }
+
+Q_SIGNALS:
+    void currentEditorChanged(EditorTab *editor);
+    void message(const QString &text);
+    void errorOccurred(const QString &title, const QString &message);
+
+private:
+    void buildLayout(QMenu *menu);
+    void connectParts();
+    void setTreeVisible(bool visible);
+    void saveSession();
+    void closeMarkdown();
+    void sizeSidePage(QWidget *page);
+
+    QString m_dir;
+    QSplitter *m_splitter;         // enfants Qt
+    QWidget *m_treePanel;
+    FileTree *m_fileTree;
+    QWidget *m_editorArea;
+    QSplitter *m_editorSplitter;
+    EditorTabs *m_tabs;
+    SearchResultsView *m_results;
+    FindBar *m_findBar;
+    SearchController *m_search;
+    DiskChangeBar *m_diskBar;
+    FileSyncController *m_fileSync;
+    NoticeBar *m_recoveryBar;
+    NoteSaver *m_saver;
+    BackupStore *m_backups;
+    ProjectIndex *m_index;
+    FileActions *m_fileActions;
+    QTimer *m_sessionTimer;
+    MenuButton *m_treeMenuButton = nullptr;
+    MenuButton *m_tabsMenuButton = nullptr;
+    FileFinder *m_finder = nullptr;
+    MarkdownView *m_markdown = nullptr;
+    SessionStore m_sessions;
+    bool m_sessionActive = false;
+    Theme m_theme;
+};

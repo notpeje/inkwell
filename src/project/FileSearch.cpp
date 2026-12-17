@@ -103,6 +103,7 @@ const QStringList &FileSearch::ignoredNames()
         QStringLiteral("node_modules"), QStringLiteral("build"),         QStringLiteral("__pycache__"),
         QStringLiteral(".venv"),        QStringLiteral("venv"),          QStringLiteral(".cache"),
         QStringLiteral(".mypy_cache"),  QStringLiteral(".pytest_cache"), QStringLiteral(".idea"),
+        QStringLiteral(".inkwell"),   // état du cahier (NotebookSpace)
     };
     return names;
 }

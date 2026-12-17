@@ -52,6 +52,10 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
     "model": "",
     "apiKey": ""
   },
+  "notebook": {
+    "path": "",
+    "theme": "cahier"
+  },
   "keymap": {}
 }
 ```
@@ -81,6 +85,8 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `ai.url` | texte | `"https://api.openai.com/v1"` | adresse de base d'une API compatible OpenAI, sans `/chat/completions` (voir « IA ») |
 | `ai.model` | texte | `""` | modèle ; vide = IA désactivée |
 | `ai.apiKey` | texte | `""` | clé d'API (en-tête `Authorization: Bearer`) ; vide = aucune (serveur local) |
+| `notebook.path` | texte | `""` | dossier du cahier, `~/` accepté ; vide = demandé à la première bascule (`~/cahier` proposé) puis écrit ici (voir « Cahier ») |
+| `notebook.theme` | identifiant | `"cahier"` | thème de la fenêtre en mode cahier |
 | `keymap` | objet | `{}` | surcharges de raccourcis (voir plus bas) |
 
 ## IA
@@ -114,6 +120,20 @@ Toute API compatible OpenAI. Rien n'est envoyé tant qu'on ne lance pas une comm
   ne pas publier ce fichier (dotfiles). Avec une adresse `http://` distante, la clé circule
   en clair : `https://` pour tout serveur qui n'est pas local.
 
+## Cahier
+
+`ctrl-shift-n` passe du code au cahier et inversement. Le cahier a son propre dossier, sans lien avec le
+projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient que ses notes.
+
+- Les notes s'enregistrent toutes seules, une seconde après la frappe, sauf si le fichier a changé
+  ou disparu entre-temps : le bandeau laisse alors choisir.
+- `ctrl-n` demande un nom et crée la note (`.md` ajouté s'il manque).
+- Terminal, Git, IA et analyse du code y sont absents.
+- Les onglets ouverts et les copies de secours sont dans `<cahier>/.inkwell`.
+- Le dossier personnel et `/` sont refusés : le cahier doit avoir son propre dossier.
+- Le contenu est **en clair** sur le disque.
+- `ctrl-shift-n` marche aussi depuis le terminal intégré.
+
 ## Thèmes
 
 Le fichier généré liste ces thèmes en commentaire au-dessus de `"theme"` (texte produit par
@@ -130,6 +150,7 @@ est écrit dans `config.json` : seule la valeur de `theme` change, les commentai
 | `papier` | Papier | clair | propre à Inkwell |
 | `braise` | Braise | sombre | propre à Inkwell |
 | `vice` | Vice | sombre | propre à Inkwell |
+| `cahier` | Cahier | sombre | propre à Inkwell, celui du mode cahier |
 | `dracula` | Dracula | sombre | https://draculatheme.com |
 | `monokai` | Monokai | sombre | https://github.com/ku1ik/vim-monokai |
 | `nord` | Nord | sombre | https://www.nordtheme.com |
@@ -310,6 +331,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `tree-view:toggle` | `ctrl-\`, `ctrl-k ctrl-b` | Affichage | afficher/masquer l'arborescence |
 | `terminal:toggle` | `ctrl-shift-t`, `ctrl-\``, `ctrl-²` | Affichage | montrer le terminal à droite des éditeurs (à la place de la page ouverte) et y aller ; s'il est visible, le cacher |
 | `terminal:focus` | `alt-\``, `alt-²` | Affichage | passer de l'éditeur au terminal (montré au besoin) et retour |
+| `notebook:toggle` | `ctrl-shift-n` | Affichage | passer du code au cahier et inversement |
 | `script:run` | `ctrl-shift-r` | Affichage | exécuter le script Python ou Bash de l'onglet dans le terminal, depuis son dossier ; enregistré d'abord s'il le faut. Interpréteur : ligne `#!` (options gardées), sinon `python3` ou `bash` ; un `.venv` ou `venv` à côté du script ou dans le projet remplace `python3`. Rien n'est lancé si le terminal est occupé |
 | `git:graph` | `ctrl-shift-g` | Affichage | graphe Git du dépôt à droite des éditeurs (à la place des résultats de recherche) ; s'il est visible, le cacher. Dans la page : clic ou ↑↓ montre les modifications du commit (ligne « Modifications en cours » en tête), ctrl-c copie le commit, échap ferme |
 | `markdown-preview:toggle` | `ctrl-shift-m` | Affichage | aperçu de l'onglet Markdown à droite des éditeurs, mis à jour pendant la frappe ; s'il est visible, le cacher. Clic sur un lien : fichier du projet, titre ou adresse web ; échap ferme. Images du projet seulement (pas de SVG ni d'image distante). Pandoc : blocs `:::` signalés par un filet, `{width=…}` des images respecté. Code coloré selon le langage du bloc (```` ```python ````) ; sessions `>>>` reconnues sans langage |

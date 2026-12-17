@@ -1,0 +1,385 @@
+#include "notebook/NotebookSpace.h"
+
+#include "app/BackupStore.h"
+#include "app/FileActions.h"
+#include "app/FileSyncController.h"
+#include "app/RecoveryOffer.h"
+#include "app/SearchController.h"
+#include "editor/EditorTab.h"
+#include "editor/EditorTabs.h"
+#include "notebook/NoteSaver.h"
+#include "project/FileTree.h"
+#include "project/ProjectIndex.h"
+#include "ui/DiskChangeBar.h"
+#include "ui/FileFinder.h"
+#include "ui/FindBar.h"
+#include "ui/MarkdownView.h"
+#include "ui/MenuButton.h"
+#include "ui/NoticeBar.h"
+#include "ui/RoundedPanel.h"
+#include "ui/SearchResultsView.h"
+#include "ui/ToolTip.h"
+
+#include <QApplication>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMessageBox>
+#include <QSplitter>
+#include <QTimer>
+#include <QUrl>
+#include <QVBoxLayout>
+
+QString NotebookSpace::stateDir(const QString &dir)
+{
+    return QDir(dir).filePath(QStringLiteral(".inkwell"));
+}
+
+NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
+    : QWidget(parent)
+    , m_dir(dir)
+    , m_splitter(new QSplitter(Qt::Horizontal, this))
+    , m_treePanel(new QWidget(m_splitter))
+    , m_fileTree(new FileTree(m_treePanel))
+    , m_editorArea(new QWidget(m_splitter))
+    , m_editorSplitter(new QSplitter(Qt::Horizontal, m_editorArea))
+    , m_tabs(new EditorTabs(m_editorSplitter))
+    , m_results(new SearchResultsView(m_editorSplitter))
+    , m_findBar(new FindBar(m_editorArea))
+    , m_search(new SearchController(m_findBar, m_results, m_tabs, this))
+    , m_diskBar(new DiskChangeBar(m_editorArea))
+    , m_fileSync(new FileSyncController(m_tabs, m_diskBar, this))
+    , m_recoveryBar(new NoticeBar(m_editorArea))
+    , m_saver(new NoteSaver(m_tabs, m_fileSync->watcher(), this))
+    , m_backups(new BackupStore(stateDir(dir), m_tabs, this))
+    , m_index(new ProjectIndex(this))
+    , m_fileActions(new FileActions(m_tabs, this))
+    , m_sessionTimer(new QTimer(this))
+    , m_sessions(stateDir(dir))
+    , m_theme(Theme::byName(QStringLiteral("cahier")))
+{
+    buildLayout(menu);
+    connectParts();
+    m_fileTree->setHiddenFilesShown(false);
+    m_fileTree->setRootPath(m_dir);
+    m_fileActions->setDefaultSuffix(QStringLiteral(".md"));
+    m_tabs->setDefaultDir(m_dir);
+    m_tabs->setAutoSaved(true);
+    m_index->setRoot(m_dir);   // parcouru au premier ctrl-p
+}
+
+NotebookSpace::~NotebookSpace() = default;
+
+void NotebookSpace::buildLayout(QMenu *menu)
+{
+    m_editorSplitter->addWidget(m_tabs);
+    m_editorSplitter->addWidget(m_results);
+    m_editorSplitter->setStretchFactor(0, 3);
+    m_editorSplitter->setStretchFactor(1, 2);
+    m_results->hide();
+    auto *editorLayout = new QVBoxLayout(m_editorArea);
+    editorLayout->setContentsMargins(0, 0, 0, 0);
+    editorLayout->setSpacing(RoundedPanel::Gap);
+    editorLayout->addWidget(m_recoveryBar);
+    editorLayout->addWidget(m_diskBar);
+    editorLayout->addWidget(m_editorSplitter, 1);
+    editorLayout->addWidget(m_findBar);
+
+    auto *treeLayout = new QVBoxLayout(m_treePanel);
+    treeLayout->setContentsMargins(8, 8, 4, 8);
+    treeLayout->setSpacing(6);
+    m_treeMenuButton = new MenuButton(menu, m_treePanel);
+    auto *title = new QLabel(tr("Cahier"), m_treePanel);
+    title->setToolTip(ToolTip::plain(m_dir));
+    QFont bold = title->font();
+    bold.setBold(true);
+    title->setFont(bold);
+    auto *header = new QHBoxLayout;
+    header->setSpacing(8);
+    header->addWidget(m_treeMenuButton);
+    header->addWidget(title, 1);
+    treeLayout->addLayout(header);
+    treeLayout->addWidget(m_fileTree, 1);
+
+    m_splitter->addWidget(m_treePanel);
+    m_splitter->addWidget(m_editorArea);
+    m_splitter->setStretchFactor(0, 0);
+    m_splitter->setStretchFactor(1, 1);
+    m_splitter->setSizes({250, 950});
+    for (QSplitter *splitter : {m_splitter, m_editorSplitter}) {
+        splitter->setChildrenCollapsible(false);
+        splitter->setHandleWidth(RoundedPanel::Gap);
+    }
+    m_splitter->setContentsMargins(RoundedPanel::Gap, RoundedPanel::Gap, RoundedPanel::Gap, 0);
+    RoundedPanel::install(m_treePanel);
+    RoundedPanel::install(m_tabs, QPalette::AlternateBase);
+    RoundedPanel::install(m_results);
+    RoundedPanel::install(m_findBar);
+    RoundedPanel::install(m_diskBar, QPalette::NoRole);
+    RoundedPanel::install(m_recoveryBar, QPalette::NoRole);
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->addWidget(m_splitter);
+
+    m_tabsMenuButton = new MenuButton(menu, m_tabs);
+    m_tabsMenuButton->hide();   // montré quand l'arbre est caché
+    setTreeVisible(true);
+}
+
+void NotebookSpace::connectParts()
+{
+    connect(m_fileTree, &FileTree::fileActivated, this, [this](const QString &path) { m_tabs->openFile(path); });
+    connect(m_fileTree, &FileTree::searchInFolderRequested, m_search, &SearchController::searchInFolder);
+    connect(m_fileTree, &FileTree::newFileRequested, m_fileActions, &FileActions::newFile);
+    connect(m_fileTree, &FileTree::newFolderRequested, m_fileActions, &FileActions::newFolder);
+    // Frappe encore en attente écrite avant que le fichier ne change de nom ou ne parte.
+    connect(m_fileTree, &FileTree::renameRequested, this, [this](const QString &path) {
+        m_saver->flush();
+        m_fileActions->rename(path);
+    });
+    connect(m_fileTree, &FileTree::trashRequested, this, [this](const QString &path) {
+        m_saver->flush();
+        m_fileActions->trash(path);
+    });
+    connect(m_fileActions, &FileActions::created, this, [this](const QString &path, bool isDir) {
+        m_fileTree->reveal(path);
+        if (!isDir)
+            m_tabs->openFile(path);
+    });
+    connect(m_fileActions, &FileActions::renamed, this,
+            [this](const QString &, const QString &to) { m_fileTree->reveal(to); });
+
+    connect(m_tabs, &EditorTabs::currentEditorChanged, this, [this](EditorTab *editor) {
+        m_findBar->setEditor(editor);
+        m_fileTree->setCurrentFile(editor && !editor->isUntitled() ? editor->filePath() : QString());
+        if (m_markdown && !m_markdown->isHidden()) {
+            if (MarkdownView::supports(editor))
+                m_markdown->setEditor(editor, m_dir);
+            else if (!m_tabs->editors().contains(m_markdown->editor()))
+                closeMarkdown();
+        }
+        Q_EMIT currentEditorChanged(editor);
+    });
+    connect(m_search, &SearchController::resultsShown, this, [this] {
+        closeMarkdown();
+        sizeSidePage(m_results);
+    });
+
+    connect(m_findBar, &FindBar::message, this, &NotebookSpace::message);
+    connect(m_search, &SearchController::message, this, &NotebookSpace::message);
+    connect(m_fileSync, &FileSyncController::message, this, &NotebookSpace::message);
+    connect(m_saver, &NoteSaver::failed, this, &NotebookSpace::message);
+    connect(m_tabs, &EditorTabs::errorOccurred, this, &NotebookSpace::errorOccurred);
+    connect(m_search, &SearchController::errorOccurred, this, &NotebookSpace::errorOccurred);
+    connect(m_fileSync, &FileSyncController::errorOccurred, this, &NotebookSpace::errorOccurred);
+    connect(m_fileActions, &FileActions::errorOccurred, this, &NotebookSpace::errorOccurred);
+
+    // Fermer une note l'enregistre sans rien demander, sauf si le disque a changé entre-temps.
+    m_tabs->setCloseAsker([this](EditorTab *editor) {
+        m_saver->flush();
+        if (!editor->isModified())
+            return EditorTabs::CloseChoice::Discard;   // écrite à l'instant
+        const auto answer = QMessageBox::question(
+            this, tr("Note modifiée ailleurs"),
+            tr("%1 a changé sur le disque, ou n'a pas pu être enregistrée.\nGarder la version de l'éditeur ?")
+                .arg(editor->displayName()),
+            QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Cancel);
+        return answer == QMessageBox::Save      ? EditorTabs::CloseChoice::Save
+               : answer == QMessageBox::Discard ? EditorTabs::CloseChoice::Discard
+                                                : EditorTabs::CloseChoice::Cancel;
+    });
+
+    // Fenêtre ou application quittée : rien n'attend dans l'éditeur.
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+        if (state != Qt::ApplicationActive)
+            m_saver->flush();
+    });
+
+    m_sessionTimer->setSingleShot(true);
+    m_sessionTimer->setInterval(1000);
+    connect(m_sessionTimer, &QTimer::timeout, this, &NotebookSpace::saveSession);
+    connect(m_tabs, &EditorTabs::currentEditorChanged, m_sessionTimer, qOverload<>(&QTimer::start));
+}
+
+// --- Ouverture, enregistrement --------------------------------------------------
+
+void NotebookSpace::restore()
+{
+    const SessionStore::Session session = m_sessions.session({});
+    const QDir root(m_dir);
+    EditorTab *current = nullptr;
+    for (qsizetype i = 0; i < session.files.size(); ++i) {
+        // Chemins relatifs au cahier, qui peut être déplacé ; jamais rien d'extérieur.
+        const QString path = QFileInfo(root.filePath(session.files.at(i).path)).canonicalFilePath();
+        if (!path.startsWith(m_dir + QLatin1Char('/')) || !QFileInfo(path).isFile())
+            continue;
+        EditorTab *editor = m_tabs->openFile(path);
+        if (!editor)
+            continue;
+        editor->goTo(session.files.at(i).line, session.files.at(i).column);
+        if (i == session.current)
+            current = editor;
+    }
+    if (current)
+        m_tabs->setCurrentWidget(current);
+    m_sessionActive = true;
+    RecoveryOffer::show(m_recoveryBar, m_backups);
+}
+
+void NotebookSpace::saveSession()
+{
+    if (!m_sessionActive)
+        return;
+    const QDir root(m_dir);
+    SessionStore::Session session;
+    for (EditorTab *editor : m_tabs->editors()) {
+        if (editor->isUntitled())
+            continue;
+        int line = 0;
+        int column = 0;
+        editor->getCursorPosition(&line, &column);
+        if (editor == m_tabs->currentEditor())
+            session.current = static_cast<int>(session.files.size());
+        session.files << SessionStore::File{root.relativeFilePath(editor->filePath()), line, column};
+    }
+    m_sessions.save(session);
+}
+
+bool NotebookSpace::saveAll()
+{
+    const bool clean = m_saver->flush();
+    saveSession();
+    return clean;
+}
+
+bool NotebookSpace::prepareClose()
+{
+    saveAll();
+    if (!m_tabs->confirmCloseAll())
+        return false;
+    m_sessionActive = false;
+    m_backups->finish();
+    return true;
+}
+
+// --- Réglages -------------------------------------------------------------------
+
+void NotebookSpace::applySettings(const EditorSettings &settings, const Theme &theme)
+{
+    // Des notes, pas du code : lignes repliées, sans numéros.
+    EditorSettings notes = settings;
+    notes.wordWrap = true;
+    notes.showLineNumbers = false;
+    m_theme = theme;
+    m_tabs->applySettings(notes, theme);
+    m_findBar->setTheme(theme);
+    m_results->setTheme(theme);
+    m_fileTree->setTheme(theme);
+    if (m_markdown)
+        m_markdown->setTheme(theme);
+}
+
+void NotebookSpace::setReservedKeys(const QList<QKeySequence> &keys)
+{
+    m_tabs->setReservedKeys(keys);
+}
+
+void NotebookSpace::setSnippetLibrary(const SnippetLibrary *library)
+{
+    m_tabs->setSnippetLibrary(library);
+}
+
+// --- Commandes ------------------------------------------------------------------
+
+void NotebookSpace::newNote()
+{
+    m_fileActions->newFile(m_dir);
+}
+
+void NotebookSpace::setTreeVisible(bool visible)
+{
+    m_treePanel->setVisible(visible);
+    m_tabs->setLeadingWidget(visible ? nullptr : m_tabsMenuButton);
+}
+
+void NotebookSpace::toggleTree()
+{
+    setTreeVisible(m_treePanel->isHidden());
+}
+
+MenuButton *NotebookSpace::menuButton() const
+{
+    return m_treePanel->isHidden() ? m_tabsMenuButton : m_treeMenuButton;
+}
+
+void NotebookSpace::toggleFinder(bool openNotesOnly)
+{
+    if (!m_finder)
+        m_finder = new FileFinder(m_tabs, m_index, window());
+    m_finder->toggle(openNotesOnly ? FileFinder::Source::OpenFiles : FileFinder::Source::Project);
+}
+
+void NotebookSpace::findInNotebook()
+{
+    m_search->searchInFolder(m_dir);
+}
+
+void NotebookSpace::focusEditor()
+{
+    if (EditorTab *editor = m_tabs->currentEditor())
+        editor->setFocus(Qt::ShortcutFocusReason);
+    else
+        m_fileTree->setFocus(Qt::ShortcutFocusReason);
+}
+
+void NotebookSpace::sizeSidePage(QWidget *page)
+{
+    const int side = m_editorSplitter->width() * 2 / 5;
+    QList<int> sizes(m_editorSplitter->count(), 0);
+    sizes[0] = m_editorSplitter->width() - side - m_editorSplitter->handleWidth();
+    sizes[m_editorSplitter->indexOf(page)] = side;
+    m_editorSplitter->setSizes(sizes);
+}
+
+void NotebookSpace::toggleMarkdown()
+{
+    if (m_markdown && !m_markdown->isHidden()) {
+        closeMarkdown();
+        return;
+    }
+    EditorTab *editor = m_tabs->currentEditor();
+    if (!MarkdownView::supports(editor)) {
+        Q_EMIT message(tr("L'onglet courant n'est pas du Markdown"));
+        return;
+    }
+    if (!m_markdown) {
+        m_markdown = new MarkdownView(m_editorSplitter);
+        RoundedPanel::install(m_markdown);
+        m_editorSplitter->addWidget(m_markdown);
+        m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_markdown), 2);
+        m_markdown->setTheme(m_theme);
+        connect(m_markdown, &MarkdownView::closeRequested, this, &NotebookSpace::closeMarkdown);
+        connect(m_markdown, &MarkdownView::message, this, &NotebookSpace::message);
+        connect(m_markdown, &MarkdownView::openRequested, this, [this](const QString &path) { m_tabs->openFile(path); });
+        connect(m_markdown, &MarkdownView::externalRequested, this,
+                [](const QUrl &url) { QDesktopServices::openUrl(url); });
+    }
+    if (!m_results->isHidden())
+        m_search->closeResults();
+    m_markdown->show();
+    sizeSidePage(m_markdown);
+    m_markdown->setEditor(editor, m_dir);
+}
+
+void NotebookSpace::closeMarkdown()
+{
+    if (!m_markdown || m_markdown->isHidden())
+        return;
+    const bool hadFocus = m_markdown->isAncestorOf(QApplication::focusWidget());
+    m_markdown->hide();
+    m_markdown->setEditor(nullptr, {});
+    if (hadFocus)
+        focusEditor();
+}

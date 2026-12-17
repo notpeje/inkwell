@@ -17,6 +17,7 @@
 | | `AiReviewer` | `ai:explain-selection`, `ai:check-selection` : sélection envoyée (numérotée comme l'éditeur pour vérifier), réponse Markdown transmise à `AiResultView` ; code jamais modifié | ✓ |
 | `src/app` | `FileSyncController` | relie onglets, FileWatcher et DiskChangeBar : rechargement, conflit, suppression | ✓ |
 | | `SearchController` | relie barre de recherche, page de résultats, onglets et FileSearch : aperçu, dossier, tout remplacer | ✓ |
+| | `RecoveryOffer` | bandeau des textes non enregistrés retrouvés, commun au code et au cahier | ✓ |
 | | `CommandLine` | chemins de la ligne de commande → projet + fichiers | ✓ |
 | | `HealthCheck` | `ik --doctor` : outils, configuration, dossier d'état ; rapport avec les commandes à lancer, sans fenêtre ni écriture | ✓ |
 | | `MainWindow` | assemble arbre + onglets, enregistre les commandes, menus, barre d'état | ✓ |
@@ -30,7 +31,7 @@
 | | `LexerFactory` | nom, extension ou `#!` → langage → QsciLexer, + syntaxe de commentaire | ✓ |
 | | `CodeFont` | police du code par défaut (JetBrains Mono si installée, sinon système), variante sans ligatures, interligne égal | ✓ |
 | | `Theme` | couleurs d'un thème appliquées aux lexers, aux marges et à la palette de l'application | ✓ |
-| | `ThemeCatalog` | les 15 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
+| | `ThemeCatalog` | les 16 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
 | | `MultiCursor` | un par éditeur : ctrl-d, alt-f3, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
 | | `LineOps` | commenter, supprimer, déplacer, dupliquer, joindre, sélectionner des lignes (toutes les sélections) | ✓ |
 | | `Reindenter` | calcul de l'indentation d'un texte selon le langage ; règles par famille dans `ReindentBlocks`, `ReindentScripts`, `ReindentMarkup`, `ReindentLevels` (interface interne `ReindentRules.h`) | ✓ |
@@ -48,6 +49,9 @@
 | | `GitCommand` | une commande git sans bloquer (QProcess) : lecture des filtres de la config puis la commande, résultat (sortie, erreur, code), abandon, sortie coupée ; utilisée par `GitRepository`, `GitLog`, `GitShow`, `GitBranches` | ✓ |
 | | `GitSafety` | garde-fous de toute commande git face à un dépôt piégé : `core.fsmonitor`, hooks et descente dans les sous-modules coupés, filtres définis par le dépôt neutralisés | ✓ |
 | | `GitShow` | modifications sous le graphe : `git show --stat --patch <oid>`, ou `git diff HEAD` + fichiers non suivis ; à la demande, une lecture à la fois, coupée au-delà de 2 Mo | ✓ |
+| `src/notebook` | `NotebookSpace` | le cahier : second espace de la fenêtre (onglets, arbre, recherche, ctrl-p, aperçu) sur son dossier ; état dans `<cahier>/.inkwell`, chemins relatifs ; créé à la première bascule | ✓ |
+| | `NoteSaver` | enregistrement automatique des notes ; attend si le fichier du disque n'est plus celui qu'on connaît | ✓ |
+| | `NotebookLocator` | dossier du cahier : réglé, demandé, créé ou refusé (racine, dossier personnel) | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
 | | `GitStatusProxy` | QIdentityProxyModel entre le modèle de fichiers et FileTree : noms colorés d'après l'état Git (modifié, nouveau, conflit, ignoré), dossiers parents compris | ✓ |
 | | `FileIconProvider` | icônes de l'arbre dessinées à la volée : dossier, image, page ; grises, accent sur la ligne choisie | ✓ |
@@ -577,3 +581,10 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   complétion via QsciAbstractAPIs ou liste maison, aller à la définition = commande du registre.
 - **Autres actions IA** (`src/ai/`) : corriger, compléter… sur le modèle d'`AiCommenter`
   (remplacement) ou d'`AiReviewer` (page de réponse), même `AiClient`.
+
+## Deux espaces : code et cahier
+- `MainWindow` empile deux espaces (`QStackedWidget`) : le sien (code) et `NotebookSpace`. Le code
+  n'a pas été découpé : le cahier est un assemblage neuf des mêmes classes, sans rien partager.
+- Les commandes passent par `activeTabs()`, `activeFindBar()`, `activeSearch()` ; celles sans objet
+  dans le cahier sont grisées (`updateCommandStates`). Toute nouvelle commande doit choisir.
+- Les accesseurs publics (`editorTabs()`, `findBar()`…) désignent toujours le mode code.

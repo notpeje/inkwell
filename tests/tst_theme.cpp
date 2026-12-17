@@ -44,7 +44,7 @@ private Q_SLOTS:
     void catalogue()
     {
         const QStringList ids = ThemeCatalog::ids();
-        QCOMPARE(ids.size(), 15);
+        QCOMPARE(ids.size(), 16);
         QCOMPARE(ids.first(), QStringLiteral("dark"));
         QCOMPARE(ids.at(1), QStringLiteral("light"));
         QCOMPARE(QSet<QString>(ids.begin(), ids.end()).size(), ids.size());   // pas de doublon

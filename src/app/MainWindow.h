@@ -1,6 +1,7 @@
 #pragma once
 
-// Fenêtre principale : arborescence du projet à gauche, onglets d'édition à droite.
+// Fenêtre principale : arborescence du projet à gauche, onglets d'édition à droite. Second
+// espace, le cahier (NotebookSpace), affiché à la place par notebook:toggle.
 
 #include <QMainWindow>
 #include <QStringList>
@@ -38,6 +39,8 @@ class GitGraphView;
 class GitGutter;
 class MarkdownView;
 class MenuButton;
+class NotebookLocator;
+class NotebookSpace;
 class NoticeBar;
 class QLabel;
 class QMenu;
@@ -49,6 +52,7 @@ class LintController;
 class LintIndicator;
 class ProjectIndex;
 class QSplitter;
+class QStackedWidget;
 class QTimer;
 class SessionStore;
 class SnippetLibrary;
@@ -123,6 +127,13 @@ public:
     // Snippets fournis et snippets.json de l'utilisateur (à côté de config.json).
     SnippetLibrary *snippets() const { return m_snippets.get(); }
 
+    // Mode cahier : nullptr avant la première bascule.
+    NotebookSpace *notebook() const { return m_notebook; }
+    bool inNotebook() const;
+    NotebookLocator *notebookLocator() const { return m_notebookLocator.get(); }
+    // « Ce dossier est celui du cahier » : proposé quand on l'ouvre comme projet.
+    NoticeBar *notebookBar() const { return m_notebookBar; }
+
     // Menus de la fenêtre : titre, puis identifiants de commande (« - » : séparateur).
     static const QList<std::pair<QString, QStringList>> &menuLayout();
     // Menu du bouton ☰ : un sous-menu par titre de menuLayout.
@@ -140,6 +151,22 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    // Éléments de l'espace affiché (code ou cahier), pour les commandes.
+    EditorTabs *activeTabs() const;
+    FindBar *activeFindBar() const;
+    SearchController *activeSearch() const;
+    void newFile();
+    // notebook:toggle : passe du code au cahier, créé (et son dossier demandé) au premier usage.
+    void toggleNotebook();
+    // Faux si l'utilisateur annule ou si le dossier ne convient pas.
+    bool ensureNotebook();
+    void applyNotebookSettings();
+    void showSpace(QWidget *space);
+    // Commandes grisées : celles du code dans le cahier, l'IA pendant une requête.
+    void updateCommandStates();
+    void connectNotebookBar();
+    void offerNotebook(const QString &dir);
+
     // Durée d'un message dans la barre d'état (ms).
     enum class MessageTime { Short = 3000, Normal = 5000, Long = 10000 };
 
@@ -251,7 +278,8 @@ private:
     CommandRegistry *m_commands;
     KeymapManager *m_keymap;
     QStringList m_keymapWarnings;   // dernier KeymapManager::apply
-    QSplitter *m_splitter;
+    QStackedWidget *m_spaces;       // code | cahier
+    QSplitter *m_splitter;          // espace du code
     void setTreeVisible(bool visible);
 
     std::unique_ptr<QMenu> m_mainMenu;
@@ -270,6 +298,7 @@ private:
     DiskChangeBar *m_diskBar;           // fichier courant changé ou supprimé sur le disque
     FileSyncController *m_fileSync;
     NoticeBar *m_recoveryBar;           // textes non enregistrés retrouvés
+    NoticeBar *m_notebookBar;           // dossier ouvert = le cahier
     BackupStore *m_backups;
     std::unique_ptr<SessionStore> m_sessions;
     QTimer *m_sessionTimer;
@@ -288,6 +317,7 @@ private:
     GitGutter *m_gitGutter;
     QTimer *m_gitPulse;                 // relecture de l'état Git pendant une sortie du terminal
     GitChangesView *m_gitChanges = nullptr;
+    QWidget *m_codeStatus;              // éléments de la barre d'état propres au code
     LintIndicator *m_lintIndicator;
     GitBranchIndicator *m_gitIndicator;
     ThemeIndicator *m_themeIndicator;
@@ -302,4 +332,8 @@ private:
     QString m_projectDir;
     std::unique_ptr<SnippetLibrary> m_snippets;
     FileWatcher *m_settingsWatcher;   // config.json et snippets.json, relus s'ils changent
+    std::unique_ptr<NotebookLocator> m_notebookLocator;
+    NotebookSpace *m_notebook = nullptr;   // créé à la première bascule
+    QString m_offeredNotebook;             // dossier du bandeau m_notebookBar
+    QString m_allowedNotebook;             // ouvert comme projet malgré le bandeau
 };

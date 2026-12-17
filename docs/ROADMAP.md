@@ -241,6 +241,52 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Nom du thème dans la barre d'état : clic, menu, choix écrit dans config.json (commentaires gardés)
 - [x] Tests
 
+## Étape 34 — Mode cahier : deux espaces étanches
+- [x] ctrl-shift-n et la commande `notebook:toggle` basculent la fenêtre entre code et cahier ; `ik` s'ouvre toujours en mode code
+- [x] Dossier du cahier dans config.json (`notebook.path`), sans lien avec le projet ; vide : choix proposé à la première bascule
+- [x] Cahier à part, fait des briques existantes (onglets, arborescence, recherche, ctrl-p, aperçu) ; rien de chargé avant la première bascule
+- [x] Commandes dirigées vers l'espace affiché ; terminal, Git, IA et analyse du code absents du cahier
+- [x] Enregistrement automatique dans le cahier ; session et copies de secours dans son dossier, jamais dans l'état d'Inkwell
+- [x] Dossier du cahier ouvert comme projet (`ik ~/cahier`) : bascule proposée
+- [x] Thème propre au cahier (bleu), pour ne pas se tromper de mode
+- [x] Tests
+
+## Étape 35 — Le cahier suit l'utilisateur
+- [ ] Basculer dans une fenêtre y amène le cahier : l'ancienne enregistre, le ferme et repasse en mode code
+- [ ] Mêmes onglets et mêmes curseurs à l'arrivée ; lancer un nouvel `ik` ne prend pas le cahier
+- [ ] Fenêtre plantée ou qui ne répond pas : reprise du cahier sans perte ni double ouverture
+- [ ] Tests
+
+## Étape 36 — Dessins
+- [ ] Module de dessin du prototype `../ib` repris dans `src/draw`, avec ses tests, sa police et ses licences
+- [ ] Retouches du prototype demandées par l'utilisateur
+- [ ] Fichier `.excalidraw` ouvert dans un onglet du cahier, chargé à la demande
+- [ ] Flèches accrochées aux formes
+- [ ] Tests
+
+## Étape 37 — Notes liées
+- [ ] `[[note]]` : couleur, complétion, ctrl-clic ; note créée si elle n'existe pas
+- [ ] Index du cahier (liens, tags, propriétés) construit en tâche de fond, gardé dans le cahier
+- [ ] Renommer une note met à jour les liens ; rétroliens à la demande
+- [ ] `![[croquis.excalidraw]]` : insertion d'un nouveau dessin, affichage dans l'aperçu
+- [ ] Essai sur un faux cahier de plusieurs milliers de notes
+- [ ] Tests
+
+## Étape 38 — Coffre chiffré
+- [ ] gocryptfs, au choix à la création du cahier ; clé de secours montrée une fois
+- [ ] Mot de passe à la première bascule seulement, gardé quand le cahier change de fenêtre
+- [ ] Verrouillage au clavier et après inactivité (`notebook.lockAfterMinutes`, 15) ; fermeture avec le dernier `ik`
+- [ ] Coffre resté ouvert après un plantage : détecté et refermé
+- [ ] Mot de passe dans le trousseau, en option, désactivé par défaut
+- [ ] Export et import en un seul fichier ; avertit avant d'écraser plus récent
+- [ ] `ik --doctor` et `.deb` : gocryptfs suggéré
+- [ ] Tests, puis audit de sécurité
+
+## Étape 39 — Tableaux de fiches
+- [ ] Notes d'un dossier en tableau (contacts…) : propriétés en colonnes, tri, filtre
+- [ ] Modifier une case met à jour la note, sans toucher au reste du fichier
+- [ ] Tests
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas
 - [ ] Autres encodages (UTF-16…) : choix au clic dans la barre d'état

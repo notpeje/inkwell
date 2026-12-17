@@ -5,7 +5,7 @@ QScintilla. Exécutable : `ik`. Licence GPL-3.0.
 
 Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xrdp, X forwarding).
 
-- Onglets, arborescence du projet avec icônes, 15 thèmes sombres ou clairs (Encre, Papier, Dracula,
+- Onglets, arborescence du projet avec icônes, 16 thèmes sombres ou clairs (Encre, Papier, Dracula,
   Nord, Gruvbox, Solarized, Tokyo Night…), terminal compris.
 - Coloration de Python, Java, C/C++, Bash, JavaScript, JSON, YAML (et Ansible), Markdown, SQL, HTML,
   CSS, XML, TOML, INI, CMake, Makefile.
@@ -24,6 +24,8 @@ Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xr
   lancement, fichiers Latin-1 et Windows-1252 gardés dans leur encodage.
 - Erreurs soulignées pendant la frappe en Python (`ruff`) et Bash (`shellcheck`).
 - Git : lignes changées dans la marge, page pour relire, indexer et commiter, graphe.
+- Mode cahier (ctrl-shift-n) : des notes Markdown dans leur propre dossier, à part du projet, enregistrées
+  toutes seules.
 - Aperçu Markdown à droite du texte, mis à jour pendant la frappe, sans accès au réseau.
 - Mémoire utilisée affichée dans la barre d'état.
 

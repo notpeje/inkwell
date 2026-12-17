@@ -52,11 +52,13 @@ add_library(inkwell_core STATIC
     src/app/HealthCheck.cpp     src/app/HealthCheck.h
     src/app/KeymapManager.cpp   src/app/KeymapManager.h
     src/app/MainWindow.cpp      src/app/MainWindow.h
+    src/app/RecoveryOffer.cpp   src/app/RecoveryOffer.h
     src/app/SearchController.cpp src/app/SearchController.h
     src/app/SessionStore.cpp src/app/SessionStore.h
     src/config/AiSettings.h
     src/config/Config.cpp       src/config/Config.h
     src/config/EditorSettings.h
+    src/config/NotebookSettings.h
     src/config/TerminalSettings.h
     src/editor/CodeFont.cpp src/editor/CodeFont.h
     src/editor/Autocomplete.cpp src/editor/Autocomplete.h
@@ -95,6 +97,9 @@ add_library(inkwell_core STATIC
     src/lint/LintController.cpp src/lint/LintController.h
     src/lint/LintProblem.h
     src/lint/LintTool.cpp src/lint/LintTool.h
+    src/notebook/NotebookLocator.cpp src/notebook/NotebookLocator.h
+    src/notebook/NotebookSpace.cpp src/notebook/NotebookSpace.h
+    src/notebook/NoteSaver.cpp src/notebook/NoteSaver.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
     src/project/FileTree.cpp    src/project/FileTree.h

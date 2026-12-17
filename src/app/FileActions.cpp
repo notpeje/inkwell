@@ -54,11 +54,13 @@ QString FileActions::nameError(const QString &dir, const QString &name)
     return {};
 }
 
-QString FileActions::askPath(const QString &title, const QString &dir, const QString &initial)
+QString FileActions::askPath(const QString &title, const QString &dir, const QString &initial, const QString &suffix)
 {
-    const QString name = m_askName(title, initial);
+    QString name = m_askName(title, initial);
     if (name.isEmpty() || name == initial)
         return {};
+    if (!suffix.isEmpty() && !name.trimmed().isEmpty() && QFileInfo(name).suffix().isEmpty())
+        name = name.trimmed() + suffix;
     const QString error = nameError(dir, name);
     if (!error.isEmpty()) {
         Q_EMIT errorOccurred(title, error);
@@ -70,7 +72,7 @@ QString FileActions::askPath(const QString &title, const QString &dir, const QSt
 void FileActions::newFile(const QString &dir)
 {
     const QString title = tr("Nouveau fichier");
-    const QString path = askPath(title, dir, {});
+    const QString path = askPath(title, dir, {}, m_defaultSuffix);
     if (path.isEmpty())
         return;
     QFile file(path);

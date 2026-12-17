@@ -34,6 +34,8 @@ public:
 
     void setGitRepository(GitRepository *repository);
     void setTheme(const Theme &theme);
+    // Fichiers cachés (« .nom ») montrés, par défaut ; faux pour le cahier.
+    void setHiddenFilesShown(bool shown);
     // Sélectionne un élément et le montre (dossiers parents ouverts).
     void reveal(const QString &path);
     // Fichier de l'onglet courant, mis en avant (vide : aucun).

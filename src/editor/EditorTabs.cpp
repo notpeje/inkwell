@@ -178,7 +178,7 @@ void EditorTabs::updateTabText(EditorTab *editor)
         return;
     // « & » doublé : sinon QTabBar en ferait un raccourci clavier.
     QString text = editor->displayName().replace(QLatin1Char('&'), QStringLiteral("&&"));
-    if (editor->isModified())
+    if (editor->isModified() && (!m_autoSaved || editor->diskState() != EditorTab::DiskState::Synced))
         text += QStringLiteral(" ●");
     if (editor->diskState() == EditorTab::DiskState::Removed)
         text += tr(" (supprimé)");

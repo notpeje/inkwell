@@ -1203,3 +1203,26 @@ l'historique, rendu à la fermeture de l'onglet.
 **Fait**
 - Étape 33 (thèmes d'Inkwell, menu des thèmes) et coins du terminal. Notes dans
   `docs/CHANGELOG.md`, validation et `.deb` vérifiés avant le tag.
+
+## 2026-12-17 — Étape 34 : mode cahier (branche `cahier`)
+
+**Fait**
+- `notebook:toggle` (ctrl-shift-n, f4 étant peu accessible sur le portable) : `NotebookSpace`, second espace de la fenêtre, assemble les briques
+  existantes sur le dossier `notebook.path`. Créé à la première bascule.
+- `NoteSaver` : enregistrement automatique, jamais par-dessus un changement extérieur.
+- `NotebookLocator` : dossier demandé une fois, écrit dans config.json (`Config::writeNotebookPath`).
+- Thème « Cahier ». Bandeau si le cahier est ouvert comme projet. Tests `tst_notebook`.
+- Prototype du dessin dans le dépôt `../ib`, non commité : à reprendre à l'étape 36.
+
+**Décisions** (utilisateur)
+- Un seul cahier, une seule fenêtre, pas de commande `ib` ; `ik` démarre toujours en mode code.
+- Les `.md` du projet restent au mode code : c'est le dossier qui décide, pas le type de fichier.
+- `../ib` à effacer une fois son code repris.
+
+**Limites**
+- Deux `ik` peuvent encore ouvrir le cahier en même temps (étape 35) ; une note changée dans l'un
+  est rechargée ou signalée dans l'autre.
+- Cahier en clair sur le disque jusqu'à l'étape 38.
+- Vu en passant, déjà là avant : un fichier ouvert place le curseur à la fin du texte.
+
+**Reste à faire** : essai de l'utilisateur, puis étape 35.

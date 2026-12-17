@@ -28,6 +28,8 @@ public:
     void setNameAsker(NameAsker asker) { m_askName = std::move(asker); }
     void setConfirmer(Confirmer confirmer) { m_confirm = std::move(confirmer); }
 
+    // Extension ajoutée à un nouveau fichier nommé sans (« .md » dans le cahier).
+    void setDefaultSuffix(const QString &suffix) { m_defaultSuffix = suffix; }
     void newFile(const QString &dir);
     void newFolder(const QString &dir);
     void rename(const QString &path);
@@ -46,9 +48,10 @@ Q_SIGNALS:
 
 private:
     // Chemin choisi dans dir ; vide si annulé ou refusé (erreur signalée).
-    QString askPath(const QString &title, const QString &dir, const QString &initial);
+    QString askPath(const QString &title, const QString &dir, const QString &initial, const QString &suffix = {});
 
     EditorTabs *m_tabs;
     NameAsker m_askName;
+    QString m_defaultSuffix;
     Confirmer m_confirm;
 };

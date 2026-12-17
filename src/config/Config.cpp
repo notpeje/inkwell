@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -58,12 +59,14 @@ struct Span
 };
 
 // Valeur (guillemets compris) de la clé de premier niveau dans un JSON valide, sans
-// commentaires. Clé répétée : la dernière, comme QJsonDocument. start = -1 : absente.
+// commentaires, objets et listes compris. Clé répétée : la dernière, comme QJsonDocument.
+// start = -1 : absente.
 Span rootValue(const QByteArray &json, const QByteArray &key)
 {
     Span found;
     int depth = 0;
     bool wanted = false;   // la valeur qui vient est celle de la clé
+    qsizetype nested = -1; // début de la valeur cherchée, si c'est un objet ou une liste
     for (qsizetype i = 0; i < json.size(); ++i) {
         const char c = json[i];
         if (c == '"') {
@@ -80,11 +83,17 @@ Span rootValue(const QByteArray &json, const QByteArray &key)
             if (isKey)
                 i = next;
         } else if (c == '{' || c == '[') {
+            if (wanted)
+                nested = i;
             ++depth;
             wanted = false;
         } else if (c == '}' || c == ']') {
             --depth;
             wanted = false;
+            if (depth == 1 && nested >= 0) {
+                found = {nested, i + 1 - nested};
+                nested = -1;
+            }
         } else if (wanted && !QByteArrayView(" \t\r\n").contains(c)) {
             // Ni texte ni objet (nombre, true, null…) : jusqu'au séparateur.
             const qsizetype start = i;
@@ -189,6 +198,15 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "    \"model\": \"\",\n"
         "    // Clé d'API, en clair dans ce fichier (chmod 600 conseillé) ; \"\" = aucune.\n"
         "    \"apiKey\": \"\"\n"
+        "  },\n"
+        "\n"
+        "  // Mode cahier (ctrl-shift-n) : des notes Markdown dans leur propre dossier, à part du projet.\n"
+        "  // Elles s'enregistrent toutes seules.\n"
+        "  \"notebook\": {\n"
+        "    // Dossier du cahier, ex. : \"~/cahier\" ; \"\" = demandé à la première bascule.\n"
+        "    \"path\": \"\",\n"
+        "    // Thème du cahier, parmi ceux listés plus haut.\n"
+        "    \"theme\": \"cahier\"\n"
         "  },\n"
         "\n")
         + (keymapHelp.isEmpty()
@@ -330,6 +348,21 @@ void Config::apply(const QJsonObject &root)
         m_warnings << tr("ai : objet { … } attendu");
     }
 
+    NotebookSettings notebook;
+    const QJsonValue notebookValue = root.value(QLatin1String("notebook"));
+    if (notebookValue.isObject()) {
+        const QJsonObject n = notebookValue.toObject();
+        const QString s = QStringLiteral("notebook");
+        readString(n, s, "path", notebook.path, m_warnings);
+        readString(n, s, "theme", notebook.theme, m_warnings);
+        if (!ThemeCatalog::contains(notebook.theme)) {
+            m_warnings << tr("notebook.theme : « %1 » inconnu").arg(notebook.theme);
+            notebook.theme = NotebookSettings().theme;
+        }
+    } else if (!notebookValue.isUndefined()) {
+        m_warnings << tr("notebook : objet { … } attendu");
+    }
+
     QJsonObject keymap;
     const QJsonValue keymapValue = root.value(QLatin1String("keymap"));
     if (keymapValue.isObject())
@@ -340,6 +373,7 @@ void Config::apply(const QJsonObject &root)
     m_editor = editor;
     m_terminal = terminal;
     m_ai = ai;
+    m_notebook = notebook;
     m_themeName = themeName;
     m_keymap = keymap;
 }
@@ -366,13 +400,26 @@ bool Config::ensureFileExists(QString *error)
 
 bool Config::writeTheme(const QString &id, QString *error)
 {
+    if (!ThemeCatalog::contains(id)) {
+        if (error)
+            *error = tr("thème « %1 » inconnu").arg(id);
+        return false;
+    }
+    return writeString({}, "theme", id, error);
+}
+
+bool Config::writeNotebookPath(const QString &path, QString *error)
+{
+    return writeString("notebook", "path", path, error);
+}
+
+bool Config::writeString(const QByteArray &section, const QByteArray &key, const QString &text, QString *error)
+{
     auto fail = [error](const QString &message) {
         if (error)
             *error = message;
         return false;
     };
-    if (!ThemeCatalog::contains(id))
-        return fail(tr("thème « %1 » inconnu").arg(id));
     if (!ensureFileExists(error))
         return false;
     QFile current(m_path);
@@ -385,15 +432,42 @@ bool Config::writeTheme(const QString &id, QString *error)
     if (!doc.isObject())
         return fail(tr("config.json contient une erreur, à corriger d'abord"));
 
-    const QByteArray value = '"' + id.toUtf8() + '"';
-    const Span old = rootValue(json, "theme");
+    // Texte JSON, guillemets et échappements compris : celui d'une liste d'un élément.
+    QByteArray value = QJsonDocument(QJsonArray{text}).toJson(QJsonDocument::Compact);
+    value = value.mid(1, value.size() - 2);
+
+    // Objet qui contient la clé : la racine, ou la section.
+    Span object{json.indexOf('{'), json.lastIndexOf('}') + 1 - json.indexOf('{')};
+    bool empty = doc.object().isEmpty();
+    QByteArray entry = '"' + key + "\": " + value;
+    QByteArray indent = "  ";
+    if (!section.isEmpty()) {
+        const Span found = rootValue(json, section);
+        if (found.start >= 0 && json[found.start] != '{')
+            return fail(tr("« %1 » à corriger à la main dans config.json").arg(QString::fromUtf8(section)));
+        if (found.start >= 0) {
+            object = found;
+            empty = doc.object().value(QString::fromUtf8(section)).toObject().isEmpty();
+            indent = "    ";
+        } else {
+            entry = '"' + section + "\": {\n    " + entry + "\n  }";
+        }
+    }
+    const Span old = indent.size() == 4 || section.isEmpty()
+        ? rootValue(json.mid(object.start, object.length), key) : Span{};
+    // Un objet ou une liste à la place du texte : à l'utilisateur de voir.
+    if (old.start >= 0 && QByteArrayView("{[").contains(json[object.start + old.start]))
+        return fail(tr("clé « %1 » à changer à la main dans config.json").arg(QString::fromUtf8(key)));
     if (old.start >= 0)
-        data.replace(old.start, old.length, value);
+        data.replace(object.start + old.start, old.length, value);
     else
-        data.insert(json.indexOf('{') + 1, "\n  \"theme\": " + value + (doc.object().isEmpty() ? "\n" : ","));
-    // Dernière sécurité : on n'écrit que ce qui se relit avec le bon thème.
-    if (QJsonDocument::fromJson(stripComments(data)).object().value(QLatin1String("theme")).toString() != id)
-        return fail(tr("clé « theme » à changer à la main dans config.json"));
+        data.insert(object.start + 1, '\n' + indent + entry + (empty ? "\n" : ","));
+
+    // Dernière sécurité : on n'écrit que ce qui se relit avec la bonne valeur.
+    const QJsonObject root = QJsonDocument::fromJson(stripComments(data)).object();
+    const QJsonObject holder = section.isEmpty() ? root : root.value(QString::fromUtf8(section)).toObject();
+    if (holder.value(QString::fromUtf8(key)).toString() != text)
+        return fail(tr("clé « %1 » à changer à la main dans config.json").arg(QString::fromUtf8(key)));
 
     // Droits et lien symbolique (dotfiles) gardés par QSaveFile.
     QSaveFile file(m_path);

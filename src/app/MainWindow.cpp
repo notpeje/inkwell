@@ -8,6 +8,7 @@
 #include "app/FileActions.h"
 #include "app/FileSyncController.h"
 #include "app/KeymapManager.h"
+#include "app/RecoveryOffer.h"
 #include "app/SearchController.h"
 #include "app/SessionStore.h"
 
@@ -22,6 +23,8 @@
 #include "git/GitGutter.h"
 #include "git/GitRepository.h"
 #include "lint/LintController.h"
+#include "notebook/NotebookLocator.h"
+#include "notebook/NotebookSpace.h"
 #include "project/FileTree.h"
 #include "project/FileWatcher.h"
 #include "project/ProjectIndex.h"
@@ -67,6 +70,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QSplitter>
+#include <QStackedWidget>
 #include <QStatusBar>
 #include <QStyle>
 #include <QTimer>
@@ -90,7 +94,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_config(new Config(configPath.isEmpty() ? Config::defaultPath() : configPath, this))
     , m_commands(new CommandRegistry(this))
     , m_keymap(new KeymapManager(m_commands, this))
-    , m_splitter(new QSplitter(Qt::Horizontal, this))
+    , m_spaces(new QStackedWidget(this))
+    , m_splitter(new QSplitter(Qt::Horizontal, m_spaces))
     , m_mainMenu(std::make_unique<QMenu>())
     , m_treePanel(new QWidget(m_splitter))
     , m_fileTree(new FileTree(m_treePanel))
@@ -103,6 +108,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_diskBar(new DiskChangeBar(m_editorArea))
     , m_fileSync(new FileSyncController(m_tabs, m_diskBar, this))
     , m_recoveryBar(new NoticeBar(m_editorArea))
+    , m_notebookBar(new NoticeBar(m_editorArea))
     , m_backups(new BackupStore(stateDir(configPath), m_tabs, this))
     , m_sessions(std::make_unique<SessionStore>(stateDir(configPath)))
     , m_sessionTimer(new QTimer(this))
@@ -112,13 +118,15 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_linter(new LintController(m_tabs, this))
     , m_gitGutter(new GitGutter(m_tabs, this))
     , m_gitPulse(new QTimer(this))
-    , m_lintIndicator(new LintIndicator(statusBar()))
-    , m_gitIndicator(new GitBranchIndicator(statusBar()))
-    , m_themeIndicator(new ThemeIndicator(statusBar()))
+    , m_codeStatus(new QWidget(statusBar()))
+    , m_lintIndicator(new LintIndicator(m_codeStatus))
+    , m_gitIndicator(new GitBranchIndicator(m_codeStatus))
+    , m_themeIndicator(new ThemeIndicator(m_codeStatus))
     , m_ai(new AiClient(this))
-    , m_aiIndicator(new AiIndicator(m_ai, statusBar()))
+    , m_aiIndicator(new AiIndicator(m_ai, m_codeStatus))
     , m_snippets(std::make_unique<SnippetLibrary>(SnippetLibrary::pathNextTo(m_config->path())))
     , m_settingsWatcher(new FileWatcher(this))
+    , m_notebookLocator(std::make_unique<NotebookLocator>(m_config, this))
 {
     m_tabs->setSnippetLibrary(m_snippets.get());
     // Côté droit : les onglets et, à leur droite, la page de résultats (cachée tant
@@ -132,6 +140,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     auto *editorLayout = new QVBoxLayout(m_editorArea);
     editorLayout->setContentsMargins(0, 0, 0, 0);
     editorLayout->setSpacing(RoundedPanel::Gap);
+    editorLayout->addWidget(m_notebookBar);
     editorLayout->addWidget(m_recoveryBar);
     editorLayout->addWidget(m_diskBar);
     editorLayout->addWidget(m_editorSplitter, 1);
@@ -169,7 +178,11 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     RoundedPanel::install(m_findBar);
     RoundedPanel::install(m_diskBar, QPalette::NoRole);
     RoundedPanel::install(m_recoveryBar, QPalette::NoRole);
-    setCentralWidget(m_splitter);
+    RoundedPanel::install(m_notebookBar, QPalette::NoRole);
+    connectNotebookBar();
+    // Espaces de la fenêtre : le code, puis le cahier à la première bascule.
+    m_spaces->addWidget(m_splitter);
+    setCentralWidget(m_spaces);
 
     // Arbre caché (aucun projet, ctrl-\\) : le bouton ☰ passe à gauche des onglets.
     m_tabsMenuButton = new MenuButton(m_mainMenu.get(), m_tabs);
@@ -207,6 +220,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     connect(m_config, &Config::changed, this, &MainWindow::applyConfig);
     connect(m_keymap, &KeymapManager::shortcutsApplied, this, [this] {
         m_tabs->setReservedKeys(m_keymap->allShortcuts());
+        if (m_notebook)
+            m_notebook->setReservedKeys(m_keymap->allShortcuts());
         applyTerminalSettings();
     });
 
@@ -225,17 +240,24 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     m_config->setKeymapHelp(m_keymap->configHelp());
     // Barre d'état : éditeur courant (EditorStatus), puis IA, branche Git et mémoire à droite.
     statusBar()->setContentsMargins(RoundedPanel::Gap, 3, RoundedPanel::Gap, 3);
-    statusBar()->addPermanentWidget(m_lintIndicator);
+    // Éléments du mode code, cachés ensemble dans le cahier.
+    auto *codeStatus = new QHBoxLayout(m_codeStatus);
+    codeStatus->setContentsMargins(0, 0, 0, 0);
+    codeStatus->addWidget(m_lintIndicator);
     connect(m_linter, &LintController::updated, this, [this] {
         m_lintIndicator->show(m_linter->toolName(), m_linter->error(), m_tabs->currentEditor());
     });
     connect(m_lintIndicator, &StatusItem::clicked, this, [this] { goToProblem(1); });
-    statusBar()->addPermanentWidget(m_aiIndicator);
-    statusBar()->addPermanentWidget(m_gitIndicator);
-    statusBar()->addPermanentWidget(m_themeIndicator);
+    codeStatus->addWidget(m_aiIndicator);
+    codeStatus->addWidget(m_gitIndicator);
+    codeStatus->addWidget(m_themeIndicator);
+    statusBar()->addPermanentWidget(m_codeStatus);
     connect(m_themeIndicator, &ThemeIndicator::themeChosen, this, &MainWindow::chooseTheme);
     statusBar()->addPermanentWidget(new MemoryIndicator(statusBar()));
-    connect(m_tabs, &EditorTabs::currentEditorChanged, m_editorStatus, &EditorStatus::setEditor);
+    connect(m_tabs, &EditorTabs::currentEditorChanged, this, [this](EditorTab *editor) {
+        if (!inNotebook())
+            m_editorStatus->setEditor(editor);
+    });
     connect(m_editorStatus, &EditorStatus::languageClicked, this, &MainWindow::toggleLanguageSelector);
     connect(m_gitIndicator, &StatusItem::clicked, this, &MainWindow::toggleBranchSelector);
     connect(m_tabs, &EditorTabs::fileSaved, this, [this] {
@@ -304,6 +326,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
         {tr("&Affichage"),
          {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"),
           QStringLiteral("encoding-selector:show"), QStringLiteral("theme-selector:show"), QStringLiteral("-"),
+          QStringLiteral("notebook:toggle"), QStringLiteral("-"),
           QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
           QStringLiteral("script:run"),
           QStringLiteral("markdown-preview:toggle"),
@@ -332,7 +355,7 @@ void MainWindow::flash(const QString &text, MessageTime time)
 
 void MainWindow::withEditor(const std::function<void(EditorTab *)> &fn)
 {
-    if (EditorTab *editor = m_tabs->currentEditor())
+    if (EditorTab *editor = activeTabs()->currentEditor())
         fn(editor);
 }
 
@@ -357,13 +380,13 @@ void MainWindow::registerCommands()
 void MainWindow::registerFileCommands()
 {
     CommandRegistry *c = m_commands;
-    c->add(QStringLiteral("application:new-file"), tr("Nouveau fichier"), [this] { m_tabs->newFile(); });
+    c->add(QStringLiteral("application:new-file"), tr("Nouveau fichier"), [this] { newFile(); });
     c->add(QStringLiteral("application:open-file"), tr("Ouvrir un fichier…"), [this] { chooseFile(); });
     c->add(QStringLiteral("application:open-folder"), tr("Ouvrir un dossier…"), [this] { chooseProject(); });
-    c->add(QStringLiteral("core:save"), tr("Enregistrer"), [this] { m_tabs->save(m_tabs->currentEditor()); });
+    c->add(QStringLiteral("core:save"), tr("Enregistrer"), [this] { activeTabs()->save(activeTabs()->currentEditor()); });
     c->add(QStringLiteral("core:save-as"), tr("Enregistrer sous…"),
            [this] { m_tabs->saveAs(m_tabs->currentEditor()); });
-    c->add(QStringLiteral("core:close"), tr("Fermer l'onglet"), [this] { m_tabs->closeCurrentTab(); });
+    c->add(QStringLiteral("core:close"), tr("Fermer l'onglet"), [this] { activeTabs()->closeCurrentTab(); });
     c->add(QStringLiteral("application:quit"), tr("Quitter"), [this] { close(); });
     // Recherche floue.
     c->add(QStringLiteral("fuzzy-finder:toggle-file-finder"), tr("Trouver un fichier…"),
@@ -464,8 +487,8 @@ void MainWindow::registerSelectionCommands()
     m_commands->add(QStringLiteral("linter:previous-problem"), tr("Problème précédent"), [this] { goToProblem(-1); });
     // Échap : ferme d'abord la barre de recherche, puis réduit les sélections.
     m_commands->add(QStringLiteral("editor:consolidate-selections"), tr("Une seule sélection"), [this] {
-        if (!m_findBar->isHidden())
-            m_findBar->closeBar();
+        if (!activeFindBar()->isHidden())
+            activeFindBar()->closeBar();
         else
             withEditor([](EditorTab *e) { e->multiCursor()->consolidate(); });
     });
@@ -475,35 +498,35 @@ void MainWindow::registerFindCommands()
 {
     // Rechercher / remplacer (FindBar), identifiants du paquet find-and-replace de Pulsar.
     CommandRegistry *c = m_commands;
-    FindBar *f = m_findBar;
+    const auto f = [this] { return activeFindBar(); };   // celle de l'espace affiché
     auto find = [c](const char *id, const QString &title, std::function<void()> fn) {
         c->add(QLatin1String(id), title, std::move(fn));
     };
-    find("find-and-replace:show", tr("Rechercher…"), [f] { f->showFind(); });
-    find("find-and-replace:show-replace", tr("Remplacer…"), [f] { f->showReplace(); });
-    find("find-and-replace:find-next", tr("Occurrence suivante"), [f] { f->findNext(); });
-    find("find-and-replace:find-previous", tr("Occurrence précédente"), [f] { f->findPrevious(); });
+    find("find-and-replace:show", tr("Rechercher…"), [f] { f()->showFind(); });
+    find("find-and-replace:show-replace", tr("Remplacer…"), [f] { f()->showReplace(); });
+    find("find-and-replace:find-next", tr("Occurrence suivante"), [f] { f()->findNext(); });
+    find("find-and-replace:find-previous", tr("Occurrence précédente"), [f] { f()->findPrevious(); });
     find("find-and-replace:find-next-selected", tr("Chercher la sélection, vers le bas"),
-         [f] { f->findNextSelected(); });
+         [f] { f()->findNextSelected(); });
     find("find-and-replace:find-previous-selected", tr("Chercher la sélection, vers le haut"),
-         [f] { f->findPreviousSelected(); });
+         [f] { f()->findPreviousSelected(); });
     find("find-and-replace:use-selection-as-find-pattern", tr("Sélection comme motif"),
-         [f] { f->useSelectionAsFindPattern(); });
+         [f] { f()->useSelectionAsFindPattern(); });
     find("find-and-replace:use-selection-as-replace-pattern", tr("Sélection comme remplacement"),
-         [f] { f->useSelectionAsReplacePattern(); });
-    find("find-and-replace:replace-next", tr("Remplacer et passer au suivant"), [f] { f->replaceNext(); });
+         [f] { f()->useSelectionAsReplacePattern(); });
+    find("find-and-replace:replace-next", tr("Remplacer et passer au suivant"), [f] { f()->replaceNext(); });
     find("find-and-replace:replace-all", tr("Tout remplacer"), [this, f] {
-        if (f->scope() == FindBar::Scope::Folder)
-            m_search->replaceInFolder();
+        if (f()->scope() == FindBar::Scope::Folder)
+            activeSearch()->replaceInFolder();
         else
-            f->replaceAll();
+            f()->replaceAll();
     });
     find("find-and-replace:find-all", tr("Sélectionner toutes les occurrences trouvées"),
-         [f] { f->selectAllMatches(); });
-    find("find-and-replace:toggle-case-option", tr("Option : respecter la casse"), [f] { f->toggleCaseSensitive(); });
-    find("find-and-replace:toggle-whole-word-option", tr("Option : mot entier"), [f] { f->toggleWholeWord(); });
+         [f] { f()->selectAllMatches(); });
+    find("find-and-replace:toggle-case-option", tr("Option : respecter la casse"), [f] { f()->toggleCaseSensitive(); });
+    find("find-and-replace:toggle-whole-word-option", tr("Option : mot entier"), [f] { f()->toggleWholeWord(); });
     find("project-find:show", tr("Rechercher dans le projet…"), [this] { findInProject(); });
-    find("find-and-replace:toggle-regex-option", tr("Option : expression régulière"), [f] { f->toggleRegex(); });
+    find("find-and-replace:toggle-regex-option", tr("Option : expression régulière"), [f] { f()->toggleRegex(); });
 
 }
 
@@ -513,6 +536,7 @@ void MainWindow::registerViewCommands()
     c->add(QStringLiteral("tree-view:toggle"), tr("Afficher/masquer l'arborescence"), [this] { toggleFileTree(); });
     c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { toggleTerminal(); });
     c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"), [this] { toggleTerminalFocus(); });
+    c->add(QStringLiteral("notebook:toggle"), tr("Cahier / code"), [this] { toggleNotebook(); });
     c->add(QStringLiteral("script:run"), tr("Exécuter le script"), [this] { runScript(); });
     c->add(QStringLiteral("markdown-preview:toggle"), tr("Afficher/masquer l'aperçu Markdown"), [this] { toggleMarkdown(); });
     c->add(QStringLiteral("git:changes"), tr("Relire et commiter les changements"), [this] { toggleGitChanges(); });
@@ -531,12 +555,12 @@ void MainWindow::registerViewCommands()
     c->add(QStringLiteral("encoding-selector:show"), tr("Choisir l'encodage…"), [this] { m_editorStatus->showEncodingMenu(); });
     c->add(QStringLiteral("theme-selector:show"), tr("Choisir le thème…"), [this] { m_themeIndicator->showMenu(); });
     c->add(QStringLiteral("grammar-selector:show"), tr("Choisir le langage…"), [this] { toggleLanguageSelector(); });
-    c->add(QStringLiteral("pane:show-next-item"), tr("Onglet suivant"), [this] { m_tabs->showNextTab(); });
-    c->add(QStringLiteral("pane:show-previous-item"), tr("Onglet précédent"), [this] { m_tabs->showPreviousTab(); });
+    c->add(QStringLiteral("pane:show-next-item"), tr("Onglet suivant"), [this] { activeTabs()->showNextTab(); });
+    c->add(QStringLiteral("pane:show-previous-item"), tr("Onglet précédent"), [this] { activeTabs()->showPreviousTab(); });
     c->add(QStringLiteral("pane:show-next-recently-used-item"), tr("Onglet utilisé avant"),
-           [this] { m_tabs->showNextRecentTab(); });
+           [this] { activeTabs()->showNextRecentTab(); });
     c->add(QStringLiteral("pane:show-previous-recently-used-item"), tr("Onglet utilisé après"),
-           [this] { m_tabs->showPreviousRecentTab(); });
+           [this] { activeTabs()->showPreviousRecentTab(); });
 }
 
 void MainWindow::registerAiCommands()
@@ -551,10 +575,7 @@ void MainWindow::registerAiCommands()
     };
     m_tabs->setContextActions(actions);
     // Une requête à la fois : commandes IA grisées pendant qu'elle court.
-    connect(m_ai, &AiClient::busyChanged, this, [actions](bool busy) {
-        for (QAction *action : actions)
-            action->setEnabled(!busy);
-    });
+    connect(m_ai, &AiClient::busyChanged, this, &MainWindow::updateCommandStates);
 }
 
 bool MainWindow::checkAiConfigured()
@@ -645,6 +666,11 @@ void MainWindow::buildMenus()
 
 void MainWindow::openProject(const QString &dir)
 {
+    if (dir != m_allowedNotebook && m_notebookLocator->contains(dir)) {
+        offerNotebook(dir);
+        return;
+    }
+    m_notebookBar->hide();
     m_projectDir = QDir(dir).absolutePath();
     m_fileTree->setRootPath(m_projectDir);
     setTreeVisible(true);
@@ -652,7 +678,8 @@ void MainWindow::openProject(const QString &dir)
     m_projectName->setToolTip(ToolTip::plain(m_projectDir));
     m_tabs->setDefaultDir(m_projectDir);
     m_index->setRoot(m_projectDir);   // parcouru au premier ctrl-p
-    m_editorStatus->setProjectDir(m_projectDir);
+    if (!inNotebook())
+        m_editorStatus->setProjectDir(m_projectDir);
     // Dépôt Git cherché une fois la fenêtre affichée (git lancé hors du démarrage).
     if (!m_git) {
         m_git = new GitRepository(this);
@@ -706,7 +733,7 @@ void MainWindow::connectFileActions()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (!m_tabs->confirmCloseAll()) {
+    if (!m_tabs->confirmCloseAll() || (m_notebook && !m_notebook->prepareClose())) {
         event->ignore();
         return;
     }
@@ -722,7 +749,7 @@ void MainWindow::restoreSession(const QString &dir)
     const QString project = dir.isEmpty() && enabled ? m_sessions->last().project : dir;
     if (!project.isEmpty() && QFileInfo(project).isDir())
         openProject(project);
-    if (!enabled)
+    if (!enabled || !m_notebookBar->isHidden())   // cahier proposé à la place
         return;
     openSessionFiles();
     m_sessionActive = true;
@@ -768,32 +795,7 @@ void MainWindow::saveSession()
 
 void MainWindow::offerRecovery()
 {
-    const QList<BackupStore::Backup> &found = m_backups->findOrphans();
-    if (found.isEmpty())
-        return;
-    QStringList names;
-    for (const BackupStore::Backup &b : found) {
-        if (names.size() == 5) {
-            names << QStringLiteral("…");
-            break;
-        }
-        names << (b.path.isEmpty() ? tr("sans titre") : QFileInfo(b.path).fileName());
-    }
-    m_recoveryBar->setText(tr("%1 texte(s) non enregistré(s) retrouvé(s) : %2")
-                               .arg(found.size()).arg(names.join(QStringLiteral(", "))));
-    m_recoveryBar->primaryButton()->setText(tr("Restaurer"));
-    m_recoveryBar->primaryButton()->setToolTip(tr("Rouvrir ces textes sans toucher aux fichiers"));
-    m_recoveryBar->secondaryButton()->setText(tr("Jeter"));
-    m_recoveryBar->secondaryButton()->setToolTip(tr("Effacer définitivement ces copies de secours"));
-    connect(m_recoveryBar->primaryButton(), &QPushButton::clicked, this, [this] {
-        m_recoveryBar->hide();
-        m_backups->restoreOrphans();
-    });
-    connect(m_recoveryBar->secondaryButton(), &QPushButton::clicked, this, [this] {
-        m_recoveryBar->hide();
-        m_backups->discardOrphans();
-    });
-    m_recoveryBar->show();
+    RecoveryOffer::show(m_recoveryBar, m_backups);
 }
 
 void MainWindow::paintEvent(QPaintEvent *event)
@@ -810,6 +812,10 @@ void MainWindow::changeEvent(QEvent *event)
 
 void MainWindow::toggleFileTree()
 {
+    if (inNotebook()) {
+        m_notebook->toggleTree();
+        return;
+    }
     setTreeVisible(m_treePanel->isHidden());
 }
 
@@ -821,6 +827,8 @@ void MainWindow::setTreeVisible(bool visible)
 
 MenuButton *MainWindow::menuButton() const
 {
+    if (inNotebook())
+        return m_notebook->menuButton();
     return m_treePanel->isHidden() ? m_tabsMenuButton : m_treeMenuButton;
 }
 
@@ -881,7 +889,8 @@ void MainWindow::applyTerminalSettings()
     m_terminal->applySettings(m_config->terminal(), m_config->editor(),
                               Theme::byName(m_config->themeName()));
     m_terminal->setReservedKeys(m_keymap->shortcuts(QStringLiteral("terminal:toggle"))
-                                + m_keymap->shortcuts(QStringLiteral("terminal:focus")));
+                                + m_keymap->shortcuts(QStringLiteral("terminal:focus"))
+                                + m_keymap->shortcuts(QStringLiteral("notebook:toggle")));
 }
 
 void MainWindow::sizeSidePage(QWidget *page, int pageWidth)
@@ -999,6 +1008,10 @@ MarkdownView *MainWindow::ensureMarkdown()
 
 void MainWindow::toggleMarkdown()
 {
+    if (inNotebook()) {
+        m_notebook->toggleMarkdown();
+        return;
+    }
     if (m_markdown && m_markdown->isVisible()) {
         closeMarkdown();
         return;
@@ -1166,6 +1179,10 @@ void MainWindow::toggleTerminalFocus()
 
 void MainWindow::focusEditor()
 {
+    if (inNotebook()) {
+        m_notebook->focusEditor();
+        return;
+    }
     if (EditorTab *editor = m_tabs->currentEditor())
         editor->setFocus(Qt::ShortcutFocusReason);
     else
@@ -1179,6 +1196,8 @@ void MainWindow::chooseProject()
         return;
     saveSession();   // celle du projet quitté
     openProject(dir);
+    if (!m_notebookBar->isHidden())
+        return;
     m_sessionActive = true;
     if (m_tabs->count() == 0 && m_config->editor().restoreSession)
         openSessionFiles();
@@ -1193,12 +1212,21 @@ void MainWindow::chooseFile()
 
 void MainWindow::findInProject()
 {
+    if (inNotebook()) {
+        m_notebook->findInNotebook();
+        return;
+    }
     const QString dir = currentFolder();
     m_search->searchInFolder(dir.isEmpty() ? QDir::currentPath() : dir);
 }
 
 void MainWindow::showFileFinder(bool openFilesOnly)
 {
+    if (inNotebook()) {
+        dismissPopupsExcept(m_notebook->finder());
+        m_notebook->toggleFinder(openFilesOnly);
+        return;
+    }
     if (!openFilesOnly)
         m_index->setRoot(currentFolder());
     if (!m_fileFinder)
@@ -1217,7 +1245,7 @@ void MainWindow::toggleCommandPalette()
 
 void MainWindow::toggleLanguageSelector()
 {
-    EditorTab *editor = m_tabs->currentEditor();
+    EditorTab *editor = activeTabs()->currentEditor();
     if (!editor && !(m_languageSelector && m_languageSelector->isOpen()))
         return;
     if (!m_languageSelector)
@@ -1245,7 +1273,7 @@ void MainWindow::toggleGoToLine()
     if (!m_goToLine)
         m_goToLine = new GoToLine(this);
     dismissPopupsExcept(m_goToLine);
-    m_goToLine->toggle(m_tabs->currentEditor());
+    m_goToLine->toggle(activeTabs()->currentEditor());
 }
 
 void MainWindow::toggleBranchSelector()
@@ -1273,7 +1301,8 @@ void MainWindow::dismissPopupsExcept(const QWidget *keep)
     for (FuzzyPopup *popup : {static_cast<FuzzyPopup *>(m_fileFinder), static_cast<FuzzyPopup *>(m_palette),
                               static_cast<FuzzyPopup *>(m_languageSelector),
                               static_cast<FuzzyPopup *>(m_branchSelector), static_cast<FuzzyPopup *>(m_symbolSelector),
-                              static_cast<FuzzyPopup *>(m_goToLine)}) {
+                              static_cast<FuzzyPopup *>(m_goToLine),
+                              static_cast<FuzzyPopup *>(m_notebook ? m_notebook->finder() : nullptr)}) {
         if (popup && popup != keep && popup->isOpen())
             popup->dismiss();
     }
@@ -1286,14 +1315,18 @@ void MainWindow::showError(const QString &title, const QString &message)
 
 void MainWindow::updateTitle()
 {
-    EditorTab *editor = m_tabs->currentEditor();
-    m_fileTree->setCurrentFile(editor && !editor->isUntitled() ? editor->filePath() : QString());
+    EditorTab *code = m_tabs->currentEditor();
+    m_fileTree->setCurrentFile(code && !code->isUntitled() ? code->filePath() : QString());
+    EditorTab *editor = activeTabs()->currentEditor();
     QStringList parts;
     if (editor)
         parts << editor->displayName() + QStringLiteral("[*]");   // [*] : marque « modifié »
-    if (!m_projectDir.isEmpty())
+    if (inNotebook())
+        parts << tr("Cahier");
+    else if (!m_projectDir.isEmpty())
         parts << QFileInfo(m_projectDir).fileName();
-    setWindowModified(editor && editor->isModified());
+    // Les notes s'enregistrent seules : pas de marque.
+    setWindowModified(editor && editor->isModified() && !inNotebook());
     // Le nom de l'application est ajouté par Qt (applicationDisplayName).
     setWindowTitle(parts.join(QStringLiteral(" — ")));
 }
@@ -1331,7 +1364,10 @@ void MainWindow::chooseTheme(const QString &id)
 void MainWindow::applyConfig()
 {
     const Theme theme = Theme::byName(m_config->themeName());
-    QApplication::setPalette(theme.applicationPalette());
+    if (m_notebook)
+        applyNotebookSettings();
+    QApplication::setPalette(inNotebook() ? Theme::byName(m_config->notebook().theme).applicationPalette()
+                                          : theme.applicationPalette());
     m_themeIndicator->setTheme(theme.name);
     m_tabs->applySettings(m_config->editor(), theme);
     m_linter->setEnabled(m_config->editor().lint);
@@ -1387,4 +1423,145 @@ void MainWindow::openUserSnippets()
         return;
     }
     openFile(m_snippets->userPath());
+}
+
+// --- Cahier ---------------------------------------------------------------------
+
+bool MainWindow::inNotebook() const
+{
+    return m_notebook && m_spaces->currentWidget() == m_notebook;
+}
+
+EditorTabs *MainWindow::activeTabs() const
+{
+    return inNotebook() ? m_notebook->tabs() : m_tabs;
+}
+
+FindBar *MainWindow::activeFindBar() const
+{
+    return inNotebook() ? m_notebook->findBar() : m_findBar;
+}
+
+SearchController *MainWindow::activeSearch() const
+{
+    return inNotebook() ? m_notebook->search() : m_search;
+}
+
+void MainWindow::newFile()
+{
+    if (inNotebook())
+        m_notebook->newNote();   // nommée tout de suite, pour s'enregistrer seule
+    else
+        m_tabs->newFile();
+}
+
+void MainWindow::toggleNotebook()
+{
+    dismissPopupsExcept(nullptr);
+    if (inNotebook()) {
+        m_notebook->saveAll();
+        showSpace(m_splitter);
+    } else if (ensureNotebook()) {
+        showSpace(m_notebook);
+    }
+}
+
+bool MainWindow::ensureNotebook()
+{
+    QString error;
+    const bool unset = m_config->notebook().path.isEmpty();
+    const QString dir = m_notebookLocator->ensure(&error);
+    if (unset && !dir.isEmpty()) {   // choisi à l'instant : relu une seule fois
+        reloadConfig();
+        m_settingsWatcher->watch(m_config->path());
+    }
+    if (dir.isEmpty()) {
+        if (!error.isEmpty())
+            flash(tr("Cahier : %1").arg(error), MessageTime::Long);
+        return false;
+    }
+    if (m_notebook && m_notebook->dir() == dir)
+        return true;
+    if (m_notebook) {   // autre dossier dans config.json depuis la dernière fois
+        if (!m_notebook->prepareClose())
+            return false;
+        delete m_notebook;
+    }
+    m_notebook = new NotebookSpace(dir, m_mainMenu.get(), m_spaces);
+    m_spaces->addWidget(m_notebook);
+    connect(m_notebook, &NotebookSpace::currentEditorChanged, this, [this](EditorTab *editor) {
+        if (!inNotebook())
+            return;
+        m_editorStatus->setEditor(editor);
+        updateTitle();
+    });
+    connect(m_notebook, &NotebookSpace::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
+    connect(m_notebook, &NotebookSpace::errorOccurred, this, &MainWindow::showError);
+    m_notebook->setSnippetLibrary(m_snippets.get());
+    m_notebook->setReservedKeys(m_keymap->allShortcuts());
+    applyNotebookSettings();
+    m_notebook->restore();
+    return true;
+}
+
+void MainWindow::applyNotebookSettings()
+{
+    m_notebook->applySettings(m_config->editor(), Theme::byName(m_config->notebook().theme));
+}
+
+void MainWindow::showSpace(QWidget *space)
+{
+    m_spaces->setCurrentWidget(space);
+    const bool notebook = inNotebook();
+    QApplication::setPalette(Theme::byName(notebook ? m_config->notebook().theme : m_config->themeName())
+                                 .applicationPalette());
+    m_codeStatus->setVisible(!notebook);
+    m_editorStatus->setProjectDir(notebook ? m_notebook->dir() : m_projectDir);
+    m_editorStatus->setEditor(activeTabs()->currentEditor());
+    updateCommandStates();
+    updateTitle();
+    focusEditor();
+}
+
+void MainWindow::updateCommandStates()
+{
+    // Commandes sans objet dans le cahier : familles entières, puis cas isolés.
+    static const QStringList families = {
+        QStringLiteral("terminal:"), QStringLiteral("script:"), QStringLiteral("git:"),
+        QStringLiteral("git-diff:"), QStringLiteral("linter:"), QStringLiteral("ai:")};
+    static const QStringList single = {
+        QStringLiteral("application:open-file"), QStringLiteral("application:open-folder"),
+        QStringLiteral("application:open-your-snippets"), QStringLiteral("core:save-as"),
+        QStringLiteral("symbols-view:toggle-file-symbols"), QStringLiteral("theme-selector:show")};
+    const bool notebook = inNotebook();
+    for (const QString &id : m_commands->ids()) {
+        const bool codeOnly = single.contains(id)
+            || std::any_of(families.cbegin(), families.cend(), [&id](const QString &f) { return id.startsWith(f); });
+        if (!codeOnly)
+            continue;
+        // Une requête à l'IA à la fois : commandes grisées pendant qu'elle court.
+        const bool busy = id.startsWith(QLatin1String("ai:")) && m_ai->isBusy();
+        m_commands->action(id)->setEnabled(!notebook && !busy);
+    }
+}
+
+void MainWindow::connectNotebookBar()
+{
+    m_notebookBar->setText(tr("Ce dossier est celui du cahier."));
+    m_notebookBar->primaryButton()->setText(tr("Passer en mode cahier"));
+    m_notebookBar->secondaryButton()->setText(tr("Ouvrir ici quand même"));
+    connect(m_notebookBar->primaryButton(), &QPushButton::clicked, this, [this] {
+        m_notebookBar->hide();
+        toggleNotebook();
+    });
+    connect(m_notebookBar->secondaryButton(), &QPushButton::clicked, this, [this] {
+        m_allowedNotebook = m_offeredNotebook;
+        openProject(m_allowedNotebook);
+    });
+}
+
+void MainWindow::offerNotebook(const QString &dir)
+{
+    m_offeredNotebook = dir;
+    m_notebookBar->show();
 }

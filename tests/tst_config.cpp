@@ -318,6 +318,36 @@ private Q_SLOTS:
         }
     }
 
+    void ecritLeDossierDuCahier_data()
+    {
+        QTest::addColumn<QByteArray>("before");
+        QTest::addColumn<QByteArray>("after");
+        QTest::newRow("section absente")
+            << QByteArray("{\n  // à moi\n  \"theme\": \"nord\"\n}\n")
+            << QByteArray("{\n  \"notebook\": {\n    \"path\": \"/c \\\"1\\\"\"\n  },\n  // à moi\n  \"theme\": \"nord\"\n}\n");
+        QTest::newRow("clé absente")
+            << QByteArray("{\"path\": \"non\", \"notebook\": { \"theme\": \"nord\" }}")
+            << QByteArray("{\"path\": \"non\", \"notebook\": {\n    \"path\": \"/c \\\"1\\\"\", \"theme\": \"nord\" }}");
+        QTest::newRow("remplacée")
+            << QByteArray("{\"a\": {\"path\": 1}, \"notebook\": {\"path\": \"\" /* ici */}, \"b\": [2]}")
+            << QByteArray("{\"a\": {\"path\": 1}, \"notebook\": {\"path\": \"/c \\\"1\\\"\" /* ici */}, \"b\": [2]}");
+        QTest::newRow("section d'un autre type")
+            << QByteArray("{\"notebook\": \"x\"}") << QByteArray("{\"notebook\": \"x\"}");
+    }
+    void ecritLeDossierDuCahier()
+    {
+        QFETCH(QByteArray, before);
+        QFETCH(QByteArray, after);
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        writeFile(path, before);
+        Config config(path);
+        QCOMPARE(config.writeNotebookPath(QStringLiteral("/c \"1\"")), before != after);
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), after);
+    }
+
     void changeLeThemeSansFichierOuParLien()
     {
         QTemporaryDir tmp;
@@ -363,6 +393,8 @@ private Q_SLOTS:
         QStringList aiKeys = doc.object().value("ai").toObject().keys();
         aiKeys.sort();
         QCOMPARE(aiKeys, (QStringList{"apiKey", "model", "url"}));
+        QStringList notebookKeys = doc.object().value("notebook").toObject().keys();
+        QCOMPARE(notebookKeys, (QStringList{"path", "theme"}));
         QVERIFY(!doc.object().contains("mail"));
         QVERIFY(doc.object().contains("theme"));
         QVERIFY(doc.object().contains("keymap"));

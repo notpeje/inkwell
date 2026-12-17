@@ -1,0 +1,392 @@
+// Mode cahier : bascule, étanchéité des deux espaces, enregistrement automatique, état gardé
+// dans le dossier du cahier.
+
+#include "app/CommandRegistry.h"
+#include "app/FileActions.h"
+#include "app/MainWindow.h"
+#include "config/Config.h"
+#include "editor/EditorTab.h"
+#include "editor/EditorTabs.h"
+#include "editor/Theme.h"
+#include "notebook/NotebookLocator.h"
+#include "notebook/NotebookSpace.h"
+#include "notebook/NoteSaver.h"
+#include "project/FileSearch.h"
+#include "project/FileTree.h"
+#include "ui/EditorStatus.h"
+#include "ui/FindBar.h"
+#include "ui/MenuButton.h"
+#include "ui/NoticeBar.h"
+#include "ui/StatusItem.h"
+
+#include <QAction>
+#include <QApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileSystemModel>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTimer>
+
+#include <memory>
+
+namespace {
+
+void writeFile(const QString &path, const QByteArray &data)
+{
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(data);
+}
+
+QByteArray readFile(const QString &path)
+{
+    QFile f(path);
+    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+}
+
+} // namespace
+
+class TestNotebook : public QObject
+{
+    Q_OBJECT
+
+    std::unique_ptr<QTemporaryDir> m_tmp;
+    QString m_config, m_project, m_notebook;
+
+    std::unique_ptr<MainWindow> open()
+    {
+        return std::make_unique<MainWindow>(m_config);
+    }
+    static void toggle(MainWindow &w) { QVERIFY(w.commands()->run(QStringLiteral("notebook:toggle"))); }
+    void configure(const QString &path)
+    {
+        writeFile(m_config, "{ \"notebook\": { \"path\": \"" + path.toUtf8() + "\" } }");
+    }
+
+private Q_SLOTS:
+    void init()
+    {
+        m_tmp = std::make_unique<QTemporaryDir>();
+        const QString root = QFileInfo(m_tmp->path()).canonicalFilePath();
+        m_config = root + QStringLiteral("/config.json");
+        m_project = root + QStringLiteral("/projet");
+        m_notebook = root + QStringLiteral("/cahier");
+        QVERIFY(QDir().mkpath(m_project));
+        QVERIFY(QDir().mkpath(m_notebook));
+        writeFile(m_project + QStringLiteral("/LISEZMOI.md"), "projet\n");
+        writeFile(m_notebook + QStringLiteral("/Paul.md"), "note\n");
+        configure(m_notebook);
+    }
+
+    void demarreEnModeCode()
+    {
+        auto w = open();
+        QVERIFY(!w->inNotebook());
+        QVERIFY(!w->notebook());                       // rien de chargé
+        QVERIFY(!QDir(m_notebook + QStringLiteral("/.inkwell")).exists());
+    }
+
+    void raccourciClavier()
+    {
+        auto w = open();
+        w->openFile(m_project + QStringLiteral("/LISEZMOI.md"));
+        w->show();
+        w->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(w.get()));
+        // Depuis l'éditeur, dans les deux sens.
+        w->editorTabs()->currentEditor()->setFocus();
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_N, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(w->inNotebook());
+        w->notebook()->tabs()->openFile(m_notebook + QStringLiteral("/Paul.md"))->setFocus();
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_N, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(!w->inNotebook());
+        QCOMPARE(w->editorTabs()->currentEditor()->text(), QStringLiteral("projet\n"));
+    }
+
+    void deuxEspacesEtanches()
+    {
+        auto w = open();
+        w->openProject(m_project);
+        w->openFile(m_project + QStringLiteral("/LISEZMOI.md"));
+        toggle(*w);
+        QVERIFY(w->inNotebook());
+        QCOMPARE(w->notebook()->tabs()->count(), 0);
+        QCOMPARE(w->notebook()->fileTree()->rootPath(), m_notebook);
+        // Un seul bouton ☰ : dans l'arbre, ou près des onglets quand il est caché.
+        for (int i = 0; i < 2; ++i) {
+            int shown = 0;
+            for (const MenuButton *b : w->notebook()->findChildren<MenuButton *>())
+                shown += b->isVisibleTo(w->notebook());
+            QCOMPARE(shown, 1);
+            w->commands()->run(QStringLiteral("tree-view:toggle"));
+        }
+        w->notebook()->tabs()->openFile(m_notebook + QStringLiteral("/Paul.md"));
+        QVERIFY(w->windowTitle().contains(QStringLiteral("Paul.md")));
+        QCOMPARE(w->editorStatus()->pathItem()->text(), QStringLiteral("Paul.md"));
+        QCOMPARE(w->editorTabs()->count(), 1);         // le code n'a pas bougé
+
+        toggle(*w);
+        QVERIFY(!w->inNotebook());
+        QCOMPARE(w->projectDir(), m_project);
+        QVERIFY(w->windowTitle().contains(QStringLiteral("LISEZMOI.md")));
+        QCOMPARE(w->editorStatus()->editor(), w->editorTabs()->currentEditor());
+        NotebookSpace *space = w->notebook();
+        toggle(*w);
+        QCOMPARE(w->notebook(), space);                // retrouvé tel quel
+        QCOMPARE(space->tabs()->count(), 1);
+    }
+
+    void commandesVersLEspaceAffiche()
+    {
+        auto w = open();
+        w->openProject(m_project);
+        w->openFile(m_project + QStringLiteral("/LISEZMOI.md"));
+        toggle(*w);
+        w->notebook()->tabs()->openFile(m_notebook + QStringLiteral("/Paul.md"));
+        QVERIFY(w->commands()->run(QStringLiteral("find-and-replace:show")));
+        QVERIFY(!w->notebook()->findBar()->isHidden());
+        QVERIFY(w->findBar()->isHidden());
+        w->notebook()->tabs()->currentEditor()->goTo(0);
+        w->commands()->run(QStringLiteral("editor:delete-line"));
+        QCOMPARE(w->editorTabs()->currentEditor()->text(), QStringLiteral("projet\n"));
+        QCOMPARE(w->notebook()->tabs()->currentEditor()->text(), QString());
+        // Sans objet dans le cahier.
+        for (const char *id : {"terminal:toggle", "git:graph", "script:run", "ai:comment-selection",
+                               "application:open-folder", "core:save-as", "linter:next-problem"})
+            QVERIFY2(!w->commands()->run(QLatin1String(id)), id);
+        QVERIFY(w->commands()->run(QStringLiteral("core:close")));
+        QCOMPARE(w->notebook()->tabs()->count(), 0);
+        QCOMPARE(w->editorTabs()->count(), 1);
+        toggle(*w);
+        QVERIFY(w->commands()->action(QStringLiteral("terminal:toggle"))->isEnabled());
+    }
+
+    void enregistrementAutomatique()
+    {
+        auto w = open();
+        w->openProject(m_project);
+        w->openFile(m_project + QStringLiteral("/LISEZMOI.md"));
+        w->editorTabs()->currentEditor()->append(QStringLiteral("x"));
+        toggle(*w);
+        const QString path = m_notebook + QStringLiteral("/Paul.md");
+        EditorTab *note = w->notebook()->tabs()->openFile(path);
+        note->append(QStringLiteral("suite"));
+        QVERIFY(!w->isWindowModified());
+        QTRY_COMPARE_WITH_TIMEOUT(readFile(path), QByteArray("note\nsuite"), 4000);
+        QVERIFY(!note->isModified());
+        // À la bascule, sans attendre ; jamais les fichiers du projet.
+        note->append(QStringLiteral("!"));
+        toggle(*w);
+        QCOMPARE(readFile(path), QByteArray("note\nsuite!"));
+        QCOMPARE(readFile(m_project + QStringLiteral("/LISEZMOI.md")), QByteArray("projet\n"));
+        QVERIFY(w->editorTabs()->currentEditor()->isModified());
+    }
+
+    void jamaisParDessusUnChangementExterieur()
+    {
+        auto w = open();
+        toggle(*w);
+        const QString path = m_notebook + QStringLiteral("/Paul.md");
+        EditorTab *note = w->notebook()->tabs()->openFile(path);
+        note->append(QStringLiteral("mien"));
+        writeFile(path, "ailleurs\n");
+        QVERIFY(!w->notebook()->saveAll());            // avant même que le bandeau paraisse
+        QCOMPARE(readFile(path), QByteArray("ailleurs\n"));
+        QVERIFY(note->isModified());
+        QTRY_COMPARE(note->diskState(), EditorTab::DiskState::Changed);
+        // L'utilisateur garde sa version : l'enregistrement automatique reprend.
+        note->setDiskState(EditorTab::DiskState::Synced);
+        QVERIFY(w->notebook()->saveAll());
+        QCOMPARE(readFile(path), QByteArray("note\nmien"));
+    }
+
+    void noteSupprimeeNonRecreee()
+    {
+        auto w = open();
+        toggle(*w);
+        const QString path = m_notebook + QStringLiteral("/Paul.md");
+        EditorTab *note = w->notebook()->tabs()->openFile(path);
+        QVERIFY(QFile::remove(path));
+        note->append(QStringLiteral("x"));
+        QVERIFY(!w->notebook()->saveAll());
+        QVERIFY(!QFile::exists(path));
+    }
+
+    void sessionDansLeCahier()
+    {
+        {
+            auto w = open();
+            toggle(*w);
+            w->notebook()->tabs()->openFile(m_notebook + QStringLiteral("/Paul.md"))->append(QStringLiteral("deux"));
+            QVERIFY(w->close());
+        }
+        const QByteArray session = readFile(m_notebook + QStringLiteral("/.inkwell/sessions.json"));
+        QVERIFY(session.contains("\"Paul.md\""));      // relatif : le cahier peut être déplacé
+        QVERIFY(!session.contains(m_notebook.toUtf8()));
+        // Rien du cahier dans l'état d'Inkwell.
+        QVERIFY(!readFile(QFileInfo(m_config).absolutePath() + QStringLiteral("/state/sessions.json")).contains("Paul"));
+
+        QVERIFY(QDir().rename(m_notebook, m_notebook + QStringLiteral("2")));
+        configure(m_notebook + QStringLiteral("2"));
+        auto w = open();
+        toggle(*w);
+        QCOMPARE(w->notebook()->tabs()->count(), 1);
+        QCOMPARE(w->notebook()->tabs()->currentEditor()->text(), QStringLiteral("note\ndeux"));
+    }
+
+    void sessionPiegee()
+    {
+        // Session fabriquée : aucun fichier extérieur au cahier n'est ouvert.
+        QVERIFY(QDir().mkpath(m_notebook + QStringLiteral("/.inkwell")));
+        writeFile(m_notebook + QStringLiteral("/.inkwell/sessions.json"),
+                  "{\"sessions\":[{\"project\":\"\",\"current\":0,\"files\":[{\"path\":\"../projet/LISEZMOI.md\"},"
+                  "{\"path\":\"/etc/hostname\"}]}]}");
+        auto w = open();
+        toggle(*w);
+        QCOMPARE(w->notebook()->tabs()->count(), 0);
+    }
+
+    void nouvelleNote()
+    {
+        auto w = open();
+        toggle(*w);
+        w->notebook()->fileActions()->setNameAsker([](const QString &, const QString &) { return QStringLiteral("Idées"); });
+        QVERIFY(w->commands()->run(QStringLiteral("application:new-file")));
+        QVERIFY(QFile::exists(m_notebook + QStringLiteral("/Idées.md")));
+        QCOMPARE(w->notebook()->tabs()->currentEditor()->language(), QStringLiteral("markdown"));
+    }
+
+    void dossierDemandeUneFois()
+    {
+        // Config d'avant le mode cahier, commentée : la section est ajoutée, le reste gardé.
+        writeFile(m_config, "// à moi\n{\n  \"theme\": \"nord\" // froid\n}\n");
+        auto w = open();
+        int asked = 0;
+        w->notebookLocator()->setFolderAsker([&] { ++asked; return QString(); });
+        toggle(*w);
+        QVERIFY(!w->inNotebook());                     // annulé
+        w->notebookLocator()->setFolderAsker([&] { ++asked; return m_notebook; });
+        toggle(*w);
+        QVERIFY(w->inNotebook());
+        QCOMPARE(asked, 2);
+        QCOMPARE(w->config()->notebook().path, m_notebook);
+        const QByteArray config = readFile(m_config);
+        QVERIFY(config.contains("// à moi") && config.contains("// froid") && config.contains("\"nord\""));
+        toggle(*w);
+        toggle(*w);
+        QCOMPARE(asked, 2);
+    }
+
+    void dossierACreer()
+    {
+        configure(m_notebook + QStringLiteral("/nouveau/ici"));
+        auto w = open();
+        w->notebookLocator()->setConfirmer([](const QString &) { return false; });
+        toggle(*w);
+        QVERIFY(!w->inNotebook());
+        w->notebookLocator()->setConfirmer([](const QString &) { return true; });
+        toggle(*w);
+        QVERIFY(w->inNotebook());
+    }
+
+    void dossierProposeCreeSansRedemander()
+    {
+        writeFile(m_config, "{}");
+        const QString dir = m_notebook + QStringLiteral("-neuf");
+        auto w = open();
+        w->notebookLocator()->setFolderAsker([&] { return dir; });
+        w->notebookLocator()->setConfirmer([](const QString &) { return false; });
+        toggle(*w);
+        QVERIFY(w->inNotebook());
+        QCOMPARE(w->notebook()->dir(), dir);
+    }
+
+    void dialogueDePremiereFois()
+    {
+        // Le vrai dialogue : annuler ne crée rien et reste en mode code.
+        writeFile(m_config, "{}");
+        auto w = open();
+        bool seen = false;
+        QTimer::singleShot(0, w.get(), [&] {
+            auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+            QVERIFY(box);
+            seen = true;
+            QCOMPARE(box->buttons().size(), 3);
+            box->reject();
+        });
+        toggle(*w);
+        QVERIFY(seen);
+        QVERIFY(!w->inNotebook());
+        QVERIFY(w->config()->notebook().path.isEmpty());
+    }
+
+    void dossiersRefuses()
+    {
+        QVERIFY(!NotebookLocator::folderError(QStringLiteral("/")).isEmpty());
+        QVERIFY(!NotebookLocator::folderError(QDir::homePath()).isEmpty());
+        QVERIFY(!NotebookLocator::folderError(QStringLiteral("cahier")).isEmpty());
+        QVERIFY(!NotebookLocator::folderError(m_config).isEmpty());
+        QVERIFY(NotebookLocator::folderError(m_notebook).isEmpty());
+        configure(QStringLiteral("~/x"));
+        Config config(m_config);
+        QVERIFY(config.load());
+        QCOMPARE(NotebookLocator(&config, nullptr).configured(), QDir::homePath() + QStringLiteral("/x"));
+    }
+
+    void autreDossierDansLaConfig()
+    {
+        auto w = open();
+        toggle(*w);
+        toggle(*w);
+        configure(m_project);
+        QVERIFY(w->config()->load());
+        toggle(*w);
+        QCOMPARE(w->notebook()->dir(), m_project);
+    }
+
+    void cahierOuvertCommeProjet()
+    {
+        auto w = open();
+        w->restoreSession(m_notebook);
+        QVERIFY(w->projectDir().isEmpty());
+        QVERIFY(!w->notebookBar()->isHidden());
+        w->notebookBar()->secondaryButton()->click();
+        QCOMPARE(w->projectDir(), m_notebook);
+        QVERIFY(w->notebookBar()->isHidden());
+
+        auto other = open();
+        other->openProject(m_notebook);
+        other->notebookBar()->primaryButton()->click();
+        QVERIFY(other->inNotebook());
+        QVERIFY(other->projectDir().isEmpty());
+    }
+
+    void themePropre()
+    {
+        auto w = open();
+        const QColor code = QApplication::palette().color(QPalette::Window);
+        toggle(*w);
+        QCOMPARE(QApplication::palette().color(QPalette::Window),
+                 Theme::byName(QStringLiteral("cahier")).applicationPalette().color(QPalette::Window));
+        QVERIFY(w->config()->load());                  // config relue : le thème reste celui du cahier
+        QVERIFY(QApplication::palette().color(QPalette::Window) != code);
+        toggle(*w);
+        QCOMPARE(QApplication::palette().color(QPalette::Window), code);
+    }
+
+    void etatIgnoreParLaRecherche()
+    {
+        QVERIFY(QDir().mkpath(m_notebook + QStringLiteral("/.inkwell")));
+        writeFile(m_notebook + QStringLiteral("/.inkwell/copie.md"), "note\n");
+        QCOMPARE(FileSearch::collectFiles(m_notebook, nullptr, 100).size(), 1);
+        auto w = open();
+        toggle(*w);
+        QVERIFY(!(w->notebook()->fileTree()->fileModel()->filter() & QDir::Hidden));
+    }
+};
+
+QTEST_MAIN(TestNotebook)
+#include "tst_notebook.moc"

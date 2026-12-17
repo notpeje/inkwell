@@ -119,6 +119,21 @@ const Spec specs[] = {
                  0x7c67a8, 0xff7a92, 0x7cf5c6, 0xffeca6, 0xff94d4, 0xdab8ff, 0x8af5e8, 0xffffff},
     },
     {
+        // Bleu d'encre franc, texte crème : celui du mode cahier.
+        .id = "cahier", .name = "Cahier", .url = "",
+        .dark = true,
+        .background = 0x152a4a, .foreground = 0xf1ecdd, .caret = 0xffd479,
+        .selection = 0x2f5285, .currentLine = 0x1a3256, .marginForeground = 0x6f8ab3,
+        .braceMatch = 0x3f659c, .braceBad = 0xff8a8a, .guides = 0x223c63,
+        .whitespace = 0x35517c, .findMatch = 0xffd479,
+        .windowBackground = 0x0f203a, .panelBackground = 0x1a3154, .highlight = 0x335d9c,
+        .gitAdded = 0xa8dca0, .gitModified = 0xffc08a, .gitConflict = 0xff8a8a, .gitIgnored = 0x6f8ab3,
+        .comment = 0x8fa8cc, .keyword = 0x8cc0ff, .string = 0xb4dfa8, .number = 0xffc08a,
+        .operatorColor = 0xbccbe4, .preprocessor = 0xd3b5f7, .definition = 0xffd479, .error = 0xff8a8a,
+        .ansi = {0x223c63, 0xff8a8a, 0xa8dca0, 0xffd479, 0x8cc0ff, 0xd3b5f7, 0x86dbe0, 0xf1ecdd,
+                 0x6f8ab3, 0xffa8a8, 0xc3e9bc, 0xffe2a3, 0xaed3ff, 0xe3cffb, 0xa8e8ec, 0xffffff},
+    },
+    {
         .id = "dracula", .name = "Dracula", .url = "https://draculatheme.com",
         .dark = true,
         .background = 0x282a36, .foreground = 0xf8f8f2, .caret = 0xf8f8f2,
