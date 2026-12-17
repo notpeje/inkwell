@@ -34,6 +34,8 @@ cmake --build build
 QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 scripts/valider.sh                 # tout ce qui précède + démarrage à blanc + trace
 scripts/torture.sh [rapide|complet|…]   # endurance et réactivité (skill /torture), long
+scripts/presentation.py            # réassemble docs/presentation.html (modèle : docs/presentation/)
+scripts/captures.sh [scène…]       # refait ses captures avec le vrai ik ; dit lesquelles ont changé
 ./build/ik [dossier | fichiers…]
 cpack --config build/CPackConfig.cmake -B build/paquet   # paquet .deb
 ```

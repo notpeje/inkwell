@@ -47,6 +47,17 @@ Si `origin/main` a des commits absents en local : demander de tirer d'abord, ne 
    **Correctifs**, **Sécurité**). Le titre doit commencer exactement par `## vX.Y.Z ` :
    le workflow s'en sert pour le texte de la Release.
 3. `docs/JOURNAL.md` : entrée datée en bas, « Publication de la version X.Y.Z ».
+4. Page de présentation :
+   - relire `docs/presentation/modele.html` face à la section CHANGELOG : ajouter ce qui est
+     nouveau pour l'utilisateur, corriger ce qui a changé ;
+   - `scripts/captures.sh` (environ une minute) refait les captures et nomme celles dont l'écran
+     a changé. Regarder chacune : changement voulu, ou défaut d'affichage à signaler ? Si elles
+     changent toutes sans raison visible, c'est la machine (polices, Qt) : le dire ;
+   - nouvelle fonction à montrer : ajouter une scène dans `tests/captures/Scene.cpp` ;
+   - puis `scripts/presentation.py` réassemble `docs/presentation.html` (raccourcis, thèmes). S'il
+     signale une commande absente de `docs/CONFIG.md`, l'y ajouter puis le relancer.
+
+   Sans `bubblewrap`, les captures ne se refont pas : le signaler, la publication continue.
 
 Règles du dépôt (voir `docs/ARCHITECTURE.md`, « Dépôt et publication ») : aucun secret,
 adresse e-mail ou chemin personnel dans ces textes.
@@ -64,7 +75,7 @@ partie du commit. En cas d'échec : s'arrêter, montrer l'erreur, ne pas tagger.
 ## 5. Récapitulatif
 
 Montrer : ancienne → nouvelle version, la section CHANGELOG, `git diff --stat`, nom du
-`.deb` et ses `Depends`.
+`.deb` et ses `Depends`, ce qui a changé dans la page de présentation et les captures refaites.
 
 ## 6. Accord
 
@@ -75,7 +86,8 @@ modifiés restent, rien n'est commité).
 ## 7. Commit, tag, push
 
 ```
-git add CMakeLists.txt docs/CHANGELOG.md docs/JOURNAL.md tests/local.valide
+git add CMakeLists.txt docs/CHANGELOG.md docs/JOURNAL.md tests/local.valide \
+        docs/CONFIG.md docs/presentation docs/presentation.html tests/captures
 git commit -m "Version X.Y.Z" -m "<ligne Co-Authored-By de la session>"
 git tag -a vX.Y.Z -m "Inkwell X.Y.Z"
 git push origin main

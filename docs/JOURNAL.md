@@ -1396,7 +1396,11 @@ l'historique, rendu à la fermeture de l'onglet.
 - README : cahier, IA, `gocryptfs`. CONFIG : quatre commandes absentes de la liste (`git:switch-branch`, `ai:*`).
 - Branche `cahier` fusionnée dans `main` et poussée (étapes 34 à 41, audit de sécurité).
 
-**À savoir** : la liste des raccourcis de la page recopie celle de `docs/CONFIG.md` ; changer l'une, c'est changer
-l'autre.
+- `scripts/presentation.py` assemble la page (modèle et captures dans `docs/presentation/`) ; `/release` le lance et
+  fait relire le guide.
+- `scripts/captures.sh` refait les captures et nomme celles dont l'écran a changé (`tests/captures`).
+
+**À savoir** : `docs/presentation.html` ne se modifie pas à la main. Les images dépendent des polices et
+de la version de Qt de la machine.
 
 **Reste à faire** : essayer le coffre avec `gocryptfs`, puis publier une version.

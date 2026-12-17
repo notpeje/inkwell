@@ -445,6 +445,13 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   est posée après ouverture (bornée à la dernière). Au plus 100 000 fichiers indexés.
 - **Validation** : `scripts/valider.sh` écrit `tests/local.valide` (date + empreinte sha256 des
   sources). L'empreinte ne dépend pas du commit : commiter n'invalide pas la validation.
+- **Présentation** : `scripts/presentation.py` assemble `docs/presentation.html` à partir de
+  `docs/presentation/` (modèle et captures), de `docs/CONFIG.md` (commandes) et de `ThemeCatalog`.
+  Il s'arrête si une commande du code manque dans CONFIG. Lancé par `/release`.
+- **Captures** : `scripts/captures.sh` lance `ik_captures` (`tests/captures`, hors de ctest) sur un projet et un
+  cahier de démonstration, dans un faux dossier personnel (`bwrap`, sans réseau). `Scene` met la fenêtre dans l'état
+  à montrer, `PaletteReducer` allège l'image. Deux prises du même écran sont identiques (mémoire masquée, dates
+  passées, curseur fixe) : une image réécrite est un écran qui a changé.
 - **Mesures** : `scripts/mesurer.sh` (démarrage = médiane de 10 `--quit-after-start` avec
   5 fichiers ; RSS et PSS lues dans `/proc` après 3 s). L'objectif < 50 Mo se lit en PSS :
   la RSS compte en entier Qt et GTK (chargé d'office par Qt 6.8 sous Xfce via le thème de

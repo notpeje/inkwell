@@ -1,0 +1,194 @@
+blob
+mark :1
+data 13
+__pycache__/
+
+blob
+mark :2
+data 183
+# Météo
+
+Relevés de la station du jardin, en ligne de commande.
+
+## Utilisation
+
+```bash
+python3 meteo/rapport.py
+```
+
+- températures minimale et maximale
+- moyenne de la semaine
+
+blob
+mark :3
+data 264
+#!/usr/bin/env python3
+"""Rapport de la semaine."""
+
+from station import SEMAINE
+
+
+def moyenne(valeurs):
+    return sum(valeurs) / len(valeurs)
+
+
+def main():
+    for r in SEMAINE:
+        print(r.jour, r.minimum, r.maximum)
+
+
+if __name__ == "__main__":
+    main()
+
+blob
+mark :4
+data 336
+"""Lecture des relevés de la station."""
+
+from dataclasses import dataclass
+
+
+@dataclass
+class Releve:
+    jour: str
+    minimum: float
+    maximum: float
+
+
+SEMAINE = [
+    Releve("lundi", 3.5, 11.2),
+    Releve("mardi", 4.1, 12.8),
+    Releve("mercredi", 6.0, 14.3),
+    Releve("jeudi", 2.2, 9.7),
+    Releve("vendredi", 1.4, 8.9),
+]
+
+reset refs/tags/v1.0
+commit refs/tags/v1.0
+mark :5
+author Léa Martin <lea@example.org> 1765181400 +0100
+committer Léa Martin <lea@example.org> 1765181400 +0100
+data 18
+Premiers relevés
+M 100644 :1 .gitignore
+M 100644 :2 README.md
+M 100644 :3 meteo/rapport.py
+M 100644 :4 meteo/station.py
+
+blob
+mark :6
+data 88
+from meteo.rapport import moyenne
+
+
+def test_moyenne():
+    assert moyenne([2, 4]) == 3
+
+commit refs/tags/v1.0
+mark :7
+author Léa Martin <lea@example.org> 1765300800 +0100
+committer Léa Martin <lea@example.org> 1765300800 +0100
+data 19
+Test de la moyenne
+from :5
+M 100644 :6 tests/test_rapport.py
+
+blob
+mark :8
+data 63
+#!/bin/bash
+set -euo pipefail
+scp station:releves.csv donnees/
+
+commit refs/tags/v1.0
+mark :9
+author Léa Martin <lea@example.org> 1765524600 +0100
+committer Léa Martin <lea@example.org> 1765524600 +0100
+data 25
+Script de récupération
+from :7
+M 100644 :8 scripts/recuperer.sh
+
+blob
+mark :10
+data 645
+#!/usr/bin/env python3
+"""Rapport de la semaine."""
+
+from station import SEMAINE
+
+
+def moyenne(valeurs):
+    """Moyenne arithmétique."""
+    return sum(valeurs) / len(valeurs)
+
+
+def barre(releve, echelle=2):
+    """Trait entre le minimum et le maximum du jour."""
+    debut = round(releve.minimum * echelle)
+    longueur = round((releve.maximum - releve.minimum) * echelle)
+    return " " * debut + "█" * longueur
+
+
+def main():
+    for releve in SEMAINE:
+        print(f"{releve.jour:<9} {barre(releve)}")
+    haut = moyenne([r.maximum for r in SEMAINE])
+    print(f"\nMaximum moyen : {haut:.1f} °C")
+
+
+if __name__ == "__main__":
+    main()
+
+commit refs/heads/graphique
+mark :11
+author Léa Martin <lea@example.org> 1765479720 +0100
+committer Léa Martin <lea@example.org> 1765479720 +0100
+data 18
+Rapport en barres
+from :7
+M 100644 :10 meteo/rapport.py
+
+commit refs/tags/v1.0
+mark :12
+author Léa Martin <lea@example.org> 1765616400 +0100
+committer Léa Martin <lea@example.org> 1765616400 +0100
+data 20
+Fusion de graphique
+from :9
+merge :11
+M 100644 :10 meteo/rapport.py
+
+blob
+mark :13
+data 369
+"""Lecture des relevés de la station."""
+
+from dataclasses import dataclass
+
+
+@dataclass
+class Releve:
+    jour: str
+    minimum: float
+    maximum: float
+
+
+SEMAINE = [
+    Releve("lundi", 3.5, 11.2),
+    Releve("mardi", 4.1, 12.8),
+    Releve("mercredi", 6.0, 14.3),
+    Releve("jeudi", 2.2, 9.7),
+    Releve("vendredi", 1.4, 8.9),
+    Releve("samedi", 2.8, 10.5),
+]
+
+commit refs/heads/main
+mark :14
+author Léa Martin <lea@example.org> 1765824300 +0100
+committer Léa Martin <lea@example.org> 1765824300 +0100
+data 18
+Relevé de samedi
+from :12
+M 100644 :13 meteo/station.py
+

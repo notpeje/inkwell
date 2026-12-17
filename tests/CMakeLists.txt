@@ -92,3 +92,11 @@ add_executable(ik_torture EXCLUDE_FROM_ALL
     torture/Measures.cpp  torture/Measures.h
     torture/Robot.cpp     torture/Robot.h)
 target_link_libraries(ik_torture PRIVATE inkwell_core)
+
+# Captures de la page de présentation, hors de ctest et de la compilation ordinaire
+# (scripts/captures.sh).
+add_executable(ik_captures EXCLUDE_FROM_ALL
+    captures/main.cpp
+    captures/PaletteReducer.cpp  captures/PaletteReducer.h
+    captures/Scene.cpp           captures/Scene.h)
+target_link_libraries(ik_captures PRIVATE inkwell_core Qt6::Test)
