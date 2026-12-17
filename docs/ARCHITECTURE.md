@@ -65,6 +65,8 @@
 | | `VaultPresence` | fenêtres qui se servent du coffre (`flock`) : la dernière le referme, la première détecte un plantage | ✓ |
 | | `VaultController`, `VaultPrompts` | le coffre vu d'une fenêtre : questions, inactivité, export, import | ✓ |
 | | `VaultArchive`, `Keyring` | coffre en un fichier tar ; trousseau par `secret-tool` | ✓ |
+| | `FrontMatter` | en-tête YAML : lire les propriétés, en changer une sans toucher au reste | ✓ |
+| | `NoteTableView`, `NoteTableModel`, `NoteTableFilter` | tableau des fiches d'un type : colonnes, tri, filtre, saisie | ✓ |
 | | `NoteTemplates`, `NewNoteDialog` | modèles (notes du dossier `Modèles`) et dialogue de création | ✓ |
 | | `NotebookClaim` | une seule fenêtre tient le cahier : `flock` sur `<cahier>/.inkwell/lock`, demande par socket locale, reprise forcée d'un tenant figé | ✓ |
 | | `NotebookLocator` | dossier du cahier : réglé, demandé, créé ou refusé (racine, dossier personnel) | ✓ |

@@ -286,9 +286,9 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests, puis audit de sécurité
 
 ## Étape 40 — Tableaux de fiches
-- [ ] Notes d'un dossier en tableau (contacts…) : propriétés en colonnes, tri, filtre ; sans panneau d'aperçu
-- [ ] Modifier une case met à jour la note, sans toucher au reste du fichier
-- [ ] Tests
+- [x] Notes d'un même `type:` en tableau (contacts…) : propriétés en colonnes, tri, filtre ; sans panneau d'aperçu
+- [x] Modifier une case met à jour la note, sans toucher au reste du fichier
+- [x] Tests
 
 ## Plus tard (hors MVP, architecture prévue)
 - Dessins : retouches de l'utilisateur après usage, flèches accrochées aux formes (reste de l'étape 36)

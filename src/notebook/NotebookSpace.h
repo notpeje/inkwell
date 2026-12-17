@@ -17,6 +17,7 @@
 #include <QWidget>
 
 #include <functional>
+#include <optional>
 
 class BacklinkFinder;
 class BackupStore;
@@ -31,6 +32,7 @@ class FindBar;
 class MarkdownView;
 class MenuButton;
 class NoteSaver;
+class NoteTableView;
 class NoticeBar;
 class ProjectIndex;
 class QMenu;
@@ -94,10 +96,16 @@ public:
     // Suit le lien sous le curseur ; une note absente est créée.
     void followLinkAtCaret();
     void toggleBacklinks();
-    // Commande d'édition appliquée au dessin affiché ; faux s'il n'y en a pas, ou si elle
+    // Tableau des fiches, à la place des notes ; du type de la note courante si elle en a un.
+    void toggleTable();
+    void closeTable();
+    bool isTableShown() const;
+    // ctrl-f dans le tableau : son filtre ; faux s'il n'est pas affiché.
+    bool focusTableFilter();
+    // Commande d'édition appliquée au dessin ou au tableau affiché ; faux s'il n'y en a pas, ou si elle
     // n'y a pas de sens.
     bool runDrawingCommand(const QString &id);
-    // Éditeur affiché, sauf si un dessin le couvre.
+    // Éditeur affiché, sauf si un dessin ou le tableau le couvre.
     EditorTab *textEditor() const;
     void toggleTree();
     void toggleFinder(bool openNotesOnly);
@@ -118,6 +126,7 @@ public:
     BacklinkFinder *backlinkFinder() const;
     NoteIndex *noteIndex() const { return m_notes; }
     MarkdownView *markdownView() const { return m_markdown; }
+    NoteTableView *table() const { return m_table; }
 
 Q_SIGNALS:
     void currentEditorChanged(EditorTab *editor);
@@ -133,6 +142,10 @@ private:
     // Fichier ou dossier renommé : les liens qui y menaient suivent.
     void updateLinks(const QString &from, const QString &to);
     bool rewriteLinks(const NoteIndex::Change &change);
+    // Réécrit une note, dans son onglet si elle est ouverte. change : nouveau texte, ou rien
+    // pour renoncer.
+    bool rewriteNote(const QString &file, const std::function<std::optional<QString>(const QString &)> &change);
+    bool setProperty(const QString &file, const QString &key, const QString &value);
     void connectParts();
     void setTreeVisible(bool visible);
     void saveSession();
@@ -167,6 +180,8 @@ private:
     QPointer<BacklinkFinder> m_backlinks;   // idem
     MarkdownView *m_markdown = nullptr;
     bool m_previewSized = false;
+    NoteTableView *m_table = nullptr;       // à la demande
+    QString m_preferredTemplate;            // proposé par « Nouvelle fiche »
     SessionStore m_sessions;
     NoteTemplates m_templates;
     NoteAsker m_askNote;

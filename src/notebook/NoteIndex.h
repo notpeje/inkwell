@@ -69,6 +69,8 @@ public:
 
 Q_SIGNALS:
     void updated();
+    // Une note déjà connue a été relue (updateFile).
+    void noteChanged(const QString &file);
 
 private:
     struct Scan

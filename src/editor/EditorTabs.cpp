@@ -93,6 +93,7 @@ EditorTab *EditorTabs::openFile(const QString &path)
 {
     if (EditorTab *existing = findEditor(path)) {
         setCurrentWidget(existing);
+        Q_EMIT fileShown(existing);
         return existing;
     }
     auto *editor = new EditorTab(this);
@@ -104,7 +105,9 @@ EditorTab *EditorTabs::openFile(const QString &path)
                              tr("Impossible d'ouvrir %1 :\n%2").arg(path, error));
         return nullptr;
     }
-    return addEditor(editor);
+    addEditor(editor);
+    Q_EMIT fileShown(editor);
+    return editor;
 }
 
 EditorTab *EditorTabs::openRecovered(const QString &path, const QString &text, TextEncoding::Id encoding)

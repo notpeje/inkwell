@@ -335,7 +335,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("encoding-selector:show"), QStringLiteral("theme-selector:show"), QStringLiteral("-"),
           QStringLiteral("notebook:toggle"), QStringLiteral("notebook:new-drawing"),
           QStringLiteral("notebook:insert-drawing"), QStringLiteral("notebook:follow-link"),
-          QStringLiteral("notebook:backlinks"), QStringLiteral("-"),
+          QStringLiteral("notebook:backlinks"), QStringLiteral("notebook:table"), QStringLiteral("-"),
           QStringLiteral("notebook:lock"), QStringLiteral("notebook:change-password"),
           QStringLiteral("notebook:encrypt"), QStringLiteral("notebook:export"),
           QStringLiteral("notebook:import"), QStringLiteral("-"),
@@ -407,7 +407,12 @@ void MainWindow::registerFileCommands()
     });
     c->add(QStringLiteral("core:save-as"), tr("Enregistrer sous…"),
            [this] { m_tabs->saveAs(m_tabs->currentEditor()); });
-    c->add(QStringLiteral("core:close"), tr("Fermer l'onglet"), [this] { activeTabs()->closeCurrentTab(); });
+    c->add(QStringLiteral("core:close"), tr("Fermer l'onglet"), [this] {
+        if (inNotebook() && m_notebook->isTableShown())
+            m_notebook->closeTable();
+        else
+            activeTabs()->closeCurrentTab();
+    });
     c->add(QStringLiteral("application:quit"), tr("Quitter"), [this] { close(); });
     // Recherche floue.
     c->add(QStringLiteral("fuzzy-finder:toggle-file-finder"), tr("Trouver un fichier…"),
@@ -520,8 +525,11 @@ void MainWindow::registerFindCommands()
     // Rechercher / remplacer (FindBar), identifiants du paquet find-and-replace de Pulsar.
     CommandRegistry *c = m_commands;
     const auto f = [this] { return activeFindBar(); };   // celle de l'espace affiché
-    auto find = [c](const char *id, const QString &title, std::function<void()> fn) {
-        c->add(QLatin1String(id), title, std::move(fn));
+    auto find = [this, c](const char *id, const QString &title, std::function<void()> fn) {
+        c->add(QLatin1String(id), title, [this, fn = std::move(fn)] {
+            if (!inNotebook() || !m_notebook->focusTableFilter())   // tableau de fiches : son filtre
+                fn();
+        });
     };
     find("find-and-replace:show", tr("Rechercher…"), [f] { f()->showFind(); });
     find("find-and-replace:show-replace", tr("Remplacer…"), [f] { f()->showReplace(); });
@@ -569,6 +577,7 @@ void MainWindow::registerViewCommands()
     note("notebook:insert-drawing", tr("Insérer un nouveau dessin…"), &NotebookSpace::insertDrawing);
     note("notebook:follow-link", tr("Suivre le lien"), &NotebookSpace::followLinkAtCaret);
     note("notebook:backlinks", tr("Notes qui mènent ici…"), &NotebookSpace::toggleBacklinks);
+    note("notebook:table", tr("Tableau des fiches"), &NotebookSpace::toggleTable);
     c->add(QStringLiteral("notebook:lock"), tr("Verrouiller le cahier"), [this] { lockNotebook(false); });
     c->add(QStringLiteral("notebook:change-password"), tr("Changer le mot de passe du cahier…"), [this] {
         if (m_vault->isVault())

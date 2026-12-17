@@ -1,5 +1,7 @@
 #include "notebook/WikiLinks.h"
 
+#include "notebook/FrontMatter.h"
+
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QUrl>
@@ -7,13 +9,6 @@
 namespace {
 
 using Line = std::function<void(QStringView line, qsizetype start)>;
-
-// Fin de l'en-tête YAML (début de la ligne qui suit « --- ») ; 0 : pas d'en-tête.
-qsizetype headerEnd(const QString &text)
-{
-    static const QRegularExpression header(QStringLiteral("\\A---[ \\t]*\\r?\\n(?:.*\\r?\\n)*?---[ \\t]*(?:\\r?\\n|\\z)"));
-    return header.match(text).capturedLength();
-}
 
 // Morceaux de texte hors blocs ``` / ~~~ et hors `code`.
 void forEachProse(const QString &text, const Line &use)
@@ -61,43 +56,6 @@ void addUnique(QStringList *list, const QString &value)
         list->append(value);
 }
 
-QString unquoted(QString value)
-{
-    value = value.trimmed();
-    if (value.size() >= 2 && value.front() == value.back()
-        && (value.front() == QLatin1Char('"') || value.front() == QLatin1Char('\'')))
-        return value.mid(1, value.size() - 2);
-    return value;
-}
-
-// « clé: valeur », « clé: [a, b] », ou liste de « - a » dessous. Le reste du YAML est ignoré.
-QList<std::pair<QString, QString>> readProperties(const QString &header)
-{
-    static const QRegularExpression entry(QStringLiteral("\\A([^\\s:#-][^:]{0,100}?)[ \\t]*:(?:[ \\t]+(.*))?\\z"));
-    static const QRegularExpression item(QStringLiteral("\\A[ \\t]*-[ \\t]+(.+)\\z"));
-    QList<std::pair<QString, QString>> properties;
-    for (QString line : header.split(QLatin1Char('\n'))) {
-        line = line.trimmed().isEmpty() ? QString() : line.remove(QLatin1Char('\r'));
-        if (const auto m = item.match(line); m.hasMatch()) {
-            if (!properties.isEmpty()) {
-                QString &value = properties.last().second;
-                value += (value.isEmpty() ? QString() : QStringLiteral(", ")) + unquoted(m.captured(1));
-            }
-        } else if (const auto m = entry.match(line); m.hasMatch()) {
-            QString value = m.captured(2).trimmed();
-            if (value.startsWith(QLatin1Char('[')) && value.endsWith(QLatin1Char(']'))
-                && !value.startsWith(QLatin1String("[["))) {
-                QStringList parts;
-                for (const QString &part : value.mid(1, value.size() - 2).split(QLatin1Char(',')))
-                    addUnique(&parts, unquoted(part));
-                value = parts.join(QStringLiteral(", "));
-            }
-            properties << std::pair{m.captured(1), unquoted(value)};
-        }
-    }
-    return properties;
-}
-
 QString escaped(const QString &text)
 {
     static const QRegularExpression special(QStringLiteral("([\\\\`*_\\[\\]<>~])"));
@@ -139,9 +97,8 @@ WikiLinks::Content WikiLinks::read(const QString &text)
     Content content;
     for (const Link &link : parse(text))
         addUnique(&content.targets, link.target);
-    const qsizetype body = headerEnd(text);
-    if (body > 0)
-        content.properties = readProperties(text.left(body));
+    const qsizetype body = FrontMatter::end(text);
+    content.properties = FrontMatter::read(text);
     for (const auto &[key, value] : std::as_const(content.properties)) {
         if (key.compare(QLatin1String("tags"), Qt::CaseInsensitive) != 0)
             continue;
@@ -178,7 +135,7 @@ QString WikiLinks::toMarkdown(const QString &text, const std::function<QString(c
 {
     QString out = text;
     const QList<Link> links = parse(text);
-    const qsizetype body = headerEnd(text);
+    const qsizetype body = FrontMatter::end(text);
     for (auto it = links.crbegin(); it != links.crend() && it->start >= body; ++it) {
         const QString path = it->target.isEmpty() ? QString() : resolve(it->target);
         const QString title = it->target + (it->heading.isEmpty() ? QString() : QStringLiteral(" › ") + it->heading);

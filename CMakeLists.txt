@@ -114,10 +114,14 @@ add_library(inkwell_core STATIC
     src/notebook/NotebookLocator.cpp src/notebook/NotebookLocator.h
     src/notebook/NotebookSpace.cpp src/notebook/NotebookSpace.h
     src/notebook/NewNoteDialog.cpp src/notebook/NewNoteDialog.h
+    src/notebook/FrontMatter.cpp src/notebook/FrontMatter.h
     src/notebook/Keyring.cpp src/notebook/Keyring.h
     src/notebook/NoteIndex.cpp src/notebook/NoteIndex.h
     src/notebook/NoteLinks.cpp src/notebook/NoteLinks.h
     src/notebook/NoteSaver.cpp src/notebook/NoteSaver.h
+    src/notebook/NoteTableFilter.cpp src/notebook/NoteTableFilter.h
+    src/notebook/NoteTableModel.cpp src/notebook/NoteTableModel.h
+    src/notebook/NoteTableView.cpp src/notebook/NoteTableView.h
     src/notebook/NoteTemplates.cpp src/notebook/NoteTemplates.h
     src/notebook/Vault.cpp src/notebook/Vault.h
     src/notebook/VaultArchive.cpp src/notebook/VaultArchive.h

@@ -35,6 +35,14 @@ public:
     // Note tirée d'un modèle ; faux s'il est illisible.
     bool instantiate(const QString &name, const QString &title, const QDateTime &now, Note *note) const;
 
+    // Modèle dont l'en-tête porte ce « type: » ; name vide : aucun.
+    struct Type
+    {
+        QString name;
+        QStringList keys;        // ses propriétés, dans l'ordre
+    };
+    Type forType(const QString &type) const;
+
     // Remplacements seuls (sans fichier).
     static Note fill(const QString &text, const QString &title, const QDateTime &now);
     // Chemin absolu de folder dans le cahier ; vide s'il en sort (« .. », lien).

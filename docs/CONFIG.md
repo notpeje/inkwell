@@ -148,6 +148,11 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
 - L'aperçu est toujours ouvert à droite d'une note Markdown, jamais d'un dessin et ne se ferme pas.
 - `![[plan.excalidraw]]` montre le dessin dans l'aperçu (`|300` : largeur) ; `ctrl-alt-e` en crée un et
   l'insère. Les modèles ne sont jamais la cible d'un lien.
+- `ctrl-alt-g` montre les notes d'un même `type:` (contact, projet…) en tableau, une colonne par propriété, dans
+  l'ordre du modèle. Entrée ou double-clic modifie la case, ou ouvre la note depuis son nom ; `ctrl-f` filtre ;
+  clic sur un titre : trier ; glisser un titre : déplacer ; clic droit : cacher des colonnes ; échap revient aux notes.
+  Seule la ligne de la propriété change dans le fichier. Textes sur plusieurs lignes, commentaires et objets YAML se
+  changent dans la note.
 - Cahier chiffré (paquet `gocryptfs`) : case à cocher à la première bascule, ou commande « Chiffrer le
   cahier » pour un cahier existant, recopié dans `<dossier>-coffre` ; l'ancien dossier reste à supprimer à la main.
   - Le mot de passe est demandé à la première bascule, puis après chaque verrouillage : `ctrl-alt-v`,
@@ -369,6 +374,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `notebook:insert-drawing` | `ctrl-alt-e` | Affichage | nouveau dessin, inséré dans la note (mode cahier) |
 | `notebook:follow-link` | `alt-enter` | Affichage | suivre le lien `[[…]]` sous le curseur (mode cahier) |
 | `notebook:backlinks` | `ctrl-alt-b` | Affichage | notes qui mènent ici (mode cahier) |
+| `notebook:table` | `ctrl-alt-g` | Affichage | tableau des fiches, ou retour aux notes (mode cahier) |
 | `notebook:lock` | `ctrl-alt-v` | Affichage | verrouiller le cahier, depuis n'importe quelle fenêtre |
 | `notebook:change-password` | | Affichage | changer le mot de passe (mode cahier) |
 | `notebook:encrypt` | | Affichage | chiffrer un cahier existant (mode cahier) |

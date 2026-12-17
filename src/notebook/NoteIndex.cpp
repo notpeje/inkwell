@@ -16,7 +16,7 @@
 
 namespace {
 
-constexpr int CacheVersion = 1;
+constexpr int CacheVersion = 2;
 
 bool isNote(const QString &path)
 {
@@ -179,6 +179,8 @@ void NoteIndex::updateFile(const QString &path)
     }
     if (added)
         Q_EMIT updated();
+    else
+        Q_EMIT noteChanged(file);
 }
 
 bool NoteIndex::isSkipped(const QString &relative) const

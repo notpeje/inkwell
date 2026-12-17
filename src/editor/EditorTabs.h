@@ -103,6 +103,8 @@ Q_SIGNALS:
     void fileSaved(const QString &path);
     // Nouvel onglet (fichier ouvert ou sans titre), déjà ajouté.
     void editorOpened(EditorTab *editor);
+    // Fichier demandé, nouvel onglet ou déjà ouvert : il est maintenant devant.
+    void fileShown(EditorTab *editor);
 
 private:
     QPointer<QWidget> m_leading;

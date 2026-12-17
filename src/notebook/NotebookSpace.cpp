@@ -10,10 +10,12 @@
 #include "draw/DrawImage.h"
 #include "draw/DrawPage.h"
 #include "notebook/BacklinkFinder.h"
+#include "notebook/FrontMatter.h"
 #include "notebook/DrawingTab.h"
 #include "notebook/NewNoteDialog.h"
 #include "notebook/NoteLinks.h"
 #include "notebook/NoteSaver.h"
+#include "notebook/NoteTableView.h"
 #include "project/FileTree.h"
 #include "project/ProjectIndex.h"
 #include "ui/DiskChangeBar.h"
@@ -85,6 +87,7 @@ NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
     m_fileTree->setRootPath(m_dir);
     m_askNote = [this](const QStringList &templates) -> NewNote {
         NewNoteDialog dialog(templates, this);
+        dialog.setTemplateName(m_preferredTemplate);
         if (dialog.exec() != QDialog::Accepted)
             return {};
         return {dialog.name(), dialog.templateName()};
@@ -252,6 +255,8 @@ void NotebookSpace::connectParts()
     });
 
     connect(m_tabs, &EditorTabs::currentEditorChanged, this, &NotebookSpace::showEditor);
+    connect(m_tabs, &EditorTabs::fileShown, this, &NotebookSpace::closeTable);
+    connect(m_search, &SearchController::resultsShown, this, &NotebookSpace::closeTable);
     connect(m_tabs, &EditorTabs::editorOpened, this, [this](EditorTab *editor) {
         connect(editor, &EditorTab::filePathChanged, this, [this, editor] { updateDrawing(editor); });
         auto *links = new NoteLinks(editor, m_notes);
@@ -324,11 +329,16 @@ void NotebookSpace::showEditor(EditorTab *editor)
 EditorTab *NotebookSpace::textEditor() const
 {
     EditorTab *editor = m_tabs->currentEditor();
-    return editor && !editor->isTextHidden() ? editor : nullptr;
+    return editor && !editor->isTextHidden() && !isTableShown() ? editor : nullptr;
 }
 
 bool NotebookSpace::runDrawingCommand(const QString &id)
 {
+    if (isTableShown()) {
+        if (id == QLatin1String("core:copy"))
+            m_table->copyCell();
+        return true;   // rien d'autre n'a de sens, et surtout pas sur la note cachée
+    }
     const DrawingTab *drawing = DrawingTab::of(m_tabs->currentEditor());
     return drawing && drawing->isActive() && drawing->page()->runCommand(id);
 }
@@ -405,6 +415,8 @@ void NotebookSpace::saveSession()
 
 bool NotebookSpace::saveAll()
 {
+    if (m_table)
+        m_table->saveState();
     const bool clean = m_saver->flush();
     saveSession();
     return clean;
@@ -518,8 +530,71 @@ void NotebookSpace::insertDrawing()
 
 // --- Liens ----------------------------------------------------------------------
 
+bool NotebookSpace::isTableShown() const
+{
+    return m_table && !m_table->isHidden();
+}
+
+bool NotebookSpace::focusTableFilter()
+{
+    if (!isTableShown())
+        return false;
+    m_table->focusFilter();
+    return true;
+}
+
+void NotebookSpace::toggleTable()
+{
+    if (isTableShown()) {
+        closeTable();
+        return;
+    }
+    m_saver->flush();
+    m_notes->ensureReady();
+    if (!m_table) {
+        m_table = new NoteTableView(m_notes, &m_templates, QDir(stateDir(m_dir)).filePath(QStringLiteral("tables.json")), m_editorArea);
+        m_table->hide();
+        RoundedPanel::install(m_table, QPalette::AlternateBase);
+        static_cast<QVBoxLayout *>(m_editorArea->layout())->insertWidget(m_editorArea->layout()->indexOf(m_editorSplitter), m_table, 1);
+        m_table->setGuard([this] { return !m_guard || m_guard(); });
+        m_table->setEditor([this](const QString &file, const QString &key, const QString &value) { return setProperty(file, key, value); });
+        connect(m_table, &NoteTableView::openRequested, this, [this](const QString &file) { m_tabs->openFile(m_notes->absolute(file)); });
+        connect(m_table, &NoteTableView::newRequested, this, [this](const QString &type) {
+            m_preferredTemplate = m_templates.forType(type).name;
+            newNote();
+            m_preferredTemplate.clear();
+        });
+        connect(m_table, &NoteTableView::closeRequested, this, &NotebookSpace::closeTable);
+    }
+    const EditorTab *editor = m_tabs->currentEditor();
+    const auto note = editor ? m_notes->notes().constFind(m_notes->relative(editor->filePath())) : m_notes->notes().cend();
+    m_findBar->hide();
+    m_editorSplitter->hide();   // ni onglets ni aperçu : toute la place
+    m_table->show();
+    m_table->refresh(note == m_notes->notes().cend() ? QString()
+                                                     : FrontMatter::value(note->content.properties, QStringLiteral("type")));
+    m_table->focusTable();
+    m_findBar->setEditor(nullptr);
+    Q_EMIT currentEditorChanged(m_tabs->currentEditor());
+}
+
+void NotebookSpace::closeTable()
+{
+    if (!isTableShown())
+        return;
+    m_table->saveState();
+    m_table->hide();
+    m_editorSplitter->show();
+    showEditor(m_tabs->currentEditor());
+    focusEditor();
+}
+
 void NotebookSpace::followLinkAtCaret()
 {
+    if (isTableShown()) {
+        m_table->openCurrent();
+        return;
+    }
     EditorTab *editor = textEditor();
     const auto *links = editor ? editor->findChild<NoteLinks *>(Qt::FindDirectChildrenOnly) : nullptr;
     if (const auto link = links ? links->linkAtCaret() : std::nullopt)
@@ -580,6 +655,8 @@ void NotebookSpace::followLink(EditorTab *editor, const WikiLinks::Link &link)
 
 void NotebookSpace::toggleBacklinks()
 {
+    if (isTableShown())
+        return;   // la note courante est cachée
     const EditorTab *editor = m_tabs->currentEditor();
     if (!editor)
         return;
@@ -609,14 +686,41 @@ void NotebookSpace::updateLinks(const QString &from, const QString &to)
 
 bool NotebookSpace::rewriteLinks(const NoteIndex::Change &change)
 {
+    return rewriteNote(change.note, [&change](const QString &text) -> std::optional<QString> {
+        return WikiLinks::retarget(text, change.targets);
+    });
+}
+
+bool NotebookSpace::setProperty(const QString &file, const QString &key, const QString &value)
+{
+    bool refused = false;
+    const bool done = rewriteNote(file, [&](const QString &text) {
+        const auto changed = FrontMatter::set(text, key, value);
+        refused = !changed;
+        return changed;
+    });
+    if (refused)
+        Q_EMIT message(tr("« %1 » est trop particulier pour le tableau : à changer dans la note").arg(key));
+    else if (!done)
+        Q_EMIT message(tr("%1 n'a pas pu être modifiée").arg(file));
+    else
+        m_saver->flush();   // note ouverte : écrite tout de suite, le tableau la relit
+    return done;
+}
+
+bool NotebookSpace::rewriteNote(const QString &note, const std::function<std::optional<QString>(const QString &)> &change)
+{
     if (m_guard && !m_guard())
         return false;
-    const QString path = m_notes->absolute(change.note);
+    const QString path = m_notes->absolute(note);
     if (EditorTab *editor = m_tabs->findEditor(path)) {   // annulable ; NoteSaver l'écrira
+        const auto text = change(editor->text());
+        if (!text)
+            return false;
         int line = 0;
         int column = 0;
         editor->getCursorPosition(&line, &column);
-        editor->restoreText(WikiLinks::retarget(editor->text(), change.targets), editor->encoding());
+        editor->restoreText(*text, editor->encoding());
         editor->setCursorPosition(line, std::min(column, editor->lineLength(line)));
         return true;
     }
@@ -630,8 +734,11 @@ bool NotebookSpace::rewriteLinks(const NoteIndex::Change &change)
     const auto encode = [bom](const QString &s) { return (bom ? QByteArray("\xEF\xBB\xBF") : QByteArray()) + s.toUtf8(); };
     if (encode(text) != data)   // pas de l'UTF-8 : la réécrire l'abîmerait
         return false;
+    const auto result = change(text);
+    if (!result)
+        return false;
     QSaveFile out(path);
-    const QByteArray changed = encode(WikiLinks::retarget(text, change.targets));
+    const QByteArray changed = encode(*result);
     if (!out.open(QIODevice::WriteOnly) || out.write(changed) != changed.size() || !out.commit())
         return false;
     m_notes->updateFile(path);
@@ -663,11 +770,16 @@ void NotebookSpace::toggleFinder(bool openNotesOnly)
 
 void NotebookSpace::findInNotebook()
 {
+    closeTable();
     m_search->searchInFolder(m_dir);
 }
 
 void NotebookSpace::focusEditor()
 {
+    if (isTableShown()) {
+        m_table->focusTable();
+        return;
+    }
     if (EditorTab *editor = m_tabs->currentEditor())
         editor->setFocus(Qt::ShortcutFocusReason);
     else
@@ -693,7 +805,7 @@ void NotebookSpace::sizeSidePage(QWidget *page)
 
 void NotebookSpace::showMarkdown()
 {
-    if (!m_results->isHidden())   // les résultats prennent sa place un moment
+    if (isTableShown() || !m_results->isHidden())   // les résultats prennent sa place un moment
         return;
     EditorTab *editor = m_tabs->currentEditor();
     if (!MarkdownView::supports(editor)) {   // dessin : toute la place pour lui

@@ -8,6 +8,8 @@
 #include <QLineEdit>
 #include <QPushButton>
 
+#include <algorithm>
+
 NewNoteDialog::NewNoteDialog(const QStringList &templates, QWidget *parent)
     : QDialog(parent)
     , m_name(new QLineEdit(this))
@@ -57,4 +59,9 @@ bool NewNoteDialog::eventFilter(QObject *watched, QEvent *event)
         }
     }
     return QDialog::eventFilter(watched, event);
+}
+
+void NewNoteDialog::setTemplateName(const QString &name)
+{
+    m_templates->setCurrentIndex(std::max(0, m_templates->findData(name)));
 }

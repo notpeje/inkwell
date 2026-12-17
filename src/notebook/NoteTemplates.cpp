@@ -1,5 +1,7 @@
 #include "notebook/NoteTemplates.h"
 
+#include "notebook/FrontMatter.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -162,4 +164,21 @@ QString NoteTemplates::folderPath(const QString &folder) const
         existing = QFileInfo(existing).path();
     const QString real = QFileInfo(existing).canonicalFilePath();
     return real == root || real.startsWith(root + QLatin1Char('/')) ? path : QString();
+}
+
+NoteTemplates::Type NoteTemplates::forType(const QString &type) const
+{
+    for (const QString &name : names()) {
+        QFile file(QDir(dir()).filePath(name + QStringLiteral(".md")));
+        if (file.size() > MaxSize || !file.open(QIODevice::ReadOnly))
+            continue;
+        const FrontMatter::Properties properties = FrontMatter::read(QString::fromUtf8(file.readAll()));
+        if (FrontMatter::value(properties, QStringLiteral("type")).compare(type, Qt::CaseInsensitive) != 0)
+            continue;
+        Type result{name, {}};
+        for (const auto &property : properties)
+            result.keys << property.first;
+        return result;
+    }
+    return {};
 }

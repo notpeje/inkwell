@@ -17,6 +17,7 @@ public:
 
     QString name() const;
     QString templateName() const;   // vide : note vide
+    void setTemplateName(const QString &name);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

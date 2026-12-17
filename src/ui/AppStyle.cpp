@@ -211,6 +211,13 @@ void AppStyle::drawTabClose(const QStyleOption *option, QPainter *painter, const
 void AppStyle::drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
                            const QWidget *widget) const
 {
+    // En-tête de tableau à plat : fond de la vue, un filet dessous.
+    if (element == CE_HeaderSection || element == CE_HeaderEmptyArea) {
+        painter->fillRect(option->rect, option->palette.base());
+        painter->fillRect(QRect(option->rect.left(), option->rect.bottom(), option->rect.width(), 1),
+                          blend(option->palette.color(QPalette::Base), option->palette.color(QPalette::Text), 0.2));
+        return;
+    }
     switch (element) {
     case CE_Splitter:
         return;   // l'espace entre les panneaux suffit

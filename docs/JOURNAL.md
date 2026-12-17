@@ -1326,3 +1326,21 @@ l'historique, rendu à la fermeture de l'onglet.
 - Dernier `ik` planté : le coffre se referme au prochain démarrage, ou seul après `lockAfterMinutes`.
 
 **Reste à faire** : essai de l'utilisateur ; étape 40.
+
+## 2026-12-17 — Étape 40 : tableaux de fiches
+
+**Fait**
+- `FrontMatter` (lecture sortie de `WikiLinks`), `NoteTableView`, `NoteTableModel`, `NoteTableFilter` ; `ctrl-alt-g`.
+  Présentation par type dans `.inkwell/tables.json`. `NoteIndex::noteChanged`, `EditorTabs::fileShown`.
+- 5000 fiches (`tst_notetable`) : ouverture 31 ms, filtre 4 ms, une case 9 ms, tri 14 ms.
+
+**Décisions**
+- Un tableau par `type:`, où que soient les notes ; pas de fichier de tableau, rien à créer.
+- Une propriété trop compliquée est refusée plutôt que réécrite : le résultat est relu avant d'être gardé.
+- Le tableau prend toute la place, sans panneau d'aperçu (demande de l'utilisateur).
+
+**Limites**
+- Le nom se change dans l'arborescence, pas dans le tableau. Dates triées comme du texte : `2026-12-17` se
+  trie bien, `17/12/2026` non.
+
+**Reste à faire** : essai de l'utilisateur ; branche `cahier` à fusionner.
