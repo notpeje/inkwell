@@ -4,6 +4,15 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.5.1 — 2026-12-17
+
+La 0.5.0 n'a pas été publiée : sa compilation sur GitHub a échoué. La 0.5.1 la remplace, avec
+toutes ses nouveautés et ses correctifs de sécurité, décrits plus bas.
+
+**Correctif**
+- Tableaux de fiches : les nombres sont de nouveau triés par valeur (9 avant 10) sur un système
+  réglé sans langue. Les autres langues n'étaient pas touchées.
+
 ## v0.5.0 — 2026-12-17
 
 Mise à jour conseillée à tous : elle corrige des failles de sécurité présentes dans la 0.4.0.

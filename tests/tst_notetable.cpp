@@ -7,6 +7,7 @@
 #include "notebook/FrontMatter.h"
 #include "notebook/NotebookSpace.h"
 #include "notebook/NoteIndex.h"
+#include "notebook/NoteTableFilter.h"
 #include "notebook/NoteTableView.h"
 #include "ui/MarkdownView.h"
 
@@ -19,6 +20,7 @@
 #include <QHeaderView>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QStandardItemModel>
 #include <QTableView>
 #include <QTemporaryDir>
 #include <QTest>
@@ -302,6 +304,26 @@ private Q_SLOTS:
         QVERIFY(read(QStringLiteral("Contacts/Max.md")).contains("type: contact"));
         table(*w);
         QCOMPARE(names(t), QStringList{QStringLiteral("Max")});
+    }
+
+    // Langue « C » (serveur, intégration continue) : les nombres restent triés par valeur.
+    void triSansLangue()
+    {
+        const QLocale before;
+        QLocale::setDefault(QLocale::c());
+        QStandardItemModel source;
+        for (const char *v : {"10", "", "9", "v10", "v2", "007", "abc", "Abd", "8"})
+            source.appendRow(new QStandardItem(QString::fromUtf8(v)));
+        NoteTableFilter filter;
+        filter.setSourceModel(&source);
+        QLocale::setDefault(before);
+        filter.sort(0, Qt::AscendingOrder);
+        QStringList sorted;
+        for (int r = 0; r < filter.rowCount(); ++r)
+            sorted << filter.index(r, 0).data().toString();
+        QCOMPARE(sorted, (QStringList{QStringLiteral("007"), QStringLiteral("8"), QStringLiteral("9"),
+                                      QStringLiteral("10"), QStringLiteral("abc"), QStringLiteral("Abd"),
+                                      QStringLiteral("v2"), QStringLiteral("v10"), QString()}));
     }
 
     void grandTableau()

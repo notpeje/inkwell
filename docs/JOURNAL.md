@@ -1414,3 +1414,15 @@ de la version de Qt de la machine.
 **À savoir**
 - `tst_vault` est sauté sans `gocryptfs` : le coffre n'a pas été retesté depuis l'étape 39. Avertissement dans les
   notes de version et sur la page, à retirer après l'essai de l'utilisateur.
+
+## 2026-12-17 — Version 0.5.1, après l'échec de la 0.5.0
+
+**Problème** : `tst_notetable` échouait sur GitHub (conteneur sans `LANG`). En langue « C », le mode numérique de
+`QCollator` ne fait rien : « 10 » se triait avant « 9 ». Le tag `v0.5.0` reste, sans Release.
+
+**Corrigé** : `NoteTableFilter::compare` compare lui-même les suites de chiffres, et laisse le reste à QCollator.
+Test `triSansLangue` ; tous les tests passent sans `LANG`.
+
+**À savoir** : sur la machine de développement, `tst_filewatcher` échouait parce que plus de 130 `dbus-daemon`
+lancés automatiquement par des programmes Qt sans bus de session occupaient toutes les instances inotify (128).
+Lancer les tests avec un bus de session, ou nettoyer ces processus.

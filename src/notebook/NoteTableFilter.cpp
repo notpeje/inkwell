@@ -13,12 +13,38 @@ QString folded(const QString &text)
     return out.toCaseFolded();
 }
 
+// Morceaux de chiffres ou de non-chiffres : « v10b » donne « v », « 10 », « b ».
+QStringList chunks(const QString &text)
+{
+    QStringList out;
+    for (const QChar c : text) {
+        if (out.isEmpty() || out.last().back().isDigit() != c.isDigit())
+            out.append(QString());
+        out.last() += c;
+    }
+    return out;
+}
+
+// Deux nombres écrits en chiffres, de longueur quelconque, par valeur.
+int compareDigits(const QString &a, const QString &b)
+{
+    auto significant = [](const QString &s) {
+        qsizetype i = 0;
+        while (i < s.size() - 1 && s.at(i) == QLatin1Char('0'))
+            ++i;
+        return QStringView(s).mid(i);
+    };
+    const QStringView x = significant(a), y = significant(b);
+    if (x.size() != y.size())
+        return x.size() < y.size() ? -1 : 1;
+    return x.compare(y);
+}
+
 } // namespace
 
 NoteTableFilter::NoteTableFilter(QObject *parent)
     : QSortFilterProxyModel(parent)
 {
-    m_collator.setNumericMode(true);
     m_collator.setCaseSensitivity(Qt::CaseInsensitive);
     setDynamicSortFilter(false);   // une fiche ne saute pas ailleurs pendant qu'on la remplit
 }
@@ -48,5 +74,20 @@ bool NoteTableFilter::lessThan(const QModelIndex &left, const QModelIndex &right
     const QString a = left.data().toString(), b = right.data().toString();
     if (a.isEmpty() != b.isEmpty())
         return (sortOrder() == Qt::AscendingOrder) == b.isEmpty();
-    return m_collator.compare(a, b) < 0;
+    return compare(a, b) < 0;
+}
+
+// Le mode numérique de QCollator ne marche pas dans toutes les langues (rien en « C », langue par
+// défaut d'un serveur) : les nombres sont comparés ici, le reste par QCollator.
+int NoteTableFilter::compare(const QString &a, const QString &b) const
+{
+    const QStringList x = chunks(a), y = chunks(b);
+    for (qsizetype i = 0; i < std::min(x.size(), y.size()); ++i) {
+        const bool digits = x.at(i).front().isDigit() && y.at(i).front().isDigit();
+        if (const int c = digits ? compareDigits(x.at(i), y.at(i)) : m_collator.compare(x.at(i), y.at(i)); c != 0)
+            return c;
+    }
+    if (x.size() != y.size())
+        return x.size() < y.size() ? -1 : 1;
+    return m_collator.compare(a, b);
 }
