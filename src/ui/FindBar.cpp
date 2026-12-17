@@ -241,7 +241,7 @@ void FindBar::refresh()
         m_invalid = !o.pattern.isEmpty() && !SearchPattern(o).isValid();
     } else if (m_editor && !isHidden()) {
         const TextSearch::Options o = options();
-        m_invalid = !o.pattern.isEmpty() && !TextSearch::isValid(m_editor, o);
+        m_invalid = !o.pattern.isEmpty() && !TextSearch::isValid(o);
         if (!m_invalid)
             m_matches = TextSearch::findAll(m_editor, o, CountLimit);
         // Valeurs alternées : deux occurrences collées restent deux plages distinctes.
@@ -350,7 +350,7 @@ bool FindBar::find(bool forward, long from)
     if (m_refreshTimer->isActive())
         refresh();
     const TextSearch::Options o = options();
-    if (o.pattern.isEmpty() || !TextSearch::isValid(m_editor, o))
+    if (o.pattern.isEmpty() || !TextSearch::isValid(o))
         return false;
     bool wrapped = false;
     auto m = TextSearch::find(m_editor, o, from, forward, true, &wrapped);
@@ -433,7 +433,7 @@ bool FindBar::replaceNext()
     if (!m_editor || m_editor->isReadOnly())
         return false;
     const TextSearch::Options o = options();
-    if (o.pattern.isEmpty() || !TextSearch::isValid(m_editor, o))
+    if (o.pattern.isEmpty() || !TextSearch::isValid(o))
         return false;
     // La sélection est-elle une occurrence ? Remplacée, puis suivante après le texte inséré.
     const long end = TextSearch::replace(m_editor, o, mainSelection(m_editor), m_replace->text());
@@ -463,7 +463,7 @@ int FindBar::selectAllMatches()
     if (!m_editor)
         return 0;
     const TextSearch::Options o = options();
-    if (!TextSearch::isValid(m_editor, o))
+    if (!TextSearch::isValid(o))
         return 0;
     const QList<TextSearch::Match> matches = TextSearch::findAll(m_editor, o, CountLimit);
     QList<MultiCursor::Range> ranges;

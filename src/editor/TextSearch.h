@@ -1,8 +1,8 @@
 #pragma once
 
-// Recherche et remplacement dans un éditeur, sur la recherche native de Scintilla
-// (SCI_SEARCHINTARGET) : casse, mot entier, expressions régulières (std::regex
-// ECMAScript, SCFIND_CXX11REGEX, proche des expressions de Pulsar).
+// Recherche et remplacement dans un éditeur : texte littéral par la recherche native de
+// Scintilla (SCI_SEARCHINTARGET), expressions régulières par SearchPattern (PCRE, comme la
+// recherche dans les fichiers), ligne par ligne.
 //
 // Positions : octets du document (UTF-8), comme Scintilla.
 // Remplacement en mode regex : syntaxe de Pulsar (JavaScript) : $1…$9, $& (tout le
@@ -40,7 +40,7 @@ public:
     };
 
     // Motif vide ou expression invalide : rien à chercher. error reçoit la raison.
-    static bool isValid(QsciScintilla *editor, const Options &options, QString *error = nullptr);
+    static bool isValid(const Options &options, QString *error = nullptr);
 
     // Prochaine occurrence à partir de from (vers l'avant : commençant à from ou après ;
     // vers l'arrière : finissant à from ou avant). wrap : reprend à l'autre bout ;
@@ -64,13 +64,7 @@ public:
     // Groupes d'une occurrence : [0] le texte trouvé, puis $1…$9 en mode regex.
     static QStringList captures(QsciScintilla *editor, const Options &options, const Match &m);
 
-    // Texte de remplacement pour l'occurrence venant d'être trouvée par Scintilla
-    // (groupes lus par SCI_GETTAG) ; texte tel quel hors regex.
-    static QString expandReplacement(QsciScintilla *editor, const Options &options, const QString &replacement);
-
 private:
-    // Cherche entre start et end (start > end : vers l'arrière) ; -1 si rien, -2 si regex invalide.
+    // Texte littéral entre start et end (start > end : vers l'arrière) ; -1 si rien.
     static long searchIn(QsciScintilla *editor, const Options &options, long start, long end, long *matchEnd);
-    // Dernière occurrence finissant à limit ou avant.
-    static long searchBackward(QsciScintilla *editor, const Options &options, long limit, long *matchEnd);
 };

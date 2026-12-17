@@ -42,7 +42,7 @@
 | | `SnippetSession` | un par éditeur : snippet déployé, champs suivis pendant l'édition, tab / shift-tab, fin | ✓ |
 | | `Autocomplete` | un par éditeur : liste de complétion native de Scintilla (snippets puis mots des onglets), ctrl-space, alt-shift-s | ✓ |
 | | `SearchPattern` | même motif que TextSearch sur du texte brut (QRegularExpression), sans éditeur : recherche dans les fichiers | ✓ |
-| | `TextSearch` | recherche / remplacement sur la recherche native de Scintilla : casse, mot entier, regex, groupes `$1` | ✓ |
+| | `TextSearch` | recherche / remplacement dans l'éditeur (Scintilla, ou PCRE pour les regex) : casse, mot entier, regex, groupes `$1` | ✓ |
 | `src/git` | `GitRepository` | dépôt du projet via `git` (QProcess, sans verrou) : branche, amont ↑↓, état des fichiers ; relu sur changement de `.git`, enregistrement, retour dans la fenêtre | ✓ |
 | | `GitLog` | historique pour le graphe : `git log --all --topo-order --decorate=full -z` (2000 commits au plus), lu à la demande, une commande à la fois | ✓ |
 | | `GitGraphLayout` | placement des voies du graphe (colonne, segments entrant / sortant / traversant, couleur par voie) ; pur, sans widgets | ✓ |
@@ -382,14 +382,12 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   ou « Garder la mienne ». Si le disque reçoit exactement le texte de l'éditeur, celui-ci
   redevient « non modifié ». Fichier supprimé : l'onglet reste ouvert avec son texte
   (Pulsar le fermerait s'il n'est pas modifié ; ici on préfère ne rien perdre).
-- **Recherche** (`TextSearch`) : `SCI_SEARCHINTARGET`, regex en `SCFIND_CXX11REGEX`
-  (ECMAScript, comme le JavaScript de Pulsar). Scintilla ne replie la casse que pour
-  l'ASCII : un motif littéral sans casse avec des lettres accentuées devient une regex de
-  classes (`été` → `[éÉ]t[éÉ]`). Mot entier en regex : `\b(?:…)\b`. Recherche arrière en
-  regex émulée (vers l'avant, ligne par ligne en remontant) : Scintilla n'y trouve jamais
-  d'occurrence vide (`^`, `$`). Remplacement regex à la manière de Pulsar (`$1`, `$&`,
-  `$$`, `\n`, `\t`) construit par Inkwell : groupes lus par `SCI_GETTAG`, `$&` par
-  `SCI_GETTARGETTEXT` (`SCI_GETTAG` ne donne pas le groupe 0). Occurrences vides : un
+- **Recherche** (`TextSearch`) : texte littéral par `SCI_SEARCHINTARGET` ; regex, et littéral
+  accentué sans casse (Scintilla ne replie que l'ASCII), par `SearchPattern` (PCRE), ligne par
+  ligne. Jamais `SCFIND_CXX11REGEX` : le `std::regex` de Scintilla est récursif, il plantait sur
+  une ligne de 12 000 caractères et gelait sur `(a+)+$`. PCRE abandonne une ligne trop coûteuse ;
+  la recherche s'arrête après 20 abandons. Remplacement regex à la manière de Pulsar (`$1`, `$&`,
+  `$$`, `\n`, `\t`) construit par Inkwell. Occurrences vides : un
   caractère plus loin, pour ne pas boucler. Tout remplacer = une action d'annulation.
 - **Barre de recherche** (`FindBar`) : sous les onglets (`MainWindow::m_editorArea`),
   suit l'éditeur courant (`EditorTabs::currentEditorChanged`). Recherche à la frappe depuis
@@ -486,7 +484,15 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
     `GIT_CONFIG_VALUE_n` (un nom de filtre peut contenir « = », que `-c` couperait). Les
     filtres de l'utilisateur (git-lfs dans `~/.gitconfig`) restent actifs. Même traitement
     pour les programmes de signature du dépôt (`gpg.program`, `gpg.ssh.defaultKeyCommand`…,
-    lancés par un commit signé) et ses hooks déclarés en config (`hook.<nom>`) ;
+    lancés par un commit signé) et ses hooks déclarés en config (`hook.<nom>`). Un nom de
+    filtre vide compte ; un nom qui n'est pas de l'UTF-8 ne peut pas être neutralisé, et git
+    n'est alors pas lancé (pas plus que si la config ne se lit pas) ;
+  - git n'a pas de réseau (`GIT_NO_LAZY_FETCH=1`, `GIT_ALLOW_PROTOCOL=none`) : pour un objet
+    manquant d'un clone partiel, il lancerait le programme nommé par le dépôt
+    (`remote.<nom>.uploadpack`). Une future commande `fetch` ou `push` devra en tenir compte ;
+  - cahier reçu d'ailleurs : refusé si `.inkwell` contient autre chose que des fichiers et des
+    dossiers (lien, tube nommé) ; une copie de secours d'un fichier hors du cahier est rendue
+    sans titre (`BackupStore`, `onlyIn`), sinon l'enregistrement automatique l'écrirait dehors ;
   - `show` / `diff` : `--no-ext-diff --no-textconv --submodule=short` (avec
     `diff.submodule=diff`, git se relance dans le sous-module, avec le `diff.external` de
     celui-ci) ; nom de branche ou commit précédé de

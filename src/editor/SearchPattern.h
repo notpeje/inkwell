@@ -31,8 +31,9 @@ public:
     QString errorString() const;
     const TextSearch::Options &options() const { return m_options; }
 
-    // Occurrences dans l'ordre (au plus limit ; limit < 0 : sans limite).
-    QList<Occurrence> findAll(const QString &text, int limit = -1) const;
+    // Occurrences dans l'ordre (au plus limit ; limit < 0 : sans limite), à partir de from.
+    // gaveUp : expression trop coûteuse sur ce texte, abandonnée (limites de PCRE).
+    QList<Occurrence> findAll(const QString &text, int limit = -1, qsizetype from = 0, bool *gaveUp = nullptr) const;
     // Texte de remplacement d'une occurrence (tel quel hors regex).
     QString replacementFor(const Occurrence &o, const QString &replacement) const;
     // Texte avec toutes les occurrences remplacées ; count reçoit leur nombre.

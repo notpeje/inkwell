@@ -402,7 +402,7 @@ alt-entrée = sélectionner toutes les occurrences, ctrl-entrée = tout remplace
 En portée dossier : entrée = chercher dans les fichiers, ctrl-entrée = tout remplacer
 (après confirmation). Dès qu'un remplacement est saisi, la page de résultats montre
 l'aperçu (ancien texte barré, nouveau en vert).
-Regex : syntaxe ECMAScript (comme Pulsar) ; dans le remplacement, `$1`…`$9`, `$&`, `$$`,
+Regex : syntaxe PCRE (celle de Perl, très proche de Pulsar), ligne par ligne dans l'onglet ; dans le remplacement, `$1`…`$9`, `$&`, `$$`,
 et `\n`, `\t`, `\\`. ctrl-clic (hors config) ajoute un curseur, ou retire celui qui est sous la souris.
 Une touche donnée à une commande est retirée des raccourcis internes de l'éditeur
 (QScintilla) : ctrl-d ne duplique plus la ligne, ctrl-u ne met plus en minuscules, etc.

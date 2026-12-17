@@ -25,6 +25,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileSystemModel>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QStatusBar>
@@ -33,6 +35,8 @@
 #include <QTimer>
 
 #include <memory>
+
+#include <sys/stat.h>
 
 namespace {
 
@@ -130,6 +134,51 @@ private Q_SLOTS:
         QTest::qWait(300);
         QCOMPARE(readFile(target), QByteArray("à garder"));
         QVERIFY(!w->notebook());                       // refusé, avec un message
+    }
+
+    // Un tube nommé dans l'état bloquerait la lecture, donc l'éditeur.
+    void etatAvecTube()
+    {
+        QVERIFY(QDir().mkpath(m_notebook + QStringLiteral("/.inkwell")));
+        QCOMPARE(::mkfifo(QFile::encodeName(m_notebook + QStringLiteral("/.inkwell/sessions.json")).constData(), 0600), 0);
+        auto w = open();
+        toggle(*w);
+        QVERIFY(!w->notebook());
+    }
+
+    // Copie de secours d'un fichier hors du cahier : le texte est rendu, sans titre, et
+    // l'enregistrement automatique ne l'écrit pas dehors.
+    void secoursHorsDuCahier_data()
+    {
+        QTest::addColumn<QString>("path");
+        QTest::addColumn<bool>("kept");
+        QTest::newRow("absolu") << QStringLiteral("%1/projet/cible") << false;
+        QTest::newRow("remonte") << QStringLiteral("%1/cahier/../projet/cible") << false;
+        QTest::newRow("relatif") << QStringLiteral("cible-relative") << false;
+        QTest::newRow("par un lien") << QStringLiteral("%1/cahier/dehors/cible") << false;
+        QTest::newRow("dans le cahier") << QStringLiteral("%1/cahier/Nouvelle.md") << true;
+    }
+    void secoursHorsDuCahier()
+    {
+        QFETCH(QString, path);
+        QFETCH(bool, kept);
+        if (path.contains(QLatin1Char('%')))
+            path = path.arg(QFileInfo(m_config).path());
+        QVERIFY(QFile::link(m_project, m_notebook + QStringLiteral("/dehors")));
+        const QString dir = m_notebook + QStringLiteral("/.inkwell/backups/x");
+        QVERIFY(QDir().mkpath(dir));
+        writeFile(dir + QStringLiteral("/1.json"),
+                  QJsonDocument(QJsonObject{{QStringLiteral("path"), path}, {QStringLiteral("text"), QStringLiteral("perdu")}}).toJson());
+        auto w = open();
+        toggle(*w);
+        QVERIFY(w->notebook());
+        w->notebook()->recoveryBar()->primaryButton()->click();
+        EditorTab *editor = w->notebook()->tabs()->currentEditor();
+        QVERIFY(editor);
+        QCOMPARE(editor->text(), QStringLiteral("perdu"));   // rien n'est jeté
+        QCOMPARE(editor->isUntitled(), !kept);
+        w->notebook()->saver()->flush();
+        QCOMPARE(QFile::exists(path), kept);
     }
 
     void raccourciClavier()

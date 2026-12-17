@@ -1,9 +1,10 @@
 #include "editor/TextSearch.h"
 
+#include "editor/SearchPattern.h"
+
 #include <Qsci/qsciscintilla.h>
 
 #include <QByteArray>
-#include <QObject>
 
 #include <algorithm>
 
@@ -16,145 +17,126 @@ long docLength(QsciScintilla *editor)
     return editor->SendScintilla(Sci::SCI_GETLENGTH);
 }
 
-// Scintilla ne replie la casse que pour l'ASCII (QScintilla ne lui donne pas de table
-// Unicode) : un texte littéral avec des lettres accentuées, sans casse, devient une regex
-// où chaque lettre est une classe des deux casses (« été » → « [éÉ]t[éÉ] »).
-TextSearch::Options effective(const TextSearch::Options &o)
+// Passe par SearchPattern (PCRE), et non par Scintilla :
+// - les regex : le std::regex de Scintilla est récursif (une ligne de 12 000 caractères fait
+//   déborder la pile, donc planter) et sans limite de temps ;
+// - un texte littéral avec des lettres accentuées, sans casse : Scintilla ne replie la casse
+//   que pour l'ASCII.
+bool usesPattern(const TextSearch::Options &o)
 {
-    if (o.regex || o.caseSensitive)
-        return o;
-    const bool foreign = std::any_of(o.pattern.cbegin(), o.pattern.cend(), [](QChar c) {
+    return o.regex || (!o.caseSensitive && std::any_of(o.pattern.cbegin(), o.pattern.cend(), [](QChar c) {
         return c.unicode() > 127 && c.toLower() != c.toUpper();
-    });
-    if (!foreign)
-        return o;
-    static const QString special = QStringLiteral("\\^$.|?*+()[]{}/-");
-    QString re;
-    for (const QChar c : o.pattern) {
-        if (c.toLower() != c.toUpper())
-            re += QLatin1Char('[') + c.toLower() + c.toUpper() + QLatin1Char(']');
-        else if (special.contains(c))
-            re += QLatin1Char('\\') + c;
-        else
-            re += c;
-    }
-    return TextSearch::Options{re, false, o.wholeWord, true};
+    }));
 }
 
-int searchFlags(const TextSearch::Options &o)
-{
-    int flags = 0;
-    if (o.caseSensitive)
-        flags |= Sci::SCFIND_MATCHCASE;
-    if (o.regex)
-        flags |= Sci::SCFIND_REGEXP | Sci::SCFIND_CXX11REGEX;
-    else if (o.wholeWord)
-        flags |= Sci::SCFIND_WHOLEWORD;   // ignoré par Scintilla en mode regex
-    return flags;
-}
+// Lignes où l'expression a dû être abandonnée (trop coûteuse) avant d'arrêter la recherche :
+// chacune prend du temps, et l'interface attend.
+constexpr int MaxGivenUp = 20;
 
-QByteArray searchText(const TextSearch::Options &o)
+struct Found
 {
-    // En regex, le mot entier s'écrit dans le motif.
-    if (o.regex && o.wholeWord)
-        return (QStringLiteral("\\b(?:") + o.pattern + QStringLiteral(")\\b")).toUtf8();
-    return o.pattern.toUtf8();
-}
+    TextSearch::Match match;
+    SearchPattern::Occurrence occurrence;
+};
 
-// Groupe n de la dernière recherche regex (vide s'il n'a rien capturé) ; 0 : tout le
-// texte trouvé, lu dans la cible (SCI_GETTAG ne donne pas le groupe 0).
-QString tag(QsciScintilla *editor, int n)
+// Occurrences de la ligne line commençant à from (octets) ou après.
+QList<Found> foundInLine(QsciScintilla *editor, const SearchPattern &pattern, long line, long from, int limit,
+                         int *givenUp)
 {
-    if (n == 0) {
-        const long len = editor->SendScintilla(Sci::SCI_GETTARGETTEXT, 0UL, static_cast<void *>(nullptr));
-        QByteArray buffer(len + 1, '\0');
-        editor->SendScintilla(Sci::SCI_GETTARGETTEXT, 0UL, static_cast<void *>(buffer.data()));
-        buffer.truncate(len);
-        return QString::fromUtf8(buffer);
-    }
-    const long len = editor->SendScintilla(Sci::SCI_GETTAG, static_cast<unsigned long>(n),
-                                           static_cast<void *>(nullptr));
-    if (len <= 0)
+    const long start = editor->SendScintilla(Sci::SCI_POSITIONFROMLINE, static_cast<unsigned long>(line));
+    const long end = editor->SendScintilla(Sci::SCI_GETLINEENDPOSITION, static_cast<unsigned long>(line));
+    if (from > end)   // entre \r et \n
         return {};
-    QByteArray buffer(len + 1, '\0');
-    editor->SendScintilla(Sci::SCI_GETTAG, static_cast<unsigned long>(n), static_cast<void *>(buffer.data()));
-    buffer.truncate(len);
-    return QString::fromUtf8(buffer);
+    const QString text = editor->text(static_cast<int>(start), static_cast<int>(end));
+    qsizetype unit = from > start ? editor->text(static_cast<int>(start), static_cast<int>(from)).size() : 0;
+    long byte = std::max(from, start);
+    bool gaveUp = false;
+    QList<Found> found;
+    // Unités UTF-16 → octets, en un seul passage.
+    for (const SearchPattern::Occurrence &o : pattern.findAll(text, limit, unit, &gaveUp)) {
+        byte += QStringView(text).mid(unit, o.start - unit).toUtf8().size();
+        const long first = byte;
+        byte += QStringView(text).mid(o.start, o.length).toUtf8().size();
+        unit = o.start + o.length;
+        found << Found{{first, byte}, o};
+    }
+    if (gaveUp)
+        ++*givenUp;
+    return found;
+}
+
+// Occurrences à partir de from, ligne par ligne (une occurrence ne passe pas à la ligne).
+QList<Found> foundFrom(QsciScintilla *editor, const SearchPattern &pattern, long from, int limit)
+{
+    QList<Found> all;
+    if (!pattern.isValid())
+        return all;
+    int givenUp = 0;
+    const long lines = editor->SendScintilla(Sci::SCI_GETLINECOUNT);
+    for (long line = editor->SendScintilla(Sci::SCI_LINEFROMPOSITION, static_cast<unsigned long>(from));
+         line < lines && givenUp < MaxGivenUp && (limit < 0 || all.size() < limit); ++line)
+        all << foundInLine(editor, pattern, line, from, limit < 0 ? -1 : limit - static_cast<int>(all.size()), &givenUp);
+    return all;
+}
+
+// Dernière occurrence finissant à limit ou avant.
+std::optional<TextSearch::Match> foundBefore(QsciScintilla *editor, const SearchPattern &pattern, long limit)
+{
+    if (!pattern.isValid())
+        return std::nullopt;
+    int givenUp = 0;
+    for (long line = editor->SendScintilla(Sci::SCI_LINEFROMPOSITION, static_cast<unsigned long>(limit));
+         line >= 0 && givenUp < MaxGivenUp; --line) {
+        const QList<Found> found = foundInLine(editor, pattern, line, 0, -1, &givenUp);
+        for (auto it = found.crbegin(); it != found.crend(); ++it) {
+            if (it->match.end <= limit)
+                return it->match;
+        }
+    }
+    return std::nullopt;
+}
+
+// Occurrence qui occupe exactement m.
+std::optional<SearchPattern::Occurrence> foundAt(QsciScintilla *editor, const SearchPattern &pattern,
+                                                 const TextSearch::Match &m)
+{
+    if (!pattern.isValid())
+        return std::nullopt;
+    int givenUp = 0;
+    const long line = editor->SendScintilla(Sci::SCI_LINEFROMPOSITION, static_cast<unsigned long>(m.start));
+    const QList<Found> found = foundInLine(editor, pattern, line, m.start, 1, &givenUp);
+    if (found.isEmpty() || found.constFirst().match != m)
+        return std::nullopt;
+    return found.constFirst().occurrence;
+}
+
+long replaceRange(QsciScintilla *editor, const TextSearch::Match &m, const QByteArray &text)
+{
+    editor->SendScintilla(Sci::SCI_SETTARGETRANGE, static_cast<unsigned long>(m.start), m.end);
+    return m.start + editor->SendScintilla(Sci::SCI_REPLACETARGET, static_cast<uintptr_t>(text.size()), text.constData());
 }
 
 } // namespace
 
-long TextSearch::searchIn(QsciScintilla *editor, const Options &requested, long start, long end, long *matchEnd)
+long TextSearch::searchIn(QsciScintilla *editor, const Options &options, long start, long end, long *matchEnd)
 {
-    const Options options = effective(requested);
-    const QByteArray text = searchText(options);
-    editor->SendScintilla(Sci::SCI_SETSTATUS, Sci::SC_STATUS_OK);
-    editor->SendScintilla(Sci::SCI_SETSEARCHFLAGS, static_cast<unsigned long>(searchFlags(options)));
-    editor->SendScintilla(Sci::SCI_SETTARGETRANGE, static_cast<unsigned long>(start), static_cast<long>(end));
+    const QByteArray text = options.pattern.toUtf8();
+    const int flags = (options.caseSensitive ? Sci::SCFIND_MATCHCASE : 0) | (options.wholeWord ? Sci::SCFIND_WHOLEWORD : 0);
+    editor->SendScintilla(Sci::SCI_SETSEARCHFLAGS, static_cast<unsigned long>(flags));
+    editor->SendScintilla(Sci::SCI_SETTARGETRANGE, static_cast<unsigned long>(start), end);
     const long pos = editor->SendScintilla(Sci::SCI_SEARCHINTARGET, static_cast<uintptr_t>(text.size()),
                                            text.constData());
-    // Une regex invalide donne -2, ou -1 avec un état d'avertissement selon la version.
-    if (pos == -2 || editor->SendScintilla(Sci::SCI_GETSTATUS) == Sci::SC_STATUS_WARNREGEX) {
-        editor->SendScintilla(Sci::SCI_SETSTATUS, Sci::SC_STATUS_OK);
-        return -2;
-    }
     if (pos >= 0 && matchEnd)
         *matchEnd = editor->SendScintilla(Sci::SCI_GETTARGETEND);
     return pos;
 }
 
-long TextSearch::searchBackward(QsciScintilla *editor, const Options &options, long limit, long *matchEnd)
+bool TextSearch::isValid(const Options &options, QString *error)
 {
-    // Texte littéral : la recherche arrière de Scintilla convient.
-    if (!options.regex)
-        return searchIn(editor, options, limit, 0, matchEnd);
-    // Regex : Scintilla n'y trouve jamais d'occurrence vide (« ^ », « $ »). On remonte
-    // ligne par ligne, et dans chaque ligne on garde la dernière occurrence vers l'avant.
-    for (long line = editor->SendScintilla(Sci::SCI_LINEFROMPOSITION, static_cast<unsigned long>(limit));
-         line >= 0; --line) {
-        long pos = editor->SendScintilla(Sci::SCI_POSITIONFROMLINE, static_cast<unsigned long>(line));
-        long lastStart = -1;
-        long lastEnd = 0;
-        while (pos <= limit) {
-            long end = 0;
-            const long start = searchIn(editor, options, pos, limit, &end);
-            if (start == -2)
-                return -2;
-            if (start < 0 || end > limit)
-                break;
-            lastStart = start;
-            lastEnd = end;
-            if (end > start)
-                pos = end;
-            else if (start >= limit)
-                break;
-            else
-                pos = editor->SendScintilla(Sci::SCI_POSITIONAFTER, static_cast<unsigned long>(start));
-        }
-        if (lastStart >= 0) {
-            if (matchEnd)
-                *matchEnd = lastEnd;
-            return lastStart;
-        }
-    }
-    return -1;
-}
-
-bool TextSearch::isValid(QsciScintilla *editor, const Options &options, QString *error)
-{
-    if (options.pattern.isEmpty()) {
-        if (error)
-            *error = QString();
-        return false;
-    }
-    if (options.regex && searchIn(editor, options, 0, docLength(editor), nullptr) == -2) {
-        if (error)
-            *error = QObject::tr("Expression régulière invalide");
-        return false;
-    }
+    const SearchPattern pattern(options);
     if (error)
-        error->clear();
-    return true;
+        *error = pattern.errorString();
+    return pattern.isValid();
 }
 
 std::optional<TextSearch::Match> TextSearch::find(QsciScintilla *editor, const Options &options, long from,
@@ -165,19 +147,25 @@ std::optional<TextSearch::Match> TextSearch::find(QsciScintilla *editor, const O
     if (options.pattern.isEmpty())
         return std::nullopt;
     const long length = docLength(editor);
-    from = std::clamp(from, 0L, length);
-    long end = 0;
-    long pos = forward ? searchIn(editor, options, from, length, &end) : searchBackward(editor, options, from, &end);
-    if (pos == -2)
-        return std::nullopt;
-    if (pos < 0 && wrap) {
-        pos = forward ? searchIn(editor, options, 0, length, &end) : searchBackward(editor, options, length, &end);
-        if (pos >= 0 && wrapped)
+    const std::optional<SearchPattern> pattern = usesPattern(options) ? std::optional<SearchPattern>(options) : std::nullopt;
+    const auto search = [&](long start) -> std::optional<Match> {
+        if (pattern && !forward)
+            return foundBefore(editor, *pattern, start);
+        if (pattern) {
+            const QList<Found> found = foundFrom(editor, *pattern, start, 1);
+            return found.isEmpty() ? std::nullopt : std::optional(found.constFirst().match);
+        }
+        long end = 0;
+        const long pos = searchIn(editor, options, start, forward ? length : 0, &end);
+        return pos < 0 ? std::nullopt : std::optional(Match{pos, end});
+    };
+    auto match = search(std::clamp(from, 0L, length));
+    if (!match && wrap) {
+        match = search(forward ? 0 : length);
+        if (match && wrapped)
             *wrapped = true;
     }
-    if (pos < 0)
-        return std::nullopt;
-    return Match{pos, end};
+    return match;
 }
 
 QList<TextSearch::Match> TextSearch::findAll(QsciScintilla *editor, const Options &options, int limit)
@@ -185,20 +173,20 @@ QList<TextSearch::Match> TextSearch::findAll(QsciScintilla *editor, const Option
     QList<Match> matches;
     if (options.pattern.isEmpty())
         return matches;
+    if (usesPattern(options)) {
+        for (const Found &found : foundFrom(editor, SearchPattern(options), 0, limit))
+            matches << found.match;
+        return matches;
+    }
     const long length = docLength(editor);
     long pos = 0;
-    while (pos <= length && (limit < 0 || matches.size() < limit)) {
+    while (limit < 0 || matches.size() < limit) {
         long end = 0;
         const long start = searchIn(editor, options, pos, length, &end);
         if (start < 0)
             break;
         matches << Match{start, end};
-        if (end > start)
-            pos = end;
-        else if (start >= length)
-            break;
-        else   // occurrence vide (« ^ », « x* ») : un caractère plus loin
-            pos = editor->SendScintilla(Sci::SCI_POSITIONAFTER, static_cast<unsigned long>(start));
+        pos = end;
     }
     return matches;
 }
@@ -235,67 +223,49 @@ QString TextSearch::expand(const QString &replacement, const std::function<QStri
     return out;
 }
 
-QString TextSearch::expandReplacement(QsciScintilla *editor, const Options &options, const QString &replacement)
-{
-    if (!options.regex)
-        return replacement;
-    return expand(replacement, [editor](int n) { return tag(editor, n); });
-}
-
 QStringList TextSearch::captures(QsciScintilla *editor, const Options &options, const Match &m)
 {
-    const QString whole = editor->text(static_cast<int>(m.start), static_cast<int>(m.end));
-    if (!options.regex)
-        return {whole};
-    long end = 0;
-    if (searchIn(editor, options, m.start, docLength(editor), &end) != m.start || end != m.end)
-        return {whole};
-    QStringList groups{whole};
-    for (int n = 1; n <= 9; ++n)
-        groups << tag(editor, n);
-    return groups;
+    if (options.regex) {
+        if (const auto occurrence = foundAt(editor, SearchPattern(options), m))
+            return occurrence->captures;
+    }
+    return {editor->text(static_cast<int>(m.start), static_cast<int>(m.end))};
 }
 
 long TextSearch::replace(QsciScintilla *editor, const Options &options, const Match &m, const QString &replacement)
 {
-    // Recherche refaite à l'endroit même : vérifie l'occurrence et remplit les groupes.
+    if (options.pattern.isEmpty())
+        return -1;
+    // Recherche refaite à l'endroit même : vérifie l'occurrence et donne les groupes.
+    if (usesPattern(options)) {
+        const SearchPattern pattern(options);
+        const auto occurrence = foundAt(editor, pattern, m);
+        return occurrence ? replaceRange(editor, m, pattern.replacementFor(*occurrence, replacement).toUtf8()) : -1;
+    }
     long end = 0;
     if (searchIn(editor, options, m.start, docLength(editor), &end) != m.start || end != m.end)
         return -1;
-    const QByteArray text = expandReplacement(editor, options, replacement).toUtf8();
-    editor->SendScintilla(Sci::SCI_SETTARGETRANGE, static_cast<unsigned long>(m.start), static_cast<long>(m.end));
-    const long len = editor->SendScintilla(Sci::SCI_REPLACETARGET, static_cast<uintptr_t>(text.size()),
-                                           text.constData());
-    return m.start + len;
+    return replaceRange(editor, m, replacement.toUtf8());
 }
 
 int TextSearch::replaceAll(QsciScintilla *editor, const Options &options, const QString &replacement)
 {
-    if (!isValid(editor, options))
-        return 0;
-    int count = 0;
-    long pos = 0;
-    editor->SendScintilla(Sci::SCI_BEGINUNDOACTION);
-    while (true) {
-        const long length = docLength(editor);
-        if (pos > length)
-            break;
-        long end = 0;
-        const long start = searchIn(editor, options, pos, length, &end);
-        if (start < 0)
-            break;
-        const QByteArray text = expandReplacement(editor, options, replacement).toUtf8();
-        editor->SendScintilla(Sci::SCI_SETTARGETRANGE, static_cast<unsigned long>(start), static_cast<long>(end));
-        const long len = editor->SendScintilla(Sci::SCI_REPLACETARGET, static_cast<uintptr_t>(text.size()),
-                                               text.constData());
-        ++count;
-        pos = start + len;
-        if (end == start) {   // occurrence vide : un caractère plus loin, sinon on boucle
-            if (pos >= docLength(editor))
-                break;
-            pos = editor->SendScintilla(Sci::SCI_POSITIONAFTER, static_cast<unsigned long>(pos));
-        }
+    struct Edit { Match match; QByteArray text; };
+    QList<Edit> edits;
+    if (usesPattern(options)) {
+        const SearchPattern pattern(options);
+        for (const Found &found : foundFrom(editor, pattern, 0, -1))
+            edits << Edit{found.match, pattern.replacementFor(found.occurrence, replacement).toUtf8()};
+    } else {
+        for (const Match &m : findAll(editor, options))
+            edits << Edit{m, replacement.toUtf8()};
     }
+    if (edits.isEmpty())
+        return 0;
+    // De la fin vers le début : les positions restantes ne bougent pas.
+    editor->SendScintilla(Sci::SCI_BEGINUNDOACTION);
+    for (auto it = edits.crbegin(); it != edits.crend(); ++it)
+        replaceRange(editor, it->match, it->text);
     editor->SendScintilla(Sci::SCI_ENDUNDOACTION);
-    return count;
+    return static_cast<int>(edits.size());
 }

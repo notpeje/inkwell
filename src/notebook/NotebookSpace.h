@@ -54,9 +54,9 @@ public:
     QString dir() const { return m_dir; }
     // Dossier d'état, dans le cahier.
     static QString stateDir(const QString &dir);
-    // Lien symbolique dans l'état d'un cahier (reçu d'ailleurs ?) : y écrire toucherait un
-    // fichier extérieur. Son chemin, ou vide.
-    static QString linkInState(const QString &dir);
+    // Ce qui n'est ni fichier ni dossier dans l'état d'un cahier (reçu d'ailleurs ?) : écrire
+    // dans un lien toucherait un fichier extérieur, lire un tube nommé bloquerait. Son chemin, ou vide.
+    static QString intruderInState(const QString &dir);
 
     // Rouvre les notes de la dernière fois, puis propose les textes retrouvés.
     void restore();

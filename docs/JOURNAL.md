@@ -1368,3 +1368,22 @@ l'historique, rendu à la fermeture de l'onglet.
 - Non couverts par la torture : 8 h d'horloge, écran réel et xrdp, coffre chiffré, IA.
 
 **Reste à faire** : essai de l'utilisateur ; branche `cahier` à fusionner.
+
+## 2026-12-17 — Audit de sécurité : six failles corrigées
+
+**Corrigé**, chaque piège prouvé avant, puis gardé en test
+- Critique, à la simple ouverture d'un dossier (version publiée comprise) : commande lancée par un clone partiel
+  dont un objet manque, par un filtre au nom vide, par un filtre au nom non UTF-8 (`GitSafety`, `GitCommand`).
+- Haute : « Restaurer » dans un cahier reçu d'ailleurs pouvait écrire n'importe quel fichier (`BackupStore`).
+- Moyenne : regex dans l'onglet, plantage sur une longue ligne et gel (`TextSearch` passe à PCRE) ; tube nommé
+  dans `.inkwell`, gel (`NotebookSpace::intruderInState`).
+
+**Vérifié sain** : terminal (titre, OSC 52), `core.worktree` hors du dossier, recherche dans les fichiers.
+
+**Limites**
+- Vrai clone partiel : afficher un ancien commit ou changer de branche échoue si des objets manquent ; faire un
+  `git fetch` ou le `switch` au terminal.
+- Une ligne trop coûteuse pour une regex est sautée sans le dire.
+- Non testés : coffre (gocryptfs absent), très gros dépôts, JSON géant, liens OSC 8.
+
+**Reste à faire** : publier une version corrective.

@@ -4,6 +4,7 @@
 // Chaque piège crée un fichier témoin : aucun ne doit apparaître. Sautés sans git.
 
 #include "git/GitBranches.h"
+#include "git/GitCommand.h"
 #include "git/GitRepository.h"
 #include "git/GitSafety.h"
 #include "git/GitShow.h"
@@ -85,14 +86,15 @@ private Q_SLOTS:
                                    + record("local", "filter.a.b.smudge", "y")
                                    + record("worktree", "filter.w.process", "z");
         // Programmes de signature et hooks déclarés par le dépôt ; ceux de l'utilisateur gardés.
-        const QList<GitSafety::Setting> programs = GitSafety::filterSettings(
+        const auto programs = GitSafety::filterSettings(
             record("global", "gpg.program", "gpg2") + record("local", "gpg.program", "/tmp/x")
             + record("local", "gpg.ssh.defaultkeycommand", "/tmp/x") + record("local", "gpg.format", "ssh")
             + record("local", "hook.a.b.command", "/tmp/x"));
-        QCOMPARE(programs, (QList<GitSafety::Setting>{{QStringLiteral("gpg.program"), QStringLiteral("gpg")},
+        QVERIFY(programs);
+        QCOMPARE(*programs, (QList<GitSafety::Setting>{{QStringLiteral("gpg.program"), QStringLiteral("gpg")},
                                                       {QStringLiteral("gpg.ssh.defaultkeycommand"), QString()},
                                                       {QStringLiteral("hook.a.b.enabled"), QStringLiteral("false")}}));
-        const QList<GitSafety::Setting> settings = GitSafety::filterSettings(listing);
+        const QList<GitSafety::Setting> settings = GitSafety::filterSettings(listing).value();
         const auto has = [&settings](const char *key, const char *value) {
             return settings.contains(GitSafety::Setting{QLatin1String(key), QLatin1String(value)});
         };
@@ -102,17 +104,27 @@ private Q_SLOTS:
         QVERIFY(has("filter.a.b.required", "false"));
         QVERIFY(has("filter.w.process", ""));
         QCOMPARE(settings.size(), 8);   // 2 filtres × 4 propriétés ; lfs gardé
-        QVERIFY(GitSafety::filterSettings(QByteArray()).isEmpty());
+        QVERIFY(GitSafety::filterSettings(QByteArray())->isEmpty());
+        // [filter ""] : un nom vide est un nom. Nom impossible à transmettre : refus, sauf
+        // s'il vient de l'utilisateur.
+        QCOMPARE(GitSafety::filterSettings(record("local", "filter..clean", "x"))->constFirst(),
+                 (GitSafety::Setting{QStringLiteral("filter..clean"), QString()}));
+        QVERIFY(!GitSafety::filterSettings(record("local", "filter.\xff.clean", "x")));
+        QVERIFY(GitSafety::filterSettings(record("global", "filter.\xff.clean", "x")));
     }
 
     void environnement()
     {
         const QList<GitSafety::Setting> settings{{QStringLiteral("filter.x=y.clean"), QString()},
                                                  {QStringLiteral("filter.x=y.required"), QStringLiteral("false")}};
-        // Rien à ajouter : environnement inchangé.
+        // Toujours : git ne va chercher aucun objet manquant.
         QProcessEnvironment env;
         env.insert(QStringLiteral("A"), QStringLiteral("1"));
-        QCOMPARE(GitSafety::environment(env, {}), env);
+        const QProcessEnvironment offline = GitSafety::environment(env, {});
+        QCOMPARE(offline.value(QStringLiteral("GIT_NO_LAZY_FETCH")), QStringLiteral("1"));
+        QCOMPARE(offline.value(QStringLiteral("GIT_ALLOW_PROTOCOL")), QStringLiteral("none"));
+        QCOMPARE(offline.value(QStringLiteral("A")), QStringLiteral("1"));
+        QVERIFY(!offline.contains(QStringLiteral("GIT_CONFIG_COUNT")));
         // Clé gardée entière (avec son « = »), valeur vide présente.
         const QProcessEnvironment out = GitSafety::environment(env, settings);
         QCOMPARE(out.value(QStringLiteral("GIT_CONFIG_COUNT")), QStringLiteral("2"));
@@ -201,6 +213,61 @@ private Q_SLOTS:
         QVERIFY(git(m_dir, {QStringLiteral("symbolic-ref"), QStringLiteral("-q"), QStringLiteral("HEAD")}));
 
         QCOMPARE(witnesses(), QStringList());
+    }
+
+    // Filtre au nom vide ou qui n'est pas de l'UTF-8, et clone partiel dont un objet manque
+    // (git lance alors le programme nommé par le dépôt pour aller le chercher).
+    void piegesDiscrets_data()
+    {
+        QTest::addColumn<QByteArray>("name");
+        QTest::addColumn<bool>("lazy");
+        QTest::addColumn<bool>("works");   // git rend quand même l'état du dépôt
+        QTest::newRow("nom vide") << QByteArray() << false << true;
+        QTest::newRow("nom non UTF-8") << QByteArray("\xff") << false << false;
+        QTest::newRow("clone partiel") << QByteArray() << true << false;
+    }
+    void piegesDiscrets()
+    {
+        if (GitRepository::gitProgram().isEmpty())
+            QSKIP("git absent");
+        QFETCH(QByteArray, name);
+        QFETCH(bool, lazy);
+        QFETCH(bool, works);
+        QTemporaryDir tmp;
+        const QString dir = tmp.path();
+        const QString witness = dir + QStringLiteral("/PWNED");
+        QVERIFY(git(dir, {QStringLiteral("init"), QStringLiteral("-q")}));
+        write(dir + QStringLiteral("/f"), "a\n");
+        QVERIFY(git(dir, {QStringLiteral("add"), QStringLiteral("f")}));
+        QVERIFY(git(dir, {QStringLiteral("commit"), QStringLiteral("-qm"), QStringLiteral("i")}));
+        QByteArray tree;
+        QVERIFY(git(dir, {QStringLiteral("rev-parse"), QStringLiteral("HEAD^{tree}")}, &tree));
+        QFile config(dir + QStringLiteral("/.git/config"));
+        QVERIFY(config.open(QIODevice::Append));
+        if (lazy) {
+            config.write("[core]\n\trepositoryformatversion = 1\n[extensions]\n\tpartialClone = o\n[remote \"o\"]\n\turl = "
+                         + dir.toUtf8() + "\n\tpromisor = true\n\tuploadpack = \"touch " + witness.toUtf8()
+                         + "; false\"\n[protocol]\n\tallow = always\n[protocol \"file\"]\n\tallow = always\n");
+            QVERIFY(QFile::remove(dir + QStringLiteral("/.git/objects/") + QString::fromLatin1(tree.left(2))
+                                  + QLatin1Char('/') + QString::fromLatin1(tree.mid(2))));
+        } else {
+            config.write("[filter \"" + name + "\"]\n\tclean = \"touch " + witness.toUtf8() + "; cat\"\n");
+            write(dir + QStringLiteral("/.gitattributes"), "f filter=" + name + '\n');
+        }
+        config.close();
+        write(dir + QStringLiteral("/f"), "b\n");   // même taille : contenu relu, donc filtré
+
+        GitCommand command;
+        QSignalSpy finished(&command, &GitCommand::finished);
+        command.start(dir, {QStringLiteral("status"), QStringLiteral("--porcelain")});
+        QVERIFY(finished.wait(10000));
+        QVERIFY(!QFile::exists(witness));
+        const auto result = finished.constFirst().constFirst().value<GitCommand::Result>();
+        QCOMPARE(result.ok(), works);
+        QVERIFY(works || !result.errors.isEmpty());
+        // Le piège est bien armé : git seul le déclenche.
+        git(dir, {QStringLiteral("status"), QStringLiteral("--porcelain")});
+        QVERIFY(QFile::exists(witness));
     }
 
     // Deux trous des garde-fous : un filtre dont le nom contient « = » (« -c filter.x=y.clean= »

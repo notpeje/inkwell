@@ -33,17 +33,19 @@ QString SearchPattern::errorString() const
     return m_re.isValid() ? QString() : QObject::tr("Expression régulière invalide");
 }
 
-QList<SearchPattern::Occurrence> SearchPattern::findAll(const QString &text, int limit) const
+QList<SearchPattern::Occurrence> SearchPattern::findAll(const QString &text, int limit, qsizetype from, bool *gaveUp) const
 {
     QList<Occurrence> list;
     if (!isValid())
         return list;
     // globalMatch avance d'elle-même après une occurrence vide.
-    QRegularExpressionMatchIterator it = m_re.globalMatch(text);
+    QRegularExpressionMatchIterator it = m_re.globalMatch(text, from);
     while (it.hasNext() && (limit < 0 || list.size() < limit)) {
         const QRegularExpressionMatch m = it.next();
         list << Occurrence{m.capturedStart(), m.capturedLength(), m.capturedTexts()};
     }
+    if (gaveUp)
+        *gaveUp = !it.isValid();
     return list;
 }
 

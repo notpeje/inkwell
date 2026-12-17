@@ -110,7 +110,7 @@ void SearchController::showFilePreview()
         summary = tr("Aucun fichier ouvert");
     } else if (options.pattern.isEmpty()) {
         summary = tr("Motif vide");
-    } else if (!TextSearch::isValid(editor, options)) {
+    } else if (!TextSearch::isValid(options)) {
         summary = tr("Regex invalide");
     } else {
         FileHits file;

@@ -1608,10 +1608,10 @@ void MainWindow::createNotebook()
         }
         dir = m_vault->vault()->notesDir();
     }
-    if (const QString link = NotebookSpace::linkInState(dir); !link.isEmpty()) {
+    if (const QString intruder = NotebookSpace::intruderInState(dir); !intruder.isEmpty()) {
         m_vault->lock();
         m_notebookClaim->release();
-        flash(tr("Cahier refusé : %1 est un lien vers un autre fichier").arg(link), MessageTime::Long);
+        flash(tr("Cahier refusé : %1 n'est pas un fichier ordinaire").arg(intruder), MessageTime::Long);
         return;
     }
     m_notebook = new NotebookSpace(dir, m_mainMenu.get(), m_spaces);

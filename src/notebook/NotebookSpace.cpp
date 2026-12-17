@@ -68,7 +68,7 @@ NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
     , m_fileSync(new FileSyncController(m_tabs, m_diskBar, this))
     , m_recoveryBar(new NoticeBar(m_editorArea))
     , m_saver(new NoteSaver(m_tabs, m_fileSync->watcher(), this))
-    , m_backups(new BackupStore(stateDir(dir), m_tabs, this))
+    , m_backups(new BackupStore(stateDir(dir), m_tabs, this, dir))
     , m_index(new ProjectIndex(this))
     , m_notes(new NoteIndex(dir, QDir(stateDir(dir)).filePath(QStringLiteral("index.json")),
                             QDir(NoteTemplates(dir).dir()).dirName(), this))
@@ -119,7 +119,7 @@ void NotebookSpace::setGuard(std::function<bool()> guard)
     m_saver->setGuard(std::move(guard));
 }
 
-QString NotebookSpace::linkInState(const QString &dir)
+QString NotebookSpace::intruderInState(const QString &dir)
 {
     const QString state = stateDir(dir);
     if (QFileInfo(state).isSymLink())
@@ -127,7 +127,7 @@ QString NotebookSpace::linkInState(const QString &dir)
     for (QDirIterator it(state, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
                          QDirIterator::Subdirectories); it.hasNext();) {
         const QFileInfo info = it.nextFileInfo();
-        if (info.isSymLink())
+        if (info.isSymLink() || (!info.isFile() && !info.isDir()))
             return info.filePath();
     }
     return {};

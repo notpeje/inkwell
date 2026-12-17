@@ -4,6 +4,7 @@
 #include "editor/EditorTab.h"
 #include "editor/TextSearch.h"
 
+#include <QElapsedTimer>
 #include <QTest>
 
 using Match = TextSearch::Match;
@@ -100,13 +101,13 @@ private Q_SLOTS:
                  (QList<QString>{QStringLiteral("12"), QStringLiteral("345")}));
         QCOMPARE(TextSearch::findAll(&e, regex(QStringLiteral("^\\w"))).size(), 2);
         QString error;
-        QVERIFY(!TextSearch::isValid(&e, regex(QStringLiteral("(abc")), &error));
+        QVERIFY(!TextSearch::isValid(regex(QStringLiteral("(abc")), &error));
         QVERIFY(!error.isEmpty());
         QVERIFY(TextSearch::findAll(&e, regex(QStringLiteral("(abc"))).isEmpty());
-        QVERIFY(TextSearch::isValid(&e, regex(QStringLiteral("(abc)"))));
-        QVERIFY(!TextSearch::isValid(&e, literal(QString())));
+        QVERIFY(TextSearch::isValid(regex(QStringLiteral("(abc)"))));
+        QVERIFY(!TextSearch::isValid(literal(QString())));
         // Le texte d'une recherche littérale n'est pas une regex.
-        QVERIFY(TextSearch::isValid(&e, literal(QStringLiteral("(abc"))));
+        QVERIFY(TextSearch::isValid(literal(QStringLiteral("(abc"))));
     }
 
     void occurrencesVides()
@@ -123,6 +124,36 @@ private Q_SLOTS:
         e.setText(QStringLiteral("a\nb"));
         QCOMPARE(TextSearch::replaceAll(&e, regex(QStringLiteral("$")), QStringLiteral(";")), 2);
         QCOMPARE(e.text(), QStringLiteral("a;\nb;"));
+    }
+
+    // Le std::regex de Scintilla plantait dès 12 000 caractères, et gelait sur (a+)+$.
+    void ligneGeanteEtRegexCouteuse()
+    {
+        EditorTab e;
+        e.setText(QString(500000, QLatin1Char('a')) + QStringLiteral("b\nx = 1"));
+        QElapsedTimer clock;
+        clock.start();
+        QVERIFY(TextSearch::findAll(&e, regex(QStringLiteral(".*x"))).size() == 1);
+        QCOMPARE(*TextSearch::find(&e, regex(QStringLiteral("a+b")), 0), (Match{0, 500001}));
+        TextSearch::findAll(&e, regex(QStringLiteral("(a|b)*c")));
+        // Lignes toutes coûteuses : abandon au bout de quelques-unes.
+        e.setText(QString(QString(40, QLatin1Char('a')) + QStringLiteral("b\n")).repeated(2000));
+        QVERIFY(TextSearch::findAll(&e, regex(QStringLiteral("(a+)+$"))).isEmpty());
+        QVERIFY(clock.elapsed() < 10000);
+    }
+
+    // Positions en octets : accents et emoji avant l'occurrence, sur la même ligne.
+    void regexApresAccents()
+    {
+        EditorTab e;
+        e.setText(QStringLiteral("é😀a1\r\né a2 a3"));
+        const auto all = TextSearch::findAll(&e, regex(QStringLiteral("a(\\d)")));
+        QCOMPARE(texts(e, all), (QList<QString>{QStringLiteral("a1"), QStringLiteral("a2"), QStringLiteral("a3")}));
+        QCOMPARE(*TextSearch::find(&e, regex(QStringLiteral("a\\d")), all.at(1).end), all.at(2));
+        QCOMPARE(*TextSearch::find(&e, regex(QStringLiteral("a\\d")), all.at(2).start, false), all.at(1));
+        QCOMPARE(TextSearch::captures(&e, regex(QStringLiteral("a(\\d)")), all.at(2)).value(1), QStringLiteral("3"));
+        QVERIFY(TextSearch::replace(&e, regex(QStringLiteral("a(\\d)")), all.at(1), QStringLiteral("<$1>")) > 0);
+        QCOMPARE(e.text(), QStringLiteral("é😀a1\r\né <2> a3"));
     }
 
     void remplacerUne()

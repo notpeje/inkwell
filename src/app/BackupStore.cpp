@@ -28,9 +28,10 @@ std::unique_ptr<QLockFile> lockFor(const QString &dir)
 
 } // namespace
 
-BackupStore::BackupStore(const QString &stateDir, EditorTabs *tabs, QObject *parent)
+BackupStore::BackupStore(const QString &stateDir, EditorTabs *tabs, QObject *parent, const QString &onlyIn)
     : QObject(parent)
     , m_root(stateDir + QStringLiteral("/backups"))
+    , m_onlyIn(onlyIn)
     , m_tabs(tabs)
     , m_timer(new QTimer(this))
 {
@@ -72,6 +73,21 @@ QByteArray BackupStore::hashOf(const QString &path)
     if (path.isEmpty() || !QFileInfo(path).isFile() || !file.open(QIODevice::ReadOnly))
         return {};
     return FileWatcher::fingerprint(file.readAll());
+}
+
+bool BackupStore::isAllowed(const QString &path) const
+{
+    if (m_onlyIn.isEmpty())
+        return true;
+    if (!QDir::isAbsolutePath(path))
+        return false;
+    // Première partie qui existe, liens suivis ; un lien cassé mène on ne sait où.
+    QString existing = QDir::cleanPath(path);
+    while (!QFileInfo::exists(existing) && !QFileInfo(existing).isSymLink())
+        existing = QFileInfo(existing).path();
+    const QString root = QFileInfo(m_onlyIn).canonicalFilePath();
+    const QString real = QFileInfo(existing).canonicalFilePath();
+    return !root.isEmpty() && (real == root || real.startsWith(root + QLatin1Char('/')));
 }
 
 bool BackupStore::ensureDir()
@@ -175,6 +191,8 @@ const QList<BackupStore::Backup> &BackupStore::findOrphans()
                 unreadable = true;
                 continue;
             }
+            if (!isAllowed(backup.path))
+                backup.path.clear();
             // Enregistré juste avant l'arrêt : rien à récupérer.
             const std::optional<QByteArray> bytes = TextEncoding::encode(backup.text, backup.encoding);
             if (!backup.path.isEmpty() && bytes && FileWatcher::fingerprint(*bytes) == hashOf(backup.path))

@@ -42,8 +42,10 @@ public:
     static constexpr int Delay = 2000;                      // ms après une modification
     static constexpr int MaxTextSize = 16 * 1024 * 1024;    // au-delà : pas de copie
 
-    // Suit les onglets de tabs (non propriétaire), présents et à venir.
-    BackupStore(const QString &stateDir, EditorTabs *tabs, QObject *parent = nullptr);
+    // Suit les onglets de tabs (non propriétaire), présents et à venir. onlyIn : l'état peut
+    // venir d'ailleurs (cahier reçu) ; une copie d'un fichier hors de ce dossier est rendue
+    // sans titre, elle ne doit pas pouvoir l'écraser.
+    BackupStore(const QString &stateDir, EditorTabs *tabs, QObject *parent = nullptr, const QString &onlyIn = {});
     ~BackupStore() override;
 
     // Copies laissées par des fenêtres mortes, réservées à cette fenêtre jusqu'à restore ou
@@ -67,8 +69,10 @@ private:
     bool write(const QString &file, const EditorTab *editor) const;
     static bool read(const QString &file, Backup *backup);
     static QByteArray hashOf(const QString &path);
+    bool isAllowed(const QString &path) const;
 
     QString m_root;   // <état>/backups
+    QString m_onlyIn;   // vide : partout
     QString m_dir;
     EditorTabs *m_tabs;
     QTimer *m_timer;

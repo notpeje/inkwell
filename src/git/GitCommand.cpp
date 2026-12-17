@@ -81,14 +81,24 @@ QProcess *GitCommand::spawn(void (GitCommand::*onEnd)(QProcess *))
 
 void GitCommand::onConfigEnd(QProcess *config)
 {
-    // Sortie 1 : aucun filtre. Config illisible : git la refusera de toute façon.
-    QList<Setting> settings;
-    if (config->error() != QProcess::FailedToStart && config->exitStatus() == QProcess::NormalExit
-        && config->exitCode() == 0)
-        settings = GitSafety::filterSettings(config->readAllStandardOutput());
+    // Sortie 1 : aucun filtre. Sans la liste complète, la commande n'est pas lancée.
+    Result refused;
+    refused.started = config->error() != QProcess::FailedToStart;
+    refused.exited = refused.started && config->exitStatus() == QProcess::NormalExit;
+    if (!refused.exited || config->exitCode() > 1) {
+        refused.errors = config->readAllStandardError();
+        finish(std::move(refused));
+        return;
+    }
+    const auto settings = GitSafety::filterSettings(config->readAllStandardOutput());
+    if (!settings) {
+        refused.errors = tr("Dépôt refusé : sa configuration contient un filtre au nom illisible").toUtf8();
+        finish(std::move(refused));
+        return;
+    }
     m_process = nullptr;
     discard(config);
-    startGit(settings);
+    startGit(*settings);
 }
 
 void GitCommand::startGit(const QList<Setting> &settings)

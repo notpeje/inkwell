@@ -14,10 +14,10 @@ QStringList GitSafety::baseOptions()
             QStringLiteral("-c"), QStringLiteral("submodule.recurse=false")};
 }
 
-QList<GitSafety::Setting> GitSafety::filterSettings(const QByteArray &listing)
+std::optional<QList<GitSafety::Setting>> GitSafety::filterSettings(const QByteArray &listing)
 {
     // Enregistrements : portée \0 clé \n valeur \0 (clé : filter.<nom>.<propriété>,
-    // le nom pouvant contenir des points et des « = »).
+    // le nom pouvant être vide, ou contenir des points et des « = »).
     static const QHash<QByteArray, QString> programs = {
         {"gpg.program", QStringLiteral("gpg")},
         {"gpg.openpgp.program", QStringLiteral("gpg")},
@@ -40,12 +40,17 @@ QList<GitSafety::Setting> GitSafety::filterSettings(const QByteArray &listing)
             settings << Setting{QString::fromLatin1(key), programs.value(key)};
             continue;
         }
-        if (key.startsWith("hook.") && dot > 5) {
+        const bool hook = key.startsWith("hook.") && dot > 4;
+        const bool filter = key.startsWith("filter.") && dot > 6;
+        if (!hook && !filter)
+            continue;
+        // Nom qui n'est pas de l'UTF-8 : c'est un autre nom qui serait neutralisé.
+        if (QString::fromUtf8(key).toUtf8() != key)
+            return std::nullopt;
+        if (hook) {
             settings << Setting{QString::fromUtf8(key.left(dot)) + QStringLiteral(".enabled"), QStringLiteral("false")};
             continue;
         }
-        if (!key.startsWith("filter.") || dot <= 7)
-            continue;
         const QString name = QString::fromUtf8(key.mid(7, dot - 7));
         if (!seen.contains(name)) {
             seen.insert(name);
@@ -65,6 +70,11 @@ QList<GitSafety::Setting> GitSafety::filterSettings(const QByteArray &listing)
 
 QProcessEnvironment GitSafety::environment(QProcessEnvironment env, const QList<Setting> &settings)
 {
+    // Objet manquant d'un clone partiel : git irait le chercher seul, avec le programme nommé
+    // par le dépôt (remote.<nom>.uploadpack, core.sshCommand…). Deux verrous : le premier
+    // n'existe que depuis git 2.45 ; le second l'emporte sur protocol.*.allow du dépôt.
+    env.insert(QStringLiteral("GIT_NO_LAZY_FETCH"), QStringLiteral("1"));
+    env.insert(QStringLiteral("GIT_ALLOW_PROTOCOL"), QStringLiteral("none"));
     if (settings.isEmpty())
         return env;
     // Réglages déjà passés ainsi par l'utilisateur : gardés, les nôtres viennent après
