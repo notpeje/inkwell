@@ -8,6 +8,8 @@
 #include <QPointer>
 #include <QWidget>
 
+#include <functional>
+
 class EditorTab;
 class MarkdownBrowser;
 class PanelHeader;
@@ -29,6 +31,9 @@ public:
     // Onglet montré et dossier du projet (vide, ou fichier ailleurs : dossier du fichier).
     void setEditor(EditorTab *editor, const QString &projectDir);
     EditorTab *editor() const { return m_editor; }
+    // Texte transformé avant l'affichage (liens [[note]] du cahier).
+    using Filter = std::function<QString(const QString &text, const QString &path)>;
+    void setFilter(Filter filter) { m_filter = std::move(filter); }
     void refresh();
 
     QString summary() const;
@@ -50,4 +55,5 @@ private:
     QString m_projectDir;
     QString m_baseDir;
     QString m_rootDir;
+    Filter m_filter;
 };

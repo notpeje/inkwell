@@ -76,10 +76,11 @@ void FileActions::newFile(const QString &dir)
     createFile(title, askPath(title, dir, {}));
 }
 
-void FileActions::newDrawing(const QString &dir, const QString &suffix)
+QString FileActions::newDrawing(const QString &dir, const QString &suffix)
 {
     const QString title = tr("Nouveau dessin");
-    createFile(title, askPath(title, dir, {}, suffix));
+    const QString path = askPath(title, dir, {}, suffix);
+    return createFile(title, path) ? path : QString();
 }
 
 bool FileActions::create(const QString &title, const QString &dir, const QString &name, const QByteArray &content)

@@ -50,12 +50,17 @@
 | | `GitSafety` | garde-fous de toute commande git face à un dépôt piégé : `core.fsmonitor`, hooks et descente dans les sous-modules coupés, filtres définis par le dépôt neutralisés | ✓ |
 | | `GitShow` | modifications sous le graphe : `git show --stat --patch <oid>`, ou `git diff HEAD` + fichiers non suivis ; à la demande, une lecture à la fois, coupée au-delà de 2 Mo | ✓ |
 | `src/draw` | `DrawPage` | page de dessin : barre d'outils et feuille ; ni fichier ni onglet | ✓ |
+| | `DrawImage` | image d'un `.excalidraw` pour l'aperçu | ✓ |
 | | `DrawCanvas`, `TextOverlay` | feuille : souris, sélection, zoom, saisie du texte | ✓ |
 | | `DrawScene`, `DrawElement` | éléments, annulation, format `.excalidraw` (champs inconnus gardés) | ✓ |
 | | `DrawRenderer`, `RoughGenerator`, `StrokeSmoother`, `HandFont`, `ToolIcons` | tracé fait main (portage de rough.js), police Virgil, icônes | ✓ |
 | `src/notebook` | `NotebookSpace` | le cahier : second espace de la fenêtre (onglets, arbre, recherche, ctrl-p, aperçu) sur son dossier ; état dans `<cahier>/.inkwell`, chemins relatifs ; créé à la première bascule | ✓ |
 | | `NoteSaver` | enregistrement automatique des notes ; attend si le fichier du disque n'est plus celui qu'on connaît | ✓ |
 | | `DrawingTab` | pose une `DrawPage` sur l'`EditorTab` d'un `.excalidraw` et tient les deux d'accord | ✓ |
+| | `WikiLinks` | lecture des `[[liens]]`, tags et propriétés ; réécriture ; Markdown pour l'aperçu | ✓ |
+| | `NoteIndex` | index du cahier en tâche de fond, cache `.inkwell/index.json` ; résolution, rétroliens, renommage | ✓ |
+| | `NoteLinks` | liens dans l'éditeur : couleur, ctrl-clic, complétion (`Autocomplete::setSource`) | ✓ |
+| | `BacklinkFinder` | liste des notes qui mènent à celle-ci | ✓ |
 | | `NoteTemplates`, `NewNoteDialog` | modèles (notes du dossier `Modèles`) et dialogue de création | ✓ |
 | | `NotebookClaim` | une seule fenêtre tient le cahier : `flock` sur `<cahier>/.inkwell/lock`, demande par socket locale, reprise forcée d'un tenant figé | ✓ |
 | | `NotebookLocator` | dossier du cahier : réglé, demandé, créé ou refusé (racine, dossier personnel) | ✓ |

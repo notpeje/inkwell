@@ -29,8 +29,8 @@ public:
     void setConfirmer(Confirmer confirmer) { m_confirm = std::move(confirmer); }
 
     void newFile(const QString &dir);
-    // Dessin du cahier : l'extension suffix est toujours ajoutée si elle manque.
-    void newDrawing(const QString &dir, const QString &suffix);
+    // Dessin du cahier : l'extension suffix est toujours ajoutée si elle manque. Chemin créé, ou vide.
+    QString newDrawing(const QString &dir, const QString &suffix);
     // Crée dir/name avec ce contenu, sans rien demander ; faux (erreur signalée) si impossible.
     bool create(const QString &title, const QString &dir, const QString &name, const QByteArray &content);
     void newFolder(const QString &dir);

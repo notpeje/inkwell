@@ -140,6 +140,13 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
   lisible par Excalidraw. Outils : `V` sélection, `R` rectangle, `E` ellipse, `A` flèche, `L` ligne,
   `P` crayon, `T` texte ; `ctrl-d` duplique, `ctrl-1` montre tout. La recherche et le remplacement
   laissent les dessins de côté. En mode code, un `.excalidraw` reste du texte (JSON).
+- `[[Paul]]` est un lien vers la note `Paul`, où qu'elle soit ; complétion après `[[`. Deux notes du même
+  nom : `[[Contacts/Paul]]`. `[[Paul#Titre]]` va au titre, `[[Paul|lui]]` change le texte de l'aperçu.
+  `ctrl-clic` ou `alt-enter` suit le lien ; une note absente (autre couleur) est créée à côté de celle-ci.
+- Renommer une note ou un dossier depuis l'arborescence met à jour les liens `[[…]]`. `ctrl-alt-b` liste les
+  notes qui mènent à la note ou au dessin ouvert.
+- `![[plan.excalidraw]]` montre le dessin dans l'aperçu (`|300` : largeur) ; `ctrl-alt-e` en crée un et
+  l'insère. Les modèles ne sont jamais la cible d'un lien.
 - Terminal, Git, IA et analyse du code y sont absents.
 - Les onglets ouverts et les copies de secours sont dans `<cahier>/.inkwell`.
 - Le dossier personnel et `/` sont refusés : le cahier doit avoir son propre dossier.
@@ -345,6 +352,9 @@ Linux). La section `keymap` change ses raccourcis :
 | `terminal:focus` | `alt-\``, `alt-²` | Affichage | passer de l'éditeur au terminal (montré au besoin) et retour |
 | `notebook:toggle` | `ctrl-shift-n` | Affichage | passer du code au cahier et inversement |
 | `notebook:new-drawing` | `ctrl-alt-n` | Affichage | nouveau dessin (mode cahier) |
+| `notebook:insert-drawing` | `ctrl-alt-e` | Affichage | nouveau dessin, inséré dans la note (mode cahier) |
+| `notebook:follow-link` | `alt-enter` | Affichage | suivre le lien `[[…]]` sous le curseur (mode cahier) |
+| `notebook:backlinks` | `ctrl-alt-b` | Affichage | notes qui mènent ici (mode cahier) |
 | `script:run` | `ctrl-shift-r` | Affichage | exécuter le script Python ou Bash de l'onglet dans le terminal, depuis son dossier ; enregistré d'abord s'il le faut. Interpréteur : ligne `#!` (options gardées), sinon `python3` ou `bash` ; un `.venv` ou `venv` à côté du script ou dans le projet remplace `python3`. Rien n'est lancé si le terminal est occupé |
 | `git:graph` | `ctrl-shift-g` | Affichage | graphe Git du dépôt à droite des éditeurs (à la place des résultats de recherche) ; s'il est visible, le cacher. Dans la page : clic ou ↑↓ montre les modifications du commit (ligne « Modifications en cours » en tête), ctrl-c copie le commit, échap ferme |
 | `markdown-preview:toggle` | `ctrl-shift-m` | Affichage | aperçu de l'onglet Markdown à droite des éditeurs, mis à jour pendant la frappe ; s'il est visible, le cacher. Clic sur un lien : fichier du projet, titre ou adresse web ; échap ferme. Images du projet seulement (pas de SVG ni d'image distante). Pandoc : blocs `:::` signalés par un filet, `{width=…}` des images respecté. Code coloré selon le langage du bloc (```` ```python ````) ; sessions `>>>` reconnues sans langage |

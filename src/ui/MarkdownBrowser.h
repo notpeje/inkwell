@@ -14,7 +14,10 @@
 #include "editor/CodeHighlighter.h"
 #include "editor/Theme.h"
 
+#include <QImage>
 #include <QTextBrowser>
+
+#include <functional>
 
 class QTimer;
 
@@ -30,6 +33,10 @@ public:
     // duquel rien n'est lu. Vides : aucune image. Le défilement est gardé.
     void showMarkdown(const QString &markdown, const QString &baseDir = {}, const QString &rootDir = {});
     void showText(const QString &text);
+    // Images d'un format que Qt ne lit pas (dessins du cahier) : path est déjà contrôlé. wanted :
+    // largeur demandée, 0 sinon ; page : largeur disponible. Image nulle : laissée au lecteur.
+    using ImageLoader = std::function<QImage(const QString &path, int wanted, int page)>;
+    void setImageLoader(ImageLoader loader) { m_loader = std::move(loader); }
 
     // Fichier ordinaire du projet visé par un lien ou une image ; vide : absent ou hors du
     // projet. « /docs/a.md » part de la racine du projet, comme sur GitHub.
@@ -81,4 +88,5 @@ private:
     QList<Run> m_runs;
     QTimer *m_resizeTimer;      // images remises à la largeur de la page
     bool m_hasImages = false;
+    ImageLoader m_loader;
 };

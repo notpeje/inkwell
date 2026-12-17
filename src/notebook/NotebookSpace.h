@@ -10,6 +10,7 @@
 #include "app/SessionStore.h"
 #include "config/EditorSettings.h"
 #include "editor/Theme.h"
+#include "notebook/NoteIndex.h"
 #include "notebook/NoteTemplates.h"
 
 #include <QPointer>
@@ -17,6 +18,7 @@
 
 #include <functional>
 
+class BacklinkFinder;
 class BackupStore;
 class DiskChangeBar;
 class EditorTab;
@@ -80,6 +82,11 @@ public:
     // dir vide : dossier demandé par le modèle, sinon racine du cahier.
     void newNote(const QString &dir = {});
     void newDrawing();
+    // Crée un dessin à côté de la note courante et y insère son lien.
+    void insertDrawing();
+    // Suit le lien sous le curseur ; une note absente est créée.
+    void followLinkAtCaret();
+    void toggleBacklinks();
     // Commande d'édition appliquée au dessin affiché ; faux s'il n'y en a pas, ou si elle
     // n'y a pas de sens.
     bool runDrawingCommand(const QString &id);
@@ -102,6 +109,8 @@ public:
     NoticeBar *recoveryBar() const { return m_recoveryBar; }
     // nullptr tant qu'ils n'ont pas servi.
     FileFinder *finder() const;
+    BacklinkFinder *backlinkFinder() const;
+    NoteIndex *noteIndex() const { return m_notes; }
     MarkdownView *markdownView() const { return m_markdown; }
 
 Q_SIGNALS:
@@ -114,6 +123,10 @@ private:
     void showEditor(EditorTab *editor);
     // Pose ou retire la page de dessin, selon le nom du fichier.
     void updateDrawing(EditorTab *editor);
+    void followLink(EditorTab *editor, const WikiLinks::Link &link);
+    // Fichier ou dossier renommé : les liens qui y menaient suivent.
+    void updateLinks(const QString &from, const QString &to);
+    bool rewriteLinks(const NoteIndex::Change &change);
     void connectParts();
     void setTreeVisible(bool visible);
     void saveSession();
@@ -135,12 +148,14 @@ private:
     NoticeBar *m_recoveryBar;
     NoteSaver *m_saver;
     BackupStore *m_backups;
-    ProjectIndex *m_index;
+    ProjectIndex *m_index;         // ctrl-p
+    NoteIndex *m_notes;            // liens, tags, propriétés
     FileActions *m_fileActions;
     QTimer *m_sessionTimer;
     MenuButton *m_treeMenuButton = nullptr;
     MenuButton *m_tabsMenuButton = nullptr;
     QPointer<FileFinder> m_finder;   // enfant de la fenêtre, par-dessus tout
+    QPointer<BacklinkFinder> m_backlinks;   // idem
     MarkdownView *m_markdown = nullptr;
     SessionStore m_sessions;
     NoteTemplates m_templates;

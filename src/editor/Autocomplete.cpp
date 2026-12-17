@@ -224,10 +224,28 @@ void Autocomplete::show(const QString &prefix, bool force)
     showList(candidates(prefix), caret - prefix.toUtf8().size());
 }
 
+bool Autocomplete::showExternal()
+{
+    if (!m_source || !hasSingleSelection())
+        return false;
+    int line = 0;
+    int index = 0;
+    m_editor->getCursorPosition(&line, &index);
+    const QString text = m_editor->text(line);
+    const auto answer = m_source(text.left(index), text.mid(index));
+    if (!answer)
+        return false;
+    const long caret = m_editor->SendScintilla(Sci::SCI_GETCURRENTPOS);
+    showList(answer->candidates, caret - answer->replaced.toUtf8().size());
+    return true;
+}
+
 void Autocomplete::textTyped(const QString &text)
 {
     const bool listOpen = m_editor->isListActive();
     if (text.isEmpty() || (!listOpen && !m_editor->settings().autocomplete))
+        return;
+    if (showExternal())
         return;
     if (!isWordChar(text.back())) {
         m_editor->cancelList();
@@ -238,12 +256,13 @@ void Autocomplete::textTyped(const QString &text)
 
 void Autocomplete::textErased()
 {
-    show(prefixAtCaret(), true);
+    if (!showExternal())
+        show(prefixAtCaret(), true);
 }
 
 void Autocomplete::activate()
 {
-    if (!hasSingleSelection())
+    if (!hasSingleSelection() || showExternal())
         return;
     const QString prefix = prefixAtCaret();
     const long caret = m_editor->SendScintilla(Sci::SCI_GETCURRENTPOS);

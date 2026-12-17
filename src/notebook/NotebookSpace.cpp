@@ -7,15 +7,19 @@
 #include "app/SearchController.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
+#include "draw/DrawImage.h"
 #include "draw/DrawPage.h"
+#include "notebook/BacklinkFinder.h"
 #include "notebook/DrawingTab.h"
 #include "notebook/NewNoteDialog.h"
+#include "notebook/NoteLinks.h"
 #include "notebook/NoteSaver.h"
 #include "project/FileTree.h"
 #include "project/ProjectIndex.h"
 #include "ui/DiskChangeBar.h"
 #include "ui/FileFinder.h"
 #include "ui/FindBar.h"
+#include "ui/MarkdownBrowser.h"
 #include "ui/MarkdownView.h"
 #include "ui/MenuButton.h"
 #include "ui/NoticeBar.h"
@@ -30,6 +34,8 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
+#include <QRegularExpression>
+#include <QSaveFile>
 #include <QSplitter>
 #include <QTimer>
 #include <QUrl>
@@ -61,6 +67,8 @@ NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
     , m_saver(new NoteSaver(m_tabs, m_fileSync->watcher(), this))
     , m_backups(new BackupStore(stateDir(dir), m_tabs, this))
     , m_index(new ProjectIndex(this))
+    , m_notes(new NoteIndex(dir, QDir(stateDir(dir)).filePath(QStringLiteral("index.json")),
+                            QDir(NoteTemplates(dir).dir()).dirName(), this))
     , m_fileActions(new FileActions(m_tabs, this))
     , m_sessionTimer(new QTimer(this))
     , m_sessions(stateDir(dir))
@@ -87,7 +95,13 @@ NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
 
 NotebookSpace::~NotebookSpace()
 {
-    delete m_finder;   // suit m_tabs et m_index, sans être notre enfant
+    delete m_finder;   // suivent m_tabs et les index, sans être nos enfants
+    delete m_backlinks;
+}
+
+BacklinkFinder *NotebookSpace::backlinkFinder() const
+{
+    return m_backlinks;
 }
 
 FileFinder *NotebookSpace::finder() const
@@ -181,6 +195,7 @@ void NotebookSpace::connectParts()
     // Frappe encore en attente écrite avant que le fichier ne change de nom ou ne parte.
     connect(m_fileTree, &FileTree::renameRequested, this, [this](const QString &path) {
         m_saver->flush();
+        m_notes->ensureReady();   // où mènent les liens avant
         m_fileActions->rename(path);
     });
     connect(m_fileTree, &FileTree::trashRequested, this, [this](const QString &path) {
@@ -193,11 +208,29 @@ void NotebookSpace::connectParts()
             m_tabs->openFile(path);
     });
     connect(m_fileActions, &FileActions::renamed, this,
-            [this](const QString &, const QString &to) { m_fileTree->reveal(to); });
+            [this](const QString &from, const QString &to) {
+                m_fileTree->reveal(to);
+                updateLinks(from, to);
+            });
+    connect(m_fileActions, &FileActions::created, m_notes, [this](const QString &path, bool isDir) {
+        if (!isDir)
+            m_notes->updateFile(path);
+    });
+    connect(m_fileActions, &FileActions::changed, m_notes, &NoteIndex::refresh);
+    connect(m_tabs, &EditorTabs::fileSaved, this, [this](const QString &path) {
+        m_notes->updateFile(path);
+        // Dessin montré dans l'aperçu de la note d'à côté.
+        if (m_markdown && !m_markdown->isHidden() && DrawingTab::supports(path))
+            m_markdown->refresh();
+    });
 
     connect(m_tabs, &EditorTabs::currentEditorChanged, this, &NotebookSpace::showEditor);
     connect(m_tabs, &EditorTabs::editorOpened, this, [this](EditorTab *editor) {
         connect(editor, &EditorTab::filePathChanged, this, [this, editor] { updateDrawing(editor); });
+        auto *links = new NoteLinks(editor, m_notes);
+        links->setTheme(m_theme);
+        connect(links, &NoteLinks::followRequested, this,
+                [this, editor](const WikiLinks::Link &link) { followLink(editor, link); });
         updateDrawing(editor);
     });
     connect(m_tabs, &EditorTabs::editorClosing, this, [](EditorTab *editor) {
@@ -237,6 +270,8 @@ void NotebookSpace::connectParts()
     connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
         if (state != Qt::ApplicationActive)
             m_saver->flush();
+        else   // notes changées par un autre programme entre-temps
+            m_notes->refresh();
     });
 
     m_sessionTimer->setSingleShot(true);
@@ -318,6 +353,7 @@ void NotebookSpace::restore()
     if (current)
         m_tabs->setCurrentWidget(current);
     m_sessionActive = true;
+    m_notes->refresh();
     RecoveryOffer::show(m_recoveryBar, m_backups);
 }
 
@@ -372,9 +408,12 @@ void NotebookSpace::applySettings(const EditorSettings &settings, const Theme &t
     m_fileTree->setTheme(theme);
     if (m_markdown)
         m_markdown->setTheme(theme);
-    for (EditorTab *editor : m_tabs->editors())
+    for (EditorTab *editor : m_tabs->editors()) {
         if (DrawingTab *drawing = DrawingTab::of(editor))
             drawing->setTheme(theme);
+        if (auto *links = editor->findChild<NoteLinks *>(Qt::FindDirectChildrenOnly))
+            links->setTheme(theme);
+    }
 }
 
 void NotebookSpace::setReservedKeys(const QList<QKeySequence> &keys)
@@ -429,6 +468,147 @@ void NotebookSpace::newNote(const QString &dir)
 void NotebookSpace::newDrawing()
 {
     m_fileActions->newDrawing(m_dir, DrawingTab::suffix());
+}
+
+void NotebookSpace::insertDrawing()
+{
+    EditorTab *editor = textEditor();
+    if (!MarkdownView::supports(editor)) {
+        Q_EMIT message(tr("Un dessin s'insère dans une note"));
+        return;
+    }
+    m_notes->ensureReady();
+    const QString path = m_fileActions->newDrawing(QFileInfo(editor->filePath()).absolutePath(), DrawingTab::suffix());
+    if (path.isEmpty())
+        return;
+    const QString text = QStringLiteral("![[%1]]").arg(m_notes->linkText(m_notes->relative(path)));
+    int line = 0;
+    int column = 0;
+    editor->getCursorPosition(&line, &column);
+    editor->insert(text);
+    editor->setCursorPosition(line, column + int(text.size()));
+}
+
+// --- Liens ----------------------------------------------------------------------
+
+void NotebookSpace::followLinkAtCaret()
+{
+    EditorTab *editor = textEditor();
+    const auto *links = editor ? editor->findChild<NoteLinks *>(Qt::FindDirectChildrenOnly) : nullptr;
+    if (const auto link = links ? links->linkAtCaret() : std::nullopt)
+        followLink(editor, *link);
+    else
+        Q_EMIT message(tr("Pas de lien [[…]] sous le curseur"));
+}
+
+void NotebookSpace::followLink(EditorTab *editor, const WikiLinks::Link &link)
+{
+    const QString title = tr("Suivre le lien");
+    m_notes->ensureReady();
+    const QString from = m_notes->relative(editor->filePath());
+    EditorTab *opened = editor;
+    if (const QString file = m_notes->resolve(link.target, from); !file.isEmpty()) {
+        opened = m_tabs->openFile(m_notes->absolute(file));
+    } else if (!link.target.isEmpty()) {
+        // Absente : créée, à côté de la note ou dans le dossier écrit dans le lien.
+        QString name = link.target.section(QLatin1Char('/'), -1);
+        QString folder = QFileInfo(editor->filePath()).absolutePath();
+        static const QStringList images = {QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"),
+                                           QStringLiteral("gif"), QStringLiteral("webp"), QStringLiteral("bmp"),
+                                           QStringLiteral("svg"), QStringLiteral("pdf")};
+        if (images.contains(QFileInfo(name).suffix().toLower())) {
+            Q_EMIT message(tr("Fichier introuvable : %1").arg(link.target));
+            return;
+        }
+        if (link.target.contains(QLatin1Char('/'))) {
+            folder = m_templates.folderPath(link.target.section(QLatin1Char('/'), 0, -2));
+            if (folder.isEmpty() || !QDir().mkpath(folder)) {
+                Q_EMIT errorOccurred(title, tr("Ce lien sort du cahier : %1").arg(link.target));
+                return;
+            }
+        }
+        QByteArray content;
+        if (!DrawingTab::supports(name)) {
+            if (name.endsWith(QLatin1String(".md"), Qt::CaseInsensitive))
+                name.chop(3);
+            content = "# " + name.toUtf8() + "\n\n";
+            name += QStringLiteral(".md");
+        }
+        if (m_fileActions->create(title, folder, name, content))
+            Q_EMIT message(tr("Créé : %1").arg(m_notes->relative(QDir(folder).filePath(name))));
+        return;
+    }
+    if (!opened || link.heading.isEmpty())
+        return;
+    static const QRegularExpression heading(QStringLiteral("\\A {0,3}#{1,6}\\s+(.*?)\\s*#*\\s*\\z"));
+    for (int line = 0; line < opened->lines(); ++line) {
+        const auto match = heading.match(opened->text(line));
+        if (match.hasMatch() && match.captured(1).compare(link.heading, Qt::CaseInsensitive) == 0) {
+            opened->goTo(line);
+            return;
+        }
+    }
+    Q_EMIT message(tr("Titre introuvable : %1").arg(link.heading));
+}
+
+void NotebookSpace::toggleBacklinks()
+{
+    const EditorTab *editor = m_tabs->currentEditor();
+    if (!editor)
+        return;
+    m_saver->flush();
+    m_notes->ensureReady();
+    if (!m_backlinks)
+        m_backlinks = new BacklinkFinder(m_tabs, m_notes, window());
+    m_backlinks->toggle(editor->filePath());
+}
+
+void NotebookSpace::updateLinks(const QString &from, const QString &to)
+{
+    const QList<NoteIndex::Change> changes = m_notes->rename(m_notes->relative(from), m_notes->relative(to));
+    int done = 0;
+    QStringList failed;
+    for (const NoteIndex::Change &change : changes) {
+        if (rewriteLinks(change))
+            ++done;
+        else
+            failed << change.note;
+    }
+    if (!failed.isEmpty())
+        Q_EMIT errorOccurred(tr("Renommer"), tr("Liens non mis à jour dans :\n%1").arg(failed.join(QLatin1Char('\n'))));
+    else if (done > 0)
+        Q_EMIT message(done == 1 ? tr("Liens mis à jour dans 1 note") : tr("Liens mis à jour dans %1 notes").arg(done));
+}
+
+bool NotebookSpace::rewriteLinks(const NoteIndex::Change &change)
+{
+    if (m_guard && !m_guard())
+        return false;
+    const QString path = m_notes->absolute(change.note);
+    if (EditorTab *editor = m_tabs->findEditor(path)) {   // annulable ; NoteSaver l'écrira
+        int line = 0;
+        int column = 0;
+        editor->getCursorPosition(&line, &column);
+        editor->restoreText(WikiLinks::retarget(editor->text(), change.targets), editor->encoding());
+        editor->setCursorPosition(line, std::min(column, editor->lineLength(line)));
+        return true;
+    }
+    QFile file(path);
+    if (QFileInfo(path).isSymLink() || !file.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray data = file.readAll();
+    file.close();
+    const QString text = QString::fromUtf8(data);
+    const bool bom = data.startsWith("\xEF\xBB\xBF");
+    const auto encode = [bom](const QString &s) { return (bom ? QByteArray("\xEF\xBB\xBF") : QByteArray()) + s.toUtf8(); };
+    if (encode(text) != data)   // pas de l'UTF-8 : la réécrire l'abîmerait
+        return false;
+    QSaveFile out(path);
+    const QByteArray changed = encode(WikiLinks::retarget(text, change.targets));
+    if (!out.open(QIODevice::WriteOnly) || out.write(changed) != changed.size() || !out.commit())
+        return false;
+    m_notes->updateFile(path);
+    return true;
 }
 
 void NotebookSpace::setTreeVisible(bool visible)
@@ -493,6 +673,19 @@ void NotebookSpace::toggleMarkdown()
         m_editorSplitter->addWidget(m_markdown);
         m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_markdown), 2);
         m_markdown->setTheme(m_theme);
+        m_markdown->setFilter([this](const QString &text, const QString &path) {
+            return WikiLinks::toMarkdown(text, [this, from = m_notes->relative(path)](const QString &target) {
+                return m_notes->resolve(target, from);
+            });
+        });
+        m_markdown->browser()->setImageLoader([this](const QString &path, int wanted, int page) {
+            return DrawingTab::supports(path) ? DrawImage::render(path, wanted, page, m_theme.isDark, m_theme.background)
+                                              : QImage();
+        });
+        connect(m_notes, &NoteIndex::updated, m_markdown, [this] {
+            if (!m_markdown->isHidden())
+                m_markdown->refresh();
+        });
         connect(m_markdown, &MarkdownView::closeRequested, this, &NotebookSpace::closeMarkdown);
         connect(m_markdown, &MarkdownView::message, this, &NotebookSpace::message);
         connect(m_markdown, &MarkdownView::openRequested, this, [this](const QString &path) { m_tabs->openFile(path); });

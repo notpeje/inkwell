@@ -93,7 +93,8 @@ void MarkdownView::refresh()
     }
     QElapsedTimer clock;
     clock.start();
-    m_browser->showMarkdown(m_editor->text(), m_baseDir, m_rootDir);
+    const QString text = m_editor->text();
+    m_browser->showMarkdown(m_filter ? m_filter(text, m_editor->filePath()) : text, m_baseDir, m_rootDir);
     m_timer->setInterval(std::max(Delay, int(std::min<qint64>(clock.elapsed() * 4, 5000))));
 }
 

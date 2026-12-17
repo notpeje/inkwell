@@ -128,6 +128,9 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
          {QStringLiteral("ctrl-shift-t"), QStringLiteral("ctrl-`"), QStringLiteral("ctrl-²")}},
         {QStringLiteral("terminal:focus"), {QStringLiteral("alt-`"), QStringLiteral("alt-²")}},
         {QStringLiteral("notebook:new-drawing"), {QStringLiteral("ctrl-alt-n")}},
+        {QStringLiteral("notebook:insert-drawing"), {QStringLiteral("ctrl-alt-e")}},
+        {QStringLiteral("notebook:follow-link"), {QStringLiteral("alt-enter")}},
+        {QStringLiteral("notebook:backlinks"), {QStringLiteral("ctrl-alt-b")}},
         {QStringLiteral("script:run"), {QStringLiteral("ctrl-shift-r")}},
         {QStringLiteral("notebook:toggle"), {QStringLiteral("ctrl-shift-n")}},   // propre à Inkwell
         {QStringLiteral("symbols-view:toggle-file-symbols"), {QStringLiteral("ctrl-r")}},

@@ -385,6 +385,11 @@ QVariant MarkdownBrowser::loadResource(int type, const QUrl &name)
 
 QImage MarkdownBrowser::loadImage(const QString &path, const QString &fragment) const
 {
+    if (m_loader) {
+        const int page = std::max(50, viewport()->width() - 2 * Margin);
+        if (const QImage image = m_loader(path, MarkdownSource::imageWidth(fragment, page), page); !image.isNull())
+            return image;
+    }
     if (QFileInfo(path).size() > MaxImageFile)
         return {};
     QImageReader reader(path);

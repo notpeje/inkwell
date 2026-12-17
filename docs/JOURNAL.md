@@ -1279,3 +1279,22 @@ l'historique, rendu à la fermeture de l'onglet.
   laisser de côté le dossier `Modèles`.
 
 **Reste à faire** : avis de l'utilisateur sur les champs ; étape 38.
+
+## 2026-12-17 — Étape 38 : notes liées
+
+**Fait**
+- `WikiLinks`, `NoteIndex`, `NoteLinks`, `BacklinkFinder`, `DrawImage` ; `ctrl-alt-e`, `alt-enter`,
+  `ctrl-alt-b`. `Autocomplete::setSource`, `MarkdownView::setFilter`, `MarkdownBrowser::setImageLoader` :
+  sans effet en mode code.
+- Essai sur 5000 notes (`tst_notelinks`) : premier index 0,24 s, depuis le cache 0,07 s, en tâche de
+  fond ; rétroliens 3 ms, renommage 25 ms.
+
+**Décisions** (utilisateur)
+- Liens courts ; une note créée par un lien va dans le dossier de la note où l'on écrit.
+
+**Limites**
+- Seuls les renommages faits dans Inkwell mettent à jour les liens ; les liens Markdown ordinaires
+  `[x](a.md)` ne suivent pas.
+- Une note qui n'est pas en UTF-8 n'est pas indexée.
+
+**Reste à faire** : essai de l'utilisateur ; étape 39.

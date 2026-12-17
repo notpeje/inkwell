@@ -17,6 +17,7 @@
 #include <QStringList>
 
 #include <functional>
+#include <optional>
 
 class EditorTab;
 
@@ -40,7 +41,18 @@ public:
     // Éditeurs dont les mots sont proposés (les onglets ouverts, lui compris).
     using Peers = std::function<QList<EditorTab *>()>;
 
+    // Source propre à un contexte (liens du cahier) : prend la main sur les mots et les snippets
+    // quand elle répond. before, after : la ligne de part et d'autre du curseur.
+    struct External
+    {
+        QList<Candidate> candidates;   // vide : pas de liste
+        QString replaced;              // fin de before remplacée par le choix
+    };
+    using Source = std::function<std::optional<External>(const QString &before, const QString &after)>;
+
     explicit Autocomplete(EditorTab *editor);
+
+    void setSource(Source source) { m_source = std::move(source); }
 
     void setPeers(Peers peers) { m_peers = std::move(peers); }
 
@@ -66,6 +78,8 @@ public:
 private:
     // Montre la liste pour ce préfixe ; force : même sous la longueur minimale.
     void show(const QString &prefix, bool force);
+    // Vrai si m_source a répondu (liste montrée ou fermée).
+    bool showExternal();
     void showList(const QList<Candidate> &list, long replaceFrom);
     bool caretOnScreen() const;
     bool hasSingleSelection() const;
@@ -75,6 +89,7 @@ private:
 
     EditorTab *m_editor;   // non propriétaire : l'éditeur possède cet objet
     Peers m_peers;
+    Source m_source;
     mutable QStringList m_words;
     mutable bool m_dirty = true;
     QHash<QString, Candidate> m_shown;   // ligne de la liste → candidat

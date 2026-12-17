@@ -99,6 +99,7 @@ add_library(inkwell_core STATIC
     src/lint/LintTool.cpp src/lint/LintTool.h
     src/draw/DrawCanvas.cpp src/draw/DrawCanvas.h
     src/draw/DrawElement.cpp src/draw/DrawElement.h
+    src/draw/DrawImage.cpp src/draw/DrawImage.h
     src/draw/DrawPage.cpp src/draw/DrawPage.h
     src/draw/DrawRenderer.cpp src/draw/DrawRenderer.h
     src/draw/DrawScene.cpp src/draw/DrawScene.h
@@ -107,13 +108,17 @@ add_library(inkwell_core STATIC
     src/draw/StrokeSmoother.cpp src/draw/StrokeSmoother.h
     src/draw/TextOverlay.cpp src/draw/TextOverlay.h
     src/draw/ToolIcons.cpp src/draw/ToolIcons.h
+    src/notebook/BacklinkFinder.cpp src/notebook/BacklinkFinder.h
     src/notebook/DrawingTab.cpp src/notebook/DrawingTab.h
     src/notebook/NotebookClaim.cpp src/notebook/NotebookClaim.h
     src/notebook/NotebookLocator.cpp src/notebook/NotebookLocator.h
     src/notebook/NotebookSpace.cpp src/notebook/NotebookSpace.h
     src/notebook/NewNoteDialog.cpp src/notebook/NewNoteDialog.h
+    src/notebook/NoteIndex.cpp src/notebook/NoteIndex.h
+    src/notebook/NoteLinks.cpp src/notebook/NoteLinks.h
     src/notebook/NoteSaver.cpp src/notebook/NoteSaver.h
     src/notebook/NoteTemplates.cpp src/notebook/NoteTemplates.h
+    src/notebook/WikiLinks.cpp src/notebook/WikiLinks.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
     src/project/FileTree.cpp    src/project/FileTree.h

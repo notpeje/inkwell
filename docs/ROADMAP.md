@@ -268,12 +268,12 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests
 
 ## Étape 38 — Notes liées
-- [ ] `[[note]]` : couleur, complétion, ctrl-clic ; note créée si elle n'existe pas
-- [ ] Index du cahier (liens, tags, propriétés) construit en tâche de fond, gardé dans le cahier
-- [ ] Renommer une note met à jour les liens ; rétroliens à la demande
-- [ ] `![[croquis.excalidraw]]` : insertion d'un nouveau dessin, affichage dans l'aperçu
-- [ ] Essai sur un faux cahier de plusieurs milliers de notes
-- [ ] Tests
+- [x] `[[note]]` : couleur, complétion, ctrl-clic ; note créée si elle n'existe pas
+- [x] Index du cahier (liens, tags, propriétés) construit en tâche de fond, gardé dans le cahier
+- [x] Renommer une note met à jour les liens ; rétroliens à la demande
+- [x] `![[croquis.excalidraw]]` : insertion d'un nouveau dessin, affichage dans l'aperçu
+- [x] Essai sur un faux cahier de plusieurs milliers de notes
+- [x] Tests
 
 ## Étape 39 — Coffre chiffré
 - [ ] gocryptfs, au choix à la création du cahier ; clé de secours montrée une fois

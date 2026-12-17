@@ -23,6 +23,7 @@
 #include "git/GitGutter.h"
 #include "git/GitRepository.h"
 #include "lint/LintController.h"
+#include "notebook/BacklinkFinder.h"
 #include "notebook/NotebookLocator.h"
 #include "notebook/NotebookSpace.h"
 #include "project/FileTree.h"
@@ -327,7 +328,9 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
         {tr("&Affichage"),
          {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"),
           QStringLiteral("encoding-selector:show"), QStringLiteral("theme-selector:show"), QStringLiteral("-"),
-          QStringLiteral("notebook:toggle"), QStringLiteral("notebook:new-drawing"), QStringLiteral("-"),
+          QStringLiteral("notebook:toggle"), QStringLiteral("notebook:new-drawing"),
+          QStringLiteral("notebook:insert-drawing"), QStringLiteral("notebook:follow-link"),
+          QStringLiteral("notebook:backlinks"), QStringLiteral("-"),
           QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
           QStringLiteral("script:run"),
           QStringLiteral("markdown-preview:toggle"),
@@ -547,10 +550,17 @@ void MainWindow::registerViewCommands()
     c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { toggleTerminal(); });
     c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"), [this] { toggleTerminalFocus(); });
     c->add(QStringLiteral("notebook:toggle"), tr("Cahier / code"), [this] { toggleNotebook(); });
-    c->add(QStringLiteral("notebook:new-drawing"), tr("Nouveau dessin…"), [this] {
-        if (inNotebook())
-            m_notebook->newDrawing();
-    });
+    // Commandes du cahier, grisées en mode code (updateCommandStates).
+    const auto note = [this, c](const char *id, const QString &title, void (NotebookSpace::*run)()) {
+        c->add(QLatin1String(id), title, [this, run] {
+            if (inNotebook())
+                (m_notebook->*run)();
+        });
+    };
+    note("notebook:new-drawing", tr("Nouveau dessin…"), &NotebookSpace::newDrawing);
+    note("notebook:insert-drawing", tr("Insérer un nouveau dessin…"), &NotebookSpace::insertDrawing);
+    note("notebook:follow-link", tr("Suivre le lien"), &NotebookSpace::followLinkAtCaret);
+    note("notebook:backlinks", tr("Notes qui mènent ici…"), &NotebookSpace::toggleBacklinks);
     c->add(QStringLiteral("script:run"), tr("Exécuter le script"), [this] { runScript(); });
     c->add(QStringLiteral("markdown-preview:toggle"), tr("Afficher/masquer l'aperçu Markdown"), [this] { toggleMarkdown(); });
     c->add(QStringLiteral("git:changes"), tr("Relire et commiter les changements"), [this] { toggleGitChanges(); });
@@ -1319,7 +1329,8 @@ void MainWindow::dismissPopupsExcept(const QWidget *keep)
                               static_cast<FuzzyPopup *>(m_languageSelector),
                               static_cast<FuzzyPopup *>(m_branchSelector), static_cast<FuzzyPopup *>(m_symbolSelector),
                               static_cast<FuzzyPopup *>(m_goToLine),
-                              static_cast<FuzzyPopup *>(m_notebook ? m_notebook->finder() : nullptr)}) {
+                              static_cast<FuzzyPopup *>(m_notebook ? m_notebook->finder() : nullptr),
+                              static_cast<FuzzyPopup *>(m_notebook ? m_notebook->backlinkFinder() : nullptr)}) {
         if (popup && popup != keep && popup->isOpen())
             popup->dismiss();
     }
@@ -1637,8 +1648,11 @@ void MainWindow::updateCommandStates()
         QStringLiteral("application:open-your-snippets"), QStringLiteral("core:save-as"),
         QStringLiteral("symbols-view:toggle-file-symbols"), QStringLiteral("theme-selector:show")};
     const bool notebook = inNotebook();
-    m_commands->action(QStringLiteral("notebook:new-drawing"))->setEnabled(notebook);
     for (const QString &id : m_commands->ids()) {
+        if (id.startsWith(QLatin1String("notebook:")) && id != QLatin1String("notebook:toggle")) {
+            m_commands->action(id)->setEnabled(notebook);
+            continue;
+        }
         const bool codeOnly = single.contains(id)
             || std::any_of(families.cbegin(), families.cend(), [&id](const QString &f) { return id.startsWith(f); });
         if (!codeOnly)
