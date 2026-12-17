@@ -3,6 +3,8 @@
 Éditeur de code graphique léger inspiré de Pulsar/Atom, en C++20, Qt 6 Widgets et
 QScintilla. Exécutable : `ik`. Licence GPL-3.0.
 
+Présentation et guide d'utilisation : [`docs/presentation.html`](docs/presentation.html), à ouvrir dans un navigateur.
+
 Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xrdp, X forwarding).
 
 - Onglets, arborescence du projet avec icônes, 16 thèmes sombres ou clairs (Encre, Papier, Dracula,
@@ -25,7 +27,10 @@ Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xr
 - Erreurs soulignées pendant la frappe en Python (`ruff`) et Bash (`shellcheck`).
 - Git : lignes changées dans la marge, page pour relire, indexer et commiter, graphe.
 - Mode cahier (ctrl-shift-n) : des notes Markdown dans leur propre dossier, à part du projet, enregistrées
-  toutes seules, et des dessins à main levée au format Excalidraw.
+  toutes seules : liens `[[…]]` entre notes, modèles, tableaux de fiches, dessins à main levée au format
+  Excalidraw, et chiffrement par mot de passe en option (après la version 0.4.0).
+- IA en option : commenter, expliquer ou vérifier une sélection, avec toute API compatible OpenAI, locale
+  comprise. Désactivée par défaut.
 - Aperçu Markdown à droite du texte, mis à jour pendant la frappe, sans accès au réseau.
 - Mémoire utilisée affichée dans la barre d'état.
 
@@ -39,6 +44,7 @@ sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-base-dev-too
 Facultatif :
 - `shellcheck` (paquet, installé par défaut avec le `.deb`) et `ruff` (`uv tool install ruff` ou `pipx install ruff`) : erreurs
   soulignées en Bash et en Python ;
+- `gocryptfs` : cahier protégé par un mot de passe ;
 - `qt6-svg-plugins` : icône d'Inkwell dans la barre de titre et la barre des tâches ;
 - `desktop-file-utils` : validation du fichier `.desktop` par les tests.
 
@@ -173,6 +179,16 @@ palette de commandes (ctrl-shift-p) les montre aussi.
 | ctrl-shift-f | rechercher dans les fichiers du projet |
 | ctrl-alt-c / ctrl-alt-w / ctrl-alt-/ | options casse / mot entier / regex |
 
+| Cahier | |
+|---|---|
+| ctrl-shift-n | passer du code au cahier et inversement |
+| ctrl-n | nouvelle note, vide ou d'après un modèle |
+| alt-enter (ou ctrl-clic) | suivre le lien `[[…]]` |
+| ctrl-alt-b | notes qui mènent ici |
+| ctrl-alt-n / ctrl-alt-e | nouveau dessin / inséré dans la note |
+| ctrl-alt-g | tableau des fiches |
+| ctrl-alt-v | verrouiller le cahier chiffré |
+
 ## Configuration
 
 Un seul fichier, sans écran de réglages : `~/.config/inkwell/config.json`. Il est créé au
@@ -226,10 +242,12 @@ démarrage, ajoute 0,3 Mo de PSS et rien de mesurable au temps de démarrage.
 
 ## Documentation
 
+- `docs/presentation.html` : présentation et guide d'utilisation (un seul fichier, sans réseau)
 - `docs/ARCHITECTURE.md` : classes, flux, décisions
 - `docs/ROADMAP.md` : avancement
 - `docs/JOURNAL.md` : journal des sessions
 - `docs/CONFIG.md` : configuration, langages, commandes et raccourcis
+- `docs/CHANGELOG.md` : versions publiées
 
 ## Mod Claude Code « État d'Inkwell »
 

@@ -381,8 +381,12 @@ Linux). La section `keymap` change ses raccourcis :
 | `notebook:encrypt` | | Affichage | chiffrer un cahier existant (mode cahier) |
 | `notebook:export` | | Affichage | coffre en un seul fichier (mode cahier) |
 | `notebook:import` | | Affichage | remplacer le cahier par un coffre exporté |
+| `ai:comment-selection` | — | — | IA : commenter la sélection (clic droit) ; voir « IA » |
+| `ai:explain-selection` | — | — | IA : expliquer la sélection (clic droit) |
+| `ai:check-selection` | — | — | IA : vérifier la sélection (clic droit) |
 | `script:run` | `ctrl-shift-r` | Affichage | exécuter le script Python ou Bash de l'onglet dans le terminal, depuis son dossier ; enregistré d'abord s'il le faut. Interpréteur : ligne `#!` (options gardées), sinon `python3` ou `bash` ; un `.venv` ou `venv` à côté du script ou dans le projet remplace `python3`. Rien n'est lancé si le terminal est occupé |
 | `git:graph` | `ctrl-shift-g` | Affichage | graphe Git du dépôt à droite des éditeurs (à la place des résultats de recherche) ; s'il est visible, le cacher. Dans la page : clic ou ↑↓ montre les modifications du commit (ligne « Modifications en cours » en tête), ctrl-c copie le commit, échap ferme |
+| `git:switch-branch` | — | Affichage | changer de branche ou en créer une (aussi d'un clic sur la branche, dans la barre d'état) |
 | `markdown-preview:toggle` | `ctrl-shift-m` | Affichage | aperçu de l'onglet Markdown à droite des éditeurs, mis à jour pendant la frappe ; s'il est visible, le cacher. Clic sur un lien : fichier du projet, titre ou adresse web ; échap ferme. Images du projet seulement (pas de SVG ni d'image distante). Pandoc : blocs `:::` signalés par un filet, `{width=…}` des images respecté. Code coloré selon le langage du bloc (```` ```python ````) ; sessions `>>>` reconnues sans langage |
 | `git:changes` | `alt-shift-g` | Affichage | page des changements : fichiers modifiés et nouveaux (case : indexé), différences, message, commit (ctrl-entrée ; les hooks Git ne sont pas lancés). Clic dans les différences ou double-clic sur un fichier : l'ouvrir à la bonne ligne |
 | `git-diff:move-to-next-diff` | `alt-g down` | Affichage | changement suivant dans le fichier |

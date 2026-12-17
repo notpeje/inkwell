@@ -1387,3 +1387,16 @@ l'historique, rendu à la fermeture de l'onglet.
 - Non testés : coffre (gocryptfs absent), très gros dépôts, JSON géant, liens OSC 8.
 
 **Reste à faire** : publier une version corrective.
+
+## 2026-12-17 — Page de présentation, fusion du cahier
+
+**Fait**
+- `docs/presentation.html` : présentation et guide par usage, en un seul fichier sans réseau. Captures du vrai
+  `ik` sur un projet et un cahier de démonstration ; rendu vérifié dans Firefox seulement.
+- README : cahier, IA, `gocryptfs`. CONFIG : quatre commandes absentes de la liste (`git:switch-branch`, `ai:*`).
+- Branche `cahier` fusionnée dans `main` et poussée (étapes 34 à 41, audit de sécurité).
+
+**À savoir** : la liste des raccourcis de la page recopie celle de `docs/CONFIG.md` ; changer l'une, c'est changer
+l'autre.
+
+**Reste à faire** : essayer le coffre avec `gocryptfs`, puis publier une version.
