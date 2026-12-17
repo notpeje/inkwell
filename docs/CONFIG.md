@@ -170,7 +170,7 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
 - Terminal, Git, IA et analyse du code y sont absents.
 - Les onglets ouverts et les copies de secours sont dans `<cahier>/.inkwell`.
 - Le dossier personnel et `/` sont refusés : le cahier doit avoir son propre dossier.
-- Le contenu est **en clair** sur le disque.
+- Sans chiffrement, le contenu est **en clair** sur le disque.
 - `ctrl-shift-n` marche aussi depuis le terminal intégré.
 
 ## Thèmes

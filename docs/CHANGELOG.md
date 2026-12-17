@@ -4,6 +4,39 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.5.0 — 2026-12-17
+
+Mise à jour conseillée à tous : elle corrige des failles de sécurité présentes dans la 0.4.0.
+
+**Sécurité**
+- Ouvrir un dépôt Git piégé pouvait suffire à exécuter une commande. Trois pièges de ce genre sont
+  désormais bloqués.
+- Dans un clone partiel (`git clone --filter`), afficher un ancien commit ou changer de branche peut
+  maintenant échouer s'il manque des objets : passer alors par le terminal.
+
+**Nouveau : le cahier** (ctrl-shift-n)
+- Des notes Markdown dans leur propre dossier, à part du code, enregistrées toutes seules, avec
+  l'aperçu à droite. Le cahier suit d'une fenêtre à l'autre.
+- Liens `[[…]]` entre les notes, avec complétion ; renommer une note dans Inkwell met les liens à jour.
+  ctrl-alt-b liste les notes qui mènent à celle-ci.
+- Dessins à main levée (ctrl-alt-n), au format Excalidraw, visibles dans l'aperçu des notes.
+- Modèles de notes (ctrl-n) : Contact et Projet sont fournis, les autres sont à créer librement.
+- Tableaux de fiches (ctrl-alt-g) : une ligne par note, une colonne par propriété, à modifier sur place.
+- Chiffrement par mot de passe, en option, avec le paquet `gocryptfs`. Il est récent : garder une copie
+  de ses notes ailleurs.
+
+**Gros fichiers**
+- Frappe nettement plus rapide dans un fichier d'une seule ligne géante (JSON minifié), défilement
+  plus fluide dans les très gros journaux.
+- La mémoire des onglets fermés est rendue au système.
+
+**Correctif**
+- Une expression régulière coûteuse ne fige plus l'éditeur et ne le fait plus planter. Une ligne trop
+  longue à analyser est ignorée.
+
+**Documentation**
+- Présentation et guide d'utilisation : `docs/presentation.html`, dans le dépôt.
+
 ## v0.4.0 — 2026-12-16
 
 **Nouveau : quatre thèmes propres à Inkwell**

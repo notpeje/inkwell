@@ -1404,3 +1404,13 @@ l'historique, rendu à la fermeture de l'onglet.
 de la version de Qt de la machine.
 
 **Reste à faire** : essayer le coffre avec `gocryptfs`, puis publier une version.
+
+## 2026-12-17 — Publication de la version 0.5.0
+
+**Fait**
+- Cahier (étapes 34 à 40), endurance (41), correctifs de l'audit de sécurité. Notes dans
+  `docs/CHANGELOG.md`, page de présentation relue, validation et `.deb` vérifiés avant le tag.
+
+**À savoir**
+- `tst_vault` est sauté sans `gocryptfs` : le coffre n'a pas été retesté depuis l'étape 39. Avertissement dans les
+  notes de version et sur la page, à retirer après l'essai de l'utilisateur.

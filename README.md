@@ -28,7 +28,7 @@ Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xr
 - Git : lignes changées dans la marge, page pour relire, indexer et commiter, graphe.
 - Mode cahier (ctrl-shift-n) : des notes Markdown dans leur propre dossier, à part du projet, enregistrées
   toutes seules : liens `[[…]]` entre notes, modèles, tableaux de fiches, dessins à main levée au format
-  Excalidraw, et chiffrement par mot de passe en option (après la version 0.4.0).
+  Excalidraw, et chiffrement par mot de passe en option (depuis la version 0.5.0).
 - IA en option : commenter, expliquer ou vérifier une sélection, avec toute API compatible OpenAI, locale
   comprise. Désactivée par défaut.
 - Aperçu Markdown à droite du texte, mis à jour pendant la frappe, sans accès au réseau.
