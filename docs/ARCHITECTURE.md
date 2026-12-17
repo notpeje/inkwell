@@ -49,7 +49,7 @@
 | | `GitLogModel` | modèle table du graphe : description, auteur, date, commit court ; ligne « Modifications en cours » en tête ; voies recalculées à chaque historique | ✓ |
 | | `GitBranches` | branches pour la barre d'état : `git for-each-ref refs/heads refs/remotes`, `git switch` (`--track` pour une distante, `-c` pour en créer une) ; à la demande, une commande à la fois | ✓ |
 | | `GitCommand` | une commande git sans bloquer (QProcess) : lecture des filtres de la config puis la commande, résultat (sortie, erreur, code), abandon, sortie coupée ; utilisée par `GitRepository`, `GitLog`, `GitShow`, `GitBranches` | ✓ |
-| | `GitSafety` | garde-fous de toute commande git face à un dépôt piégé : `core.fsmonitor`, hooks et descente dans les sous-modules coupés, filtres définis par le dépôt neutralisés | ✓ |
+| | `GitSafety` | garde-fous de toute commande git face à un dépôt piégé : `core.fsmonitor`, hooks et descente dans les sous-modules coupés, filtres définis par le dépôt neutralisés, réseau interdit | ✓ |
 | | `GitShow` | modifications sous le graphe : `git show --stat --patch <oid>`, ou `git diff HEAD` + fichiers non suivis ; à la demande, une lecture à la fois, coupée au-delà de 2 Mo | ✓ |
 | `src/draw` | `DrawPage` | page de dessin : barre d'outils et feuille ; ni fichier ni onglet | ✓ |
 | | `DrawImage` | image d'un `.excalidraw` pour l'aperçu | ✓ |
@@ -406,7 +406,7 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   entrée lance `FileSearch` (fil de fond, `QThread::create`, résultats renvoyés au fil
   principal par `invokeMethod` en file, numéro de génération pour ignorer une recherche
   remplacée) ; moteur `SearchPattern` (QRegularExpression, `(*ANYCRLF)`, propriétés Unicode),
-  proche de l'ECMAScript de Scintilla. Fichiers ouverts : texte de l'éditeur (non enregistré
+  le même que dans l'onglet. Fichiers ouverts : texte de l'éditeur (non enregistré
   compris), remplacés dans l'onglet en une annulation ; les autres sur le disque (QSaveFile,
   BOM gardé), après confirmation. Écartés : `FileSearch::ignoredNames` (à réutiliser par
   ProjectIndex), liens vers des dossiers, > 2 Mo, octet nul dans les 8000 premiers, pas UTF-8.
@@ -514,7 +514,8 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   - un éditeur n'ouvre qu'un fichier ordinaire de 128 Mo au plus (ni tube, ni
     périphérique comme `/dev/zero`) ;
   - infobulle montrant du texte du projet : `ToolTip::plain`.
-  Tests : `tst_gitsafety` et `tst_gitchanges::depotPiege` (dépôt piégé, témoins), `tst_lint`, `tst_filesearch::liensSymboliques`,
+  Tests : `tst_gitsafety` et `tst_gitchanges::depotPiege` (dépôt piégé, témoins), `tst_notebook` (`etatPiege`,
+  `etatAvecTube`, `secoursHorsDuCahier`), `tst_textsearch::ligneGeanteEtRegexCouteuse`, `tst_lint`, `tst_filesearch::liensSymboliques`,
   `tst_editortab::fichierSpecialRefuse`, `tst_tooltip`. Skill `/audit-securite` pour
   rejouer l'audit.
 - **Ne rien perdre** : `BackupStore` écrit les textes modifiés 2 s après la frappe (16 Mo au

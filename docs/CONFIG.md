@@ -165,7 +165,8 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
     en place et garde l'ancien cahier à côté (`….ancien-DATE`). Un export garde le mot de passe de son époque.
   - Sans Inkwell : `gocryptfs <dossier> <dossier vide>` ouvre le coffre.
   - `"keyring": true` garde le mot de passe dans le trousseau (paquet `libsecret-tools`).
-- Un cahier dont le dossier `.inkwell` contient un lien symbolique est refusé.
+- Un cahier dont le dossier `.inkwell` contient autre chose que des fichiers et des dossiers (lien
+  symbolique, tube nommé) est refusé.
 - Terminal, Git, IA et analyse du code y sont absents.
 - Les onglets ouverts et les copies de secours sont dans `<cahier>/.inkwell`.
 - Le dossier personnel et `/` sont refusés : le cahier doit avoir son propre dossier.
