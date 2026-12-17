@@ -9,6 +9,7 @@
 #include "editor/EditorTabs.h"
 #include "draw/DrawPage.h"
 #include "notebook/DrawingTab.h"
+#include "notebook/NewNoteDialog.h"
 #include "notebook/NoteSaver.h"
 #include "project/FileTree.h"
 #include "project/ProjectIndex.h"
@@ -34,6 +35,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <utility>
 
 QString NotebookSpace::stateDir(const QString &dir)
@@ -62,6 +64,7 @@ NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
     , m_fileActions(new FileActions(m_tabs, this))
     , m_sessionTimer(new QTimer(this))
     , m_sessions(stateDir(dir))
+    , m_templates(dir)
     , m_theme(Theme::byName(QStringLiteral("cahier")))
 {
     buildLayout(menu);
@@ -71,7 +74,12 @@ NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
     // Un remplacement dans leur JSON les abîmerait.
     m_search->setSkippedSuffixes({DrawingTab::suffix()});
     m_fileTree->setRootPath(m_dir);
-    m_fileActions->setDefaultSuffix(QStringLiteral(".md"));
+    m_askNote = [this](const QStringList &templates) -> NewNote {
+        NewNoteDialog dialog(templates, this);
+        if (dialog.exec() != QDialog::Accepted)
+            return {};
+        return {dialog.name(), dialog.templateName()};
+    };
     m_tabs->setDefaultDir(m_dir);
     m_tabs->setAutoSaved(true);
     m_index->setRoot(m_dir);   // parcouru au premier ctrl-p
@@ -165,7 +173,8 @@ void NotebookSpace::connectParts()
 {
     connect(m_fileTree, &FileTree::fileActivated, this, [this](const QString &path) { m_tabs->openFile(path); });
     connect(m_fileTree, &FileTree::searchInFolderRequested, m_search, &SearchController::searchInFolder);
-    connect(m_fileTree, &FileTree::newFileRequested, m_fileActions, &FileActions::newFile);
+    connect(m_fileTree, &FileTree::newFileRequested, this,
+            [this](const QString &dir) { newNote(dir == m_dir ? QString() : dir); });
     connect(m_fileTree, &FileTree::newDrawingRequested, m_fileActions,
             [this](const QString &dir) { m_fileActions->newDrawing(dir, DrawingTab::suffix()); });
     connect(m_fileTree, &FileTree::newFolderRequested, m_fileActions, &FileActions::newFolder);
@@ -290,6 +299,7 @@ void NotebookSpace::updateDrawing(EditorTab *editor)
 
 void NotebookSpace::restore()
 {
+    m_templates.installDefaults(QDir(stateDir(m_dir)).filePath(QStringLiteral("templates")));
     const SessionStore::Session session = m_sessions.session({});
     const QDir root(m_dir);
     EditorTab *current = nullptr;
@@ -379,9 +389,41 @@ void NotebookSpace::setSnippetLibrary(const SnippetLibrary *library)
 
 // --- Commandes ------------------------------------------------------------------
 
-void NotebookSpace::newNote()
+void NotebookSpace::newNote(const QString &dir)
 {
-    m_fileActions->newFile(m_dir);
+    const QString title = tr("Nouvelle note");
+    const NewNote choice = m_askNote(m_templates.names());
+    QString name = choice.name.trimmed();
+    if (name.isEmpty())
+        return;
+    // Extensions connues seulement : le point de « Dr. Martin » n'en annonce pas une.
+    static const QStringList known = {QStringLiteral(".md"), QStringLiteral(".txt"), DrawingTab::suffix()};
+    const auto extension = std::find_if(known.cbegin(), known.cend(), [&name](const QString &suffix) {
+        return name.endsWith(suffix, Qt::CaseInsensitive);
+    });
+    const QString heading = extension == known.cend() ? name : name.chopped(extension->size());
+    if (extension == known.cend())
+        name += known.first();
+
+    NoteTemplates::Note note;
+    if (!choice.templateName.isEmpty()
+        && !m_templates.instantiate(choice.templateName, heading, QDateTime::currentDateTime(), &note)) {
+        Q_EMIT errorOccurred(title, tr("Modèle « %1 » illisible.").arg(choice.templateName));
+        return;
+    }
+    QString folder = dir;
+    if (folder.isEmpty()) {
+        folder = m_templates.folderPath(note.folder);
+        if (folder.isEmpty() || !QDir().mkpath(folder)) {
+            Q_EMIT errorOccurred(title, tr("Dossier « %1 » du modèle refusé : il doit être dans le cahier.").arg(note.folder));
+            return;
+        }
+    }
+    if (!m_fileActions->create(title, folder, name, note.text.toUtf8()))
+        return;
+    // Ouverte par FileActions::created.
+    if (EditorTab *editor = m_tabs->findEditor(QDir(folder).filePath(name)); editor && note.line >= 0)
+        editor->goTo(note.line, note.column);
 }
 
 void NotebookSpace::newDrawing()

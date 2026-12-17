@@ -56,6 +56,7 @@
 | `src/notebook` | `NotebookSpace` | le cahier : second espace de la fenêtre (onglets, arbre, recherche, ctrl-p, aperçu) sur son dossier ; état dans `<cahier>/.inkwell`, chemins relatifs ; créé à la première bascule | ✓ |
 | | `NoteSaver` | enregistrement automatique des notes ; attend si le fichier du disque n'est plus celui qu'on connaît | ✓ |
 | | `DrawingTab` | pose une `DrawPage` sur l'`EditorTab` d'un `.excalidraw` et tient les deux d'accord | ✓ |
+| | `NoteTemplates`, `NewNoteDialog` | modèles (notes du dossier `Modèles`) et dialogue de création | ✓ |
 | | `NotebookClaim` | une seule fenêtre tient le cahier : `flock` sur `<cahier>/.inkwell/lock`, demande par socket locale, reprise forcée d'un tenant figé | ✓ |
 | | `NotebookLocator` | dossier du cahier : réglé, demandé, créé ou refusé (racine, dossier personnel) | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |

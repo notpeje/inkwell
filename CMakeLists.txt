@@ -111,7 +111,9 @@ add_library(inkwell_core STATIC
     src/notebook/NotebookClaim.cpp src/notebook/NotebookClaim.h
     src/notebook/NotebookLocator.cpp src/notebook/NotebookLocator.h
     src/notebook/NotebookSpace.cpp src/notebook/NotebookSpace.h
+    src/notebook/NewNoteDialog.cpp src/notebook/NewNoteDialog.h
     src/notebook/NoteSaver.cpp src/notebook/NoteSaver.h
+    src/notebook/NoteTemplates.cpp src/notebook/NoteTemplates.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
     src/project/FileTree.cpp    src/project/FileTree.h

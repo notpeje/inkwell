@@ -1262,4 +1262,20 @@ l'historique, rendu à la fermeture de l'onglet.
 - Le choix clair / sombre de la feuille n'est pas retenu d'une ouverture à l'autre.
 - Tracé jamais comparé chiffre à chiffre avec rough.js.
 
-**Reste à faire** : retouches de l'utilisateur, flèches accrochées aux formes, suppression de `../ib`.
+**Reste à faire** : étape 37. Retouches et flèches accrochées remises à plus tard, à l'usage
+(utilisateur) ; `../ib` supprimé.
+
+## 2026-12-17 — Étape 37 : modèles de notes
+
+**Fait**
+- `NoteTemplates`, `NewNoteDialog` : `ctrl-n` propose les modèles du dossier `Modèles` du cahier.
+- Contact et Projet fournis une fois (retenu par `.inkwell/templates`).
+- Corrigé : une note nommée « Dr. Martin » ne recevait pas « .md ».
+
+**Décisions** (utilisateur)
+- Étape ajoutée avant les notes liées, renumérotées : liens 38, coffre 39, tableaux 40 (les entrées
+  précédentes de ce journal parlent des anciens numéros).
+- Deux modèles fournis, Contact et Projet ; `type:` servira aux tableaux de l'étape 40, qui devront
+  laisser de côté le dossier `Modèles`.
+
+**Reste à faire** : avis de l'utilisateur sur les champs ; étape 38.

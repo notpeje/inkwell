@@ -28,11 +28,11 @@ public:
     void setNameAsker(NameAsker asker) { m_askName = std::move(asker); }
     void setConfirmer(Confirmer confirmer) { m_confirm = std::move(confirmer); }
 
-    // Extension ajoutée à un nouveau fichier nommé sans (« .md » dans le cahier).
-    void setDefaultSuffix(const QString &suffix) { m_defaultSuffix = suffix; }
     void newFile(const QString &dir);
     // Dessin du cahier : l'extension suffix est toujours ajoutée si elle manque.
     void newDrawing(const QString &dir, const QString &suffix);
+    // Crée dir/name avec ce contenu, sans rien demander ; faux (erreur signalée) si impossible.
+    bool create(const QString &title, const QString &dir, const QString &name, const QByteArray &content);
     void newFolder(const QString &dir);
     void rename(const QString &path);
     void trash(const QString &path);
@@ -49,12 +49,11 @@ Q_SIGNALS:
     void errorOccurred(const QString &title, const QString &message);
 
 private:
-    void createFile(const QString &title, const QString &path);
+    bool createFile(const QString &title, const QString &path, const QByteArray &content = {});
     // Chemin choisi dans dir ; vide si annulé ou refusé (erreur signalée).
     QString askPath(const QString &title, const QString &dir, const QString &initial, const QString &suffix = {});
 
     EditorTabs *m_tabs;
     NameAsker m_askName;
-    QString m_defaultSuffix;
     Confirmer m_confirm;
 };

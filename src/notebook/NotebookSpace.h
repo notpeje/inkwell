@@ -10,6 +10,7 @@
 #include "app/SessionStore.h"
 #include "config/EditorSettings.h"
 #include "editor/Theme.h"
+#include "notebook/NoteTemplates.h"
 
 #include <QPointer>
 #include <QWidget>
@@ -68,7 +69,16 @@ public:
     void setSnippetLibrary(const SnippetLibrary *library);
 
     // Commandes de la fenêtre, quand le cahier est affiché.
-    void newNote();
+    // Nom et modèle d'une note à créer ; nom vide : annulé.
+    struct NewNote
+    {
+        QString name;
+        QString templateName;   // vide : note vide
+    };
+    using NoteAsker = std::function<NewNote(const QStringList &templates)>;
+    void setNoteAsker(NoteAsker asker) { m_askNote = std::move(asker); }
+    // dir vide : dossier demandé par le modèle, sinon racine du cahier.
+    void newNote(const QString &dir = {});
     void newDrawing();
     // Commande d'édition appliquée au dessin affiché ; faux s'il n'y en a pas, ou si elle
     // n'y a pas de sens.
@@ -133,6 +143,8 @@ private:
     QPointer<FileFinder> m_finder;   // enfant de la fenêtre, par-dessus tout
     MarkdownView *m_markdown = nullptr;
     SessionStore m_sessions;
+    NoteTemplates m_templates;
+    NoteAsker m_askNote;
     bool m_sessionActive = false;
     std::function<bool()> m_guard;
     Theme m_theme;

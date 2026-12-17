@@ -221,7 +221,8 @@ private Q_SLOTS:
         QStringList found;
         const std::atomic<bool> cancel{false};
         FileSearch::run(request, cancel, [&](const FileHits &hits) { found << hits.displayName; });
-        QCOMPARE(found, QStringList{QStringLiteral("note.md")});
+        QVERIFY(found.contains(QStringLiteral("note.md")));
+        QVERIFY(!found.contains(QStringLiteral("plan.excalidraw")));
     }
 };
 

@@ -127,7 +127,12 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
 
 - Les notes s'enregistrent toutes seules, une seconde après la frappe, sauf si le fichier a changé
   ou disparu entre-temps : le bandeau laisse alors choisir.
-- `ctrl-n` demande un nom et crée la note (`.md` ajouté s'il manque).
+- `ctrl-n` demande un nom et un modèle (haut et bas depuis le nom), puis crée la note (`.md` ajouté
+  s'il manque). Entrée seule : note vide.
+- Les modèles sont les notes du dossier `Modèles` du cahier, à modifier, ajouter ou supprimer comme les
+  autres ; Contact et Projet y sont déposés une seule fois. `{{titre}}`, `{{date}}` et `{{heure}}` y sont
+  remplacés, `{{curseur}}` donne la place du curseur. La ligne `dossier: Contacts` de l'en-tête dit où
+  ranger la note et n'est pas recopiée ; un clic droit sur un autre dossier l'emporte.
 - Le cahier n'est ouvert que dans une fenêtre : basculer dans une autre l'y amène, avec ses onglets
   et ses curseurs ; la première enregistre et repasse en mode code. Elle le garde si une note y est
   en conflit ou si une question attend une réponse. Si elle est figée, Inkwell propose de le reprendre.

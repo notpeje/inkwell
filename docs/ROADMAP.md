@@ -259,12 +259,15 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 
 ## Étape 36 — Dessins
 - [x] Module de dessin du prototype `../ib` repris dans `src/draw`, avec ses tests, sa police et ses licences
-- [ ] Retouches du prototype demandées par l'utilisateur
 - [x] Fichier `.excalidraw` ouvert dans un onglet du cahier, chargé à la demande
-- [ ] Flèches accrochées aux formes
 - [x] Tests
 
-## Étape 37 — Notes liées
+## Étape 37 — Modèles de notes
+- [x] Modèles : notes du dossier `Modèles` du cahier, Contact et Projet fournis une fois
+- [x] `ctrl-n` propose un modèle ; titre, date, place du curseur et dossier de rangement remplis
+- [x] Tests
+
+## Étape 38 — Notes liées
 - [ ] `[[note]]` : couleur, complétion, ctrl-clic ; note créée si elle n'existe pas
 - [ ] Index du cahier (liens, tags, propriétés) construit en tâche de fond, gardé dans le cahier
 - [ ] Renommer une note met à jour les liens ; rétroliens à la demande
@@ -272,7 +275,7 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [ ] Essai sur un faux cahier de plusieurs milliers de notes
 - [ ] Tests
 
-## Étape 38 — Coffre chiffré
+## Étape 39 — Coffre chiffré
 - [ ] gocryptfs, au choix à la création du cahier ; clé de secours montrée une fois
 - [ ] Mot de passe à la première bascule seulement, gardé quand le cahier change de fenêtre
 - [ ] Verrouillage au clavier et après inactivité (`notebook.lockAfterMinutes`, 15) ; fermeture avec le dernier `ik`
@@ -282,12 +285,13 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [ ] `ik --doctor` et `.deb` : gocryptfs suggéré
 - [ ] Tests, puis audit de sécurité
 
-## Étape 39 — Tableaux de fiches
+## Étape 40 — Tableaux de fiches
 - [ ] Notes d'un dossier en tableau (contacts…) : propriétés en colonnes, tri, filtre
 - [ ] Modifier une case met à jour la note, sans toucher au reste du fichier
 - [ ] Tests
 
 ## Plus tard (hors MVP, architecture prévue)
+- Dessins : retouches de l'utilisateur après usage, flèches accrochées aux formes (reste de l'étape 36)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas
 - [ ] Autres encodages (UTF-16…) : choix au clic dans la barre d'état
 - [ ] Autres actions IA (corriger, compléter…) sur le modèle d'`AiCommenter` ou d'`AiReviewer`

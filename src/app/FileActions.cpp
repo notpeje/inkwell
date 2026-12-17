@@ -59,7 +59,8 @@ QString FileActions::askPath(const QString &title, const QString &dir, const QSt
     QString name = m_askName(title, initial);
     if (name.isEmpty() || name == initial)
         return {};
-    if (!suffix.isEmpty() && !name.trimmed().isEmpty() && QFileInfo(name).suffix().isEmpty())
+    // Nom exact et non « a un point » : « Plan v1.2 » n'a pas d'extension.
+    if (!name.trimmed().isEmpty() && !name.trimmed().endsWith(suffix, Qt::CaseInsensitive))
         name = name.trimmed() + suffix;
     const QString error = nameError(dir, name);
     if (!error.isEmpty()) {
@@ -72,7 +73,7 @@ QString FileActions::askPath(const QString &title, const QString &dir, const QSt
 void FileActions::newFile(const QString &dir)
 {
     const QString title = tr("Nouveau fichier");
-    createFile(title, askPath(title, dir, {}, m_defaultSuffix));
+    createFile(title, askPath(title, dir, {}));
 }
 
 void FileActions::newDrawing(const QString &dir, const QString &suffix)
@@ -81,18 +82,30 @@ void FileActions::newDrawing(const QString &dir, const QString &suffix)
     createFile(title, askPath(title, dir, {}, suffix));
 }
 
-void FileActions::createFile(const QString &title, const QString &path)
+bool FileActions::create(const QString &title, const QString &dir, const QString &name, const QByteArray &content)
+{
+    const QString error = nameError(dir, name);
+    if (!error.isEmpty()) {
+        Q_EMIT errorOccurred(title, error);
+        return false;
+    }
+    return createFile(title, QDir(dir).filePath(name), content);
+}
+
+bool FileActions::createFile(const QString &title, const QString &path, const QByteArray &content)
 {
     if (path.isEmpty())
-        return;
+        return false;
     QFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {   // jamais par-dessus un autre
+    if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)   // jamais par-dessus un autre
+        || file.write(content) != content.size() || !file.flush()) {
         Q_EMIT errorOccurred(title, tr("Impossible de créer %1 :\n%2").arg(path, file.errorString()));
-        return;
+        return false;
     }
     file.close();
     Q_EMIT created(path, false);
     Q_EMIT changed();
+    return true;
 }
 
 void FileActions::newFolder(const QString &dir)

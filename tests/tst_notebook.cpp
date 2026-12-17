@@ -255,7 +255,7 @@ private Q_SLOTS:
     {
         auto w = open();
         toggle(*w);
-        w->notebook()->fileActions()->setNameAsker([](const QString &, const QString &) { return QStringLiteral("Idées"); });
+        w->notebook()->setNoteAsker([](const QStringList &) { return NotebookSpace::NewNote{QStringLiteral("Idées"), {}}; });
         QVERIFY(w->commands()->run(QStringLiteral("application:new-file")));
         QVERIFY(QFile::exists(m_notebook + QStringLiteral("/Idées.md")));
         QCOMPARE(w->notebook()->tabs()->currentEditor()->language(), QStringLiteral("markdown"));

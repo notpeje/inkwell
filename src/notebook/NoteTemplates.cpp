@@ -1,0 +1,165 @@
+#include "notebook/NoteTemplates.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QRegularExpression>
+
+namespace {
+
+const char *const Contact = R"(---
+type: contact
+dossier: Contacts
+téléphone:
+mail:
+adresse:
+ville:
+anniversaire:
+rencontré:
+tags:
+---
+
+# {{titre}}
+
+{{curseur}}
+)";
+
+const char *const Project = R"(---
+type: projet
+dossier: Projets
+statut: en cours
+début: {{date}}
+échéance:
+lien:
+tags:
+---
+
+# {{titre}}
+
+## Objectif
+
+{{curseur}}
+
+## À faire
+
+- [ ]
+
+## Notes
+
+)";
+
+bool writeNew(const QString &path, const QByteArray &data)
+{
+    QFile file(path);
+    return file.open(QIODevice::WriteOnly | QIODevice::NewOnly) && file.write(data) == data.size();
+}
+
+// Retire la ligne « dossier: » de l'en-tête et renvoie sa valeur.
+QString takeFolder(QStringList *lines)
+{
+    static const QRegularExpression folder(QStringLiteral("\\Adossier[ \\t]*:(.*)\\z"));
+    if (lines->value(0).trimmed() != QLatin1String("---"))
+        return {};
+    for (qsizetype i = 1; i < lines->size() && lines->at(i).trimmed() != QLatin1String("---"); ++i) {
+        const auto match = folder.match(lines->at(i));
+        if (!match.hasMatch())
+            continue;
+        lines->removeAt(i);
+        QString value = match.captured(1).trimmed();
+        if (value.size() >= 2 && value.front() == value.back()
+            && (value.front() == QLatin1Char('"') || value.front() == QLatin1Char('\'')))
+            value = value.mid(1, value.size() - 2);
+        return value;
+    }
+    return {};
+}
+
+} // namespace
+
+QString NoteTemplates::dir() const
+{
+    return QDir(m_notebook).filePath(QStringLiteral("Modèles"));
+}
+
+void NoteTemplates::installDefaults(const QString &marker) const
+{
+    if (QFileInfo::exists(marker))
+        return;
+    const QDir folder(dir());
+    if (!QDir().mkpath(folder.path()))
+        return;
+    // Jamais par-dessus une note du même nom.
+    writeNew(folder.filePath(QStringLiteral("Contact.md")), Contact);
+    writeNew(folder.filePath(QStringLiteral("Projet.md")), Project);
+    QDir().mkpath(QFileInfo(marker).path());
+    writeNew(marker, {});
+}
+
+QStringList NoteTemplates::names() const
+{
+    QStringList names;
+    for (const QFileInfo &info : QDir(dir()).entryInfoList({QStringLiteral("*.md")}, QDir::Files | QDir::Readable))
+        names << info.completeBaseName();
+    names.sort(Qt::CaseInsensitive);
+    return names;
+}
+
+bool NoteTemplates::instantiate(const QString &name, const QString &title, const QDateTime &now, Note *note) const
+{
+    QFile file(QDir(dir()).filePath(name + QStringLiteral(".md")));
+    if (file.size() > MaxSize || !file.open(QIODevice::ReadOnly))
+        return false;
+    *note = fill(QString::fromUtf8(file.readAll()), title, now);
+    return true;
+}
+
+NoteTemplates::Note NoteTemplates::fill(const QString &text, const QString &title, const QDateTime &now)
+{
+    Note note;
+    QString source = text;
+    source.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+    QStringList lines = source.split(QLatin1Char('\n'));
+    note.folder = takeFolder(&lines);
+
+    // Un seul passage : un titre qui contient « {{date}} » reste tel quel.
+    static const QRegularExpression field(QStringLiteral("\\{\\{[ \\t]*(titre|date|heure|curseur)[ \\t]*\\}\\}"));
+    for (qsizetype l = 0; l < lines.size(); ++l) {
+        const QString &line = lines.at(l);
+        QString out;
+        qsizetype from = 0;
+        auto it = field.globalMatch(line);
+        while (it.hasNext()) {
+            const auto match = it.next();
+            out += line.mid(from, match.capturedStart() - from);
+            from = match.capturedEnd();
+            const QString name = match.captured(1);
+            if (name == QLatin1String("titre")) {
+                out += title;
+            } else if (name == QLatin1String("date")) {
+                out += now.toString(QStringLiteral("yyyy-MM-dd"));
+            } else if (name == QLatin1String("heure")) {
+                out += now.toString(QStringLiteral("HH:mm"));
+            } else if (note.line < 0) {   // le premier compte
+                note.line = static_cast<int>(l);
+                note.column = static_cast<int>(out.toUcs4().size());
+            }
+        }
+        lines[l] = out + line.mid(from);
+    }
+    note.text = lines.join(QLatin1Char('\n'));
+    return note;
+}
+
+QString NoteTemplates::folderPath(const QString &folder) const
+{
+    const QString root = QFileInfo(m_notebook).canonicalFilePath();
+    const QString path = QDir::cleanPath(root + QLatin1Char('/') + folder);
+    if (path != root && !path.startsWith(root + QLatin1Char('/')))
+        return {};
+    // Première partie qui existe : un lien ne doit pas mener dehors.
+    QString existing = path;
+    while (!QFileInfo::exists(existing) && !QFileInfo(existing).isSymLink())
+        existing = QFileInfo(existing).path();
+    const QString real = QFileInfo(existing).canonicalFilePath();
+    return real == root || real.startsWith(root + QLatin1Char('/')) ? path : QString();
+}
