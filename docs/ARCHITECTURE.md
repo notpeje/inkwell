@@ -20,12 +20,14 @@
 | | `RecoveryOffer` | bandeau des textes non enregistrés retrouvés, commun au code et au cahier | ✓ |
 | | `CommandLine` | chemins de la ligne de commande → projet + fichiers | ✓ |
 | | `HealthCheck` | `ik --doctor` : outils, configuration, dossier d'état ; rapport avec les commandes à lancer, sans fenêtre ni écriture | ✓ |
+| | `MemoryTrimmer` | onglets fermés : mémoire rendue au système (`malloc_trim`) 2 s après le dernier | ✓ |
 | | `MainWindow` | assemble arbre + onglets, enregistre les commandes, menus, barre d'état | ✓ |
 | | `CommandRegistry` | actions nommées (`core:save`…) → QAction ; pivot menus/palette/keymap | ✓ |
 | | `KeymapManager` | notation Atom → QKeySequence, défauts + surcharges de la config | ✓ |
 | `src/config` | `Config` | `~/.config/inkwell/config.json`, défauts, JSON invalide toléré, signal `changed()` ; relu aussi quand il change hors d'Inkwell (`MainWindow`) | ✓ |
 | | `EditorSettings` | struct des réglages de la section `editor` (valeurs par défaut) | ✓ |
 | `src/editor` | `EditorTab` | hérite de QsciScintilla, un par fichier : chargement, QSaveFile, état modifié | ✓ |
+| | `EditorAccessibility` | accessibilité de QScintilla en veille tant qu'aucun lecteur d'écran n'est actif (elle recompte le document à chaque mouvement du curseur) | ✓ |
 | | `EditorTabs` | QTabWidget, ouverture sans doublon, `●`, confirmations, ordre d'utilisation (ctrl-tab) | ✓ |
 | | `CodeHighlighter` | couleurs d'un bloc de code hors de l'éditeur (aperçu Markdown, réponses de l'IA) : lexers et thème des onglets dans un éditeur caché, créé au premier besoin ; blocs inchangés gardés d'un rendu à l'autre | ✓ |
 | | `LexerFactory` | nom, extension ou `#!` → langage → QsciLexer, + syntaxe de commentaire | ✓ |

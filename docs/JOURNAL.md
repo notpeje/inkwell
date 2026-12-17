@@ -1344,3 +1344,27 @@ l'historique, rendu à la fermeture de l'onglet.
   trie bien, `17/12/2026` non.
 
 **Reste à faire** : essai de l'utilisateur ; branche `cahier` à fusionner.
+
+## 2026-12-17 — Étape 41 : endurance
+
+**Fait**
+- `scripts/torture.sh` et le skill `/torture` : un robot (`tests/torture`) pilote de vraies fenêtres sur 3 projets de
+  30 000 fichiers et un cahier de 10 000 notes ; verdict selon des seuils. Hors de ctest.
+- Ligne géante (JSON minifié) : cache de mesures de Scintilla agrandi. À 1 Mo, une touche passe de 550 à 50 ms.
+- Journal de 90 Mo : page de 140 à 5 ms, touche de 260 à 127 ms. L'accessibilité de QScintilla recomptait les
+  caractères depuis le début à chaque mouvement du curseur : en veille sans lecteur d'écran
+  (`EditorAccessibility`) ; la complétion ne copie plus que les 2 premiers Mo.
+- `MemoryTrimmer` : mémoire des onglets fermés rendue au système.
+
+**Corrigé, trouvé par la torture**
+- Note fermée puis rouverte aussitôt : l'ancien onglet, détruit après, arrêtait la surveillance du nouveau, et la
+  note ne s'enregistrait plus toute seule (`FileSyncController::leave`).
+- Cahier cédé puis redemandé aussitôt : la libération en retard emportait le nouveau verrou (`NotebookClaim`).
+
+**Limites**
+- Frappe dans un journal de 90 Mo : 127 ms, dans QScintilla, cause non trouvée. Une ligne géante sans coloration
+  (`.txt`) ne profite pas du cache.
+- Réveil avec un lecteur d'écran : testé sans vrai lecteur (Orca).
+- Non couverts par la torture : 8 h d'horloge, écran réel et xrdp, coffre chiffré, IA.
+
+**Reste à faire** : essai de l'utilisateur ; branche `cahier` à fusionner.

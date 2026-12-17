@@ -50,6 +50,7 @@ add_library(inkwell_core STATIC
     src/app/FileActions.cpp    src/app/FileActions.h
     src/app/FileSyncController.cpp src/app/FileSyncController.h
     src/app/HealthCheck.cpp     src/app/HealthCheck.h
+    src/app/MemoryTrimmer.cpp   src/app/MemoryTrimmer.h
     src/app/KeymapManager.cpp   src/app/KeymapManager.h
     src/app/MainWindow.cpp      src/app/MainWindow.h
     src/app/RecoveryOffer.cpp   src/app/RecoveryOffer.h
@@ -62,6 +63,7 @@ add_library(inkwell_core STATIC
     src/config/TerminalSettings.h
     src/editor/CodeFont.cpp src/editor/CodeFont.h
     src/editor/Autocomplete.cpp src/editor/Autocomplete.h
+    src/editor/EditorAccessibility.cpp  src/editor/EditorAccessibility.h
     src/editor/EditorTab.cpp    src/editor/EditorTab.h
     src/editor/EditorTabs.cpp   src/editor/EditorTabs.h
     src/editor/CodeHighlighter.cpp src/editor/CodeHighlighter.h

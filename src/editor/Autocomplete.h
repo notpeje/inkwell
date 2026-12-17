@@ -29,6 +29,7 @@ public:
     static constexpr int MinWordLength = 3;   // mots plus courts jamais proposés
     static constexpr int MaxWords = 5000;     // par document
     static constexpr int MaxScannedChars = 2 * 1024 * 1024;
+    static constexpr int MaxPrefixBytes = 1024;   // mot plus long avant le curseur : pas de liste
 
     struct Candidate
     {

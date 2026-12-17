@@ -12,6 +12,7 @@
 
 #include <csignal>
 #include <cstdio>
+#include <utility>
 
 using Refusal = NotebookClaim::Refusal;
 
@@ -100,6 +101,28 @@ private Q_SLOTS:
         QSignalSpy granted(&next, &NotebookClaim::granted);
         QVERIFY(!next.acquire(m_dir));
         QVERIFY(granted.wait(2000));
+    }
+
+    void repriseAussitotApresAvoirCede()
+    {
+        // Cédé, puis redemandé avant que la boucle d'événements ait rendu l'ancien verrou : cette
+        // libération en retard ne doit pas emporter le nouveau.
+        NotebookClaim claim;
+        bool first = true;
+        claim.setYielder([&] {
+            if (std::exchange(first, false))
+                QMetaObject::invokeMethod(&claim, [&] { claim.acquire(m_dir); }, Qt::QueuedConnection);
+            return true;
+        });
+        QVERIFY(claim.acquire(m_dir));
+        {
+            NotebookClaim other;
+            other.acquire(m_dir);
+            QTRY_VERIFY(!first);
+        }   // l'autre renonce
+        QCoreApplication::processEvents();
+        QTest::qWait(50);
+        QVERIFY(claim.isHeld());
     }
 
     void verrouPiege()

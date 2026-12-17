@@ -4,6 +4,7 @@
 
 #include <Qsci/qscilexer.h>
 
+#include <QAccessible>
 #include <QAction>
 #include <QFile>
 #include <QMenu>
@@ -450,6 +451,49 @@ private Q_SLOTS:
         QCOMPARE(tab.text(), QString::fromUtf8(before));
         tab.redo();
         QCOMPARE(tab.text(), QString::fromUtf8(after));
+    }
+
+    void cacheDeMesuresSelonLaPlusLongueLigne()
+    {
+        const auto cache = [](const EditorTab &e) { return e.SendScintilla(QsciScintillaBase::SCI_GETPOSITIONCACHE); };
+        EditorTab editor;
+        const long normal = cache(editor);
+        editor.setText(QStringLiteral("une ligne ordinaire\n").repeated(5000));
+        QCOMPARE(cache(editor), normal);   // gros fichier, lignes courtes : rien de plus en mémoire
+        // Longue ligne au milieu du texte collé.
+        editor.append(QStringLiteral("a\n") + QString(EditorTab::LongLine * 4, QLatin1Char('x')) + QStringLiteral("\nb"));
+        const long grown = cache(editor);
+        QVERIFY(grown > normal);
+        editor.append(QStringLiteral("c"));
+        QCOMPARE(cache(editor), grown);
+        editor.append(QString(EditorTab::MaxMeasuredSegments * 4, QLatin1Char('y')));
+        QCOMPARE(cache(editor), long(EditorTab::MaxMeasuredSegments));   // plafond
+    }
+
+    void accessibiliteReveilleeParUnLecteurDEcran()
+    {
+        const auto textOf = [](EditorTab &e) { return QAccessible::queryAccessibleInterface(&e)->textInterface(); };
+        const bool before = QAccessible::isActive();
+        QAccessible::setActive(false);
+        EditorTab editor;
+        editor.setText(QStringLiteral("bonjour"));
+        editor.show();
+        QVERIFY(!textOf(editor));
+        QAccessible::setActive(true);
+        QVERIFY(textOf(editor));   // éditeur déjà ouvert
+        QCOMPARE(textOf(editor)->characterCount(), 7);
+        EditorTab later;
+        QVERIFY(textOf(later));
+        QAccessible::setActive(before);
+    }
+
+    void texteEntreDeuxPositions()
+    {
+        EditorTab editor;
+        editor.setText(QStringLiteral("aébc"));
+        QCOMPARE(editor.readRange(1, 4), QStringLiteral("éb"));
+        QCOMPARE(editor.readRange(3, 3), QString());
+        QCOMPARE(editor.readRange(0, 5), QStringLiteral("aébc"));
     }
 
     void menuContextuelAvecLesActionsAjoutees()

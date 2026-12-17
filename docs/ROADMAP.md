@@ -290,6 +290,13 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Modifier une case met à jour la note, sans toucher au reste du fichier
 - [x] Tests
 
+## Étape 41 — Endurance
+- [x] Banc de torture : `scripts/torture.sh`, skill `/torture`
+- [x] Lignes géantes : cache de mesures de Scintilla agrandi
+- [x] Gros fichiers : complétion sans copie du document, accessibilité en veille sans lecteur d'écran
+- [x] Mémoire des onglets fermés rendue au système
+- [x] Tests
+
 ## Plus tard (hors MVP, architecture prévue)
 - Dessins : retouches de l'utilisateur après usage, flèches accrochées aux formes (reste de l'étape 36)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas

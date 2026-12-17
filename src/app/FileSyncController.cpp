@@ -5,6 +5,8 @@
 #include "project/FileWatcher.h"
 #include "ui/DiskChangeBar.h"
 
+#include <algorithm>
+
 FileSyncController::FileSyncController(EditorTabs *tabs, DiskChangeBar *bar, QObject *parent)
     : QObject(parent)
     , m_tabs(tabs)
@@ -36,20 +38,27 @@ void FileSyncController::track(EditorTab *editor)
     connect(editor, &EditorTab::filePathChanged, this, [this, editor](const QString &path) { follow(editor, path); });
     connect(editor, &EditorTab::saved, this, [this, editor](const QString &path) { follow(editor, path); });
     connect(editor, &QObject::destroyed, this, [this](QObject *obj) {
-        const QString path = m_paths.take(obj);
-        if (!path.isEmpty())
-            m_watcher->unwatch(path);
+        leave(m_paths.take(obj));
     });
 }
 
 void FileSyncController::follow(EditorTab *editor, const QString &path)
 {
     const QString old = m_paths.value(editor);
-    if (old != path && !old.isEmpty())
-        m_watcher->unwatch(old);
     m_paths.insert(editor, path);
+    if (old != path)
+        leave(old);
     if (!path.isEmpty())
         m_watcher->watch(path);   // nouvelle référence : le contenu qu'on vient d'écrire
+}
+
+void FileSyncController::leave(const QString &path)
+{
+    // Fichier fermé puis rouvert : l'ancien onglet est détruit après l'arrivée du nouveau, qui
+    // a encore besoin de la surveillance.
+    const bool used = std::any_of(m_paths.cbegin(), m_paths.cend(), [&path](const QString &p) { return p == path; });
+    if (!path.isEmpty() && !used)
+        m_watcher->unwatch(path);
 }
 
 void FileSyncController::reload(EditorTab *editor)

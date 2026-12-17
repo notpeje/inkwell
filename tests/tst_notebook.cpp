@@ -83,6 +83,21 @@ private Q_SLOTS:
         configure(m_notebook);
     }
 
+    void noteFermeePuisRouverteAussitot()
+    {
+        auto w = open();
+        toggle(*w);
+        const QString path = m_notebook + QStringLiteral("/Paul.md");
+        EditorTabs *tabs = w->notebook()->tabs();
+        tabs->openFile(path);
+        QVERIFY(tabs->closeCurrentTab());
+        EditorTab *again = tabs->openFile(path);   // l'ancien onglet n'est pas encore détruit
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        again->append(QStringLiteral("suite\n"));
+        QVERIFY(w->notebook()->saver()->flush());   // toujours suivie, donc enregistrée
+        QCOMPARE(readFile(path), QByteArray("note\nsuite\n"));
+    }
+
     void demarreEnModeCode()
     {
         auto w = open();

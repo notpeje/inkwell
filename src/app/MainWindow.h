@@ -40,6 +40,7 @@ class GitChangesView;
 class GitGraphView;
 class GitGutter;
 class MarkdownView;
+class MemoryTrimmer;
 class MenuButton;
 class NotebookLocator;
 class NotebookSpace;
@@ -88,6 +89,7 @@ public:
     BackupStore *backups() const { return m_backups; }
     GitChangesView *gitChanges() const { return m_gitChanges; }   // nullptr avant le premier usage
     LintController *linter() const { return m_linter; }
+    MemoryTrimmer *memoryTrimmer() const { return m_trimmer; }
     LintIndicator *lintIndicator() const { return m_lintIndicator; }
     NoticeBar *recoveryBar() const { return m_recoveryBar; }
     EditorTabs *editorTabs() const { return m_tabs; }
@@ -341,6 +343,7 @@ private:
     BranchSelector *m_branchSelector = nullptr;
     TerminalPanel *m_terminal = nullptr;   // créé au premier ctrl-`
     EditorStatus *m_editorStatus;
+    MemoryTrimmer *m_trimmer;           // mémoire des onglets fermés rendue au système
     LintController *m_linter;
     GitGutter *m_gitGutter;
     QTimer *m_gitPulse;                 // relecture de l'état Git pendant une sortie du terminal

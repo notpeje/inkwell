@@ -8,6 +8,7 @@
 #include "app/FileActions.h"
 #include "app/FileSyncController.h"
 #include "app/KeymapManager.h"
+#include "app/MemoryTrimmer.h"
 #include "app/RecoveryOffer.h"
 #include "app/SearchController.h"
 #include "app/SessionStore.h"
@@ -117,6 +118,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_index(new ProjectIndex(this))
     , m_fileActions(new FileActions(m_tabs, this))
     , m_editorStatus(new EditorStatus(statusBar(), this))
+    , m_trimmer(new MemoryTrimmer(this))
     , m_linter(new LintController(m_tabs, this))
     , m_gitGutter(new GitGutter(m_tabs, this))
     , m_gitPulse(new QTimer(this))
@@ -133,6 +135,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_vault(new VaultController(this))
 {
     m_tabs->setSnippetLibrary(m_snippets.get());
+    m_trimmer->watch(m_tabs);
     // Côté droit : les onglets et, à leur droite, la page de résultats (cachée tant
     // qu'il n'y a rien à montrer) ; la barre de recherche dessous.
     m_editorSplitter->addWidget(m_tabs);
@@ -1613,6 +1616,7 @@ void MainWindow::createNotebook()
     }
     m_notebook = new NotebookSpace(dir, m_mainMenu.get(), m_spaces);
     m_spaces->addWidget(m_notebook);
+    m_trimmer->watch(m_notebook->tabs());
     m_notebook->setGuard([this] { return canWriteNotebook(); });
     m_vault->watch(m_notebook);
     connect(m_notebook, &NotebookSpace::currentEditorChanged, this, [this] {

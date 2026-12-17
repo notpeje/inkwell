@@ -97,6 +97,7 @@ NotebookClaim::Lock NotebookClaim::tryLock()
 bool NotebookClaim::acquire(const QString &stateDir)
 {
     release();
+    ++m_request;
     m_path = QDir(stateDir).filePath(QStringLiteral("lock"));
     if (!QDir().mkpath(stateDir)) {
         refuse(Refusal::Error);
@@ -215,6 +216,12 @@ void NotebookClaim::answer(QLocalSocket *socket)
         socket->flush();
         return;
     }
-    // Après le retour au code de la socket, que release() détruit avec le serveur.
-    QMetaObject::invokeMethod(this, &NotebookClaim::release, Qt::QueuedConnection);
+    // Après le retour au code de la socket, que release() détruit avec le serveur. Sauf si le
+    // cahier a été redemandé ici entre-temps : le nouveau verrou n'est pas celui qu'on cède.
+    QMetaObject::invokeMethod(
+        this, [this, request = m_request] {
+            if (request == m_request)
+                release();
+        },
+        Qt::QueuedConnection);
 }

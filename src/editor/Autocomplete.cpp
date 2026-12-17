@@ -98,7 +98,9 @@ QStringList Autocomplete::extractWords(const QString &text, int maxCount)
 const QStringList &Autocomplete::words() const
 {
     if (m_dirty) {
-        m_words = extractWords(m_editor->text());
+        // Début du document seulement : copier tout un gros fichier à chaque frappe se sentirait.
+        const long size = std::min<long>(m_editor->SendScintilla(Sci::SCI_GETLENGTH), MaxScannedChars);
+        m_words = extractWords(m_editor->readRange(0, size));
         m_dirty = false;
     }
     return m_words;
@@ -106,13 +108,17 @@ const QStringList &Autocomplete::words() const
 
 QString Autocomplete::prefixAtCaret() const
 {
-    int line = 0;
-    int index = 0;
-    m_editor->getCursorPosition(&line, &index);
-    const QString before = m_editor->text(line).left(index);
+    // Fin de la ligne seulement : elle peut être énorme (fichier minifié).
+    const long caret = m_editor->SendScintilla(Sci::SCI_GETCURRENTPOS);
+    const long line = m_editor->SendScintilla(Sci::SCI_LINEFROMPOSITION, static_cast<unsigned long>(caret));
+    const long lineStart = m_editor->SendScintilla(Sci::SCI_POSITIONFROMLINE, static_cast<unsigned long>(line));
+    const bool cut = caret - lineStart > MaxPrefixBytes;
+    const QString before = m_editor->readRange(cut ? caret - MaxPrefixBytes : lineStart, caret);
     qsizetype start = before.size();
     while (start > 0 && isWordChar(before.at(start - 1)))
         --start;
+    if (cut && start <= 3)   // « mot » démesuré (base64…), peut-être coupé dans un caractère
+        return {};
     return before.mid(start);
 }
 

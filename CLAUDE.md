@@ -33,6 +33,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 scripts/valider.sh                 # tout ce qui précède + démarrage à blanc + trace
+scripts/torture.sh [rapide|complet|…]   # endurance et réactivité (skill /torture), long
 ./build/ik [dossier | fichiers…]
 cpack --config build/CPackConfig.cmake -B build/paquet   # paquet .deb
 ```

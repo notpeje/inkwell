@@ -73,6 +73,13 @@ public:
     // Curseur sur cette ligne et cette colonne (depuis 0, bornées), bloc déplié, ligne vue.
     void goTo(int line, int column = 0);
 
+    // Texte entre deux positions de Scintilla (octets), sans copier tout le document.
+    QString readRange(long from, long to) const;
+
+    // Plus longue ligne (octets) au-delà de laquelle le cache de mesures grandit.
+    static constexpr int LongLine = 10000;
+    static constexpr int MaxMeasuredSegments = 1 << 18;
+
     // Problèmes du linter : soulignés, message au survol. Positions en octets, justes au
     // moment de l'analyse (les soulignés suivent ensuite le texte, la suivante corrige).
     struct LocatedProblem
@@ -207,6 +214,8 @@ private:
     // Chevrons dans la marge à la place des carrés et des traits de Scintilla.
     void applyFoldMarkers();
     void updateLineNumberWidth();
+    // Texte inséré : cache de mesures de Scintilla agrandi si une ligne est très longue.
+    void fitMeasureCache(long position, const char *text, int length);
     QFont editorFont() const;
 
     bool m_textHidden = false;
@@ -222,6 +231,7 @@ private:
     EditorSettings m_settings;
     Theme m_theme = Theme::dark();
     int m_lineNumberDigits = 0;
+    long m_measuredSegments = 0;   // 0 : cache de Scintilla par défaut
     QList<LineDiff::Hunk> m_changes;
     QList<LocatedProblem> m_problems;   // dans l'ordre du texte
     std::unique_ptr<MultiCursor> m_multiCursor;

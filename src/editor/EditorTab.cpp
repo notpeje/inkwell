@@ -2,6 +2,7 @@
 
 #include "editor/CodeFont.h"
 #include "editor/Autocomplete.h"
+#include "editor/EditorAccessibility.h"
 #include "editor/LexerFactory.h"
 #include "editor/MultiCursor.h"
 #include "editor/SnippetLibrary.h"
@@ -29,6 +30,7 @@
 EditorTab::EditorTab(QWidget *parent)
     : QsciScintilla(parent)
 {
+    EditorAccessibility::install();
     setUtf8(true);
     setEolMode(EolUnix);
     setAutoIndent(true);
@@ -56,10 +58,12 @@ EditorTab::EditorTab(QWidget *parent)
     m_autocomplete = std::make_unique<Autocomplete>(this);
     // Les champs d'un snippet suivent le texte ; annuler / rétablir met fin au snippet.
     connect(this, &QsciScintillaBase::SCN_MODIFIED, this,
-            [this](int position, int type, const char *, int length, int, int, int, int, int, int) {
+            [this](int position, int type, const char *text, int length, int, int, int, int, int, int) {
                 if (!(type & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT)))
                     return;
                 m_autocomplete->markDirty();
+                if (type & SC_MOD_INSERTTEXT)
+                    fitMeasureCache(position, text, length);
                 if (type & (SC_PERFORMED_UNDO | SC_PERFORMED_REDO))
                     m_snippets->end();
                 else if (type & SC_MOD_INSERTTEXT)
@@ -450,6 +454,42 @@ void EditorTab::updateLineNumberWidth()
         return;
     m_lineNumberDigits = digits;
     setMarginWidth(0, QString(digits + 1, QLatin1Char('9')));
+}
+
+QString EditorTab::readRange(long from, long to) const
+{
+    const long length = to - from;
+    if (length <= 0)
+        return {};
+    QByteArray bytes(length + 1, Qt::Uninitialized);   // Scintilla ajoute un zéro
+    SendScintilla(SCI_GETTEXTRANGE, from, to, bytes.data());
+    return QString::fromUtf8(bytes.constData(), length);
+}
+
+void EditorTab::fitMeasureCache(long position, const char *text, int length)
+{
+    // Chaque frappe remesure toute la ligne, morceau par morceau. Les mesures sont gardées, mais
+    // 1024 au plus : une ligne de JSON minifié les chasse toutes avant qu'elles ne resservent.
+    const auto lineLength = [this](long at) {
+        return SendScintilla(SCI_LINELENGTH, static_cast<unsigned long>(
+            SendScintilla(SCI_LINEFROMPOSITION, static_cast<unsigned long>(at))));
+    };
+    long longest = std::max(lineLength(position), lineLength(position + length));
+    const QByteArrayView inserted(text, text ? length : 0);
+    for (qsizetype from = 0; inserted.size() - from > longest;) {   // lignes entières au milieu
+        const qsizetype end = inserted.indexOf('\n', from);
+        if (end < 0)
+            break;
+        longest = std::max(longest, static_cast<long>(end - from));
+        from = end + 1;
+    }
+    if (longest < LongLine)
+        return;
+    const long wanted = std::min<long>(longest / 2, MaxMeasuredSegments);
+    if (wanted <= m_measuredSegments)
+        return;
+    m_measuredSegments = std::min<long>(wanted * 2, MaxMeasuredSegments);   // marge : pas à chaque frappe
+    SendScintilla(SCI_SETPOSITIONCACHE, static_cast<unsigned long>(m_measuredSegments));
 }
 
 void EditorTab::forceLanguage(const QString &id)

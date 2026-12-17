@@ -85,3 +85,10 @@ ik_add_test(tst_install)
 target_compile_definitions(tst_install PRIVATE
     IK_BUILD_DIR="${CMAKE_BINARY_DIR}"
     IK_CMAKE="${CMAKE_COMMAND}")
+
+# Banc de torture : long, hors de ctest et de la compilation ordinaire (scripts/torture.sh).
+add_executable(ik_torture EXCLUDE_FROM_ALL
+    torture/main.cpp
+    torture/Measures.cpp  torture/Measures.h
+    torture/Robot.cpp     torture/Robot.h)
+target_link_libraries(ik_torture PRIVATE inkwell_core)

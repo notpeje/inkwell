@@ -57,6 +57,28 @@ private Q_SLOTS:
         QVERIFY(e.autocomplete()->words().contains(QStringLiteral("gamma")));
     }
 
+    void grosDocumentDebutSeulement()
+    {
+        // Accents : deux octets, la coupure peut tomber au milieu d'un caractère.
+        const QString filler = QStringLiteral("x") + QString(Autocomplete::MaxScannedChars / 2, QChar(0xE9)) + QLatin1Char('\n');
+        EditorTab e;
+        e.setText(QStringLiteral("premier\n") + filler + QStringLiteral("dernier\n"));
+        QVERIFY(e.autocomplete()->words().contains(QStringLiteral("premier")));
+        QVERIFY(!e.autocomplete()->words().contains(QStringLiteral("dernier")));
+    }
+
+    void prefixeSurUneLigneEnorme()
+    {
+        EditorTab e;
+        e.setText(QString(50000, QChar(0xE9)) + QStringLiteral(" été_2"));
+        e.setCursorPosition(0, 50006);
+        QCOMPARE(e.autocomplete()->prefixAtCaret(), QStringLiteral("été_2"));
+        for (int column : {40000, 40001}) {   // mot démesuré : aucun préfixe plutôt qu'un morceau
+            e.setCursorPosition(0, column);
+            QCOMPARE(e.autocomplete()->prefixAtCaret(), QString());
+        }
+    }
+
     void candidatsTries()
     {
         EditorTab e;

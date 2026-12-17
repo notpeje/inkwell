@@ -1,5 +1,6 @@
 // Tests d'EditorTabs : ouverture sans doublon, indicateur ●, confirmations de fermeture.
 
+#include "app/MemoryTrimmer.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
 
@@ -132,6 +133,20 @@ private Q_SLOTS:
         QVERIFY(!f.tabs.saveAs(n));
         QCOMPARE(spy.count(), 1);
         QCOMPARE(readFile(a), QByteArray("a"));
+    }
+
+    void memoireRendueApresFermeture()
+    {
+        EditorTabs tabs;
+        MemoryTrimmer trimmer;
+        trimmer.watch(&tabs);
+        QSignalSpy spy(&trimmer, &MemoryTrimmer::trimmed);
+        for (int i = 0; i < 3; ++i)
+            tabs.newFile();
+        while (tabs.count() > 0)
+            QVERIFY(tabs.closeTab(0));
+        QVERIFY(spy.isEmpty());   // pas pendant la fermeture
+        QTRY_COMPARE_WITH_TIMEOUT(spy.size(), 1, MemoryTrimmer::Delay * 3);   // une fois pour toutes
     }
 
     void fermerUnFichierNonModifieSansQuestion()

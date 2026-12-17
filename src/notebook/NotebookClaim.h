@@ -69,6 +69,7 @@ private:
 
     QString m_path;      // fichier du verrou
     int m_fd = -1;
+    int m_request = 0;   // numéro de la dernière demande (acquire)
     Yielder m_yield;
     QTimer *m_retry;     // demande en cours
     QElapsedTimer m_since;

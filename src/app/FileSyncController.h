@@ -44,6 +44,8 @@ private:
     void track(EditorTab *editor);
     // Fait suivre à editor le chemin path (vide : plus rien) et refait la référence.
     void follow(EditorTab *editor, const QString &path);
+    // Plus suivi par cet onglet : surveillance arrêtée si aucun autre ne montre ce fichier.
+    void leave(const QString &path);
     void onFileChanged(const QString &path);
     void onFileRemoved(const QString &path);
     void onFileRestored(const QString &path);
