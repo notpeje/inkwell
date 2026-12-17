@@ -7,6 +7,8 @@
 #include "app/SearchController.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
+#include "draw/DrawPage.h"
+#include "notebook/DrawingTab.h"
 #include "notebook/NoteSaver.h"
 #include "project/FileTree.h"
 #include "project/ProjectIndex.h"
@@ -65,6 +67,9 @@ NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
     buildLayout(menu);
     connectParts();
     m_fileTree->setHiddenFilesShown(false);
+    m_fileTree->setDrawingsOffered(true);
+    // Un remplacement dans leur JSON les abîmerait.
+    m_search->setSkippedSuffixes({DrawingTab::suffix()});
     m_fileTree->setRootPath(m_dir);
     m_fileActions->setDefaultSuffix(QStringLiteral(".md"));
     m_tabs->setDefaultDir(m_dir);
@@ -91,6 +96,9 @@ void NotebookSpace::setGuard(std::function<bool()> guard)
 void NotebookSpace::abandon()
 {
     m_sessionActive = false;
+    for (EditorTab *editor : m_tabs->editors())
+        if (DrawingTab *drawing = DrawingTab::of(editor))
+            drawing->sync();
     m_backups->flush();
     // Avant les onglets, dont la fermeture efface les copies. Dossier rendu : proposé à la
     // prochaine ouverture du cahier.
@@ -158,6 +166,8 @@ void NotebookSpace::connectParts()
     connect(m_fileTree, &FileTree::fileActivated, this, [this](const QString &path) { m_tabs->openFile(path); });
     connect(m_fileTree, &FileTree::searchInFolderRequested, m_search, &SearchController::searchInFolder);
     connect(m_fileTree, &FileTree::newFileRequested, m_fileActions, &FileActions::newFile);
+    connect(m_fileTree, &FileTree::newDrawingRequested, m_fileActions,
+            [this](const QString &dir) { m_fileActions->newDrawing(dir, DrawingTab::suffix()); });
     connect(m_fileTree, &FileTree::newFolderRequested, m_fileActions, &FileActions::newFolder);
     // Frappe encore en attente écrite avant que le fichier ne change de nom ou ne parte.
     connect(m_fileTree, &FileTree::renameRequested, this, [this](const QString &path) {
@@ -176,16 +186,14 @@ void NotebookSpace::connectParts()
     connect(m_fileActions, &FileActions::renamed, this,
             [this](const QString &, const QString &to) { m_fileTree->reveal(to); });
 
-    connect(m_tabs, &EditorTabs::currentEditorChanged, this, [this](EditorTab *editor) {
-        m_findBar->setEditor(editor);
-        m_fileTree->setCurrentFile(editor && !editor->isUntitled() ? editor->filePath() : QString());
-        if (m_markdown && !m_markdown->isHidden()) {
-            if (MarkdownView::supports(editor))
-                m_markdown->setEditor(editor, m_dir);
-            else if (!m_tabs->editors().contains(m_markdown->editor()))
-                closeMarkdown();
-        }
-        Q_EMIT currentEditorChanged(editor);
+    connect(m_tabs, &EditorTabs::currentEditorChanged, this, &NotebookSpace::showEditor);
+    connect(m_tabs, &EditorTabs::editorOpened, this, [this](EditorTab *editor) {
+        connect(editor, &EditorTab::filePathChanged, this, [this, editor] { updateDrawing(editor); });
+        updateDrawing(editor);
+    });
+    connect(m_tabs, &EditorTabs::editorClosing, this, [](EditorTab *editor) {
+        if (DrawingTab *drawing = DrawingTab::of(editor))
+            drawing->sync();
     });
     connect(m_search, &SearchController::resultsShown, this, [this] {
         closeMarkdown();
@@ -226,6 +234,56 @@ void NotebookSpace::connectParts()
     m_sessionTimer->setInterval(1000);
     connect(m_sessionTimer, &QTimer::timeout, this, &NotebookSpace::saveSession);
     connect(m_tabs, &EditorTabs::currentEditorChanged, m_sessionTimer, qOverload<>(&QTimer::start));
+}
+
+void NotebookSpace::showEditor(EditorTab *editor)
+{
+    m_findBar->setEditor(textEditor());
+    m_fileTree->setCurrentFile(editor && !editor->isUntitled() ? editor->filePath() : QString());
+    if (m_markdown && !m_markdown->isHidden()) {
+        if (MarkdownView::supports(editor))
+            m_markdown->setEditor(editor, m_dir);
+        else if (!m_tabs->editors().contains(m_markdown->editor()))
+            closeMarkdown();
+    }
+    Q_EMIT currentEditorChanged(editor);
+}
+
+// --- Dessins --------------------------------------------------------------------
+
+EditorTab *NotebookSpace::textEditor() const
+{
+    EditorTab *editor = m_tabs->currentEditor();
+    return editor && !editor->isTextHidden() ? editor : nullptr;
+}
+
+bool NotebookSpace::runDrawingCommand(const QString &id)
+{
+    const DrawingTab *drawing = DrawingTab::of(m_tabs->currentEditor());
+    return drawing && drawing->isActive() && drawing->page()->runCommand(id);
+}
+
+void NotebookSpace::updateDrawing(EditorTab *editor)
+{
+    DrawingTab *drawing = DrawingTab::of(editor);
+    if (DrawingTab::supports(editor->filePath()) == (drawing != nullptr))
+        return;
+    if (drawing) {   // renommé : redevient du texte
+        drawing->remove();
+    } else {
+        drawing = new DrawingTab(editor);
+        drawing->setTheme(m_theme);
+        connect(drawing, &DrawingTab::message, this, &NotebookSpace::message);
+        connect(m_saver, &NoteSaver::flushing, drawing, &DrawingTab::sync);
+        connect(drawing, &DrawingTab::activeChanged, this, [this, editor] {
+            if (editor == m_tabs->currentEditor())
+                showEditor(editor);
+        });
+        if (!drawing->isActive())
+            Q_EMIT message(tr("%1 n'est pas un dessin lisible : montré comme texte").arg(editor->displayName()));
+    }
+    if (editor == m_tabs->currentEditor())
+        showEditor(editor);
 }
 
 // --- Ouverture, enregistrement --------------------------------------------------
@@ -304,6 +362,9 @@ void NotebookSpace::applySettings(const EditorSettings &settings, const Theme &t
     m_fileTree->setTheme(theme);
     if (m_markdown)
         m_markdown->setTheme(theme);
+    for (EditorTab *editor : m_tabs->editors())
+        if (DrawingTab *drawing = DrawingTab::of(editor))
+            drawing->setTheme(theme);
 }
 
 void NotebookSpace::setReservedKeys(const QList<QKeySequence> &keys)
@@ -321,6 +382,11 @@ void NotebookSpace::setSnippetLibrary(const SnippetLibrary *library)
 void NotebookSpace::newNote()
 {
     m_fileActions->newFile(m_dir);
+}
+
+void NotebookSpace::newDrawing()
+{
+    m_fileActions->newDrawing(m_dir, DrawingTab::suffix());
 }
 
 void NotebookSpace::setTreeVisible(bool visible)

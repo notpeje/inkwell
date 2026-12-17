@@ -32,6 +32,7 @@ public:
         QString root;                       // dossier où chercher
         TextSearch::Options options;
         QHash<QString, QString> openTexts;  // chemin normalisé → texte de l'éditeur
+        QStringList skippedSuffixes = {};   // fins de nom laissées de côté (dessins du cahier)
     };
 
     struct Summary

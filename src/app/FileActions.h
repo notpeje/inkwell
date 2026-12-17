@@ -31,6 +31,8 @@ public:
     // Extension ajoutée à un nouveau fichier nommé sans (« .md » dans le cahier).
     void setDefaultSuffix(const QString &suffix) { m_defaultSuffix = suffix; }
     void newFile(const QString &dir);
+    // Dessin du cahier : l'extension suffix est toujours ajoutée si elle manque.
+    void newDrawing(const QString &dir, const QString &suffix);
     void newFolder(const QString &dir);
     void rename(const QString &path);
     void trash(const QString &path);
@@ -47,6 +49,7 @@ Q_SIGNALS:
     void errorOccurred(const QString &title, const QString &message);
 
 private:
+    void createFile(const QString &title, const QString &path);
     // Chemin choisi dans dir ; vide si annulé ou refusé (erreur signalée).
     QString askPath(const QString &title, const QString &dir, const QString &initial, const QString &suffix = {});
 

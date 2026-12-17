@@ -1,0 +1,18 @@
+{
+  "type": "excalidraw", "version": 2, "source": "https://excalidraw.com",
+  "elements": [
+    {"id": "r", "type": "rectangle", "x": 10, "y": 20.5, "width": 200, "height": 100, "angle": 0,
+     "strokeColor": "#e03131", "backgroundColor": "transparent", "fillStyle": "cross-hatch",
+     "strokeWidth": 2, "strokeStyle": "dashed", "roughness": 1, "opacity": 80, "seed": 77,
+     "roundness": {"type": 3, "value": 12}, "groupIds": ["g"], "boundElements": [{"id": "a", "type": "arrow"}],
+     "customData": {"mine": true}},
+    {"id": "d", "type": "diamond", "x": 1, "y": 2, "width": 3, "height": 4, "seed": 5},
+    {"id": "a", "type": "arrow", "x": 300, "y": 50, "width": 90, "height": 0, "angle": 0,
+     "points": [[0, 0], [-90, 0]], "strokeColor": "#1e1e1e", "backgroundColor": "transparent",
+     "fillStyle": "solid", "strokeWidth": 1, "strokeStyle": "solid", "roughness": 1, "opacity": 100, "seed": 3,
+     "roundness": null, "endBinding": {"elementId": "r", "focus": 0.1, "gap": 4}, "endArrowhead": "triangle"},
+    {"id": "gone", "type": "ellipse", "isDeleted": true, "x": 0, "y": 0, "width": 9, "height": 9}
+  ],
+  "appState": {"viewBackgroundColor": "#ffffff"},
+  "files": {"img": {"mimeType": "image/png", "dataURL": "data:,"}}
+}

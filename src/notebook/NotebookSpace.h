@@ -69,6 +69,12 @@ public:
 
     // Commandes de la fenêtre, quand le cahier est affiché.
     void newNote();
+    void newDrawing();
+    // Commande d'édition appliquée au dessin affiché ; faux s'il n'y en a pas, ou si elle
+    // n'y a pas de sens.
+    bool runDrawingCommand(const QString &id);
+    // Éditeur affiché, sauf si un dessin le couvre.
+    EditorTab *textEditor() const;
     void toggleTree();
     void toggleMarkdown();
     void toggleFinder(bool openNotesOnly);
@@ -95,6 +101,9 @@ Q_SIGNALS:
 
 private:
     void buildLayout(QMenu *menu);
+    void showEditor(EditorTab *editor);
+    // Pose ou retire la page de dessin, selon le nom du fichier.
+    void updateDrawing(EditorTab *editor);
     void connectParts();
     void setTreeVisible(bool visible);
     void saveSession();

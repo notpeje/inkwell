@@ -150,7 +150,11 @@ EditorTab *EditorTabs::addEditor(EditorTab *editor)
     editor->setContextActions(m_contextActions);
     editor->setSnippetLibrary(m_library);
     // Complétion : mots de tous les onglets ouverts.
-    editor->autocomplete()->setPeers([this] { return editors(); });
+    editor->autocomplete()->setPeers([this] {
+        QList<EditorTab *> peers = editors();
+        peers.removeIf([](const EditorTab *e) { return e->isTextHidden(); });
+        return peers;
+    });
     const int index = addTab(editor, QString());
     updateTabText(editor);
 
@@ -228,6 +232,7 @@ bool EditorTabs::saveAs(EditorTab *editor)
 
 bool EditorTabs::confirmClose(EditorTab *editor)
 {
+    Q_EMIT editorClosing(editor);
     if (!editor->isModified())
         return true;
     setCurrentWidget(editor);   // montrer le fichier dont on parle

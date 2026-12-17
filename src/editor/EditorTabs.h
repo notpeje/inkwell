@@ -97,6 +97,8 @@ Q_SIGNALS:
     // Éditeur courant changé, ou son nom / son état modifié (titre de la fenêtre).
     void currentEditorChanged(EditorTab *editor);
     void errorOccurred(const QString &title, const QString &message);
+    // Avant de fermer un onglet, et de demander quoi en faire s'il est modifié.
+    void editorClosing(EditorTab *editor);
     // Un fichier a été écrit sur le disque (rechargement de config.json).
     void fileSaved(const QString &path);
     // Nouvel onglet (fichier ouvert ou sans titre), déjà ajouté.

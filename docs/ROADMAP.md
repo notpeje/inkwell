@@ -258,11 +258,11 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests
 
 ## Étape 36 — Dessins
-- [ ] Module de dessin du prototype `../ib` repris dans `src/draw`, avec ses tests, sa police et ses licences
+- [x] Module de dessin du prototype `../ib` repris dans `src/draw`, avec ses tests, sa police et ses licences
 - [ ] Retouches du prototype demandées par l'utilisateur
-- [ ] Fichier `.excalidraw` ouvert dans un onglet du cahier, chargé à la demande
+- [x] Fichier `.excalidraw` ouvert dans un onglet du cahier, chargé à la demande
 - [ ] Flèches accrochées aux formes
-- [ ] Tests
+- [x] Tests
 
 ## Étape 37 — Notes liées
 - [ ] `[[note]]` : couleur, complétion, ctrl-clic ; note créée si elle n'existe pas

@@ -355,6 +355,8 @@ QSize AppStyle::sizeFromContents(ContentsType type, const QStyleOption *option, 
 
 int AppStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const
 {
+    if (metric == PM_ToolBarExtensionExtent)
+        return 24;   // « suite » d'une barre trop étroite : 12 px chez Fusion, difficile à viser
     switch (metric) {
     case PM_ScrollBarExtent:
         return ScrollBarExtent;

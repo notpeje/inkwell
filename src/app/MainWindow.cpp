@@ -327,7 +327,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
         {tr("&Affichage"),
          {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"),
           QStringLiteral("encoding-selector:show"), QStringLiteral("theme-selector:show"), QStringLiteral("-"),
-          QStringLiteral("notebook:toggle"), QStringLiteral("-"),
+          QStringLiteral("notebook:toggle"), QStringLiteral("notebook:new-drawing"), QStringLiteral("-"),
           QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
           QStringLiteral("script:run"),
           QStringLiteral("markdown-preview:toggle"),
@@ -356,13 +356,16 @@ void MainWindow::flash(const QString &text, MessageTime time)
 
 void MainWindow::withEditor(const std::function<void(EditorTab *)> &fn)
 {
-    if (EditorTab *editor = activeTabs()->currentEditor())
+    if (EditorTab *editor = textEditor())
         fn(editor);
 }
 
 void MainWindow::addEditorCommand(const QString &id, const QString &title, std::function<void(EditorTab *)> fn)
 {
-    m_commands->add(id, title, [this, fn = std::move(fn)] { withEditor(fn); });
+    m_commands->add(id, title, [this, id, fn = std::move(fn)] {
+        if (!runDrawingCommand(id))
+            withEditor(fn);
+    });
 }
 
 void MainWindow::registerCommands()
@@ -376,6 +379,7 @@ void MainWindow::registerCommands()
     registerAiCommands();
     // Les raccourcis marchent aussi pour une commande absente des menus.
     addActions(m_commands->actions());
+    updateCommandStates();
 }
 
 void MainWindow::registerFileCommands()
@@ -415,13 +419,13 @@ void MainWindow::registerEditCommands()
     c->add(QStringLiteral("core:copy"), tr("Copier"), [this] {
         if (m_terminal && m_terminal->hasTerminalFocus())
             m_terminal->copy();
-        else
+        else if (!runDrawingCommand(QStringLiteral("core:copy")))
             withEditor([](EditorTab *e) { e->multiCursor()->copy(); });
     });
     c->add(QStringLiteral("core:paste"), tr("Coller"), [this] {
         if (m_terminal && m_terminal->hasTerminalFocus())
             m_terminal->paste();
-        else
+        else if (!runDrawingCommand(QStringLiteral("core:paste")))
             withEditor([](EditorTab *e) { e->multiCursor()->paste(); });
     });
     addEditorCommand(QStringLiteral("core:select-all"), tr("Tout sélectionner"), [](EditorTab *e) { e->selectAll(); });
@@ -495,7 +499,7 @@ void MainWindow::registerSelectionCommands()
     m_commands->add(QStringLiteral("editor:consolidate-selections"), tr("Une seule sélection"), [this] {
         if (!activeFindBar()->isHidden())
             activeFindBar()->closeBar();
-        else
+        else if (!runDrawingCommand(QStringLiteral("editor:consolidate-selections")))
             withEditor([](EditorTab *e) { e->multiCursor()->consolidate(); });
     });
 }
@@ -543,6 +547,10 @@ void MainWindow::registerViewCommands()
     c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { toggleTerminal(); });
     c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"), [this] { toggleTerminalFocus(); });
     c->add(QStringLiteral("notebook:toggle"), tr("Cahier / code"), [this] { toggleNotebook(); });
+    c->add(QStringLiteral("notebook:new-drawing"), tr("Nouveau dessin…"), [this] {
+        if (inNotebook())
+            m_notebook->newDrawing();
+    });
     c->add(QStringLiteral("script:run"), tr("Exécuter le script"), [this] { runScript(); });
     c->add(QStringLiteral("markdown-preview:toggle"), tr("Afficher/masquer l'aperçu Markdown"), [this] { toggleMarkdown(); });
     c->add(QStringLiteral("git:changes"), tr("Relire et commiter les changements"), [this] { toggleGitChanges(); });
@@ -1254,7 +1262,7 @@ void MainWindow::toggleCommandPalette()
 
 void MainWindow::toggleLanguageSelector()
 {
-    EditorTab *editor = activeTabs()->currentEditor();
+    EditorTab *editor = textEditor();
     if (!editor && !(m_languageSelector && m_languageSelector->isOpen()))
         return;
     if (!m_languageSelector)
@@ -1282,7 +1290,7 @@ void MainWindow::toggleGoToLine()
     if (!m_goToLine)
         m_goToLine = new GoToLine(this);
     dismissPopupsExcept(m_goToLine);
-    m_goToLine->toggle(activeTabs()->currentEditor());
+    m_goToLine->toggle(textEditor());
 }
 
 void MainWindow::toggleBranchSelector()
@@ -1446,6 +1454,16 @@ EditorTabs *MainWindow::activeTabs() const
     return inNotebook() ? m_notebook->tabs() : m_tabs;
 }
 
+EditorTab *MainWindow::textEditor() const
+{
+    return inNotebook() ? m_notebook->textEditor() : m_tabs->currentEditor();
+}
+
+bool MainWindow::runDrawingCommand(const QString &id)
+{
+    return inNotebook() && m_notebook->runDrawingCommand(id);
+}
+
 FindBar *MainWindow::activeFindBar() const
 {
     return inNotebook() ? m_notebook->findBar() : m_findBar;
@@ -1516,10 +1534,10 @@ void MainWindow::createNotebook()
         QMetaObject::invokeMethod(this, &MainWindow::loseNotebook, Qt::QueuedConnection);
         return false;
     });
-    connect(m_notebook, &NotebookSpace::currentEditorChanged, this, [this](EditorTab *editor) {
+    connect(m_notebook, &NotebookSpace::currentEditorChanged, this, [this] {
         if (!inNotebook())
             return;
-        m_editorStatus->setEditor(editor);
+        m_editorStatus->setEditor(textEditor());
         updateTitle();
     });
     connect(m_notebook, &NotebookSpace::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
@@ -1602,7 +1620,7 @@ void MainWindow::showSpace(QWidget *space)
                                  .applicationPalette());
     m_codeStatus->setVisible(!notebook);
     m_editorStatus->setProjectDir(notebook ? m_notebook->dir() : m_projectDir);
-    m_editorStatus->setEditor(activeTabs()->currentEditor());
+    m_editorStatus->setEditor(textEditor());
     updateCommandStates();
     updateTitle();
     focusEditor();
@@ -1619,6 +1637,7 @@ void MainWindow::updateCommandStates()
         QStringLiteral("application:open-your-snippets"), QStringLiteral("core:save-as"),
         QStringLiteral("symbols-view:toggle-file-symbols"), QStringLiteral("theme-selector:show")};
     const bool notebook = inNotebook();
+    m_commands->action(QStringLiteral("notebook:new-drawing"))->setEnabled(notebook);
     for (const QString &id : m_commands->ids()) {
         const bool codeOnly = single.contains(id)
             || std::any_of(families.cbegin(), families.cend(), [&id](const QString &f) { return id.startsWith(f); });

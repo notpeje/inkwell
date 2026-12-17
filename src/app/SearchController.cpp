@@ -162,7 +162,7 @@ bool SearchController::runFolderSearch()
     m_mode = Mode::Folder;
     m_searchedFolder = QDir(dir).absolutePath();
     m_searchedOptions = options;
-    FileSearch::Request request{m_searchedFolder, options, {}};
+    FileSearch::Request request{m_searchedFolder, options, {}, m_skippedSuffixes};
     // Fichiers ouverts : le texte de l'éditeur, modifications non enregistrées comprises.
     for (EditorTab *e : m_tabs->editors()) {
         if (!e->isUntitled())

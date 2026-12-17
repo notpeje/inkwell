@@ -156,6 +156,9 @@ private:
     // Éléments de l'espace affiché (code ou cahier), pour les commandes.
     EditorTabs *activeTabs() const;
     FindBar *activeFindBar() const;
+    // Éditeur courant de l'espace affiché ; nullptr si un dessin le couvre.
+    EditorTab *textEditor() const;
+    bool runDrawingCommand(const QString &id);
     SearchController *activeSearch() const;
     void newFile();
     // notebook:toggle : passe du code au cahier, créé (et son dossier demandé) au premier usage.

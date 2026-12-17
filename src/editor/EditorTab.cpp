@@ -617,6 +617,14 @@ void EditorTab::replaceAllText(const QString &text)
     endUndoAction();
 }
 
+void EditorTab::setTextHidden(bool hidden)
+{
+    m_textHidden = hidden;
+    // Qt remonte les barres de défilement au-dessus de la vue qui couvre le texte.
+    SendScintilla(SCI_SETVSCROLLBAR, !hidden);
+    SendScintilla(SCI_SETHSCROLLBAR, !hidden);
+}
+
 void EditorTab::restoreText(const QString &text, TextEncoding::Id encoding)
 {
     beginUndoAction();

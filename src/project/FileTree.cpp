@@ -126,6 +126,9 @@ std::unique_ptr<QMenu> FileTree::contextMenuFor(const QModelIndex &index)
         return menu;
     connect(menu->addAction(tr("Nouveau fichier…")), &QAction::triggered, this,
             [this, dir] { Q_EMIT newFileRequested(dir); });
+    if (m_drawingsOffered)
+        connect(menu->addAction(tr("Nouveau dessin…")), &QAction::triggered, this,
+                [this, dir] { Q_EMIT newDrawingRequested(dir); });
     connect(menu->addAction(tr("Nouveau dossier…")), &QAction::triggered, this,
             [this, dir] { Q_EMIT newFolderRequested(dir); });
     if (index.isValid()) {

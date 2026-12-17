@@ -131,6 +131,10 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
 - Le cahier n'est ouvert que dans une fenêtre : basculer dans une autre l'y amène, avec ses onglets
   et ses curseurs ; la première enregistre et repasse en mode code. Elle le garde si une note y est
   en conflit ou si une question attend une réponse. Si elle est figée, Inkwell propose de le reprendre.
+- `ctrl-alt-n` crée un dessin (aussi au clic droit dans l'arborescence) : fichier `.excalidraw`,
+  lisible par Excalidraw. Outils : `V` sélection, `R` rectangle, `E` ellipse, `A` flèche, `L` ligne,
+  `P` crayon, `T` texte ; `ctrl-d` duplique, `ctrl-1` montre tout. La recherche et le remplacement
+  laissent les dessins de côté. En mode code, un `.excalidraw` reste du texte (JSON).
 - Terminal, Git, IA et analyse du code y sont absents.
 - Les onglets ouverts et les copies de secours sont dans `<cahier>/.inkwell`.
 - Le dossier personnel et `/` sont refusés : le cahier doit avoir son propre dossier.
@@ -335,6 +339,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `terminal:toggle` | `ctrl-shift-t`, `ctrl-\``, `ctrl-²` | Affichage | montrer le terminal à droite des éditeurs (à la place de la page ouverte) et y aller ; s'il est visible, le cacher |
 | `terminal:focus` | `alt-\``, `alt-²` | Affichage | passer de l'éditeur au terminal (montré au besoin) et retour |
 | `notebook:toggle` | `ctrl-shift-n` | Affichage | passer du code au cahier et inversement |
+| `notebook:new-drawing` | `ctrl-alt-n` | Affichage | nouveau dessin (mode cahier) |
 | `script:run` | `ctrl-shift-r` | Affichage | exécuter le script Python ou Bash de l'onglet dans le terminal, depuis son dossier ; enregistré d'abord s'il le faut. Interpréteur : ligne `#!` (options gardées), sinon `python3` ou `bash` ; un `.venv` ou `venv` à côté du script ou dans le projet remplace `python3`. Rien n'est lancé si le terminal est occupé |
 | `git:graph` | `ctrl-shift-g` | Affichage | graphe Git du dépôt à droite des éditeurs (à la place des résultats de recherche) ; s'il est visible, le cacher. Dans la page : clic ou ↑↓ montre les modifications du commit (ligne « Modifications en cours » en tête), ctrl-c copie le commit, échap ferme |
 | `markdown-preview:toggle` | `ctrl-shift-m` | Affichage | aperçu de l'onglet Markdown à droite des éditeurs, mis à jour pendant la frappe ; s'il est visible, le cacher. Clic sur un lien : fichier du projet, titre ou adresse web ; échap ferme. Images du projet seulement (pas de SVG ni d'image distante). Pandoc : blocs `:::` signalés par un filet, `{width=…}` des images respecté. Code coloré selon le langage du bloc (```` ```python ````) ; sessions `>>>` reconnues sans langage |

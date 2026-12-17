@@ -32,9 +32,13 @@ public:
     bool flush();
 
 Q_SIGNALS:
+    // Avant un enregistrement demandé (pas celui de la minuterie, qui ne doit pas couper une
+    // saisie) : porter dans les éditeurs ce qui ne l'est pas encore.
+    void flushing();
     void failed(const QString &message);
 
 private:
+    bool save();
     void track(EditorTab *editor);
     bool canSave(const EditorTab *editor) const;
 

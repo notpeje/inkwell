@@ -56,6 +56,11 @@ public:
     // Le fichier a été renommé sur le disque : l'onglet suit, texte et état inchangés.
     void relocate(const QString &path);
 
+    // Texte couvert par une autre vue (dessin du cahier) : ni commandes d'édition, ni mots
+    // proposés aux autres onglets.
+    void setTextHidden(bool hidden);
+    bool isTextHidden() const { return m_textHidden; }
+
     QString filePath() const { return m_filePath; }
     bool isUntitled() const { return m_filePath.isEmpty(); }
     // Nom affiché dans l'onglet : nom du fichier, ou « sans titre ».
@@ -204,6 +209,7 @@ private:
     void updateLineNumberWidth();
     QFont editorFont() const;
 
+    bool m_textHidden = false;
     QString m_filePath;
     QString m_language;
     QString m_forcedLanguage;

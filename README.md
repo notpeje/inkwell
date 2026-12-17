@@ -25,7 +25,7 @@ Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xr
 - Erreurs soulignées pendant la frappe en Python (`ruff`) et Bash (`shellcheck`).
 - Git : lignes changées dans la marge, page pour relire, indexer et commiter, graphe.
 - Mode cahier (ctrl-shift-n) : des notes Markdown dans leur propre dossier, à part du projet, enregistrées
-  toutes seules.
+  toutes seules, et des dessins à main levée au format Excalidraw.
 - Aperçu Markdown à droite du texte, mis à jour pendant la frappe, sans accès au réseau.
 - Mémoire utilisée affichée dans la barre d'état.
 
@@ -200,6 +200,9 @@ Snippets personnels : `~/.config/inkwell/snippets.json` (commande « Mes snippet
 Édition, qui le crée avec un exemple), même forme que les snippets de Pulsar. Les snippets
 fournis viennent des paquets de langage de Pulsar (sauf ceux d'Ansible, écrits pour Inkwell) (licence MIT,
 [`resources/snippets/LICENSE-pulsar.md`](resources/snippets/LICENSE-pulsar.md)).
+
+Dessins : tracé porté de rough.js (MIT, [`resources/licenses/rough-LICENSE.txt`](resources/licenses/rough-LICENSE.txt)),
+police Virgil (OFL, [`resources/fonts/Virgil-LICENSE.md`](resources/fonts/Virgil-LICENSE.md)).
 
 ## Mesures
 

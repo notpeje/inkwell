@@ -37,6 +37,8 @@ public:
 
     SearchController(FindBar *bar, SearchResultsView *view, EditorTabs *tabs, QObject *parent = nullptr);
 
+    // Fins de nom où ne pas chercher ni remplacer (dessins du cahier).
+    void setSkippedSuffixes(const QStringList &suffixes) { m_skippedSuffixes = suffixes; }
     // Ouvre la barre en portée dossier sur dir.
     void searchInFolder(const QString &dir);
     // Lance la recherche dans le dossier de la barre ; false si rien n'a pu être lancé
@@ -88,6 +90,7 @@ private:
     FileSearch *m_search;        // enfant Qt
     Mode m_mode = Mode::None;
     QString m_folderTitle;       // nom du dossier de la dernière recherche
+    QStringList m_skippedSuffixes;
     QString m_searchedFolder;    // dernière recherche : dossier (absolu) et options
     TextSearch::Options m_searchedOptions;
     bool m_replaceAfterSearch = false;   // tout remplacer demandé avant la fin de la recherche

@@ -72,7 +72,17 @@ QString FileActions::askPath(const QString &title, const QString &dir, const QSt
 void FileActions::newFile(const QString &dir)
 {
     const QString title = tr("Nouveau fichier");
-    const QString path = askPath(title, dir, {}, m_defaultSuffix);
+    createFile(title, askPath(title, dir, {}, m_defaultSuffix));
+}
+
+void FileActions::newDrawing(const QString &dir, const QString &suffix)
+{
+    const QString title = tr("Nouveau dessin");
+    createFile(title, askPath(title, dir, {}, suffix));
+}
+
+void FileActions::createFile(const QString &title, const QString &path)
+{
     if (path.isEmpty())
         return;
     QFile file(path);

@@ -1246,3 +1246,20 @@ l'historique, rendu à la fermeture de l'onglet.
 - L'historique d'annulation ne suit pas le cahier d'une fenêtre à l'autre.
 
 **Reste à faire** : essai de l'utilisateur ; étape 36, ses retouches au prototype de dessin d'abord.
+
+## 2026-12-17 — Étape 36 : dessins dans le cahier
+
+**Fait**
+- Prototype `../ib` repris tel quel dans `src/draw` (tests, police, licences). `DrawPage` remplace sa
+  fenêtre ; feuille à la couleur du thème, bouton clair / sombre gardé.
+- `DrawingTab` : page posée sur l'`EditorTab`, dont le texte reste le contenu du fichier.
+- `notebook:new-drawing` (ctrl-alt-n). Recherche et remplacement laissent les dessins de côté.
+
+**Décisions** (utilisateur)
+- Prototype intégré sans changement ; ses retouches viendront après essai.
+
+**Limites**
+- Le choix clair / sombre de la feuille n'est pas retenu d'une ouverture à l'autre.
+- Tracé jamais comparé chiffre à chiffre avec rough.js.
+
+**Reste à faire** : retouches de l'utilisateur, flèches accrochées aux formes, suppression de `../ib`.

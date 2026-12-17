@@ -97,6 +97,17 @@ add_library(inkwell_core STATIC
     src/lint/LintController.cpp src/lint/LintController.h
     src/lint/LintProblem.h
     src/lint/LintTool.cpp src/lint/LintTool.h
+    src/draw/DrawCanvas.cpp src/draw/DrawCanvas.h
+    src/draw/DrawElement.cpp src/draw/DrawElement.h
+    src/draw/DrawPage.cpp src/draw/DrawPage.h
+    src/draw/DrawRenderer.cpp src/draw/DrawRenderer.h
+    src/draw/DrawScene.cpp src/draw/DrawScene.h
+    src/draw/HandFont.cpp src/draw/HandFont.h
+    src/draw/RoughGenerator.cpp src/draw/RoughGenerator.h
+    src/draw/StrokeSmoother.cpp src/draw/StrokeSmoother.h
+    src/draw/TextOverlay.cpp src/draw/TextOverlay.h
+    src/draw/ToolIcons.cpp src/draw/ToolIcons.h
+    src/notebook/DrawingTab.cpp src/notebook/DrawingTab.h
     src/notebook/NotebookClaim.cpp src/notebook/NotebookClaim.h
     src/notebook/NotebookLocator.cpp src/notebook/NotebookLocator.h
     src/notebook/NotebookSpace.cpp src/notebook/NotebookSpace.h
@@ -150,6 +161,7 @@ add_library(inkwell_core STATIC
     src/ui/StatusItem.cpp       src/ui/StatusItem.h
     src/ui/ThemeIndicator.cpp src/ui/ThemeIndicator.h
     src/ui/ToolTip.cpp          src/ui/ToolTip.h
+    resources/draw.qrc
     resources/snippets.qrc
 )
 target_include_directories(inkwell_core PUBLIC src)
@@ -181,6 +193,9 @@ endif()
 install(TARGETS ik RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES resources/inkwell.desktop
         DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+# Police et tracé des dessins : licences à joindre au programme.
+install(FILES resources/fonts/Virgil-LICENSE.md resources/licenses/rough-LICENSE.txt
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/inkwell/licenses)
 install(FILES resources/icons/inkwell.svg
         DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 

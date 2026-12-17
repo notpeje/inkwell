@@ -36,6 +36,8 @@ public:
     void setTheme(const Theme &theme);
     // Fichiers cachés (« .nom ») montrés, par défaut ; faux pour le cahier.
     void setHiddenFilesShown(bool shown);
+    // « Nouveau dessin… » au clic droit (cahier).
+    void setDrawingsOffered(bool offered) { m_drawingsOffered = offered; }
     // Sélectionne un élément et le montre (dossiers parents ouverts).
     void reveal(const QString &path);
     // Fichier de l'onglet courant, mis en avant (vide : aucun).
@@ -53,6 +55,7 @@ Q_SIGNALS:
     // « Rechercher dans le dossier… » du clic droit.
     void searchInFolderRequested(const QString &dir);
     void newFileRequested(const QString &dir);
+    void newDrawingRequested(const QString &dir);
     void newFolderRequested(const QString &dir);
     void renameRequested(const QString &path);
     void trashRequested(const QString &path);
@@ -78,4 +81,5 @@ private:
     std::unique_ptr<QFileSystemModel> m_model;
     std::unique_ptr<GitStatusProxy> m_gitStatus;
     FileTreeDelegate *m_delegate;   // enfant Qt
+    bool m_drawingsOffered = false;
 };

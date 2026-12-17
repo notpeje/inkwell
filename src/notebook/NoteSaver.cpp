@@ -15,7 +15,7 @@ NoteSaver::NoteSaver(EditorTabs *tabs, const FileWatcher *watcher, QObject *pare
 {
     m_timer->setSingleShot(true);
     m_timer->setInterval(Delay);
-    connect(m_timer, &QTimer::timeout, this, &NoteSaver::flush);
+    connect(m_timer, &QTimer::timeout, this, &NoteSaver::save);
     connect(m_tabs, &EditorTabs::editorOpened, this, &NoteSaver::track);
     for (EditorTab *editor : m_tabs->editors())
         track(editor);
@@ -39,6 +39,12 @@ bool NoteSaver::canSave(const EditorTab *editor) const
 }
 
 bool NoteSaver::flush()
+{
+    Q_EMIT flushing();
+    return save();
+}
+
+bool NoteSaver::save()
 {
     m_timer->stop();
     bool clean = true;

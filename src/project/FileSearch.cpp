@@ -173,7 +173,9 @@ FileSearch::Summary FileSearch::run(const Request &request, const std::atomic<bo
         // Lien (forcément vers un fichier du projet) : sa cible est cherchée pour elle-même ;
         // le compter en double fausserait « Tout remplacer », qui n'écrit pas à travers.
         const QFileInfo info(path);
-        if (info.isSymLink())
+        if (info.isSymLink()
+            || std::any_of(request.skippedSuffixes.cbegin(), request.skippedSuffixes.cend(),
+                           [&path](const QString &s) { return path.endsWith(s, Qt::CaseInsensitive); }))
             continue;
         QString text;
         const QString canonical = info.canonicalFilePath();

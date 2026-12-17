@@ -13,6 +13,7 @@
 #include "ui/FileFinder.h"
 #include "ui/FuzzyItemDelegate.h"
 
+#include <QAction>
 #include <QDir>
 #include <QFile>
 #include <QLineEdit>
@@ -20,6 +21,8 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <algorithm>
 
 namespace {
 
@@ -192,7 +195,11 @@ private Q_SLOTS:
         CommandPalette *palette = window.commandPalette();
         QVERIFY(palette && palette->isOpen());
         // Toutes les commandes sauf la palette elle-même, par ordre alphabétique des titres.
-        QCOMPARE(palette->rowCount(), std::min<int>(FuzzyPopup::MaxRows, registry->ids().size() - 1));
+        // Commandes grisées (propres au cahier) masquées.
+        const QStringList ids = registry->ids();
+        const auto available = std::count_if(ids.cbegin(), ids.cend(),
+                                             [&](const QString &id) { return registry->action(id)->isEnabled(); });
+        QCOMPARE(palette->rowCount(), std::min<int>(FuzzyPopup::MaxRows, available - 1));
         QVERIFY(!rows(palette).contains(QStringLiteral("Palette de commandes")));
         QVERIFY(QString::localeAwareCompare(palette->rowText(0), palette->rowText(1)) <= 0);
 

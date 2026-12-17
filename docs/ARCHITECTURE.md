@@ -49,8 +49,13 @@
 | | `GitCommand` | une commande git sans bloquer (QProcess) : lecture des filtres de la config puis la commande, résultat (sortie, erreur, code), abandon, sortie coupée ; utilisée par `GitRepository`, `GitLog`, `GitShow`, `GitBranches` | ✓ |
 | | `GitSafety` | garde-fous de toute commande git face à un dépôt piégé : `core.fsmonitor`, hooks et descente dans les sous-modules coupés, filtres définis par le dépôt neutralisés | ✓ |
 | | `GitShow` | modifications sous le graphe : `git show --stat --patch <oid>`, ou `git diff HEAD` + fichiers non suivis ; à la demande, une lecture à la fois, coupée au-delà de 2 Mo | ✓ |
+| `src/draw` | `DrawPage` | page de dessin : barre d'outils et feuille ; ni fichier ni onglet | ✓ |
+| | `DrawCanvas`, `TextOverlay` | feuille : souris, sélection, zoom, saisie du texte | ✓ |
+| | `DrawScene`, `DrawElement` | éléments, annulation, format `.excalidraw` (champs inconnus gardés) | ✓ |
+| | `DrawRenderer`, `RoughGenerator`, `StrokeSmoother`, `HandFont`, `ToolIcons` | tracé fait main (portage de rough.js), police Virgil, icônes | ✓ |
 | `src/notebook` | `NotebookSpace` | le cahier : second espace de la fenêtre (onglets, arbre, recherche, ctrl-p, aperçu) sur son dossier ; état dans `<cahier>/.inkwell`, chemins relatifs ; créé à la première bascule | ✓ |
 | | `NoteSaver` | enregistrement automatique des notes ; attend si le fichier du disque n'est plus celui qu'on connaît | ✓ |
+| | `DrawingTab` | pose une `DrawPage` sur l'`EditorTab` d'un `.excalidraw` et tient les deux d'accord | ✓ |
 | | `NotebookClaim` | une seule fenêtre tient le cahier : `flock` sur `<cahier>/.inkwell/lock`, demande par socket locale, reprise forcée d'un tenant figé | ✓ |
 | | `NotebookLocator` | dossier du cahier : réglé, demandé, créé ou refusé (racine, dossier personnel) | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
@@ -591,3 +596,6 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - Les accesseurs publics (`editorTabs()`, `findBar()`…) désignent toujours le mode code.
 - Le cahier n'est ouvert que dans une fenêtre (`NotebookClaim`). Toute écriture dans le cahier doit
   passer par la garde (`NotebookSpace::setGuard`) : une fenêtre figée peut l'avoir perdu.
+- Un dessin est un `EditorTab` ordinaire dont le texte (JSON) est couvert par une `DrawPage` :
+  enregistrement, conflits, copies de secours et session sont ceux des notes. Une commande d'édition
+  passe par `DrawPage::runCommand`, sinon elle est sans effet (`textEditor()` nul).
