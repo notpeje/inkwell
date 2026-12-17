@@ -1,7 +1,9 @@
 #include "notebook/NotebookLocator.h"
 
 #include "config/Config.h"
+#include "notebook/Vault.h"
 
+#include <QCheckBox>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileDialog>
@@ -28,7 +30,7 @@ QString realPath(const QString &path)
 NotebookLocator::NotebookLocator(Config *config, QWidget *window)
     : m_config(config)
 {
-    m_askFolder = [window]() -> QString {
+    m_askFolder = [this, window]() -> QString {
         // Première bascule : expliquer, et proposer un dossier tout prêt.
         const QString proposed = QDir::home().filePath(QStringLiteral("cahier"));
         QMessageBox box(QMessageBox::Question, tr("Premier cahier"),
@@ -38,7 +40,15 @@ NotebookLocator::NotebookLocator(Config *config, QWidget *window)
         QPushButton *use = box.addButton(tr("Utiliser ~/cahier"), QMessageBox::AcceptRole);
         QPushButton *other = box.addButton(tr("Autre dossier…"), QMessageBox::ActionRole);
         box.setDefaultButton(use);
+        auto *encrypt = new QCheckBox(tr("Protéger par un mot de passe (notes chiffrées)"), &box);
+        const bool available = Vault::isAvailable();
+        encrypt->setChecked(available);
+        encrypt->setEnabled(available);
+        if (!available)
+            encrypt->setText(tr("Protéger par un mot de passe : installer d'abord gocryptfs\n(sudo apt install gocryptfs)"));
+        box.setCheckBox(encrypt);
         box.exec();
+        m_encrypt = encrypt->isChecked();
         if (box.clickedButton() == use)
             return proposed;
         if (box.clickedButton() != other)
@@ -95,6 +105,10 @@ QString NotebookLocator::ensure(QString *error)
             *error = tr("impossible de créer %1").arg(dir);
             return {};
         }
+    }
+    if (ask && m_encrypt && m_prepare && !Vault::isVault(dir) && !m_prepare(dir, error)) {
+        QDir().rmdir(dir);   // seulement s'il est vide
+        return {};
     }
     if (ask && !m_config->writeNotebookPath(dir, error))
         return {};

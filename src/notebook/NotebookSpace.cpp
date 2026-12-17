@@ -30,6 +30,7 @@
 #include <QApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <QDirIterator>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -113,6 +114,32 @@ void NotebookSpace::setGuard(std::function<bool()> guard)
 {
     m_guard = guard;
     m_saver->setGuard(std::move(guard));
+}
+
+QString NotebookSpace::linkInState(const QString &dir)
+{
+    const QString state = stateDir(dir);
+    if (QFileInfo(state).isSymLink())
+        return state;
+    for (QDirIterator it(state, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
+                         QDirIterator::Subdirectories); it.hasNext();) {
+        const QFileInfo info = it.nextFileInfo();
+        if (info.isSymLink())
+            return info.filePath();
+    }
+    return {};
+}
+
+void NotebookSpace::suspend()
+{
+    saveAll();
+    const QList<EditorTab *> editors = m_tabs->editors();
+    if (std::any_of(editors.cbegin(), editors.cend(), [](const EditorTab *e) { return e->isModified(); })) {
+        abandon();
+        return;
+    }
+    m_sessionActive = false;
+    m_backups->finish();
 }
 
 void NotebookSpace::abandon()
@@ -239,8 +266,11 @@ void NotebookSpace::connectParts()
     });
     connect(m_search, &SearchController::resultsShown, this, [this] {
         closeMarkdown();
+        m_previewSized = false;
         sizeSidePage(m_results);
     });
+
+    connect(m_search, &SearchController::resultsClosed, this, &NotebookSpace::showMarkdown);
 
     connect(m_findBar, &FindBar::message, this, &NotebookSpace::message);
     connect(m_search, &SearchController::message, this, &NotebookSpace::message);
@@ -284,12 +314,8 @@ void NotebookSpace::showEditor(EditorTab *editor)
 {
     m_findBar->setEditor(textEditor());
     m_fileTree->setCurrentFile(editor && !editor->isUntitled() ? editor->filePath() : QString());
-    if (m_markdown && !m_markdown->isHidden()) {
-        if (MarkdownView::supports(editor))
-            m_markdown->setEditor(editor, m_dir);
-        else if (!m_tabs->editors().contains(m_markdown->editor()))
-            closeMarkdown();
-    }
+    if (m_sessionActive)   // pas à chaque onglet rouvert par restore
+        showMarkdown();
     Q_EMIT currentEditorChanged(editor);
 }
 
@@ -353,6 +379,7 @@ void NotebookSpace::restore()
     if (current)
         m_tabs->setCurrentWidget(current);
     m_sessionActive = true;
+    showMarkdown();
     m_notes->refresh();
     RecoveryOffer::show(m_recoveryBar, m_backups);
 }
@@ -649,26 +676,34 @@ void NotebookSpace::focusEditor()
 
 void NotebookSpace::sizeSidePage(QWidget *page)
 {
-    const int side = m_editorSplitter->width() * 2 / 5;
+    if (!isVisible()) {   // première ouverture : largeur connue une fois le cahier affiché
+        QTimer::singleShot(0, this, [this, page = QPointer<QWidget>(page)] {
+            if (page && isVisible() && !page->isHidden())
+                sizeSidePage(page);
+        });
+        return;
+    }
+    const int width = m_editorSplitter->width();
+    const int side = width * 2 / 5;
     QList<int> sizes(m_editorSplitter->count(), 0);
-    sizes[0] = m_editorSplitter->width() - side - m_editorSplitter->handleWidth();
+    sizes[0] = width - side - m_editorSplitter->handleWidth();
     sizes[m_editorSplitter->indexOf(page)] = side;
     m_editorSplitter->setSizes(sizes);
 }
 
-void NotebookSpace::toggleMarkdown()
+void NotebookSpace::showMarkdown()
 {
-    if (m_markdown && !m_markdown->isHidden()) {
-        closeMarkdown();
+    if (!m_results->isHidden())   // les résultats prennent sa place un moment
         return;
-    }
     EditorTab *editor = m_tabs->currentEditor();
-    if (!MarkdownView::supports(editor)) {
-        Q_EMIT message(tr("L'onglet courant n'est pas du Markdown"));
+    if (!MarkdownView::supports(editor)) {   // dessin : toute la place pour lui
+        closeMarkdown();
         return;
     }
     if (!m_markdown) {
         m_markdown = new MarkdownView(m_editorSplitter);
+        m_markdown->setClosable(false);
+        m_markdown->hide();   // sinon montré par addWidget, sans passer par sizeSidePage
         RoundedPanel::install(m_markdown);
         m_editorSplitter->addWidget(m_markdown);
         m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_markdown), 2);
@@ -686,16 +721,17 @@ void NotebookSpace::toggleMarkdown()
             if (!m_markdown->isHidden())
                 m_markdown->refresh();
         });
-        connect(m_markdown, &MarkdownView::closeRequested, this, &NotebookSpace::closeMarkdown);
+        connect(m_markdown, &MarkdownView::closeRequested, this, &NotebookSpace::focusEditor);   // échap
         connect(m_markdown, &MarkdownView::message, this, &NotebookSpace::message);
         connect(m_markdown, &MarkdownView::openRequested, this, [this](const QString &path) { m_tabs->openFile(path); });
         connect(m_markdown, &MarkdownView::externalRequested, this,
                 [](const QUrl &url) { QDesktopServices::openUrl(url); });
     }
-    if (!m_results->isHidden())
-        m_search->closeResults();
-    m_markdown->show();
-    sizeSidePage(m_markdown);
+    if (m_markdown->isHidden()) {
+        m_markdown->show();
+        if (!std::exchange(m_previewSized, true))   // ensuite, largeur choisie gardée
+            sizeSidePage(m_markdown);
+    }
     m_markdown->setEditor(editor, m_dir);
 }
 

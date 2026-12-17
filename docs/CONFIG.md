@@ -145,8 +145,22 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
   `ctrl-clic` ou `alt-enter` suit le lien ; une note absente (autre couleur) est créée à côté de celle-ci.
 - Renommer une note ou un dossier depuis l'arborescence met à jour les liens `[[…]]`. `ctrl-alt-b` liste les
   notes qui mènent à la note ou au dessin ouvert.
+- L'aperçu est toujours ouvert à droite d'une note Markdown, jamais d'un dessin et ne se ferme pas.
 - `![[plan.excalidraw]]` montre le dessin dans l'aperçu (`|300` : largeur) ; `ctrl-alt-e` en crée un et
   l'insère. Les modèles ne sont jamais la cible d'un lien.
+- Cahier chiffré (paquet `gocryptfs`) : case à cocher à la première bascule, ou commande « Chiffrer le
+  cahier » pour un cahier existant, recopié dans `<dossier>-coffre` ; l'ancien dossier reste à supprimer à la main.
+  - Le mot de passe est demandé à la première bascule, puis après chaque verrouillage : `ctrl-alt-v`,
+    `lockAfterMinutes` sans s'en servir (15 ; 0 = jamais), ou fermeture de la dernière fenêtre d'`ik`.
+  - Les notes ouvertes ne sont lisibles que dans `/run/user/…`, par ce compte ; rien en clair sur le disque.
+    Restent hors de portée : le presse-papiers, la mémoire mise en swap, un vidage mémoire après un plantage.
+  - Mot de passe oublié : « Mot de passe oublié… » et la clé de secours montrée à la création. Sans l'un ni
+    l'autre, les notes sont perdues.
+  - « Exporter le coffre » en fait un seul fichier `.tar`, toujours chiffré ; « Importer un coffre » le remet
+    en place et garde l'ancien cahier à côté (`….ancien-DATE`). Un export garde le mot de passe de son époque.
+  - Sans Inkwell : `gocryptfs <dossier> <dossier vide>` ouvre le coffre.
+  - `"keyring": true` garde le mot de passe dans le trousseau (paquet `libsecret-tools`).
+- Un cahier dont le dossier `.inkwell` contient un lien symbolique est refusé.
 - Terminal, Git, IA et analyse du code y sont absents.
 - Les onglets ouverts et les copies de secours sont dans `<cahier>/.inkwell`.
 - Le dossier personnel et `/` sont refusés : le cahier doit avoir son propre dossier.
@@ -355,6 +369,11 @@ Linux). La section `keymap` change ses raccourcis :
 | `notebook:insert-drawing` | `ctrl-alt-e` | Affichage | nouveau dessin, inséré dans la note (mode cahier) |
 | `notebook:follow-link` | `alt-enter` | Affichage | suivre le lien `[[…]]` sous le curseur (mode cahier) |
 | `notebook:backlinks` | `ctrl-alt-b` | Affichage | notes qui mènent ici (mode cahier) |
+| `notebook:lock` | `ctrl-alt-v` | Affichage | verrouiller le cahier, depuis n'importe quelle fenêtre |
+| `notebook:change-password` | | Affichage | changer le mot de passe (mode cahier) |
+| `notebook:encrypt` | | Affichage | chiffrer un cahier existant (mode cahier) |
+| `notebook:export` | | Affichage | coffre en un seul fichier (mode cahier) |
+| `notebook:import` | | Affichage | remplacer le cahier par un coffre exporté |
 | `script:run` | `ctrl-shift-r` | Affichage | exécuter le script Python ou Bash de l'onglet dans le terminal, depuis son dossier ; enregistré d'abord s'il le faut. Interpréteur : ligne `#!` (options gardées), sinon `python3` ou `bash` ; un `.venv` ou `venv` à côté du script ou dans le projet remplace `python3`. Rien n'est lancé si le terminal est occupé |
 | `git:graph` | `ctrl-shift-g` | Affichage | graphe Git du dépôt à droite des éditeurs (à la place des résultats de recherche) ; s'il est visible, le cacher. Dans la page : clic ou ↑↓ montre les modifications du commit (ligne « Modifications en cours » en tête), ctrl-c copie le commit, échap ferme |
 | `markdown-preview:toggle` | `ctrl-shift-m` | Affichage | aperçu de l'onglet Markdown à droite des éditeurs, mis à jour pendant la frappe ; s'il est visible, le cacher. Clic sur un lien : fichier du projet, titre ou adresse web ; échap ferme. Images du projet seulement (pas de SVG ni d'image distante). Pandoc : blocs `:::` signalés par un filet, `{width=…}` des images respecté. Code coloré selon le langage du bloc (```` ```python ````) ; sessions `>>>` reconnues sans langage |

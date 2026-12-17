@@ -114,10 +114,16 @@ add_library(inkwell_core STATIC
     src/notebook/NotebookLocator.cpp src/notebook/NotebookLocator.h
     src/notebook/NotebookSpace.cpp src/notebook/NotebookSpace.h
     src/notebook/NewNoteDialog.cpp src/notebook/NewNoteDialog.h
+    src/notebook/Keyring.cpp src/notebook/Keyring.h
     src/notebook/NoteIndex.cpp src/notebook/NoteIndex.h
     src/notebook/NoteLinks.cpp src/notebook/NoteLinks.h
     src/notebook/NoteSaver.cpp src/notebook/NoteSaver.h
     src/notebook/NoteTemplates.cpp src/notebook/NoteTemplates.h
+    src/notebook/Vault.cpp src/notebook/Vault.h
+    src/notebook/VaultArchive.cpp src/notebook/VaultArchive.h
+    src/notebook/VaultController.cpp src/notebook/VaultController.h
+    src/notebook/VaultPresence.cpp src/notebook/VaultPresence.h
+    src/notebook/VaultPrompts.cpp src/notebook/VaultPrompts.h
     src/notebook/WikiLinks.cpp src/notebook/WikiLinks.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
@@ -223,6 +229,7 @@ set(CPACK_DEBIAN_PACKAGE_SECTION editors)
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)          # dépendances calculées par dpkg-shlibdeps
 set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-svg-plugins, shellcheck")
 # ruff : absent de Debian 13, un Recommends ne servirait à rien (voir ik --doctor).
-set(CPACK_DEBIAN_PACKAGE_SUGGESTS "ruff")
+# gocryptfs : cahier chiffré ; libsecret-tools : son mot de passe dans le trousseau.
+set(CPACK_DEBIAN_PACKAGE_SUGGESTS "ruff, gocryptfs, libsecret-tools")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)

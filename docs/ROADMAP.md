@@ -276,17 +276,17 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests
 
 ## Étape 39 — Coffre chiffré
-- [ ] gocryptfs, au choix à la création du cahier ; clé de secours montrée une fois
-- [ ] Mot de passe à la première bascule seulement, gardé quand le cahier change de fenêtre
-- [ ] Verrouillage au clavier et après inactivité (`notebook.lockAfterMinutes`, 15) ; fermeture avec le dernier `ik`
-- [ ] Coffre resté ouvert après un plantage : détecté et refermé
-- [ ] Mot de passe dans le trousseau, en option, désactivé par défaut
-- [ ] Export et import en un seul fichier ; avertit avant d'écraser plus récent
-- [ ] `ik --doctor` et `.deb` : gocryptfs suggéré
-- [ ] Tests, puis audit de sécurité
+- [x] gocryptfs, au choix à la création du cahier ; clé de secours montrée une fois
+- [x] Mot de passe à la première bascule seulement, gardé quand le cahier change de fenêtre
+- [x] Verrouillage au clavier et après inactivité (`notebook.lockAfterMinutes`, 15) ; fermeture avec le dernier `ik`
+- [x] Coffre resté ouvert après un plantage : détecté et refermé
+- [x] Mot de passe dans le trousseau, en option, désactivé par défaut
+- [x] Export et import en un seul fichier ; avertit avant d'écraser plus récent
+- [x] `ik --doctor` et `.deb` : gocryptfs suggéré
+- [x] Tests, puis audit de sécurité
 
 ## Étape 40 — Tableaux de fiches
-- [ ] Notes d'un dossier en tableau (contacts…) : propriétés en colonnes, tri, filtre
+- [ ] Notes d'un dossier en tableau (contacts…) : propriétés en colonnes, tri, filtre ; sans panneau d'aperçu
 - [ ] Modifier une case met à jour la note, sans toucher au reste du fichier
 - [ ] Tests
 

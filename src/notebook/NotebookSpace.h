@@ -52,6 +52,9 @@ public:
     QString dir() const { return m_dir; }
     // Dossier d'état, dans le cahier.
     static QString stateDir(const QString &dir);
+    // Lien symbolique dans l'état d'un cahier (reçu d'ailleurs ?) : y écrire toucherait un
+    // fichier extérieur. Son chemin, ou vide.
+    static QString linkInState(const QString &dir);
 
     // Rouvre les notes de la dernière fois, puis propose les textes retrouvés.
     void restore();
@@ -59,6 +62,10 @@ public:
     bool saveAll();
     // Avant de disparaître : enregistre, et demande quoi faire des conflits. Faux : annulé.
     bool prepareClose();
+
+    // Ferme sans rien demander (verrouillage) : ce qui ne peut pas être enregistré reste dans
+    // les copies de secours. À détruire ensuite.
+    void suspend();
 
     // Le cahier a été repris par une autre fenêtre : garde les textes non enregistrés dans
     // les copies de secours, sans toucher aux notes. À détruire ensuite.
@@ -93,7 +100,6 @@ public:
     // Éditeur affiché, sauf si un dessin le couvre.
     EditorTab *textEditor() const;
     void toggleTree();
-    void toggleMarkdown();
     void toggleFinder(bool openNotesOnly);
     void findInNotebook();
     void focusEditor();
@@ -130,6 +136,9 @@ private:
     void connectParts();
     void setTreeVisible(bool visible);
     void saveSession();
+    // Aperçu à droite, ouvert pour toute note Markdown (jamais pour un dessin) ; il ne
+    // se ferme pas.
+    void showMarkdown();
     void closeMarkdown();
     void sizeSidePage(QWidget *page);
 
@@ -157,6 +166,7 @@ private:
     QPointer<FileFinder> m_finder;   // enfant de la fenêtre, par-dessus tout
     QPointer<BacklinkFinder> m_backlinks;   // idem
     MarkdownView *m_markdown = nullptr;
+    bool m_previewSized = false;
     SessionStore m_sessions;
     NoteTemplates m_templates;
     NoteAsker m_askNote;

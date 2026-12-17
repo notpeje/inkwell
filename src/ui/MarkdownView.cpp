@@ -49,6 +49,11 @@ bool MarkdownView::supports(const EditorTab *editor)
     return editor && editor->language() == QLatin1String("markdown");
 }
 
+void MarkdownView::setClosable(bool closable)
+{
+    m_header->setClosable(closable);
+}
+
 void MarkdownView::setTheme(const Theme &theme)
 {
     m_browser->setTheme(theme);
@@ -65,8 +70,10 @@ void MarkdownView::setEditor(EditorTab *editor, const QString &projectDir)
     m_editor = editor;
     m_projectDir = projectDir;
     m_header->setSummary(name);
-    if (!editor)
+    if (!editor) {
+        m_browser->clear();
         return;
+    }
     if (other) {
         connect(editor, &QsciScintilla::textChanged, this, [this] {
             if (isVisible() && !m_timer->isActive())

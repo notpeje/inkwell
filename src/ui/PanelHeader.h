@@ -23,6 +23,7 @@ public:
     QString summary() const;
     // Ajoute un bouton ou un champ avant « fermer ».
     void addWidget(QWidget *widget);
+    void setClosable(bool closable);   // bouton « fermer » montré ou non
 
 Q_SIGNALS:
     void closeRequested();
@@ -31,4 +32,5 @@ private:
     QHBoxLayout *m_layout;   // enfants Qt
     QLabel *m_title;
     QLabel *m_summary;
+    PanelButton *m_close;
 };

@@ -3,6 +3,7 @@
 #include "app/CommandRegistry.h"
 #include "app/FileActions.h"
 #include "app/MainWindow.h"
+#include "app/SearchController.h"
 #include "draw/DrawImage.h"
 #include "editor/Autocomplete.h"
 #include "editor/EditorTab.h"
@@ -17,12 +18,14 @@
 #include "ui/MarkdownBrowser.h"
 #include "ui/MarkdownView.h"
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QSignalSpy>
+#include <QSplitter>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -323,13 +326,56 @@ private Q_SLOTS:
         auto w = open();
         w->notebook()->noteIndex()->ensureReady();
         openNote(*w, QStringLiteral("a.md"));
-        QVERIFY(w->commands()->run(QStringLiteral("markdown-preview:toggle")));
+        QVERIFY(!w->notebook()->markdownView()->isHidden());   // ouvert sans rien demander
         MarkdownBrowser *browser = w->notebook()->markdownView()->browser();
         QVERIFY(browser->toPlainText().contains(QStringLiteral("Léa_B *elle* [[Léa_B]] absente")));
         const QVariant shown = browser->loadResource(QTextDocument::ImageResource, QUrl(QStringLiteral("/Mon%20plan.excalidraw#w=200")));
         QCOMPARE(shown.value<QImage>().width(), 200);
         Q_EMIT browser->anchorClicked(QUrl(QStringLiteral("/Contacts/L%C3%A9a_B.md")));
         QVERIFY(w->notebook()->tabs()->currentEditor()->filePath().endsWith(QStringLiteral("Léa_B.md")));
+    }
+
+    void apercuToujoursOuvert()
+    {
+        write(QStringLiteral("a.md"), "# Un");
+        write(QStringLiteral("b.md"), "# Deux");
+        QVERIFY(QFile::copy(QStringLiteral(IK_TEST_DATA "/echantillon.excalidraw"), m_dir + QStringLiteral("/plan.excalidraw")));
+        auto w = open();
+        QVERIFY(!w->notebook()->markdownView());       // pas de note : pas d'aperçu
+        openNote(*w, QStringLiteral("a.md"));
+        MarkdownView *view = w->notebook()->markdownView();
+        QVERIFY(view && view->isVisible());
+        QCOMPARE(view->browser()->toPlainText(), QStringLiteral("Un"));
+        QTRY_VERIFY(w->notebook()->tabs()->width() > view->width());   // l'éditeur garde la plus grande part
+        openNote(*w, QStringLiteral("b.md"));
+        QCOMPARE(view->browser()->toPlainText(), QStringLiteral("Deux"));
+        // Dessin : toute la place ; retour à la note : même largeur qu'avant.
+        auto *splitter = qobject_cast<QSplitter *>(view->parentWidget());
+        QList<int> sizes = splitter->sizes();
+        sizes[0] += 60;
+        sizes[splitter->indexOf(view)] -= 60;
+        splitter->setSizes(sizes);
+        const int width = view->width();
+        openNote(*w, QStringLiteral("plan.excalidraw"));
+        QVERIFY(view->isHidden());
+        openNote(*w, QStringLiteral("b.md"));
+        QVERIFY(!view->isHidden());
+        QTRY_COMPARE(view->width(), width);
+        // Les résultats prennent sa place, puis la rendent.
+        Q_EMIT w->notebook()->search()->resultsShown();
+        QVERIFY(view->isHidden());
+        w->notebook()->search()->closeResults();
+        QVERIFY(!view->isHidden());
+        QCOMPARE(view->browser()->toPlainText(), QStringLiteral("Deux"));
+        // Ni raccourci, ni échap, ni croix pour le fermer.
+        QVERIFY(!w->commands()->run(QStringLiteral("markdown-preview:toggle")));
+        QTest::keyClick(view->browser(), Qt::Key_Escape);
+        QVERIFY(!view->isHidden());
+        for (const QAbstractButton *button : view->findChildren<QAbstractButton *>())
+            QVERIFY(!button->isVisible());
+        while (w->notebook()->tabs()->count() > 0)
+            QVERIFY(w->notebook()->tabs()->closeTab(0));
+        QVERIFY(view->isHidden());
     }
 
     void insererUnDessin()

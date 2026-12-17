@@ -91,6 +91,32 @@ private Q_SLOTS:
         QVERIFY(!QDir(m_notebook + QStringLiteral("/.inkwell")).exists());
     }
 
+    // Cahier reçu d'ailleurs : son état ne doit pas mener à un fichier de l'utilisateur.
+    void etatPiege_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::newRow("onglets") << QStringLiteral("sessions.json");
+        QTest::newRow("index") << QStringLiteral("index.json");
+        QTest::newRow("secours") << QStringLiteral("backups");
+    }
+    void etatPiege()
+    {
+        QFETCH(QString, name);
+        const QString target = m_project + QStringLiteral("/precieux");
+        writeFile(target, "à garder");
+        QVERIFY(QDir().mkpath(m_notebook + QStringLiteral("/.inkwell")));
+        QVERIFY(QFile::link(target, m_notebook + QStringLiteral("/.inkwell/") + name));
+        auto w = open();
+        toggle(*w);
+        if (w->notebook()) {
+            w->notebook()->tabs()->openFile(m_notebook + QStringLiteral("/Paul.md"));
+            w->notebook()->saveAll();
+        }
+        QTest::qWait(300);
+        QCOMPARE(readFile(target), QByteArray("à garder"));
+        QVERIFY(!w->notebook());                       // refusé, avec un message
+    }
+
     void raccourciClavier()
     {
         auto w = open();

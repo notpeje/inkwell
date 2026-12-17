@@ -369,4 +369,5 @@ void SearchController::closeResults()
     m_view->hide();
     m_mode = Mode::None;
     m_previewEditor = nullptr;
+    Q_EMIT resultsClosed();
 }

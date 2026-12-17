@@ -1298,3 +1298,31 @@ l'historique, rendu à la fermeture de l'onglet.
 - Une note qui n'est pas en UTF-8 n'est pas indexée.
 
 **Reste à faire** : essai de l'utilisateur ; étape 39.
+
+## 2026-12-17 — Étape 39 : coffre chiffré
+
+**Fait**
+- `Vault`, `VaultPresence`, `VaultController`, `VaultPrompts`, `VaultArchive`, `Keyring` ; `ctrl-alt-v` ;
+  `notebook.lockAfterMinutes`, `notebook.keyring`. `notebook.path` désigne le dossier chiffré, reconnu à
+  son `gocryptfs.conf` : rien d'autre à régler.
+- `tst_vault` avec le vrai gocryptfs : mots de passe, clé de secours, inactivité, plantage, processus tué
+  pendant la frappe, deux fenêtres, corbeille, export et import, trousseau (faux `secret-tool`).
+
+**Constaté dans gocryptfs 2.5.1**
+- `-passwd -masterkey` accepte une clé fausse et rend le coffre illisible : Inkwell vérifie d'abord la clé
+  en lecture seule, sur un fichier témoin (`.inkwell/coffre`).
+- `-passwd` laisse `gocryptfs.conf.bak`, que l'ancien mot de passe ouvre encore : effacé.
+
+**Audit de sécurité**
+- Corrigé : un lien symbolique dans `.inkwell` (cahier reçu d'ailleurs) faisait écraser un fichier extérieur
+  (`tst_notebook`, `etatPiege`). Messages d'erreur en texte brut.
+- Demandé par l'utilisateur : en mode cahier, l'aperçu est toujours ouvert à droite des notes Markdown, pas des
+  dessins ni des tableaux de l'étape 40 (la recherche prend sa place le temps des résultats).
+- Coffre fermé, son point de montage est en lecture seule : aucune note ne s'y écrit en clair.
+
+**Limites**
+- Trousseau non essayé avec le vrai `secret-tool` (absent ici). `tst_vault` est sauté sans gocryptfs ou
+  `/dev/fuse` (CI).
+- Dernier `ik` planté : le coffre se referme au prochain démarrage, ou seul après `lockAfterMinutes`.
+
+**Reste à faire** : essai de l'utilisateur ; étape 40.

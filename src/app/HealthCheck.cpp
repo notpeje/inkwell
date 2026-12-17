@@ -57,6 +57,8 @@ QList<HealthCheck::Item> HealthCheck::run(const QString &configPath, const QStri
         tool(QStringLiteral("ruff"), LintTool::executable(LintTool::Id::Ruff),
              QStringLiteral("erreurs soulignées en Python"),
              ruffInstall(isInstalled(QStringLiteral("uv")), isInstalled(QStringLiteral("pipx")))),
+        tool(QStringLiteral("gocryptfs"), QStandardPaths::findExecutable(QStringLiteral("gocryptfs")),
+             QStringLiteral("cahier chiffré"), QStringLiteral("sudo apt install gocryptfs")),
         Item{QStringLiteral("icônes SVG"), svg,
              svg ? QStringLiteral("prises en charge") : QStringLiteral("absentes (icône d'Inkwell)"),
              svg ? QStringList() : QStringList{svgInstall}},

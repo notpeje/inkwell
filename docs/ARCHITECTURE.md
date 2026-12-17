@@ -61,6 +61,10 @@
 | | `NoteIndex` | index du cahier en tâche de fond, cache `.inkwell/index.json` ; résolution, rétroliens, renommage | ✓ |
 | | `NoteLinks` | liens dans l'éditeur : couleur, ctrl-clic, complétion (`Autocomplete::setSource`) | ✓ |
 | | `BacklinkFinder` | liste des notes qui mènent à celle-ci | ✓ |
+| | `Vault` | coffre gocryptfs : création, montage dans `$XDG_RUNTIME_DIR`, mot de passe, clé de secours | ✓ |
+| | `VaultPresence` | fenêtres qui se servent du coffre (`flock`) : la dernière le referme, la première détecte un plantage | ✓ |
+| | `VaultController`, `VaultPrompts` | le coffre vu d'une fenêtre : questions, inactivité, export, import | ✓ |
+| | `VaultArchive`, `Keyring` | coffre en un fichier tar ; trousseau par `secret-tool` | ✓ |
 | | `NoteTemplates`, `NewNoteDialog` | modèles (notes du dossier `Modèles`) et dialogue de création | ✓ |
 | | `NotebookClaim` | une seule fenêtre tient le cahier : `flock` sur `<cahier>/.inkwell/lock`, demande par socket locale, reprise forcée d'un tenant figé | ✓ |
 | | `NotebookLocator` | dossier du cahier : réglé, demandé, créé ou refusé (racine, dossier personnel) | ✓ |

@@ -35,6 +35,8 @@ public:
     using Filter = std::function<QString(const QString &text, const QString &path)>;
     void setFilter(Filter filter) { m_filter = std::move(filter); }
     void refresh();
+    // Sans croix : page toujours ouverte (cahier).
+    void setClosable(bool closable);
 
     QString summary() const;
     MarkdownBrowser *browser() const { return m_browser; }

@@ -70,6 +70,7 @@ Q_SIGNALS:
     void errorOccurred(const QString &title, const QString &message);
     // La page vient d'apparaître (la fenêtre lui donne sa place).
     void resultsShown();
+    void resultsClosed();
 
 private:
     void onReplacementEdited();
