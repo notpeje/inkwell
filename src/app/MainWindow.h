@@ -3,6 +3,8 @@
 // Fenêtre principale : arborescence du projet à gauche, onglets d'édition à droite. Second
 // espace, le cahier (NotebookSpace), affiché à la place par notebook:toggle.
 
+#include "notebook/NotebookClaim.h"
+
 #include <QMainWindow>
 #include <QStringList>
 
@@ -158,13 +160,21 @@ private:
     void newFile();
     // notebook:toggle : passe du code au cahier, créé (et son dossier demandé) au premier usage.
     void toggleNotebook();
-    // Faux si l'utilisateur annule ou si le dossier ne convient pas.
-    bool ensureNotebook();
+    // Trouve le dossier et demande le cahier ; l'affiche tout de suite, ou quand la fenêtre
+    // qui le tient l'a rendu.
+    void openNotebook();
+    void createNotebook();
+    void dropNotebook();
+    // Une autre fenêtre demande le cahier : enregistré et fermé, ou gardé (faux).
+    bool yieldNotebook();
+    // Une autre fenêtre l'a repris d'office (celle-ci ne répondait plus).
+    void loseNotebook();
+    void notebookRefused(NotebookClaim::Refusal reason);
     void applyNotebookSettings();
     void showSpace(QWidget *space);
     // Commandes grisées : celles du code dans le cahier, l'IA pendant une requête.
     void updateCommandStates();
-    void connectNotebookBar();
+    void connectNotebook();
     void offerNotebook(const QString &dir);
 
     // Durée d'un message dans la barre d'état (ms).
@@ -333,6 +343,8 @@ private:
     std::unique_ptr<SnippetLibrary> m_snippets;
     FileWatcher *m_settingsWatcher;   // config.json et snippets.json, relus s'ils changent
     std::unique_ptr<NotebookLocator> m_notebookLocator;
+    NotebookClaim *m_notebookClaim;
+    QString m_notebookDir;                 // cahier demandé ou ouvert
     NotebookSpace *m_notebook = nullptr;   // créé à la première bascule
     QString m_offeredNotebook;             // dossier du bandeau m_notebookBar
     QString m_allowedNotebook;             // ouvert comme projet malgré le bandeau

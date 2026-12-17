@@ -252,10 +252,10 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests
 
 ## Étape 35 — Le cahier suit l'utilisateur
-- [ ] Basculer dans une fenêtre y amène le cahier : l'ancienne enregistre, le ferme et repasse en mode code
-- [ ] Mêmes onglets et mêmes curseurs à l'arrivée ; lancer un nouvel `ik` ne prend pas le cahier
-- [ ] Fenêtre plantée ou qui ne répond pas : reprise du cahier sans perte ni double ouverture
-- [ ] Tests
+- [x] Basculer dans une fenêtre y amène le cahier : l'ancienne enregistre, le ferme et repasse en mode code
+- [x] Mêmes onglets et mêmes curseurs à l'arrivée ; lancer un nouvel `ik` ne prend pas le cahier
+- [x] Fenêtre plantée ou qui ne répond pas : reprise du cahier sans perte ni double ouverture
+- [x] Tests
 
 ## Étape 36 — Dessins
 - [ ] Module de dessin du prototype `../ib` repris dans `src/draw`, avec ses tests, sa police et ses licences

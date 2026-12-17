@@ -11,7 +11,10 @@
 #include "config/EditorSettings.h"
 #include "editor/Theme.h"
 
+#include <QPointer>
 #include <QWidget>
+
+#include <functional>
 
 class BackupStore;
 class DiskChangeBar;
@@ -54,6 +57,12 @@ public:
     // Avant de disparaître : enregistre, et demande quoi faire des conflits. Faux : annulé.
     bool prepareClose();
 
+    // Le cahier a été repris par une autre fenêtre : garde les textes non enregistrés dans
+    // les copies de secours, sans toucher aux notes. À détruire ensuite.
+    void abandon();
+    // Faux : le cahier n'est plus à cette fenêtre, ne plus rien y écrire (NotebookClaim).
+    void setGuard(std::function<bool()> guard);
+
     void applySettings(const EditorSettings &settings, const Theme &theme);
     void setReservedKeys(const QList<QKeySequence> &keys);
     void setSnippetLibrary(const SnippetLibrary *library);
@@ -76,7 +85,7 @@ public:
     NoteSaver *saver() const { return m_saver; }
     NoticeBar *recoveryBar() const { return m_recoveryBar; }
     // nullptr tant qu'ils n'ont pas servi.
-    FileFinder *finder() const { return m_finder; }
+    FileFinder *finder() const;
     MarkdownView *markdownView() const { return m_markdown; }
 
 Q_SIGNALS:
@@ -112,9 +121,10 @@ private:
     QTimer *m_sessionTimer;
     MenuButton *m_treeMenuButton = nullptr;
     MenuButton *m_tabsMenuButton = nullptr;
-    FileFinder *m_finder = nullptr;
+    QPointer<FileFinder> m_finder;   // enfant de la fenêtre, par-dessus tout
     MarkdownView *m_markdown = nullptr;
     SessionStore m_sessions;
     bool m_sessionActive = false;
+    std::function<bool()> m_guard;
     Theme m_theme;
 };

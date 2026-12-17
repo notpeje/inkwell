@@ -8,6 +8,7 @@
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
 #include "editor/Theme.h"
+#include "notebook/NotebookClaim.h"
 #include "notebook/NotebookLocator.h"
 #include "notebook/NotebookSpace.h"
 #include "notebook/NoteSaver.h"
@@ -26,6 +27,7 @@
 #include <QFileSystemModel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QStatusBar>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
@@ -362,6 +364,78 @@ private Q_SLOTS:
         other->notebookBar()->primaryButton()->click();
         QVERIFY(other->inNotebook());
         QVERIFY(other->projectDir().isEmpty());
+    }
+
+    void leCahierSuit()
+    {
+        auto a = open();
+        toggle(*a);
+        EditorTab *note = a->notebook()->tabs()->openFile(m_notebook + QStringLiteral("/Paul.md"));
+        note->append(QStringLiteral("encore"));
+        note->goTo(1, 3);
+        auto b = open();
+        b->openFile(m_project + QStringLiteral("/LISEZMOI.md"));
+        QVERIFY(a->inNotebook());                      // lancer une fenêtre ne prend rien
+        toggle(*b);
+        QTRY_VERIFY(b->inNotebook());
+        QVERIFY(!a->inNotebook() && !a->notebook());
+        EditorTab *moved = b->notebook()->tabs()->currentEditor();
+        QVERIFY(moved);
+        QCOMPARE(moved->text(), QStringLiteral("note\nencore"));
+        int line = 0, column = 0;
+        moved->getCursorPosition(&line, &column);
+        QCOMPARE(line, 1);
+        QCOMPARE(column, 3);
+        toggle(*b);                                    // resté derrière : toujours à b
+        toggle(*a);
+        QTRY_VERIFY(a->inNotebook());
+        QVERIFY(!b->notebook());
+        QVERIFY(b->close());
+        QVERIFY(a->close());
+        auto c = open();
+        toggle(*c);
+        QVERIFY(c->inNotebook());                      // rendu à la fermeture
+    }
+
+    void conflitGardeLeCahier()
+    {
+        const QString path = m_notebook + QStringLiteral("/Paul.md");
+        auto a = open();
+        toggle(*a);
+        EditorTab *note = a->notebook()->tabs()->openFile(path);
+        note->append(QStringLiteral("mien"));
+        writeFile(path, "ailleurs\n");
+        auto b = open();
+        toggle(*b);
+        QTRY_VERIFY(b->statusBar()->currentMessage().contains(QStringLiteral("garde le cahier")));
+        QVERIFY(!b->inNotebook());
+        QVERIFY(a->inNotebook());
+        QVERIFY(note->isModified());
+        QCOMPARE(readFile(path), QByteArray("ailleurs\n"));
+    }
+
+    void cahierReprisDOffice()
+    {
+        // La fenêtre était figée : une autre a pris le cahier. Au réveil, rien n'est écrit,
+        // et le texte se retrouve dans les copies de secours.
+        const QString path = m_notebook + QStringLiteral("/Paul.md");
+        auto a = open();
+        toggle(*a);
+        a->notebook()->tabs()->openFile(path)->append(QStringLiteral("perdu ?"));
+        {
+            NotebookClaim thief;
+            QVERIFY(thief.force(NotebookSpace::stateDir(m_notebook)));
+            QVERIFY(!a->notebook()->saveAll());
+            QTRY_VERIFY(!a->notebook());
+            QVERIFY(!a->inNotebook());
+            QCOMPARE(readFile(path), QByteArray("note\n"));
+            QVERIFY(thief.isHeld());                   // pas défait par le réveil de l'autre
+        }
+        auto b = open();
+        toggle(*b);
+        QVERIFY(!b->notebook()->recoveryBar()->isHidden());
+        b->notebook()->recoveryBar()->primaryButton()->click();
+        QCOMPARE(b->notebook()->tabs()->currentEditor()->text(), QStringLiteral("note\nperdu ?"));
     }
 
     void themePropre()

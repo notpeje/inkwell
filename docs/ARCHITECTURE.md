@@ -51,6 +51,7 @@
 | | `GitShow` | modifications sous le graphe : `git show --stat --patch <oid>`, ou `git diff HEAD` + fichiers non suivis ; à la demande, une lecture à la fois, coupée au-delà de 2 Mo | ✓ |
 | `src/notebook` | `NotebookSpace` | le cahier : second espace de la fenêtre (onglets, arbre, recherche, ctrl-p, aperçu) sur son dossier ; état dans `<cahier>/.inkwell`, chemins relatifs ; créé à la première bascule | ✓ |
 | | `NoteSaver` | enregistrement automatique des notes ; attend si le fichier du disque n'est plus celui qu'on connaît | ✓ |
+| | `NotebookClaim` | une seule fenêtre tient le cahier : `flock` sur `<cahier>/.inkwell/lock`, demande par socket locale, reprise forcée d'un tenant figé | ✓ |
 | | `NotebookLocator` | dossier du cahier : réglé, demandé, créé ou refusé (racine, dossier personnel) | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
 | | `GitStatusProxy` | QIdentityProxyModel entre le modèle de fichiers et FileTree : noms colorés d'après l'état Git (modifié, nouveau, conflit, ignoré), dossiers parents compris | ✓ |
@@ -588,3 +589,5 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - Les commandes passent par `activeTabs()`, `activeFindBar()`, `activeSearch()` ; celles sans objet
   dans le cahier sont grisées (`updateCommandStates`). Toute nouvelle commande doit choisir.
 - Les accesseurs publics (`editorTabs()`, `findBar()`…) désignent toujours le mode code.
+- Le cahier n'est ouvert que dans une fenêtre (`NotebookClaim`). Toute écriture dans le cahier doit
+  passer par la garde (`NotebookSpace::setGuard`) : une fenêtre figée peut l'avoir perdu.

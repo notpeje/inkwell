@@ -128,6 +128,9 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
 - Les notes s'enregistrent toutes seules, une seconde après la frappe, sauf si le fichier a changé
   ou disparu entre-temps : le bandeau laisse alors choisir.
 - `ctrl-n` demande un nom et crée la note (`.md` ajouté s'il manque).
+- Le cahier n'est ouvert que dans une fenêtre : basculer dans une autre l'y amène, avec ses onglets
+  et ses curseurs ; la première enregistre et repasse en mode code. Elle le garde si une note y est
+  en conflit ou si une question attend une réponse. Si elle est figée, Inkwell propose de le reprendre.
 - Terminal, Git, IA et analyse du code y sont absents.
 - Les onglets ouverts et les copies de secours sont dans `<cahier>/.inkwell`.
 - Le dossier personnel et `/` sont refusés : le cahier doit avoir son propre dossier.

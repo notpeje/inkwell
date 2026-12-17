@@ -127,6 +127,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_snippets(std::make_unique<SnippetLibrary>(SnippetLibrary::pathNextTo(m_config->path())))
     , m_settingsWatcher(new FileWatcher(this))
     , m_notebookLocator(std::make_unique<NotebookLocator>(m_config, this))
+    , m_notebookClaim(new NotebookClaim(this))
 {
     m_tabs->setSnippetLibrary(m_snippets.get());
     // Côté droit : les onglets et, à leur droite, la page de résultats (cachée tant
@@ -179,7 +180,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     RoundedPanel::install(m_diskBar, QPalette::NoRole);
     RoundedPanel::install(m_recoveryBar, QPalette::NoRole);
     RoundedPanel::install(m_notebookBar, QPalette::NoRole);
-    connectNotebookBar();
+    connectNotebook();
     // Espaces de la fenêtre : le code, puis le cahier à la première bascule.
     m_spaces->addWidget(m_splitter);
     setCentralWidget(m_spaces);
@@ -383,7 +384,12 @@ void MainWindow::registerFileCommands()
     c->add(QStringLiteral("application:new-file"), tr("Nouveau fichier"), [this] { newFile(); });
     c->add(QStringLiteral("application:open-file"), tr("Ouvrir un fichier…"), [this] { chooseFile(); });
     c->add(QStringLiteral("application:open-folder"), tr("Ouvrir un dossier…"), [this] { chooseProject(); });
-    c->add(QStringLiteral("core:save"), tr("Enregistrer"), [this] { activeTabs()->save(activeTabs()->currentEditor()); });
+    c->add(QStringLiteral("core:save"), tr("Enregistrer"), [this] {
+        if (inNotebook() && !m_notebookClaim->isHeld())
+            loseNotebook();
+        else
+            activeTabs()->save(activeTabs()->currentEditor());
+    });
     c->add(QStringLiteral("core:save-as"), tr("Enregistrer sous…"),
            [this] { m_tabs->saveAs(m_tabs->currentEditor()); });
     c->add(QStringLiteral("core:close"), tr("Fermer l'onglet"), [this] { activeTabs()->closeCurrentTab(); });
@@ -733,6 +739,8 @@ void MainWindow::connectFileActions()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    if (m_notebook && !m_notebookClaim->isHeld())
+        loseNotebook();
     if (!m_tabs->confirmCloseAll() || (m_notebook && !m_notebook->prepareClose())) {
         event->ignore();
         return;
@@ -740,6 +748,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
     saveSession();
     m_sessionActive = false;
     m_backups->finish();   // tout est enregistré, ou abandonné exprès
+    m_notebookClaim->release();
     event->accept();
 }
 
@@ -1461,12 +1470,12 @@ void MainWindow::toggleNotebook()
     if (inNotebook()) {
         m_notebook->saveAll();
         showSpace(m_splitter);
-    } else if (ensureNotebook()) {
-        showSpace(m_notebook);
+    } else if (!m_notebookClaim->isPending()) {   // sinon, il arrive
+        openNotebook();
     }
 }
 
-bool MainWindow::ensureNotebook()
+void MainWindow::openNotebook()
 {
     QString error;
     const bool unset = m_config->notebook().path.isEmpty();
@@ -1478,17 +1487,35 @@ bool MainWindow::ensureNotebook()
     if (dir.isEmpty()) {
         if (!error.isEmpty())
             flash(tr("Cahier : %1").arg(error), MessageTime::Long);
-        return false;
+        return;
     }
-    if (m_notebook && m_notebook->dir() == dir)
-        return true;
+    if (m_notebook && !m_notebookClaim->isHeld())
+        loseNotebook();
+    if (m_notebook && m_notebook->dir() == dir) {
+        showSpace(m_notebook);
+        return;
+    }
     if (m_notebook) {   // autre dossier dans config.json depuis la dernière fois
         if (!m_notebook->prepareClose())
-            return false;
-        delete m_notebook;
+            return;
+        dropNotebook();
     }
-    m_notebook = new NotebookSpace(dir, m_mainMenu.get(), m_spaces);
+    m_notebookDir = dir;
+    if (m_notebookClaim->acquire(NotebookSpace::stateDir(dir)))
+        createNotebook();
+}
+
+void MainWindow::createNotebook()
+{
+    m_notebook = new NotebookSpace(m_notebookDir, m_mainMenu.get(), m_spaces);
     m_spaces->addWidget(m_notebook);
+    m_notebook->setGuard([this] {
+        if (m_notebookClaim->isHeld())
+            return true;
+        // Pas tout de suite : appelé depuis le cahier, qui va être détruit.
+        QMetaObject::invokeMethod(this, &MainWindow::loseNotebook, Qt::QueuedConnection);
+        return false;
+    });
     connect(m_notebook, &NotebookSpace::currentEditorChanged, this, [this](EditorTab *editor) {
         if (!inNotebook())
             return;
@@ -1501,7 +1528,65 @@ bool MainWindow::ensureNotebook()
     m_notebook->setReservedKeys(m_keymap->allShortcuts());
     applyNotebookSettings();
     m_notebook->restore();
+    showSpace(m_notebook);
+}
+
+void MainWindow::dropNotebook()
+{
+    if (inNotebook())
+        showSpace(m_splitter);
+    // Mis à zéro d'abord : la destruction des onglets émet encore des signaux.
+    m_notebook->disconnect(this);
+    delete std::exchange(m_notebook, nullptr);
+}
+
+bool MainWindow::yieldNotebook()
+{
+    if (!m_notebook)
+        return true;
+    if (!m_notebookClaim->isHeld()) {
+        loseNotebook();
+        return true;
+    }
+    // Un dialogue ou un menu du cahier est peut-être ouvert, ou une note en conflit.
+    if (QApplication::activeModalWidget() || QApplication::activePopupWidget() || !m_notebook->saveAll()
+        || !m_notebook->prepareClose())
+        return false;
+    dropNotebook();
+    flash(tr("Cahier passé dans une autre fenêtre"), MessageTime::Normal);
     return true;
+}
+
+void MainWindow::loseNotebook()
+{
+    // Dialogue ouvert depuis le cahier : le garder en vie, la prochaine écriture rappellera.
+    if (!m_notebook || QApplication::activeModalWidget())
+        return;
+    m_notebook->abandon();
+    dropNotebook();
+    m_notebookClaim->release();
+    flash(tr("Cahier repris par une autre fenêtre ; le texte non enregistré y sera proposé à la prochaine ouverture"),
+          MessageTime::Long);
+}
+
+void MainWindow::notebookRefused(NotebookClaim::Refusal reason)
+{
+    switch (reason) {
+    case NotebookClaim::Refusal::Kept:
+        flash(tr("L'autre fenêtre garde le cahier : une question ou une note en conflit y attend une réponse"),
+              MessageTime::Long);
+        break;
+    case NotebookClaim::Refusal::Error:
+        flash(tr("Cahier : impossible d'écrire dans %1").arg(NotebookSpace::stateDir(m_notebookDir)), MessageTime::Long);
+        break;
+    case NotebookClaim::Refusal::NoAnswer:
+        if (m_notebookLocator->confirm(tr("La fenêtre qui tient le cahier ne répond pas.\n\nReprendre le cahier ici ? "
+                                          "Elle ne pourra plus y écrire ; ce qu'elle n'a pas enregistré restera dans "
+                                          "les copies de secours."))
+            && m_notebookClaim->force(NotebookSpace::stateDir(m_notebookDir)))
+            createNotebook();
+        break;
+    }
 }
 
 void MainWindow::applyNotebookSettings()
@@ -1545,8 +1630,11 @@ void MainWindow::updateCommandStates()
     }
 }
 
-void MainWindow::connectNotebookBar()
+void MainWindow::connectNotebook()
 {
+    m_notebookClaim->setYielder([this] { return yieldNotebook(); });
+    connect(m_notebookClaim, &NotebookClaim::granted, this, &MainWindow::createNotebook);
+    connect(m_notebookClaim, &NotebookClaim::refused, this, &MainWindow::notebookRefused);
     m_notebookBar->setText(tr("Ce dossier est celui du cahier."));
     m_notebookBar->primaryButton()->setText(tr("Passer en mode cahier"));
     m_notebookBar->secondaryButton()->setText(tr("Ouvrir ici quand même"));

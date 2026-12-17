@@ -28,6 +28,8 @@ public:
     // Dossier prêt à servir : demandé s'il n'est pas réglé, créé (après accord) s'il n'existe
     // pas. Vide si annulé (error vide) ou impossible (error rempli).
     QString ensure(QString *error);
+    // Question oui / annuler, posée comme celles d'ensure.
+    bool confirm(const QString &question) const { return m_confirm(question); }
     // path est-il le cahier, ou dedans ?
     bool contains(const QString &path) const;
 

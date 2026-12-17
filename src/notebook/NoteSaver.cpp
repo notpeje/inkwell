@@ -45,6 +45,8 @@ bool NoteSaver::flush()
     for (EditorTab *editor : m_tabs->editors()) {
         if (!editor->isModified())
             continue;
+        if (m_guard && !m_guard())
+            return false;
         QString error;
         if (!canSave(editor)) {
             clean = false;

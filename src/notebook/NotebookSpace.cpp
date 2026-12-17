@@ -32,6 +32,8 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <utility>
+
 QString NotebookSpace::stateDir(const QString &dir)
 {
     return QDir(dir).filePath(QStringLiteral(".inkwell"));
@@ -70,7 +72,30 @@ NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
     m_index->setRoot(m_dir);   // parcouru au premier ctrl-p
 }
 
-NotebookSpace::~NotebookSpace() = default;
+NotebookSpace::~NotebookSpace()
+{
+    delete m_finder;   // suit m_tabs et m_index, sans être notre enfant
+}
+
+FileFinder *NotebookSpace::finder() const
+{
+    return m_finder;
+}
+
+void NotebookSpace::setGuard(std::function<bool()> guard)
+{
+    m_guard = guard;
+    m_saver->setGuard(std::move(guard));
+}
+
+void NotebookSpace::abandon()
+{
+    m_sessionActive = false;
+    m_backups->flush();
+    // Avant les onglets, dont la fermeture efface les copies. Dossier rendu : proposé à la
+    // prochaine ouverture du cahier.
+    delete std::exchange(m_backups, nullptr);
+}
 
 void NotebookSpace::buildLayout(QMenu *menu)
 {
@@ -230,7 +255,7 @@ void NotebookSpace::restore()
 
 void NotebookSpace::saveSession()
 {
-    if (!m_sessionActive)
+    if (!m_sessionActive || (m_guard && !m_guard()))
         return;
     const QDir root(m_dir);
     SessionStore::Session session;

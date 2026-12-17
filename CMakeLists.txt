@@ -97,6 +97,7 @@ add_library(inkwell_core STATIC
     src/lint/LintController.cpp src/lint/LintController.h
     src/lint/LintProblem.h
     src/lint/LintTool.cpp src/lint/LintTool.h
+    src/notebook/NotebookClaim.cpp src/notebook/NotebookClaim.h
     src/notebook/NotebookLocator.cpp src/notebook/NotebookLocator.h
     src/notebook/NotebookSpace.cpp src/notebook/NotebookSpace.h
     src/notebook/NoteSaver.cpp src/notebook/NoteSaver.h

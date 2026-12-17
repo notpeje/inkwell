@@ -9,6 +9,8 @@
 
 #include <QObject>
 
+#include <functional>
+
 class EditorTab;
 class EditorTabs;
 class FileWatcher;
@@ -24,6 +26,8 @@ public:
     // Suit les onglets présents et à venir (non propriétaire).
     NoteSaver(EditorTabs *tabs, const FileWatcher *watcher, QObject *parent = nullptr);
 
+    // Faux : le cahier est passé ailleurs, ne plus rien écrire (NotebookClaim).
+    void setGuard(std::function<bool()> guard) { m_guard = std::move(guard); }
     // Enregistre tout ce qui peut l'être ; faux s'il reste une note modifiée.
     bool flush();
 
@@ -37,4 +41,5 @@ private:
     EditorTabs *m_tabs;
     const FileWatcher *m_watcher;
     QTimer *m_timer;
+    std::function<bool()> m_guard;
 };

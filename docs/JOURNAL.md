@@ -1226,3 +1226,23 @@ l'historique, rendu à la fermeture de l'onglet.
 - Vu en passant, déjà là avant : un fichier ouvert place le curseur à la fin du texte.
 
 **Reste à faire** : essai de l'utilisateur, puis étape 35.
+
+## 2026-12-17 — Étape 35 : le cahier suit l'utilisateur
+
+**Fait**
+- `NotebookClaim` : verrou `flock` et demande par socket locale (nom dans le fichier du verrou,
+  socket dans le dossier d'exécution de l'utilisateur). Asynchrone : la fenêtre ne se fige pas.
+- Tenant mort : verrou rendu par le noyau, textes retrouvés par `BackupStore`. Tenant figé
+  (3 s sans réponse) : reprise après accord ; à son réveil il n'écrit plus rien dans les notes et
+  laisse son texte dans les copies de secours.
+- Corrigé : la palette de fichiers du cahier survivait à celui-ci (pointeurs morts).
+- Tests : `tst_notebookclaim` (vrais processus, SIGKILL et SIGSTOP), `tst_notebook`.
+
+**Décisions**
+- `flock` plutôt que `QLockFile`, dont la libération efface le fichier même s'il a été repris.
+
+**Limites**
+- Verrou propre à une machine : un cahier synchronisé peut être ouvert sur deux postes.
+- L'historique d'annulation ne suit pas le cahier d'une fenêtre à l'autre.
+
+**Reste à faire** : essai de l'utilisateur ; étape 36, ses retouches au prototype de dessin d'abord.
