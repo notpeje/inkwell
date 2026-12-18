@@ -4,6 +4,31 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.6.0 — 2026-12-18
+
+Le chiffrement du cahier change de place : c'est maintenant le rôle du disque (LUKS), plus d'Inkwell.
+**À lire avant de mettre à jour si le cahier est protégé par un mot de passe** (voir « Migration »).
+
+**Changé**
+- Inkwell ne chiffre plus le cahier : les notes sont des fichiers Markdown ordinaires, à protéger par un
+  disque chiffré (LUKS, proposé à l'installation de Debian et d'Ubuntu) et en verrouillant l'écran.
+- Retirés : le coffre `gocryptfs`, le verrouillage (`ctrl-alt-v`, désormais libre, et après inactivité),
+  le mot de passe dans le trousseau, les commandes « Chiffrer le cahier » et « Changer le mot de passe ».
+- Les réglages `lockAfterMinutes` et `keyring` sont ignorés : une ancienne configuration se charge sans erreur.
+
+**Nouveau**
+- « Exporter le cahier (chiffré)… » : tout le cahier en un seul fichier `.tar.gpg` (AES-256), protégé par une
+  phrase de passe demandée deux fois et gardée nulle part. Pratique pour une sauvegarde ou un autre ordinateur.
+- « Importer un cahier exporté… » le remet en place, après avoir comparé les dates des dernières notes, et garde
+  l'ancien cahier à côté (`….ancien-DATE`).
+- Lisible sans Inkwell : `gpg -d cahier.tar.gpg | tar -x -C <dossier vide>`.
+- Le paquet suggère `gnupg` à la place de `gocryptfs` et `libsecret-tools` ; `ik --doctor` le vérifie.
+
+**Migration** (cahier chiffré avec la 0.5)
+- Avant ou après la mise à jour, monter le coffre une dernière fois : `gocryptfs <coffre> <dossier vide>`,
+  recopier les notes sur le disque chiffré (`cp -a`), puis régler `notebook.path` sur la copie.
+- Supprimer l'ancien coffre seulement une fois les notes vérifiées.
+
 ## v0.5.1 — 2026-12-17
 
 La 0.5.0 n'a pas été publiée : sa compilation sur GitHub a échoué. La 0.5.1 la remplace, avec

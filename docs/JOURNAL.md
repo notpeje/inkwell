@@ -1455,3 +1455,13 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - Sortir le cahier gocryptfs actuel : `gocryptfs <coffre> <dossier vide>`, `cp -a` vers le disque LUKS, régler
   `notebook.path`, puis supprimer l'ancien coffre une fois les notes vérifiées.
 - `/audit-securite` sur l'export et l'import ; essai réel sur Debian 13 ; notes de version (migration) au `/release`.
+
+## 2026-12-18 — Publication de la version 0.6.0
+
+**Fait**
+- Version 0.6.0 : étape 42 (cahier sous LUKS, export chiffré par gpg), avec une note de migration pour les cahiers
+  gocryptfs dans `docs/CHANGELOG.md`.
+- `scripts/valider.sh` réussi sur Debian 13 ; page de présentation déjà à jour depuis l'étape 42.
+
+**Reste à faire**
+- `/audit-securite` sur l'export et l'import du cahier.
