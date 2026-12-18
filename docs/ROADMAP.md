@@ -306,8 +306,16 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [ ] Audit de sécurité de l'export et de l'import (`/audit-securite`)
 - [ ] Essai réel : sortir le cahier gocryptfs actuel en clair sur le disque LUKS, puis export et import
 
+## Étape 43 — IA dans le cahier : réécrire la note
+- [x] ctrl-alt-r (`notebook:ai-rewrite`) : note entière réécrite par l'IA du code (orthographe, clarté, mise en forme)
+- [x] D'après le modèle de la note s'il y en a un (`type:`), sinon librement, dans des règles fixes
+- [x] Garde-fou : valeurs de l'en-tête, liens, tags, adresses et cases gardés, note pas résumée
+- [x] Proposition à droite, changements surlignés des deux côtés ; ctrl-entrée accepte (une annulation), échap refuse
+- [x] Tests
+
 ## Plus tard (hors MVP, architecture prévue)
 - Dessins : retouches de l'utilisateur après usage, flèches accrochées aux formes (reste de l'étape 36)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas
 - [ ] Autres encodages (UTF-16…) : choix au clic dans la barre d'état
 - [ ] Autres actions IA (corriger, compléter…) sur le modèle d'`AiCommenter` ou d'`AiReviewer`
+- [ ] Cahier : orthographe seule, proposition modifiable, acceptation changement par changement

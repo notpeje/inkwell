@@ -43,6 +43,7 @@ include(GNUInstallDirs)
 add_library(inkwell_core STATIC
     src/ai/AiClient.cpp         src/ai/AiClient.h
     src/ai/AiCommenter.cpp      src/ai/AiCommenter.h
+    src/ai/AiNoteWriter.cpp     src/ai/AiNoteWriter.h
     src/ai/AiReviewer.cpp       src/ai/AiReviewer.h
     src/app/BackupStore.cpp src/app/BackupStore.h
     src/app/CommandLine.cpp     src/app/CommandLine.h
@@ -140,6 +141,7 @@ add_library(inkwell_core STATIC
     src/terminal/TerminalColorScheme.cpp src/terminal/TerminalColorScheme.h
     src/terminal/TerminalPanel.cpp src/terminal/TerminalPanel.h
     src/ui/AiIndicator.cpp      src/ui/AiIndicator.h
+    src/ui/AiProposalView.cpp   src/ui/AiProposalView.h
     src/ui/AiResultView.cpp     src/ui/AiResultView.h
     src/ui/AppStyle.cpp         src/ui/AppStyle.h
     src/ui/BranchSelector.cpp   src/ui/BranchSelector.h

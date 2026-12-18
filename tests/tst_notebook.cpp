@@ -1,6 +1,9 @@
 // Mode cahier : bascule, étanchéité des deux espaces, enregistrement automatique, état gardé
-// dans le dossier du cahier.
+// dans le dossier du cahier. Et la réécriture d'une note par l'IA, à valider.
 
+#include "FakeAiServer.h"
+
+#include "ai/AiNoteWriter.h"
 #include "app/CommandRegistry.h"
 #include "app/FileActions.h"
 #include "app/MainWindow.h"
@@ -14,8 +17,10 @@
 #include "notebook/NoteSaver.h"
 #include "project/FileSearch.h"
 #include "project/FileTree.h"
+#include "ui/AiProposalView.h"
 #include "ui/EditorStatus.h"
 #include "ui/FindBar.h"
+#include "ui/MarkdownView.h"
 #include "ui/MenuButton.h"
 #include "ui/NoticeBar.h"
 #include "ui/StatusItem.h"
@@ -254,6 +259,63 @@ private Q_SLOTS:
         QCOMPARE(w->editorTabs()->count(), 1);
         toggle(*w);
         QVERIFY(w->commands()->action(QStringLiteral("terminal:toggle"))->isEnabled());
+    }
+
+    void reecritureParLIa()
+    {
+        FakeAiServer server;
+        const QString rewritten = QStringLiteral("# Paul\n\nUne note.\n");
+        const QJsonObject message{{"role", "assistant"}, {"content", rewritten}};
+        server.body = QJsonDocument(QJsonObject{{"choices", QJsonArray{QJsonObject{{"message", message}}}}})
+                          .toJson(QJsonDocument::Compact);
+        writeFile(m_config, "{ \"notebook\": { \"path\": \"" + m_notebook.toUtf8() + "\" },"
+                            " \"ai\": { \"url\": \"" + server.url().toUtf8() + "\", \"model\": \"m\" } }");
+        const QString path = m_notebook + QStringLiteral("/Paul.md");
+        auto w = open();
+        QAction *rewrite = w->commands()->action(QStringLiteral("notebook:ai-rewrite"));
+        QVERIFY(!rewrite->isEnabled());   // mode code
+        toggle(*w);
+        NotebookSpace *space = w->notebook();
+        EditorTab *note = space->tabs()->openFile(path);
+        QVERIFY(rewrite->isEnabled());
+        QVERIFY(space->markdownView() && !space->markdownView()->isHidden());
+
+        QVERIFY(w->commands()->run(QStringLiteral("notebook:ai-rewrite")));
+        AiProposalView *page = space->proposalView();
+        QVERIFY(page && space->isRewriting());
+        QVERIFY(space->markdownView()->isHidden());   // la page prend sa place
+        QVERIFY(!rewrite->isEnabled());               // une à la fois
+        QTRY_VERIFY_WITH_TIMEOUT(page->hasProposal(), 5000);
+        QCOMPARE(page->proposalEditor()->text(), rewritten);
+        QCOMPARE(note->text(), QStringLiteral("note\n"));   // rien sans validation
+        QVERIFY(server.last().body.contains("Paul.md"));
+
+        // Refusée : note intacte, aperçu revenu.
+        Q_EMIT page->rejectRequested();
+        QVERIFY(!space->isRewriting());
+        QVERIFY(!space->markdownView()->isHidden());
+        QCOMPARE(note->text(), QStringLiteral("note\n"));
+        QVERIFY(rewrite->isEnabled());
+
+        // Acceptée : remplacée en une action, enregistrée par le cahier.
+        QVERIFY(w->commands()->run(QStringLiteral("notebook:ai-rewrite")));
+        QTRY_VERIFY_WITH_TIMEOUT(page->hasProposal(), 5000);
+        Q_EMIT page->acceptRequested();
+        QVERIFY(!space->isRewriting());
+        QCOMPARE(note->text(), rewritten);
+        QVERIFY(space->saver()->flush());
+        QCOMPARE(readFile(path), rewritten.toUtf8());
+        note->undo();
+        QCOMPARE(note->text(), QStringLiteral("note\n"));
+
+        // Autre onglet pendant la proposition : elle est abandonnée.
+        QVERIFY(w->commands()->run(QStringLiteral("notebook:ai-rewrite")));
+        QTRY_VERIFY_WITH_TIMEOUT(page->hasProposal(), 5000);
+        writeFile(m_notebook + QStringLiteral("/Autre.md"), "autre\n");
+        space->tabs()->openFile(m_notebook + QStringLiteral("/Autre.md"));
+        QVERIFY(!space->isRewriting());
+        QVERIFY(!space->noteWriter()->hasProposal());
+        QCOMPARE(note->text(), QStringLiteral("note\n"));
     }
 
     void enregistrementAutomatique()

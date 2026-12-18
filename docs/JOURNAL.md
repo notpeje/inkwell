@@ -1487,3 +1487,24 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 **Fait**
 - Version 0.6.1 : correctifs de l'audit de sécurité de l'export et de l'import du cahier. Remplace la 0.6.0, dont la
   compilation sur GitHub a été annulée en cours de route (pas une erreur du code) ; le tag `v0.6.0` reste, sans Release.
+
+## 2026-12-18 — Étape 43 : IA dans le cahier, réécrire la note
+
+**Fait**
+- `notebook:ai-rewrite` (`ctrl-alt-r`, menu Affichage, clic droit dans le cahier) : la note entière est réécrite par
+  l'IA de la section `ai` (orthographe, grammaire, clarté, mise en forme), d'après son modèle si elle a un `type:`.
+- `src/ai/AiNoteWriter` : consigne (règles communes, puis modèle ou mise en forme libre), réponse extraite d'un
+  éventuel bloc ```markdown, garde-fou `check` (valeurs de l'en-tête, liens, tags, adresses, cases, longueur),
+  proposition, `accept()` en une action si la note n'a pas changé, `reject()` qui annule aussi une requête en cours.
+- `src/ui/AiProposalView` : page de validation à droite, à la place de l'aperçu ; lignes et mots changés surlignés
+  des deux côtés (`LineDiff` sur les lignes, puis sur les mots), défilement lié, ctrl-entrée / échap / n / p.
+- `NoteTemplates::templateText` : modèle brut sans sa ligne `dossier:`.
+- Tests : `tst_ainotewriter`, `tst_aiproposalview`, `tst_notebook::reecritureParLIa`.
+
+**Choix**
+- Même IA que le code (modèle interne pour l'utilisateur) : pas de réglage propre au cahier.
+- Tout ou rien, et rien sans validation : un LLM peut perdre une ligne ou changer une nuance sans qu'on le voie.
+
+**Reste à faire**
+- Essai à la main avec le vrai modèle (qualité de la consigne, temps de réponse sur une longue note).
+- Plus tard : orthographe seule, proposition modifiable, acceptation changement par changement.

@@ -2,12 +2,14 @@
 
 // Le cahier : second espace de la fenêtre, étanche au projet. Il assemble les mêmes briques
 // que le mode code (onglets, arborescence, recherche, ctrl-p, aperçu) sur son propre dossier,
-// sans terminal, Git, IA ni analyse du code. Créé à la première bascule (MainWindow).
+// sans terminal, Git ni analyse du code ; l'IA n'y sert qu'à réécrire une note, avec
+// validation. Créé à la première bascule (MainWindow).
 //
 // Tout son état (onglets ouverts, copies de secours) est dans <cahier>/.inkwell, jamais dans
 // l'état d'Inkwell : les notes ne laissent rien hors de leur dossier.
 
 #include "app/SessionStore.h"
+#include "config/AiSettings.h"
 #include "config/EditorSettings.h"
 #include "editor/Theme.h"
 #include "notebook/NoteIndex.h"
@@ -19,6 +21,9 @@
 #include <functional>
 #include <optional>
 
+class AiClient;
+class AiNoteWriter;
+class AiProposalView;
 class BacklinkFinder;
 class BackupStore;
 class DiskChangeBar;
@@ -103,6 +108,11 @@ public:
     bool runDrawingCommand(const QString &id);
     // Éditeur affiché, sauf si un dessin ou le tableau le couvre.
     EditorTab *textEditor() const;
+    // Réécrit la note affichée par l'IA (client non propriétaire) : proposition à droite, à
+    // la place de l'aperçu, remplaçant la note seulement si elle est acceptée.
+    void rewriteWithAi(AiClient *client, const AiSettings &settings);
+    // Page de la réécriture ouverte (attente, proposition ou erreur).
+    bool isRewriting() const;
     void toggleTree();
     void toggleFinder(bool openNotesOnly);
     void findInNotebook();
@@ -123,11 +133,15 @@ public:
     NoteIndex *noteIndex() const { return m_notes; }
     MarkdownView *markdownView() const { return m_markdown; }
     NoteTableView *table() const { return m_table; }
+    AiProposalView *proposalView() const { return m_proposal; }
+    AiNoteWriter *noteWriter() const { return m_writer; }
 
 Q_SIGNALS:
     void currentEditorChanged(EditorTab *editor);
     void message(const QString &text);
     void errorOccurred(const QString &title, const QString &message);
+    // Page de la réécriture ouverte ou fermée.
+    void rewritingChanged();
 
 private:
     void buildLayout(QMenu *menu);
@@ -150,6 +164,9 @@ private:
     void showMarkdown();
     void closeMarkdown();
     void sizeSidePage(QWidget *page);
+    AiProposalView *ensureProposal();
+    // Ferme la page de la réécriture ; accepted : proposition acceptée, sinon refusée.
+    void closeProposal(bool accepted);
 
     QString m_dir;
     QSplitter *m_splitter;         // enfants Qt
@@ -177,6 +194,8 @@ private:
     MarkdownView *m_markdown = nullptr;
     bool m_previewSized = false;
     NoteTableView *m_table = nullptr;       // à la demande
+    AiProposalView *m_proposal = nullptr;   // idem
+    AiNoteWriter *m_writer = nullptr;       // idem
     QString m_preferredTemplate;            // proposé par « Nouvelle fiche »
     SessionStore m_sessions;
     NoteTemplates m_templates;

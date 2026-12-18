@@ -42,6 +42,9 @@ public:
         QStringList keys;        // ses propriétés, dans l'ordre
     };
     Type forType(const QString &type) const;
+    // Texte brut d'un modèle (« {{…}} » non remplacés), sans sa ligne « dossier: », pour
+    // le montrer à l'IA ; vide s'il est illisible.
+    QString templateText(const QString &name) const;
 
     // Remplacements seuls (sans fichier).
     static Note fill(const QString &text, const QString &title, const QDateTime &now);

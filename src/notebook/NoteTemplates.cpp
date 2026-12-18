@@ -182,3 +182,17 @@ NoteTemplates::Type NoteTemplates::forType(const QString &type) const
     }
     return {};
 }
+
+QString NoteTemplates::templateText(const QString &name) const
+{
+    if (name.isEmpty())
+        return {};
+    QFile file(QDir(dir()).filePath(name + QStringLiteral(".md")));
+    if (file.size() > MaxSize || !file.open(QIODevice::ReadOnly))
+        return {};
+    QString text = QString::fromUtf8(file.readAll());
+    text.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+    QStringList lines = text.split(QLatin1Char('\n'));
+    takeFolder(&lines);
+    return lines.join(QLatin1Char('\n'));
+}

@@ -4,6 +4,7 @@
 #include "app/FileActions.h"
 #include "app/FileSyncController.h"
 #include "app/RecoveryOffer.h"
+#include "ai/AiNoteWriter.h"
 #include "app/SearchController.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
@@ -18,6 +19,7 @@
 #include "notebook/NoteTableView.h"
 #include "project/FileTree.h"
 #include "project/ProjectIndex.h"
+#include "ui/AiProposalView.h"
 #include "ui/DiskChangeBar.h"
 #include "ui/FileFinder.h"
 #include "ui/FindBar.h"
@@ -305,6 +307,9 @@ void NotebookSpace::connectParts()
 
 void NotebookSpace::showEditor(EditorTab *editor)
 {
+    // La proposition ne vaut que pour sa note.
+    if (isRewriting() && editor != m_writer->editor())
+        closeProposal(false);
     m_findBar->setEditor(textEditor());
     m_fileTree->setCurrentFile(editor && !editor->isUntitled() ? editor->filePath() : QString());
     if (m_sessionActive)   // pas à chaque onglet rouvert par restore
@@ -435,6 +440,8 @@ void NotebookSpace::applySettings(const EditorSettings &settings, const Theme &t
     m_fileTree->setTheme(theme);
     if (m_markdown)
         m_markdown->setTheme(theme);
+    if (m_proposal)
+        m_proposal->setTheme(theme);
     for (EditorTab *editor : m_tabs->editors()) {
         if (DrawingTab *drawing = DrawingTab::of(editor))
             drawing->setTheme(theme);
@@ -793,7 +800,8 @@ void NotebookSpace::sizeSidePage(QWidget *page)
 
 void NotebookSpace::showMarkdown()
 {
-    if (isTableShown() || !m_results->isHidden())   // les résultats prennent sa place un moment
+    // Les résultats et la réécriture prennent sa place un moment.
+    if (isTableShown() || !m_results->isHidden() || isRewriting())
         return;
     EditorTab *editor = m_tabs->currentEditor();
     if (!MarkdownView::supports(editor)) {   // dessin : toute la place pour lui
@@ -844,4 +852,93 @@ void NotebookSpace::closeMarkdown()
     m_markdown->setEditor(nullptr, {});
     if (hadFocus)
         focusEditor();
+}
+
+// --- Réécriture par l'IA --------------------------------------------------------
+
+bool NotebookSpace::isRewriting() const
+{
+    return m_proposal && !m_proposal->isHidden();
+}
+
+void NotebookSpace::rewriteWithAi(AiClient *client, const AiSettings &settings)
+{
+    EditorTab *editor = textEditor();
+    if (!editor || !MarkdownView::supports(editor)) {
+        Q_EMIT message(tr("IA : ouvrir d'abord une note"));
+        return;
+    }
+    if (isRewriting()) {
+        m_proposal->focusProposal();
+        return;
+    }
+    if (!m_writer) {
+        m_writer = new AiNoteWriter(client, this);
+        connect(m_writer, &AiNoteWriter::message, this, &NotebookSpace::message);
+        connect(m_writer, &AiNoteWriter::failed, this, [this](const QString &error) {
+            if (isRewriting())
+                m_proposal->showError(error);
+        });
+        connect(m_writer, &AiNoteWriter::proposed, this, [this](const QString &original, const QString &proposal) {
+            if (!isRewriting() || !m_writer->editor())
+                return;
+            // Le clavier va à la page s'il était dans la note ou dans la page : accepter ou
+            // refuser tout de suite.
+            const bool focus = m_writer->editor()->hasFocus() || m_proposal->isAncestorOf(QApplication::focusWidget());
+            m_proposal->showProposal(m_writer->editor(), original, proposal);
+            if (focus)
+                m_proposal->focusProposal();
+        });
+    }
+    // Modèle de la note, d'après la propriété « type: ».
+    const QString type = FrontMatter::value(FrontMatter::read(editor->text()), QStringLiteral("type"));
+    const QString name = type.isEmpty() ? QString() : m_templates.forType(type).name;
+    const QString templateText = m_templates.templateText(name);
+    if (!m_writer->start(editor, settings, templateText))
+        return;
+    AiProposalView *page = ensureProposal();
+    page->showPending(templateText.isEmpty() ? tr("sans modèle") : tr("modèle %1").arg(name));
+    closeMarkdown();
+    if (!m_results->isHidden())
+        m_search->closeResults();
+    page->show();
+    sizeSidePage(page);
+    Q_EMIT rewritingChanged();
+}
+
+AiProposalView *NotebookSpace::ensureProposal()
+{
+    if (m_proposal)
+        return m_proposal;
+    m_proposal = new AiProposalView(m_editorSplitter);
+    m_proposal->hide();
+    RoundedPanel::install(m_proposal);
+    m_editorSplitter->addWidget(m_proposal);
+    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_proposal), 2);
+    m_proposal->setTheme(m_theme);
+    connect(m_proposal, &AiProposalView::acceptRequested, this, [this] { closeProposal(true); });
+    connect(m_proposal, &AiProposalView::rejectRequested, this, [this] { closeProposal(false); });
+    return m_proposal;
+}
+
+void NotebookSpace::closeProposal(bool accepted)
+{
+    if (!isRewriting())
+        return;
+    const bool hadFocus = m_proposal->isAncestorOf(QApplication::focusWidget());
+    EditorTab *editor = m_writer->editor();
+    m_proposal->clear();   // marques retirées avant le remplacement
+    if (accepted)
+        m_writer->accept();
+    else
+        m_writer->reject();
+    m_proposal->hide();
+    showMarkdown();
+    if (hadFocus) {
+        if (editor && editor == m_tabs->currentEditor())
+            editor->setFocus(Qt::OtherFocusReason);
+        else
+            focusEditor();
+    }
+    Q_EMIT rewritingChanged();
 }

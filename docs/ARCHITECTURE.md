@@ -15,6 +15,7 @@
 | `src/ai` | `AiClient` | API compatible OpenAI (Qt Network) : `POST {url}/chat/completions`, `GET {url}/models` ; asynchrone, une requête à la fois, `QNetworkAccessManager` créé à la première requête ; pas de redirection suivie (la clé ne part pas ailleurs), clé jamais dans les messages | ✓ |
 | | `AiCommenter` | `ai:comment-selection` : sélection + langage + syntaxe de commentaire (`EditorTab::commentSyntax`) envoyés, code commenté remis en une action annulable ; réponse écartée si le code a changé ou l'onglet est fermé | ✓ |
 | | `AiReviewer` | `ai:explain-selection`, `ai:check-selection` : sélection envoyée (numérotée comme l'éditeur pour vérifier), réponse Markdown transmise à `AiResultView` ; code jamais modifié | ✓ |
+| | `AiNoteWriter` | `notebook:ai-rewrite` : note entière envoyée avec le texte de son modèle (`type:`), réponse passée au garde-fou (`check`) puis proposée ; remplace la note sur `accept()` seulement, en une action (`EditorTab::restoreText`), si elle n'a pas changé | ✓ |
 | `src/app` | `FileSyncController` | relie onglets, FileWatcher et DiskChangeBar : rechargement, conflit, suppression | ✓ |
 | | `SearchController` | relie barre de recherche, page de résultats, onglets et FileSearch : aperçu, dossier, tout remplacer | ✓ |
 | | `RecoveryOffer` | bandeau des textes non enregistrés retrouvés, commun au code et au cahier | ✓ |
@@ -67,7 +68,7 @@
 | | `NotebookTransfer`, `ArchivePrompts` | export et import vus d'une fenêtre : questions, dates, échange des dossiers | ✓ |
 | | `FrontMatter` | en-tête YAML : lire les propriétés, en changer une sans toucher au reste | ✓ |
 | | `NoteTableView`, `NoteTableModel`, `NoteTableFilter` | tableau des fiches d'un type : colonnes, tri, filtre, saisie | ✓ |
-| | `NoteTemplates`, `NewNoteDialog` | modèles (notes du dossier `Modèles`) et dialogue de création | ✓ |
+| | `NoteTemplates`, `NewNoteDialog` | modèles (notes du dossier `Modèles`) et dialogue de création ; `templateText` : modèle brut montré à l'IA | ✓ |
 | | `NotebookClaim` | une seule fenêtre tient le cahier : `flock` sur `<cahier>/.inkwell/lock`, demande par socket locale, reprise forcée d'un tenant figé | ✓ |
 | | `NotebookLocator` | dossier du cahier : réglé, demandé, créé ou refusé (racine, dossier personnel) | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
@@ -95,6 +96,7 @@
 | | `ToolTip` | infobulle en texte brut (HTML échappé) pour tout texte venu du projet : chemins, lignes, branches | ✓ |
 | | `AiIndicator` | état de l'IA dans la barre d'état (○ non configurée, ● prête, … en cours, ✕ erreur) ; clic : test de connexion (`GET /models`) | ✓ |
 | | `MenuButton` | bouton ☰ : menu de la fenêtre (pas de barre de menus), en haut de l'arbre ou à gauche des onglets si l'arbre est caché | ✓ |
+| | `AiProposalView` | page de validation d'une réécriture (cahier), à la place de l'aperçu : proposition dans un `EditorTab` en lecture seule ; lignes (marqueurs de fond 20 et 21) et mots (indicateur 20) changés d'après `LineDiff`, posés aussi dans la note et retirés à la fermeture ; défilement lié ; ctrl-entrée, échap, n / p | ✓ |
 | | `AiResultView` | page de réponse de l'IA à droite des éditeurs (place des résultats et du graphe, une seule à la fois) : titre, origine, Markdown sans HTML brut (QTextBrowser, liens non suivis) ; échap ferme | ✓ |
 | | `MarkdownBrowser` | Markdown rendu aux couleurs du thème (QTextBrowser), commun à l'aperçu et à l'IA : HTML brut montré en texte, images du projet seulement, ancres des titres | ✓ |
 | | `MarkdownSource` | Markdown préparé pour Qt, hors du code : commentaires retirés, `:::` et attributs de Pandoc, largeur et texte des images | ✓ |
@@ -580,6 +582,14 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   positions Scintilla avec son texte : à la réponse, si ce texte a changé, rien n'est
   touché. Le code renvoyé reprend les fins de ligne du document et le retour à la ligne
   final de la sélection ; un bloc ``` éventuel est retiré.
+- **IA dans le cahier** : le cahier reste sans IA (étape 34), sauf `notebook:ai-rewrite` (étape 43), qui
+  partage le même `AiClient` et la section `ai`. `NotebookSpace::rewriteWithAi` crée au premier usage
+  `AiNoteWriter` et `AiProposalView` (page du `m_editorSplitter`, l'aperçu caché le temps de la validation ;
+  `showMarkdown` ne le rouvre pas tant qu'elle est là). Changer d'onglet refuse la proposition, échap pendant
+  l'attente annule la requête (`AiClient::cancel`). Rien n'est remplacé sans accord : la réponse passe
+  `AiNoteWriter::check` (en-tête, liens, tags, adresses, cases, longueur), puis la page ; accepter remplace
+  par `EditorTab::restoreText` (lignes communes laissées en place, une seule annulation). La commande est
+  grisée pendant la requête et tant que la page est ouverte (`rewritingChanged` → `updateCommandStates`).
 
 ## Dépôt et publication
 - Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Privé ; passage en public non prévu pour l'instant.

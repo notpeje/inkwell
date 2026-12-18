@@ -336,7 +336,8 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("encoding-selector:show"), QStringLiteral("theme-selector:show"), QStringLiteral("-"),
           QStringLiteral("notebook:toggle"), QStringLiteral("notebook:new-drawing"),
           QStringLiteral("notebook:insert-drawing"), QStringLiteral("notebook:follow-link"),
-          QStringLiteral("notebook:backlinks"), QStringLiteral("notebook:table"), QStringLiteral("-"),
+          QStringLiteral("notebook:backlinks"), QStringLiteral("notebook:table"), QStringLiteral("notebook:ai-rewrite"),
+          QStringLiteral("-"),
           QStringLiteral("notebook:export"), QStringLiteral("notebook:import"), QStringLiteral("-"),
           QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
           QStringLiteral("script:run"),
@@ -577,6 +578,10 @@ void MainWindow::registerViewCommands()
     note("notebook:follow-link", tr("Suivre le lien"), &NotebookSpace::followLinkAtCaret);
     note("notebook:backlinks", tr("Notes qui mènent ici…"), &NotebookSpace::toggleBacklinks);
     note("notebook:table", tr("Tableau des fiches"), &NotebookSpace::toggleTable);
+    c->add(QStringLiteral("notebook:ai-rewrite"), tr("IA : réécrire la note"), [this] {
+        if (inNotebook() && checkAiConfigured())
+            m_notebook->rewriteWithAi(m_ai, m_config->ai());
+    });
     c->add(QStringLiteral("notebook:export"), tr("Exporter le cahier (chiffré)…"), [this] { exportNotebook(); });
     c->add(QStringLiteral("notebook:import"), tr("Importer un cahier exporté…"), [this] { importNotebook(); });
     c->add(QStringLiteral("script:run"), tr("Exécuter le script"), [this] { runScript(); });
@@ -1585,6 +1590,8 @@ void MainWindow::createNotebook()
     });
     connect(m_notebook, &NotebookSpace::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
     connect(m_notebook, &NotebookSpace::errorOccurred, this, &MainWindow::showError);
+    connect(m_notebook, &NotebookSpace::rewritingChanged, this, &MainWindow::updateCommandStates);
+    m_notebook->tabs()->setContextActions({m_commands->action(QStringLiteral("notebook:ai-rewrite"))});
     m_notebook->setSnippetLibrary(m_snippets.get());
     m_notebook->setReservedKeys(m_keymap->allShortcuts());
     applyNotebookSettings();
@@ -1765,7 +1772,10 @@ void MainWindow::updateCommandStates()
     for (const QString &id : m_commands->ids()) {
         static const QStringList everywhere = {QStringLiteral("notebook:toggle"), QStringLiteral("notebook:import")};
         if (id.startsWith(QLatin1String("notebook:")) && !everywhere.contains(id)) {
-            m_commands->action(id)->setEnabled(notebook);
+            // Réécriture : une requête à l'IA, une proposition à la fois.
+            const bool busy = id == QLatin1String("notebook:ai-rewrite")
+                              && (m_ai->isBusy() || (m_notebook && m_notebook->isRewriting()));
+            m_commands->action(id)->setEnabled(notebook && !busy);
             continue;
         }
         const bool codeOnly = single.contains(id)

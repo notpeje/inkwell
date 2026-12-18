@@ -172,7 +172,17 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
     (`gocryptfs <coffre> <dossier vide>`, puis `cp -a`), puis régler `notebook.path` sur la copie.
 - Un cahier dont le dossier `.inkwell` contient autre chose que des fichiers et des dossiers (lien
   symbolique, tube nommé) est refusé.
-- Terminal, Git, IA et analyse du code y sont absents.
+- `ctrl-alt-r` (ou clic droit) fait réécrire la note par l'IA de la section `ai` : orthographe, grammaire, clarté
+  et mise en forme. Une note qui a un `type:` suit son modèle (propriétés dans son ordre, celles qui manquent ajoutées
+  vides, sections `##` dans son ordre) ; les autres sont mises en forme librement. Rien n'est inventé ni retiré.
+  - La proposition s'ouvre à droite, à la place de l'aperçu : lignes retirées ou changées en rouge dans la note,
+    ajoutées ou changées en vert dans la proposition, mots corrigés surlignés ; les deux défilent ensemble.
+  - `ctrl-entrée` (Accepter) remplace la note, et un seul `ctrl-z` la rend ; `échap` (Refuser) la garde ;
+    `n` / `p` vont au changement suivant / précédent. Changer d'onglet abandonne la proposition.
+  - Refusée d'office si l'IA a perdu une valeur de l'en-tête, un lien `[[…]]`, un tag, une adresse web ou une
+    case à cocher, ou si la note a fondu de plus de moitié ; écartée si la note a changé entre-temps.
+  - Note de 64 Kio au plus. Les notes partent vers `ai.url` : un serveur local les garde sur la machine.
+- Terminal, Git, analyse du code et les autres commandes IA y sont absents.
 - Les onglets ouverts et les copies de secours sont dans `<cahier>/.inkwell`.
 - Le dossier personnel et `/` sont refusés : le cahier doit avoir son propre dossier.
 - Sans disque chiffré, le contenu est **en clair** sur le disque.
@@ -381,6 +391,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `notebook:follow-link` | `alt-enter` | Affichage | suivre le lien `[[…]]` sous le curseur (mode cahier) |
 | `notebook:backlinks` | `ctrl-alt-b` | Affichage | notes qui mènent ici (mode cahier) |
 | `notebook:table` | `ctrl-alt-g` | Affichage | tableau des fiches, ou retour aux notes (mode cahier) |
+| `notebook:ai-rewrite` | `ctrl-alt-r` | Affichage | IA : réécrire la note (mode cahier, aussi au clic droit) : orthographe, clarté et mise en forme, d'après son modèle si elle a un `type:`. Proposition à droite, changements surlignés ; ctrl-entrée accepte (une seule annulation), échap refuse, `n` / `p` vont au changement suivant / précédent |
 | `notebook:export` | | Affichage | cahier en un seul fichier chiffré `.tar.gpg` (mode cahier) |
 | `notebook:import` | | Affichage | remplacer le cahier par un export `.tar.gpg` |
 | `ai:comment-selection` | — | — | IA : commenter la sélection (clic droit) ; voir « IA » |
