@@ -4,6 +4,25 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.6.2 — 2026-12-18
+
+L'IA entre dans le cahier, toujours avec validation : rien n'est remplacé sans accord.
+
+**Nouveau**
+- Réécrire une note par l'IA (`ctrl-alt-r`, aussi au clic droit) : orthographe, grammaire, clarté et mise en
+  forme. Une fiche suit son modèle (propriétés et sections dans son ordre) ; les autres notes sont mises en forme
+  librement.
+- Rédiger une fiche d'après un texte collé (`ctrl-alt-d`) : coller un mail, une signature ou des notes de réunion
+  dans une fiche Contact ou Projet, et l'IA remplit l'en-tête (téléphone, mail, échéance…) et rédige les sections
+  du modèle. Une note faite à la main dans `Contacts` ou `Projets` trouve son modèle par son dossier. Le tableau
+  des fiches (`ctrl-alt-g`) se remplit ainsi tout seul.
+- La proposition s'ouvre à droite, à la place de l'aperçu, changements surlignés des deux côtés : `ctrl-entrée`
+  accepte (un seul `ctrl-z` revient en arrière), `échap` refuse, `n` / `p` vont au changement suivant / précédent.
+- Garde-fou : une proposition qui perd une valeur de l'en-tête, un lien `[[…]]`, un tag, une adresse web, une
+  case à cocher, une adresse mail ou un numéro de téléphone est refusée d'office, de même qu'une réécriture qui
+  résume la note.
+- Même IA que pour le code (section `ai`) ; les notes ne partent qu'au moment de la commande, vers `ai.url`.
+
 ## v0.6.1 — 2026-12-18
 
 La 0.6.0 n'a pas été publiée : sa compilation sur GitHub a été interrompue. La 0.6.1 la remplace, avec toutes

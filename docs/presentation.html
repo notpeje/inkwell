@@ -275,6 +275,7 @@ ik a.py:42          <span class="c"># un fichier, à la ligne 42</span></code></
   <span class="k">"apiKey"</span>: <span class="s">""</span>
 }</code></pre>
 <p>Sélectionner du code, puis clic droit : commenter, expliquer ou vérifier. Seule la sélection est envoyée, avec le nom du fichier et son langage, et seulement à ce moment-là. « Commenter » remplace la sélection (<kbd>ctrl-z</kbd> annule), les deux autres répondent à droite.</p>
+<p>Dans le cahier, <kbd>ctrl-alt-r</kbd> fait réécrire la note : orthographe, clarté et mise en forme, d'après son modèle si c'est une fiche. <kbd>ctrl-alt-d</kbd> rédige une fiche d'après un texte collé dedans (un mail, une signature, des notes de réunion) : l'en-tête se remplit (téléphone, mail, échéance…) et les sections du modèle sont rédigées. La proposition s'ouvre à droite, changements surlignés : <kbd>ctrl-entrée</kbd> l'accepte, <kbd>échap</kbd> la refuse. Une proposition qui perdrait un lien, une case, une adresse ou un numéro de téléphone est écartée d'office.</p>
 <p>La clé est écrite en clair dans <code>config.json</code> : ne pas publier ce fichier.</p>
 </section>
 
@@ -392,6 +393,8 @@ ik a.py:42          <span class="c"># un fichier, à la ligne 42</span></code></
 <tr><td><div class="keyset"><kbd>alt-enter</kbd></div></td><td>suivre le lien <code>[[…]]</code> sous le curseur (mode cahier)</td><td><code>notebook:<wbr>follow-link</code></td></tr>
 <tr><td><div class="keyset"><kbd>ctrl-alt-b</kbd></div></td><td>notes qui mènent ici (mode cahier)</td><td><code>notebook:<wbr>backlinks</code></td></tr>
 <tr><td><div class="keyset"><kbd>ctrl-alt-g</kbd></div></td><td>tableau des fiches, ou retour aux notes (mode cahier)</td><td><code>notebook:<wbr>table</code></td></tr>
+<tr><td><div class="keyset"><kbd>ctrl-alt-r</kbd></div></td><td>IA : réécrire la note (mode cahier, aussi au clic droit) : orthographe, clarté et mise en forme, d'après son modèle si elle a un <code>type:</code>. Proposition à droite, changements surlignés ; ctrl-entrée accepte (une seule annulation), échap refuse, <code>n</code> / <code>p</code> vont au changement suivant / précédent</td><td><code>notebook:<wbr>ai-rewrite</code></td></tr>
+<tr><td><div class="keyset"><kbd>ctrl-alt-d</kbd></div></td><td>IA : rédiger la fiche (mode cahier, aussi au clic droit) d'après le texte collé dedans : en-tête rempli et sections du modèle (<code>type:</code> ou dossier) rédigées. Même validation que <code>notebook:ai-rewrite</code></td><td><code>notebook:<wbr>ai-draft</code></td></tr>
 <tr><td><div class="keyset">palette</div></td><td>cahier en un seul fichier chiffré <code>.tar.gpg</code> (mode cahier)</td><td><code>notebook:<wbr>export</code></td></tr>
 <tr><td><div class="keyset">palette</div></td><td>remplacer le cahier par un export <code>.tar.gpg</code></td><td><code>notebook:<wbr>import</code></td></tr>
 <tr class="h"><td colspan="3">Git</td></tr>

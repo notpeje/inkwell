@@ -1528,3 +1528,9 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Reste à faire**
 - Essai à la main avec le vrai modèle : mail réel dans une fiche Contact puis Projet, puis le tableau `ctrl-alt-g`.
+
+## 2026-12-18 — Publication de la version 0.6.2
+
+**Fait**
+- Version 0.6.2 : IA dans le cahier, réécrire la note (étape 43) et rédiger une fiche d'après un texte collé
+  (étape 44), avec validation.
