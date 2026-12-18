@@ -394,8 +394,7 @@ private Q_SLOTS:
         aiKeys.sort();
         QCOMPARE(aiKeys, (QStringList{"apiKey", "model", "url"}));
         QStringList notebookKeys = doc.object().value("notebook").toObject().keys();
-        QCOMPARE(notebookKeys, (QStringList{QStringLiteral("keyring"), QStringLiteral("lockAfterMinutes"),
-                                            QStringLiteral("path"), QStringLiteral("theme")}));
+        QCOMPARE(notebookKeys, (QStringList{QStringLiteral("path"), QStringLiteral("theme")}));
         QVERIFY(!doc.object().contains("mail"));
         QVERIFY(doc.object().contains("theme"));
         QVERIFY(doc.object().contains("keymap"));

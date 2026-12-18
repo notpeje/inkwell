@@ -112,12 +112,14 @@ add_library(inkwell_core STATIC
     src/draw/ToolIcons.cpp src/draw/ToolIcons.h
     src/notebook/BacklinkFinder.cpp src/notebook/BacklinkFinder.h
     src/notebook/DrawingTab.cpp src/notebook/DrawingTab.h
+    src/notebook/ArchivePrompts.cpp src/notebook/ArchivePrompts.h
+    src/notebook/NotebookArchive.cpp src/notebook/NotebookArchive.h
     src/notebook/NotebookClaim.cpp src/notebook/NotebookClaim.h
     src/notebook/NotebookLocator.cpp src/notebook/NotebookLocator.h
     src/notebook/NotebookSpace.cpp src/notebook/NotebookSpace.h
+    src/notebook/NotebookTransfer.cpp src/notebook/NotebookTransfer.h
     src/notebook/NewNoteDialog.cpp src/notebook/NewNoteDialog.h
     src/notebook/FrontMatter.cpp src/notebook/FrontMatter.h
-    src/notebook/Keyring.cpp src/notebook/Keyring.h
     src/notebook/NoteIndex.cpp src/notebook/NoteIndex.h
     src/notebook/NoteLinks.cpp src/notebook/NoteLinks.h
     src/notebook/NoteSaver.cpp src/notebook/NoteSaver.h
@@ -125,11 +127,6 @@ add_library(inkwell_core STATIC
     src/notebook/NoteTableModel.cpp src/notebook/NoteTableModel.h
     src/notebook/NoteTableView.cpp src/notebook/NoteTableView.h
     src/notebook/NoteTemplates.cpp src/notebook/NoteTemplates.h
-    src/notebook/Vault.cpp src/notebook/Vault.h
-    src/notebook/VaultArchive.cpp src/notebook/VaultArchive.h
-    src/notebook/VaultController.cpp src/notebook/VaultController.h
-    src/notebook/VaultPresence.cpp src/notebook/VaultPresence.h
-    src/notebook/VaultPrompts.cpp src/notebook/VaultPrompts.h
     src/notebook/WikiLinks.cpp src/notebook/WikiLinks.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h
     src/project/FileSearch.cpp  src/project/FileSearch.h
@@ -235,7 +232,7 @@ set(CPACK_DEBIAN_PACKAGE_SECTION editors)
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)          # dépendances calculées par dpkg-shlibdeps
 set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-svg-plugins, shellcheck")
 # ruff : absent de Debian 13, un Recommends ne servirait à rien (voir ik --doctor).
-# gocryptfs : cahier chiffré ; libsecret-tools : son mot de passe dans le trousseau.
-set(CPACK_DEBIAN_PACKAGE_SUGGESTS "ruff, gocryptfs, libsecret-tools")
+# gnupg : export chiffré du cahier (le cahier lui-même vit sur un disque chiffré, LUKS).
+set(CPACK_DEBIAN_PACKAGE_SUGGESTS "ruff, gnupg")
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 include(CPack)

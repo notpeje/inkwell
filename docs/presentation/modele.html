@@ -111,7 +111,7 @@ ik --doctor</code></pre>
 <div class="table"><table class="keys"><tbody>
 <tr><td><code>ruff</code></td><td>souligne les erreurs en Python (<code>pipx install ruff</code>)</td></tr>
 <tr><td><code>shellcheck</code></td><td>souligne les erreurs en Bash (installé d'office avec le paquet)</td></tr>
-<tr><td><code>gocryptfs</code></td><td>protège le cahier par un mot de passe</td></tr>
+<tr><td><code>gnupg</code></td><td>exporte le cahier en un seul fichier chiffré</td></tr>
 </tbody></table></div>
 <p>Pour compiler depuis les sources, voir le <code>README.md</code> du projet.</p>
 </section>
@@ -244,9 +244,8 @@ ik a.py:42          <span class="c"># un fichier, à la ligne 42</span></code></
 <p><kbd>ctrl-alt-g</kbd> réunit celles d'un même type dans un tableau. Entrée modifie une case, un clic sur un titre trie, <kbd>ctrl-f</kbd> filtre.</p>
 <figure><div class="shot crop"><img loading="lazy" alt="Tableau de quatre contacts, une colonne par propriété" src="@@ntableau@@"></div></figure>
 <h3>Protéger le cahier</h3>
-<p class="note">Le chiffrement est récent : garder une copie de ses notes ailleurs.</p>
-<p>Sans chiffrement, les notes sont lisibles sur le disque. Avec <code>gocryptfs</code>, la case « Protéger par un mot de passe » les chiffre dès la création. Pour un cahier existant : commande « Chiffrer le cahier », qui en fait une copie chiffrée ; l'ancien dossier reste à supprimer à la main.</p>
-<p>Le cahier se verrouille avec <kbd>ctrl-alt-v</kbd>, après 15 minutes sans s'en servir, ou en fermant la dernière fenêtre. Garder la clé de secours affichée à la création : sans elle ni le mot de passe, les notes sont perdues.</p>
+<p>Inkwell ne chiffre pas le cahier : les notes sont des fichiers Markdown ordinaires. Pour les protéger, chiffrer le disque (LUKS, proposé à l'installation de Debian et d'Ubuntu) et verrouiller l'écran en partant.</p>
+<p>Pour une sauvegarde ou un autre ordinateur, « Exporter le cahier (chiffré)… » en fait un seul fichier <code>.tar.gpg</code>, protégé par une phrase de passe gardée nulle part. « Importer un cahier exporté… » le remet en place et garde l'ancien cahier à côté. Sans Inkwell : <code>gpg -d cahier.tar.gpg | tar -x</code>.</p>
 </section>
 
 <section id="ia"><h2>Interroger une IA</h2>

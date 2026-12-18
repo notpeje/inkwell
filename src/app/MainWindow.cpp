@@ -27,7 +27,8 @@
 #include "notebook/BacklinkFinder.h"
 #include "notebook/NotebookLocator.h"
 #include "notebook/NotebookSpace.h"
-#include "notebook/VaultController.h"
+#include "notebook/NotebookArchive.h"
+#include "notebook/NotebookTransfer.h"
 #include "project/FileTree.h"
 #include "project/FileWatcher.h"
 #include "project/ProjectIndex.h"
@@ -132,7 +133,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_settingsWatcher(new FileWatcher(this))
     , m_notebookLocator(std::make_unique<NotebookLocator>(m_config, this))
     , m_notebookClaim(new NotebookClaim(this))
-    , m_vault(new VaultController(this))
+    , m_transfer(new NotebookTransfer(this, this))
 {
     m_tabs->setSnippetLibrary(m_snippets.get());
     m_trimmer->watch(m_tabs);
@@ -274,9 +275,6 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     statusBar()->setSizeGripEnabled(false);
     flash(tr("Prêt"), MessageTime::Short);
     reloadConfig();
-    // Coffre resté ouvert après un plantage : refermé dès le démarrage.
-    if (const QString dir = QFileInfo(m_notebookLocator->configured()).canonicalFilePath(); Vault::isVault(dir))
-        m_vault->attach(dir);
     reloadSnippets();
     // Après reloadConfig, qui crée config.json : la référence est le fichier tel que lu.
     // snippets.json peut manquer : sa création sera vue comme un changement.
@@ -339,9 +337,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("notebook:toggle"), QStringLiteral("notebook:new-drawing"),
           QStringLiteral("notebook:insert-drawing"), QStringLiteral("notebook:follow-link"),
           QStringLiteral("notebook:backlinks"), QStringLiteral("notebook:table"), QStringLiteral("-"),
-          QStringLiteral("notebook:lock"), QStringLiteral("notebook:change-password"),
-          QStringLiteral("notebook:encrypt"), QStringLiteral("notebook:export"),
-          QStringLiteral("notebook:import"), QStringLiteral("-"),
+          QStringLiteral("notebook:export"), QStringLiteral("notebook:import"), QStringLiteral("-"),
           QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
           QStringLiteral("script:run"),
           QStringLiteral("markdown-preview:toggle"),
@@ -581,16 +577,8 @@ void MainWindow::registerViewCommands()
     note("notebook:follow-link", tr("Suivre le lien"), &NotebookSpace::followLinkAtCaret);
     note("notebook:backlinks", tr("Notes qui mènent ici…"), &NotebookSpace::toggleBacklinks);
     note("notebook:table", tr("Tableau des fiches"), &NotebookSpace::toggleTable);
-    c->add(QStringLiteral("notebook:lock"), tr("Verrouiller le cahier"), [this] { lockNotebook(false); });
-    c->add(QStringLiteral("notebook:change-password"), tr("Changer le mot de passe du cahier…"), [this] {
-        if (m_vault->isVault())
-            m_vault->changePassword();
-        else
-            flash(tr("Le cahier n'est pas chiffré"), MessageTime::Normal);
-    });
-    c->add(QStringLiteral("notebook:encrypt"), tr("Chiffrer le cahier…"), [this] { encryptNotebook(); });
-    c->add(QStringLiteral("notebook:export"), tr("Exporter le coffre…"), [this] { exportNotebook(); });
-    c->add(QStringLiteral("notebook:import"), tr("Importer un coffre…"), [this] { importNotebook(); });
+    c->add(QStringLiteral("notebook:export"), tr("Exporter le cahier (chiffré)…"), [this] { exportNotebook(); });
+    c->add(QStringLiteral("notebook:import"), tr("Importer un cahier exporté…"), [this] { importNotebook(); });
     c->add(QStringLiteral("script:run"), tr("Exécuter le script"), [this] { runScript(); });
     c->add(QStringLiteral("markdown-preview:toggle"), tr("Afficher/masquer l'aperçu Markdown"), [this] { toggleMarkdown(); });
     c->add(QStringLiteral("git:changes"), tr("Relire et commiter les changements"), [this] { toggleGitChanges(); });
@@ -796,11 +784,6 @@ void MainWindow::closeEvent(QCloseEvent *event)
     saveSession();
     m_sessionActive = false;
     m_backups->finish();   // tout est enregistré, ou abandonné exprès
-    if (m_vault->isVault()) {
-        if (m_notebook)
-            dropNotebook();
-        m_vault->leave();   // dernière fenêtre : coffre refermé
-    }
     m_notebookClaim->release();
     event->accept();
 }
@@ -1426,7 +1409,6 @@ void MainWindow::chooseTheme(const QString &id)
 void MainWindow::applyConfig()
 {
     const Theme theme = Theme::byName(m_config->themeName());
-    m_vault->setSettings(m_config->notebook());
     if (m_notebook)
         applyNotebookSettings();
     QApplication::setPalette(inNotebook() ? Theme::byName(m_config->notebook().theme).applicationPalette()
@@ -1554,8 +1536,6 @@ void MainWindow::openNotebook()
     if (m_notebook && !m_notebookClaim->isHeld())
         loseNotebook();
     if (m_notebook && m_notebookDir == dir) {
-        if (!m_vault->open())   // refermé par ailleurs : les textes attendent dans les onglets
-            return;
         m_notebook->saveAll();
         showSpace(m_notebook);
         return;
@@ -1566,14 +1546,13 @@ void MainWindow::openNotebook()
         dropNotebook();
     }
     m_notebookDir = dir;
-    m_vault->attach(dir);
     if (m_notebookClaim->acquire(notebookLockDir()))
         createNotebook();
 }
 
 QString MainWindow::notebookLockDir() const
 {
-    return m_vault->isVault() ? m_vault->vault()->runtimeDir() : NotebookSpace::stateDir(m_notebookDir);
+    return NotebookSpace::stateDir(m_notebookDir);
 }
 
 bool MainWindow::canWriteNotebook()
@@ -1583,33 +1562,13 @@ bool MainWindow::canWriteNotebook()
         QMetaObject::invokeMethod(this, &MainWindow::loseNotebook, Qt::QueuedConnection);
         return false;
     }
-    if (!m_vault->isVault() || m_vault->isOpen())
-        return true;
-    flash(tr("Le coffre s'est refermé : repasser au cahier pour le rouvrir, rien n'est perdu"), MessageTime::Long);
-    return false;
+    return true;
 }
 
 void MainWindow::createNotebook()
 {
-    if (std::exchange(m_lockOnGrant, false)) {
-        m_vault->lock();
-        m_notebookClaim->release();
-        flash(tr("Cahier verrouillé"), MessageTime::Normal);
-        return;
-    }
-    QString dir = m_notebookDir;
-    if (m_vault->isVault()) {
-        m_notebookBusy = true;
-        const bool opened = m_vault->open();
-        m_notebookBusy = false;
-        if (!opened || !m_notebookClaim->isHeld()) {
-            m_notebookClaim->release();
-            return;
-        }
-        dir = m_vault->vault()->notesDir();
-    }
+    const QString dir = m_notebookDir;
     if (const QString intruder = NotebookSpace::intruderInState(dir); !intruder.isEmpty()) {
-        m_vault->lock();
         m_notebookClaim->release();
         flash(tr("Cahier refusé : %1 n'est pas un fichier ordinaire").arg(intruder), MessageTime::Long);
         return;
@@ -1618,7 +1577,6 @@ void MainWindow::createNotebook()
     m_spaces->addWidget(m_notebook);
     m_trimmer->watch(m_notebook->tabs());
     m_notebook->setGuard([this] { return canWriteNotebook(); });
-    m_vault->watch(m_notebook);
     connect(m_notebook, &NotebookSpace::currentEditorChanged, this, [this] {
         if (!inNotebook())
             return;
@@ -1638,7 +1596,6 @@ void MainWindow::dropNotebook()
 {
     if (inNotebook())
         showSpace(m_splitter);
-    m_vault->watch(nullptr);
     // Mis à zéro d'abord : la destruction des onglets émet encore des signaux.
     m_notebook->disconnect(this);
     delete std::exchange(m_notebook, nullptr);
@@ -1681,72 +1638,24 @@ void MainWindow::reloadNotebookPath()
     m_settingsWatcher->watch(m_config->path());
 }
 
-void MainWindow::lockNotebook(bool automatic)
-{
-    if (!m_notebook)
-        m_vault->attach(QFileInfo(m_notebookLocator->configured()).canonicalFilePath());
-    if (!m_vault->isVault()) {
-        flash(tr("Le cahier n'est pas chiffré (commande « Chiffrer le cahier »)"), MessageTime::Normal);
-        return;
-    }
-    if (!m_notebook) {
-        if (m_vault->vault()->state() == Vault::State::Closed) {
-            flash(tr("Cahier déjà verrouillé"), MessageTime::Normal);
-            return;
-        }
-        // Ouvert par une autre fenêtre : elle le rend, celle-ci le referme.
-        if (m_notebookClaim->isPending())
-            return;
-        m_lockOnGrant = true;
-        if (m_notebookClaim->acquire(notebookLockDir()))
-            createNotebook();
-        return;
-    }
-    // Le cahier ne peut pas disparaître sous un dialogue ou un menu ouvert : les annuler d'abord.
-    if (inNotebook() || m_notebookBusy) {
-        QWidget *open = QApplication::activePopupWidget() ? QApplication::activePopupWidget()
-                                                          : QApplication::activeModalWidget();
-        if (open) {
-            if (automatic) {
-                open->close();
-                QTimer::singleShot(200, this, [this] { m_vault->checkIdle(); });
-            }
-            return;
-        }
-    }
-    if (!m_notebookClaim->isHeld()) {
-        loseNotebook();
-        return;
-    }
-    // Déjà refermé tout seul, avec un texte en attente : le garder jusqu'à la réouverture.
-    if (!m_vault->isOpen() && !m_notebook->saveAll())
-        return;
-    m_notebook->suspend();
-    dropNotebook();
-    m_vault->lock();
-    m_notebookClaim->release();
-    flash(automatic ? tr("Cahier verrouillé après inactivité") : tr("Cahier verrouillé"), MessageTime::Normal);
-}
-
 void MainWindow::exportNotebook()
 {
-    if (!m_vault->isVault()) {
-        flash(tr("Seul un cahier chiffré s'exporte (commande « Chiffrer le cahier »)"), MessageTime::Normal);
+    if (!m_notebook)
         return;
-    }
-    m_notebook->saveAll();
-    const QString name = QStringLiteral("cahier-%1.tar").arg(QDate::currentDate().toString(Qt::ISODate));
-    // La question « remplacer ? » compare aussi les dates : posée par VaultController.
-    const QString file = QFileDialog::getSaveFileName(this, tr("Exporter le coffre"), QDir::home().filePath(name),
-                                                      tr("Coffre (*.tar)"));
+    if (!m_notebook->saveAll())
+        return;
+    const QString name = QStringLiteral("cahier-%1.tar.gpg").arg(QDate::currentDate().toString(Qt::ISODate));
+    // La question « remplacer ? » compare aussi les dates : posée par NotebookTransfer.
+    const QString file = QFileDialog::getSaveFileName(this, tr("Exporter le cahier"), QDir::home().filePath(name),
+                                                      tr("Cahier exporté (*.tar.gpg)"));
     if (!file.isEmpty())
-        m_vault->exportTo(file);
+        m_transfer->exportTo(m_notebookDir, file);
 }
 
 void MainWindow::importNotebook()
 {
-    const QString file = QFileDialog::getOpenFileName(this, tr("Importer un coffre"), QDir::homePath(),
-                                                      tr("Coffre (*.tar)"));
+    const QString file = QFileDialog::getOpenFileName(this, tr("Importer un cahier exporté"), QDir::homePath(),
+                                                      tr("Cahier exporté (*.tar.gpg *.gpg)"));
     if (!file.isEmpty())
         importNotebook(file);
 }
@@ -1766,37 +1675,35 @@ void MainWindow::importNotebook(const QString &file)
     if (const QString real = QFileInfo(dir).canonicalFilePath(); !real.isEmpty())
         dir = real;
 
-    // Personne ne doit écrire dans le cahier remplacé : refermé ici, et pris aux autres fenêtres.
+    // Personne ne doit écrire dans le cahier remplacé : fermé ici, et pris aux autres fenêtres.
     QDateTime newest;
+    const bool shown = inNotebook();
     if (m_notebook) {
         if (!m_notebook->saveAll() || !m_notebook->prepareClose())
             return;
-        newest = Vault::newestNote(m_notebook->dir());
+        newest = NotebookArchive::newestNote(m_notebook->dir());
         dropNotebook();
-        m_vault->lock();
     } else if (QFileInfo::exists(dir)) {
         m_notebookDir = dir;
-        m_vault->attach(dir);
         if (!m_notebookClaim->acquire(notebookLockDir())) {
             m_notebookClaim->release();
             flash(tr("Cahier ouvert dans une autre fenêtre : l'y fermer d'abord"), MessageTime::Long);
             return;
         }
-        if (!m_vault->isVault())
-            newest = Vault::newestNote(dir);
-        else if (m_vault->isOpen())
-            newest = Vault::newestNote(m_vault->vault()->notesDir());
-        m_vault->lock();
+        newest = NotebookArchive::newestNote(dir);
     }
     m_notebookBusy = true;
-    const bool imported = m_vault->importFrom(file, dir, newest);
+    const bool imported = m_transfer->importFrom(file, dir, newest);
     m_notebookBusy = false;
     m_notebookClaim->release();
-    if (!imported)
+    if (!imported) {
+        if (shown)
+            openNotebook();   // rien n'a changé : le cahier revient
         return;
+    }
     QString error;
     if (unset && !m_config->writeNotebookPath(dir, &error)) {
-        showError(tr("Importer un coffre"), error);
+        showError(tr("Importer un cahier"), error);
         return;
     }
     if (unset)
@@ -1804,35 +1711,8 @@ void MainWindow::importNotebook(const QString &file)
     openNotebook();
 }
 
-void MainWindow::encryptNotebook()
-{
-    if (m_vault->isVault()) {
-        flash(tr("Le cahier est déjà chiffré"), MessageTime::Normal);
-        return;
-    }
-    if (!m_notebook->prepareClose())
-        return;
-    const QString plain = m_notebookDir;
-    dropNotebook();
-    // Le verrou reste tenu pendant la copie : aucune autre fenêtre n'écrit dans l'original.
-    m_notebookBusy = true;
-    const QString vault = m_vault->encryptCopy(plain);
-    m_notebookBusy = false;
-    m_notebookClaim->release();
-    QString error;
-    if (!vault.isEmpty() && !m_config->writeNotebookPath(vault, &error))
-        showError(tr("Chiffrer le cahier"), error);
-    else if (!vault.isEmpty())
-        reloadNotebookPath();
-    openNotebook();
-    if (!vault.isEmpty() && error.isEmpty())
-        Q_EMIT m_vault->encrypted(plain, vault);
-}
-
 void MainWindow::notebookRefused(NotebookClaim::Refusal reason)
 {
-    if (reason != NotebookClaim::Refusal::NoAnswer)
-        m_lockOnGrant = false;
     switch (reason) {
     case NotebookClaim::Refusal::Kept:
         flash(tr("L'autre fenêtre garde le cahier : une question ou une note en conflit y attend une réponse"),
@@ -1847,7 +1727,6 @@ void MainWindow::notebookRefused(NotebookClaim::Refusal reason)
                                           "les copies de secours."))
             && m_notebookClaim->force(notebookLockDir()))
             createNotebook();
-        m_lockOnGrant = false;
         break;
     }
 }
@@ -1884,8 +1763,7 @@ void MainWindow::updateCommandStates()
         QStringLiteral("symbols-view:toggle-file-symbols"), QStringLiteral("theme-selector:show")};
     const bool notebook = inNotebook();
     for (const QString &id : m_commands->ids()) {
-        static const QStringList everywhere = {QStringLiteral("notebook:toggle"), QStringLiteral("notebook:lock"),
-                                               QStringLiteral("notebook:import")};
+        static const QStringList everywhere = {QStringLiteral("notebook:toggle"), QStringLiteral("notebook:import")};
         if (id.startsWith(QLatin1String("notebook:")) && !everywhere.contains(id)) {
             m_commands->action(id)->setEnabled(notebook);
             continue;
@@ -1905,18 +1783,8 @@ void MainWindow::connectNotebook()
     m_notebookClaim->setYielder([this] { return yieldNotebook(); });
     connect(m_notebookClaim, &NotebookClaim::granted, this, &MainWindow::createNotebook);
     connect(m_notebookClaim, &NotebookClaim::refused, this, &MainWindow::notebookRefused);
-    m_notebookLocator->setPreparer([this](const QString &dir, QString *error) { return m_vault->create(dir, error); });
-    connect(m_vault, &VaultController::idle, this, [this] { lockNotebook(true); });
-    connect(m_vault, &VaultController::message, this, [this](const QString &text) { flash(text, MessageTime::Long); });
-    connect(m_vault, &VaultController::errorOccurred, this, &MainWindow::showError);
-    connect(m_vault, &VaultController::encrypted, this, [this](const QString &plain, const QString &vault) {
-        QMessageBox box(QMessageBox::Information, tr("Cahier chiffré"),
-                        tr("Le cahier est maintenant dans le coffre :\n%1\n\nL'ancien dossier, en clair, n'a pas été "
-                           "touché. Une fois les notes vérifiées, il est à supprimer à la main :\n%2").arg(vault, plain),
-                        QMessageBox::Ok, this);
-        box.setTextFormat(Qt::PlainText);
-        box.exec();
-    });
+    connect(m_transfer, &NotebookTransfer::message, this, [this](const QString &text) { flash(text, MessageTime::Long); });
+    connect(m_transfer, &NotebookTransfer::errorOccurred, this, &MainWindow::showError);
     m_notebookBar->setText(tr("Ce dossier est celui du cahier."));
     m_notebookBar->primaryButton()->setText(tr("Passer en mode cahier"));
     m_notebookBar->secondaryButton()->setText(tr("Ouvrir ici quand même"));

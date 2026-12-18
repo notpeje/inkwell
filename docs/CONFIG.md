@@ -153,24 +153,24 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
   clic sur un titre : trier ; glisser un titre : déplacer ; clic droit : cacher des colonnes ; échap revient aux notes.
   Seule la ligne de la propriété change dans le fichier. Textes sur plusieurs lignes, commentaires et objets YAML se
   changent dans la note.
-- Cahier chiffré (paquet `gocryptfs`) : case à cocher à la première bascule, ou commande « Chiffrer le
-  cahier » pour un cahier existant, recopié dans `<dossier>-coffre` ; l'ancien dossier reste à supprimer à la main.
-  - Le mot de passe est demandé à la première bascule, puis après chaque verrouillage : `ctrl-alt-v`,
-    `lockAfterMinutes` sans s'en servir (15 ; 0 = jamais), ou fermeture de la dernière fenêtre d'`ik`.
-  - Les notes ouvertes ne sont lisibles que dans `/run/user/…`, par ce compte ; rien en clair sur le disque.
-    Restent hors de portée : le presse-papiers, la mémoire mise en swap, un vidage mémoire après un plantage.
-  - Mot de passe oublié : « Mot de passe oublié… » et la clé de secours montrée à la création. Sans l'un ni
-    l'autre, les notes sont perdues.
-  - « Exporter le coffre » en fait un seul fichier `.tar`, toujours chiffré ; « Importer un coffre » le remet
-    en place et garde l'ancien cahier à côté (`….ancien-DATE`). Un export garde le mot de passe de son époque.
-  - Sans Inkwell : `gocryptfs <dossier> <dossier vide>` ouvre le coffre.
-  - `"keyring": true` garde le mot de passe dans le trousseau (paquet `libsecret-tools`).
+- Chiffrement : Inkwell ne chiffre pas le cahier sur le disque, c'est le rôle du système (disque chiffré
+  par LUKS). Les notes sont en clair pour qui a ouvert la session ; verrouiller l'écran en partant.
+- Export chiffré (paquet `gnupg`) : « Exporter le cahier (chiffré)… » en fait un seul fichier `.tar.gpg`
+  (AES-256), protégé par une phrase de passe de 8 caractères au moins, demandée deux fois et gardée nulle part.
+  - L'état d'Inkwell (`.inkwell` : index, onglets, copies de secours) n'est pas exporté.
+  - L'archive en clair ne vit qu'un instant à côté du fichier exporté, puis est effacée.
+  - « Importer un cahier exporté… » le remet en place et garde l'ancien cahier à côté (`….ancien-DATE`),
+    après avoir comparé les dates des dernières notes.
+  - Sans Inkwell : `gpg -d cahier-AAAA-MM-JJ.tar.gpg | tar -x -C <dossier vide>`.
+  - Anciens réglages `lockAfterMinutes` et `keyring` : ignorés, à retirer de `config.json` à l'occasion.
+  - Cahier gocryptfs d'une version précédente : le monter une dernière fois et recopier les notes en clair
+    (`gocryptfs <coffre> <dossier vide>`, puis `cp -a`), puis régler `notebook.path` sur la copie.
 - Un cahier dont le dossier `.inkwell` contient autre chose que des fichiers et des dossiers (lien
   symbolique, tube nommé) est refusé.
 - Terminal, Git, IA et analyse du code y sont absents.
 - Les onglets ouverts et les copies de secours sont dans `<cahier>/.inkwell`.
 - Le dossier personnel et `/` sont refusés : le cahier doit avoir son propre dossier.
-- Sans chiffrement, le contenu est **en clair** sur le disque.
+- Sans disque chiffré, le contenu est **en clair** sur le disque.
 - `ctrl-shift-n` marche aussi depuis le terminal intégré.
 
 ## Thèmes
@@ -376,11 +376,8 @@ Linux). La section `keymap` change ses raccourcis :
 | `notebook:follow-link` | `alt-enter` | Affichage | suivre le lien `[[…]]` sous le curseur (mode cahier) |
 | `notebook:backlinks` | `ctrl-alt-b` | Affichage | notes qui mènent ici (mode cahier) |
 | `notebook:table` | `ctrl-alt-g` | Affichage | tableau des fiches, ou retour aux notes (mode cahier) |
-| `notebook:lock` | `ctrl-alt-v` | Affichage | verrouiller le cahier, depuis n'importe quelle fenêtre |
-| `notebook:change-password` | | Affichage | changer le mot de passe (mode cahier) |
-| `notebook:encrypt` | | Affichage | chiffrer un cahier existant (mode cahier) |
-| `notebook:export` | | Affichage | coffre en un seul fichier (mode cahier) |
-| `notebook:import` | | Affichage | remplacer le cahier par un coffre exporté |
+| `notebook:export` | | Affichage | cahier en un seul fichier chiffré `.tar.gpg` (mode cahier) |
+| `notebook:import` | | Affichage | remplacer le cahier par un export `.tar.gpg` |
 | `ai:comment-selection` | — | — | IA : commenter la sélection (clic droit) ; voir « IA » |
 | `ai:explain-selection` | — | — | IA : expliquer la sélection (clic droit) |
 | `ai:check-selection` | — | — | IA : vérifier la sélection (clic droit) |

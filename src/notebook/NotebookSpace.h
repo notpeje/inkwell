@@ -65,10 +65,6 @@ public:
     // Avant de disparaître : enregistre, et demande quoi faire des conflits. Faux : annulé.
     bool prepareClose();
 
-    // Ferme sans rien demander (verrouillage) : ce qui ne peut pas être enregistré reste dans
-    // les copies de secours. À détruire ensuite.
-    void suspend();
-
     // Le cahier a été repris par une autre fenêtre : garde les textes non enregistrés dans
     // les copies de secours, sans toucher aux notes. À détruire ensuite.
     void abandon();

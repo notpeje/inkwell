@@ -297,6 +297,15 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Mémoire des onglets fermés rendue au système
 - [x] Tests
 
+## Étape 42 — Cahier sous LUKS, export chiffré
+- [x] Coffre gocryptfs, trousseau et verrouillage retirés : le disque chiffré (LUKS) protège le cahier
+- [x] Anciens réglages `lockAfterMinutes` et `keyring` ignorés sans erreur
+- [x] Export et import en un seul fichier `.tar.gpg` (gpg symétrique, AES-256), phrase de passe jamais gardée
+- [x] `.deb` et `ik --doctor` : gnupg suggéré, gocryptfs et libsecret-tools retirés
+- [x] Tests
+- [ ] Audit de sécurité de l'export et de l'import (`/audit-securite`)
+- [ ] Essai réel : sortir le cahier gocryptfs actuel en clair sur le disque LUKS, puis export et import
+
 ## Plus tard (hors MVP, architecture prévue)
 - Dessins : retouches de l'utilisateur après usage, flèches accrochées aux formes (reste de l'étape 36)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas

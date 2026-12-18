@@ -44,7 +44,7 @@ class MemoryTrimmer;
 class MenuButton;
 class NotebookLocator;
 class NotebookSpace;
-class VaultController;
+class NotebookTransfer;
 class NoticeBar;
 class QLabel;
 class QMenu;
@@ -136,8 +136,8 @@ public:
     NotebookSpace *notebook() const { return m_notebook; }
     bool inNotebook() const;
     NotebookLocator *notebookLocator() const { return m_notebookLocator.get(); }
-    VaultController *vault() const { return m_vault; }
-    // Coffre exporté à mettre à la place du cahier, après questions.
+    NotebookTransfer *notebookTransfer() const { return m_transfer; }
+    // Cahier exporté (.tar.gpg) à mettre à la place du cahier, après questions.
     void importNotebook(const QString &file);
     // « Ce dossier est celui du cahier » : proposé quand on l'ouvre comme projet.
     NoticeBar *notebookBar() const { return m_notebookBar; }
@@ -179,15 +179,12 @@ private:
     // Une autre fenêtre l'a repris d'office (celle-ci ne répondait plus).
     void loseNotebook();
     void notebookRefused(NotebookClaim::Refusal reason);
-    // Dossier du verrou entre fenêtres : dans le cahier, ou à côté du coffre ouvert.
+    // Dossier du verrou entre fenêtres, dans le cahier.
     QString notebookLockDir() const;
-    // Écritures permises : cahier tenu, coffre ouvert.
+    // Écritures permises : cahier tenu.
     bool canWriteNotebook();
-    // notebook:lock, depuis n'importe quelle fenêtre. automatic : après inactivité.
-    void lockNotebook(bool automatic);
     void exportNotebook();
     void importNotebook();
-    void encryptNotebook();
     // Dossier retenu à l'instant dans config.json : relu une seule fois.
     void reloadNotebookPath();
     void applyNotebookSettings();
@@ -365,9 +362,8 @@ private:
     FileWatcher *m_settingsWatcher;   // config.json et snippets.json, relus s'ils changent
     std::unique_ptr<NotebookLocator> m_notebookLocator;
     NotebookClaim *m_notebookClaim;
-    VaultController *m_vault;              // cahier chiffré (enfant Qt)
-    bool m_lockOnGrant = false;            // cahier demandé pour être verrouillé, pas ouvert
-    bool m_notebookBusy = false;           // mot de passe demandé, ou copie du cahier en cours
+    NotebookTransfer *m_transfer;          // export et import chiffrés (enfant Qt)
+    bool m_notebookBusy = false;           // import en cours
     QString m_notebookDir;                 // cahier demandé ou ouvert
     NotebookSpace *m_notebook = nullptr;   // créé à la première bascule
     QString m_offeredNotebook;             // dossier du bandeau m_notebookBar

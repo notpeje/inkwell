@@ -206,12 +206,7 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "    // Dossier du cahier, ex. : \"~/cahier\" ; \"\" = demandé à la première bascule.\n"
         "    \"path\": \"\",\n"
         "    // Thème du cahier, parmi ceux listés plus haut.\n"
-        "    \"theme\": \"cahier\",\n"
-        "    // Cahier chiffré : verrouillé après tant de minutes sans s'en servir ; 0 = jamais.\n"
-        "    \"lockAfterMinutes\": 15,\n"
-        "    // true = mot de passe gardé dans le trousseau de la session (paquet libsecret-tools) :\n"
-        "    // plus rien à taper, mais toute session ouverte sur ce compte ouvre le cahier.\n"
-        "    \"keyring\": false\n"
+        "    \"theme\": \"cahier\"\n"
         "  },\n"
         "\n")
         + (keymapHelp.isEmpty()
@@ -360,8 +355,6 @@ void Config::apply(const QJsonObject &root)
         const QString s = QStringLiteral("notebook");
         readString(n, s, "path", notebook.path, m_warnings);
         readString(n, s, "theme", notebook.theme, m_warnings);
-        readInt(n, s, "lockAfterMinutes", 0, 1440, notebook.lockAfterMinutes, m_warnings);
-        readBool(n, s, "keyring", notebook.keyring, m_warnings);
         if (!ThemeCatalog::contains(notebook.theme)) {
             m_warnings << tr("notebook.theme : « %1 » inconnu").arg(notebook.theme);
             notebook.theme = NotebookSettings().theme;

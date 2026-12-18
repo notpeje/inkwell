@@ -1,0 +1,251 @@
+#include "notebook/NotebookArchive.h"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QDirIterator>
+#include <QEventLoop>
+#include <QFile>
+#include <QFileInfo>
+#include <QProcess>
+#include <QProcessEnvironment>
+#include <QProgressDialog>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTemporaryFile>
+
+#include <cstdio>
+#include <unistd.h>
+
+namespace {
+
+QString tr(const char *text)
+{
+    return QCoreApplication::translate("NotebookArchive", text);
+}
+
+QString gpgProgram()
+{
+    return QStandardPaths::findExecutable(QStringLiteral("gpg"));
+}
+
+// Options communes à gpg : sans question, phrase de passe sur l'entrée standard, jamais
+// gardée par gpg-agent.
+QStringList gpgOptions()
+{
+    return {QStringLiteral("--batch"),          QStringLiteral("--yes"),
+            QStringLiteral("--quiet"),          QStringLiteral("--no-symkey-cache"),
+            QStringLiteral("--pinentry-mode"),  QStringLiteral("loopback"),
+            QStringLiteral("--passphrase-fd"),  QStringLiteral("0")};
+}
+
+struct Run
+{
+    bool ok = false;
+    bool canceled = false;
+    QString stderrText;
+};
+
+// Lance program avec une jauge annulable ; input est écrit sur son entrée standard, puis fermée.
+Run run(const QString &program, const QStringList &arguments, const QByteArray &input, const QString &label,
+        QWidget *parent)
+{
+    Run result;
+    QProcess process;
+    process.setWorkingDirectory(QDir::rootPath());
+    // Messages en anglais, pour reconnaître une phrase de passe fausse.
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+    process.setProcessEnvironment(env);
+    QProgressDialog progress(label, tr("Annuler"), 0, 0, parent);
+    progress.setWindowModality(Qt::ApplicationModal);
+    progress.setMinimumDuration(400);
+    progress.setValue(0);
+    QEventLoop loop;
+    QObject::connect(&process, &QProcess::finished, &loop, &QEventLoop::quit);
+    QObject::connect(&process, &QProcess::errorOccurred, &loop, [&loop](QProcess::ProcessError e) {
+        if (e == QProcess::FailedToStart)
+            loop.quit();
+    });
+    QObject::connect(&progress, &QProgressDialog::canceled, &process, [&] {
+        result.canceled = true;
+        process.kill();
+    });
+    process.start(program, arguments, QIODevice::ReadWrite);
+    if (process.waitForStarted(5000)) {
+        if (!input.isEmpty())
+            process.write(input);
+        process.closeWriteChannel();
+        if (process.state() != QProcess::NotRunning)
+            loop.exec();
+    }
+    result.stderrText = QString::fromLocal8Bit(process.readAllStandardError()).trimmed().left(500);
+    result.ok = !result.canceled && process.error() != QProcess::FailedToStart
+                && process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+    return result;
+}
+
+QByteArray passphraseInput(const QString &passphrase)
+{
+    return passphrase.toUtf8() + '\n';
+}
+
+bool runTar(const QStringList &arguments, const QString &label, QWidget *parent, QString *error)
+{
+    const QString tar = QStandardPaths::findExecutable(QStringLiteral("tar"));
+    if (tar.isEmpty()) {
+        *error = tr("tar n'est pas installé");
+        return false;
+    }
+    const Run r = run(tar, arguments, {}, label, parent);
+    if (r.canceled)
+        error->clear();   // voulu : rien à dire
+    else if (!r.ok)
+        *error = r.stderrText.isEmpty() ? tr("tar a échoué") : r.stderrText;
+    return r.ok;
+}
+
+// Fichier temporaire vide (0600) à partir de pattern ; son nom, ou vide.
+QString reserve(QTemporaryFile &file, const QString &pattern, QString *error)
+{
+    file.setFileTemplate(pattern);
+    if (!file.open()) {
+        *error = file.errorString();
+        return {};
+    }
+    file.close();   // le nom reste réservé jusqu'à la destruction
+    return file.fileName();
+}
+
+} // namespace
+
+bool NotebookArchive::isAvailable()
+{
+    return !gpgProgram().isEmpty();
+}
+
+QDateTime NotebookArchive::newestNote(const QString &dir)
+{
+    QDateTime newest;
+    // Sans QDir::Hidden : l'état d'Inkwell change à chaque ouverture.
+    for (QDirIterator it(dir, QDir::Files | QDir::NoSymLinks, QDirIterator::Subdirectories); it.hasNext();) {
+        const QDateTime date = it.nextFileInfo().lastModified();
+        if (!newest.isValid() || date > newest)
+            newest = date;
+    }
+    return newest;
+}
+
+bool NotebookArchive::write(const QString &dir, const QString &file, const QString &passphrase,
+                            const QDateTime &newest, QWidget *parent, QString *error)
+{
+    error->clear();
+    const QString gpg = gpgProgram();
+    if (gpg.isEmpty()) {
+        *error = tr("gpg n'est pas installé (sudo apt install gnupg)");
+        return false;
+    }
+    const QString folder = QFileInfo(QFileInfo(file).absolutePath()).canonicalFilePath();
+    if (folder == dir || folder.startsWith(dir + QLatin1Char('/'))) {
+        *error = tr("L'export ne peut pas être dans le cahier lui-même");
+        return false;
+    }
+    // Tar en clair à côté du fichier, effacé en sortant quoi qu'il arrive.
+    QTemporaryFile plain;
+    const QString tarFile = reserve(plain, file + QStringLiteral(".XXXXXX.tar"), error);
+    if (tarFile.isEmpty())
+        return false;
+    if (!runTar({QStringLiteral("--create"), QStringLiteral("--force-local"), QStringLiteral("--file=") + tarFile,
+                 QStringLiteral("--exclude=./.inkwell"), QStringLiteral("--directory=") + dir, QStringLiteral(".")},
+                tr("Copie du cahier…"), parent, error))
+        return false;
+
+    const QString part = file + QStringLiteral(".partiel");
+    QFile::remove(part);
+    const Run r = run(gpg,
+                      gpgOptions() + QStringList{QStringLiteral("--symmetric"), QStringLiteral("--cipher-algo"),
+                                                 QStringLiteral("AES256"), QStringLiteral("--output"), part, tarFile},
+                      passphraseInput(passphrase), tr("Chiffrement du cahier…"), parent);
+    bool ok = r.ok;
+    if (!ok && !r.canceled)
+        *error = r.stderrText.isEmpty() ? tr("gpg a échoué") : r.stderrText;
+    if (ok) {
+        QFile archive(part);
+        ok = archive.open(QIODevice::ReadWrite);
+        if (ok) {
+            archive.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+            if (newest.isValid())
+                archive.setFileTime(newest, QFileDevice::FileModificationTime);
+            ok = ::fsync(archive.handle()) == 0;   // clé USB : écrit pour de bon
+            archive.close();
+            ok = ok && std::rename(QFile::encodeName(part).constData(), QFile::encodeName(file).constData()) == 0;
+        }
+        if (!ok)
+            *error = tr("Impossible d'écrire %1").arg(file);
+    }
+    if (!ok)
+        QFile::remove(part);
+    return ok;
+}
+
+QString NotebookArchive::extract(const QString &file, const QString &passphrase, const QString &dir, QWidget *parent,
+                                 QString *error, Failure *failure)
+{
+    error->clear();
+    Failure dummy;
+    Failure &why = failure ? *failure : dummy;
+    why = Failure::Other;
+    const QString gpg = gpgProgram();
+    if (gpg.isEmpty()) {
+        *error = tr("gpg n'est pas installé (sudo apt install gnupg)");
+        return {};
+    }
+    QTemporaryFile plain;
+    const QString tarFile = reserve(plain, dir + QStringLiteral(".import-XXXXXX.tar"), error);
+    if (tarFile.isEmpty())
+        return {};
+    const Run r = run(gpg, gpgOptions() + QStringList{QStringLiteral("--decrypt"), QStringLiteral("--output"), tarFile, file},
+                      passphraseInput(passphrase), tr("Déchiffrement…"), parent);
+    if (r.canceled) {
+        why = Failure::Canceled;
+        return {};
+    }
+    if (!r.ok) {
+        if (r.stderrText.contains(QLatin1String("Bad session key"), Qt::CaseInsensitive)) {
+            why = Failure::BadPassphrase;
+            *error = tr("Phrase de passe incorrecte");
+        } else if (r.stderrText.contains(QLatin1String("no valid OpenPGP data"), Qt::CaseInsensitive)) {
+            *error = tr("Ce fichier n'est pas un cahier exporté");
+        } else {
+            *error = r.stderrText.isEmpty() ? tr("gpg a échoué") : r.stderrText;
+        }
+        return {};
+    }
+
+    QTemporaryDir stage(dir + QStringLiteral(".import-XXXXXX"));   // 0700
+    if (!stage.isValid()) {
+        *error = stage.errorString();
+        return {};
+    }
+    // tar refuse déjà les chemins absolus et « .. » ; les liens sont vérifiés ensuite.
+    if (!runTar({QStringLiteral("--extract"), QStringLiteral("--force-local"), QStringLiteral("--file=") + tarFile,
+                 QStringLiteral("--no-same-owner"), QStringLiteral("--no-overwrite-dir"),
+                 QStringLiteral("--directory=") + stage.path()},
+                tr("Lecture de l'archive…"), parent, error)) {
+        why = error->isEmpty() ? Failure::Canceled : Failure::Other;
+        if (!error->isEmpty())
+            *error = tr("Ce fichier n'est pas un cahier exporté (%1)").arg(*error);
+        return {};
+    }
+    // Un cahier ne contient que des fichiers et des dossiers : un lien viendrait d'ailleurs.
+    for (QDirIterator it(stage.path(), QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
+                         QDirIterator::Subdirectories); it.hasNext();) {
+        const QFileInfo info = it.nextFileInfo();
+        if (info.isSymLink() || (!info.isFile() && !info.isDir())) {
+            *error = tr("Archive refusée : elle contient autre chose que des fichiers et des dossiers");
+            return {};
+        }
+    }
+    stage.setAutoRemove(false);
+    why = Failure::None;
+    return QFileInfo(stage.path()).canonicalFilePath();
+}

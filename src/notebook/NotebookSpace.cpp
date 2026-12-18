@@ -133,18 +133,6 @@ QString NotebookSpace::intruderInState(const QString &dir)
     return {};
 }
 
-void NotebookSpace::suspend()
-{
-    saveAll();
-    const QList<EditorTab *> editors = m_tabs->editors();
-    if (std::any_of(editors.cbegin(), editors.cend(), [](const EditorTab *e) { return e->isModified(); })) {
-        abandon();
-        return;
-    }
-    m_sessionActive = false;
-    m_backups->finish();
-}
-
 void NotebookSpace::abandon()
 {
     m_sessionActive = false;

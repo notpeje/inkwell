@@ -1426,3 +1426,32 @@ Test `triSansLangue` ; tous les tests passent sans `LANG`.
 **À savoir** : sur la machine de développement, `tst_filewatcher` échouait parce que plus de 130 `dbus-daemon`
 lancés automatiquement par des programmes Qt sans bus de session occupaient toutes les instances inotify (128).
 Lancer les tests avec un bus de session, ou nettoyer ces processus.
+
+## 2026-12-18 — Étape 42 : cahier sous LUKS, export chiffré
+
+**Décision** (de l'utilisateur) : le disque entier est chiffré par LUKS ; Inkwell ne chiffre plus le cahier. Il garde
+seulement un export et un import en un seul fichier compressé et chiffré, pour sauvegarder ou transférer le cahier.
+Perdu en connaissance de cause : le verrouillage du cahier au clavier et après inactivité (verrouiller l'écran).
+
+**Fait**
+- Retirés : `Vault`, `VaultController`, `VaultPresence`, `VaultPrompts`, `VaultArchive`, `Keyring`, `tst_vault`,
+  les commandes `notebook:lock` (`ctrl-alt-v` libéré), `notebook:change-password`, `notebook:encrypt`, la case
+  « Protéger par un mot de passe » de la première bascule, les réglages `lockAfterMinutes` et `keyring` (une
+  ancienne config se charge toujours : clés inconnues ignorées).
+- `NotebookArchive` : tar du cahier sans `.inkwell`, chiffré par `gpg --symmetric --cipher-algo AES256`. Phrase de
+  passe sur l'entrée standard (`--passphrase-fd 0`, `--pinentry-mode loopback`), jamais en argument ni dans
+  l'environnement, jamais gardée par gpg-agent (`--no-symkey-cache`). Le tar en clair est un fichier temporaire
+  0600 à côté de la sortie, effacé quoi qu'il arrive. Import : déchiffré et extrait à côté du cahier, liens et
+  fichiers spéciaux refusés, puis échange des dossiers (l'ancien gardé en `….ancien-DATE`).
+- `NotebookTransfer` + `ArchivePrompts` : questions (phrase de passe demandée deux fois à l'export, redemandée si
+  fausse à l'import), comparaison des dates reprise de l'ancien coffre.
+- `ik --doctor` et `.deb` : `gnupg` à la place de `gocryptfs` et `libsecret-tools`.
+- `tst_notebookarchive` (avec le vrai gpg, dans un `GNUPGHOME` temporaire) ; 71 tests verts, `valider.sh` réussi.
+  Compilé et testé dans un chroot Ubuntu 26.04 (Qt 6.10), pas sur Debian 13.
+
+**Choix** : gpg plutôt qu'age, car `age -p` ne lit la phrase de passe que sur un terminal, pas depuis une fenêtre.
+
+**Reste à faire**
+- Sortir le cahier gocryptfs actuel : `gocryptfs <coffre> <dossier vide>`, `cp -a` vers le disque LUKS, régler
+  `notebook.path`, puis supprimer l'ancien coffre une fois les notes vérifiées.
+- `/audit-securite` sur l'export et l'import ; essai réel sur Debian 13 ; notes de version (migration) au `/release`.

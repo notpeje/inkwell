@@ -28,7 +28,8 @@ Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xr
 - Git : lignes changées dans la marge, page pour relire, indexer et commiter, graphe.
 - Mode cahier (ctrl-shift-n) : des notes Markdown dans leur propre dossier, à part du projet, enregistrées
   toutes seules : liens `[[…]]` entre notes, modèles, tableaux de fiches, dessins à main levée au format
-  Excalidraw, et chiffrement par mot de passe en option (depuis la version 0.5.0).
+  Excalidraw, et export en un seul fichier chiffré par `gpg` (le cahier lui-même vit sur un disque chiffré,
+  LUKS par exemple).
 - IA en option : commenter, expliquer ou vérifier une sélection, avec toute API compatible OpenAI, locale
   comprise. Désactivée par défaut.
 - Aperçu Markdown à droite du texte, mis à jour pendant la frappe, sans accès au réseau.
@@ -44,7 +45,7 @@ sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-base-dev-too
 Facultatif :
 - `shellcheck` (paquet, installé par défaut avec le `.deb`) et `ruff` (`uv tool install ruff` ou `pipx install ruff`) : erreurs
   soulignées en Bash et en Python ;
-- `gocryptfs` : cahier protégé par un mot de passe ;
+- `gnupg` : export et import du cahier en un seul fichier chiffré ;
 - `qt6-svg-plugins` : icône d'Inkwell dans la barre de titre et la barre des tâches ;
 - `desktop-file-utils` : validation du fichier `.desktop` par les tests.
 
@@ -187,7 +188,6 @@ palette de commandes (ctrl-shift-p) les montre aussi.
 | ctrl-alt-b | notes qui mènent ici |
 | ctrl-alt-n / ctrl-alt-e | nouveau dessin / inséré dans la note |
 | ctrl-alt-g | tableau des fiches |
-| ctrl-alt-v | verrouiller le cahier chiffré |
 
 ## Configuration
 

@@ -21,11 +21,6 @@ public:
     NotebookLocator(Config *config, QWidget *window);
 
     void setFolderAsker(FolderAsker asker) { m_askFolder = std::move(asker); }
-    // Prépare un dossier choisi pour être chiffré, avant qu'il ne soit retenu ; faux : annulé
-    // (error vide) ou impossible.
-    using Preparer = std::function<bool(const QString &dir, QString *error)>;
-    void setPreparer(Preparer preparer) { m_prepare = std::move(preparer); }
-    void setEncrypt(bool encrypt) { m_encrypt = encrypt; }
     void setConfirmer(Confirmer confirmer) { m_confirm = std::move(confirmer); }
 
     // Dossier réglé, « ~ » développé ; vide : non réglé. Aucune question, rien de vérifié.
@@ -45,6 +40,4 @@ private:
     Config *m_config;
     FolderAsker m_askFolder;
     Confirmer m_confirm;
-    Preparer m_prepare;
-    bool m_encrypt = false;   // case cochée en choisissant le dossier
 };
