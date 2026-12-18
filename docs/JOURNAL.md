@@ -1481,3 +1481,9 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
   export refusé tant que `firstOddEntry` trouve un lien ou un fichier spécial, import plafonné par
   `gpg --max-output` à `importLimit` (moitié de la place libre moins une marge).
 - `tst_notebookarchive` : `tarEnClairDansLeCahier`, `lienRefuseALExport`, `bombeDeCompression`.
+
+## 2026-12-18 — Publication de la version 0.6.1
+
+**Fait**
+- Version 0.6.1 : correctifs de l'audit de sécurité de l'export et de l'import du cahier. Remplace la 0.6.0, dont la
+  compilation sur GitHub a été annulée en cours de route (pas une erreur du code) ; le tag `v0.6.0` reste, sans Release.

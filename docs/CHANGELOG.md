@@ -4,6 +4,22 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.6.1 — 2026-12-18
+
+La 0.6.0 n'a pas été publiée : sa compilation sur GitHub a été interrompue. La 0.6.1 la remplace, avec toutes
+ses nouveautés décrites plus bas (cahier sous LUKS, export chiffré par gpg) et les correctifs qui suivent.
+**Cahier protégé par un mot de passe avec la 0.5 : lire « Migration » dans la section 0.6.0 avant de mettre à jour.**
+
+**Sécurité**
+- Export du cahier : la copie en clair qui précède le chiffrement passait par le dossier du fichier exporté,
+  souvent une clé USB, où un fichier effacé reste lisible. Elle reste maintenant sur le disque du cahier.
+- Import du cahier : un petit fichier piégé ne peut plus remplir le disque une fois déchiffré (gpg compresse).
+  L'import s'arrête avec le message « Archive trop grande pour la place libre ».
+
+**Correctif**
+- Un cahier contenant un lien symbolique ne s'exporte plus en un fichier impossible à réimporter : l'export
+  s'arrête tout de suite et nomme le fichier en cause.
+
 ## v0.6.0 — 2026-12-18
 
 Le chiffrement du cahier change de place : c'est maintenant le rôle du disque (LUKS), plus d'Inkwell.
