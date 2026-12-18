@@ -169,9 +169,10 @@ void AiProposalView::setTheme(const Theme &theme)
     }
 }
 
-void AiProposalView::showPending(const QString &origin)
+void AiProposalView::showPending(const QString &title, const QString &origin)
 {
     clear();
+    m_header->setTitle(title);
     m_header->setSummary(origin);
     setStatus(tr("En attente de l'IA…"));
     m_accept->setEnabled(false);
@@ -374,4 +375,9 @@ void AiProposalView::setStatus(const QString &text)
 {
     m_status->setText(text);
     m_status->show();
+}
+
+QString AiProposalView::title() const
+{
+    return m_header->title();
 }

@@ -861,7 +861,7 @@ bool NotebookSpace::isRewriting() const
     return m_proposal && !m_proposal->isHidden();
 }
 
-void NotebookSpace::rewriteWithAi(AiClient *client, const AiSettings &settings)
+void NotebookSpace::rewriteWithAi(AiClient *client, const AiSettings &settings, bool draft)
 {
     EditorTab *editor = textEditor();
     if (!editor || !MarkdownView::supports(editor)) {
@@ -890,14 +890,26 @@ void NotebookSpace::rewriteWithAi(AiClient *client, const AiSettings &settings)
                 m_proposal->focusProposal();
         });
     }
-    // Modèle de la note, d'après la propriété « type: ».
+    // Modèle de la note, d'après la propriété « type: » ; pour une fiche à rédiger, sinon
+    // d'après son dossier (note créée à la main dans « Contacts »).
     const QString type = FrontMatter::value(FrontMatter::read(editor->text()), QStringLiteral("type"));
-    const QString name = type.isEmpty() ? QString() : m_templates.forType(type).name;
+    QString name = type.isEmpty() ? QString() : m_templates.forType(type).name;
+    if (name.isEmpty() && draft && !editor->isUntitled()) {
+        const QString folder = QDir(m_dir).relativeFilePath(QFileInfo(editor->filePath()).path());
+        if (!folder.startsWith(QLatin1String("..")))
+            name = m_templates.forFolder(folder);
+    }
     const QString templateText = m_templates.templateText(name);
-    if (!m_writer->start(editor, settings, templateText))
+    if (draft && templateText.isEmpty()) {
+        Q_EMIT message(tr("IA : pas de modèle pour cette note (ni « type: » ni dossier d'un modèle) ; "
+                          "ctrl-alt-r pour une simple réécriture"));
+        return;
+    }
+    if (!m_writer->start(editor, settings, templateText, draft ? AiNoteWriter::Mode::Draft : AiNoteWriter::Mode::Rewrite))
         return;
     AiProposalView *page = ensureProposal();
-    page->showPending(templateText.isEmpty() ? tr("sans modèle") : tr("modèle %1").arg(name));
+    page->showPending(draft ? tr("Rédaction") : tr("Réécriture"),
+                      templateText.isEmpty() ? tr("sans modèle") : tr("modèle %1").arg(name));
     closeMarkdown();
     if (!m_results->isHidden())
         m_search->closeResults();

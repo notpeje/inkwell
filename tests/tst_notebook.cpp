@@ -1,5 +1,6 @@
 // Mode cahier : bascule, étanchéité des deux espaces, enregistrement automatique, état gardé
-// dans le dossier du cahier. Et la réécriture d'une note par l'IA, à valider.
+// dans le dossier du cahier. Et la réécriture d'une note par l'IA, ou la rédaction d'une
+// fiche d'après un texte collé, à valider.
 
 #include "FakeAiServer.h"
 
@@ -316,6 +317,55 @@ private Q_SLOTS:
         QVERIFY(!space->isRewriting());
         QVERIFY(!space->noteWriter()->hasProposal());
         QCOMPARE(note->text(), QStringLiteral("note\n"));
+    }
+
+    void redactionParLIa()
+    {
+        FakeAiServer server;
+        const QString drafted = QStringLiteral("---\ntype: contact\nmail: paul@exemple.fr\n---\n\n# Paul\n\nRencontré au salon.\n");
+        const QJsonObject message{{"role", "assistant"}, {"content", drafted}};
+        server.body = QJsonDocument(QJsonObject{{"choices", QJsonArray{QJsonObject{{"message", message}}}}})
+                          .toJson(QJsonDocument::Compact);
+        writeFile(m_config, "{ \"notebook\": { \"path\": \"" + m_notebook.toUtf8() + "\" },"
+                            " \"ai\": { \"url\": \"" + server.url().toUtf8() + "\", \"model\": \"m\" } }");
+        // Note faite à la main dans le dossier du modèle Contact, mail collé, sans en-tête.
+        QVERIFY(QDir(m_notebook).mkpath(QStringLiteral("Contacts")));
+        const QString pasted = QStringLiteral("Bonjour, vu au salon.\nPaul\npaul@exemple.fr\n");
+        const QString path = m_notebook + QStringLiteral("/Contacts/Paul.md");
+        writeFile(path, pasted.toUtf8());
+        auto w = open();
+        QAction *draft = w->commands()->action(QStringLiteral("notebook:ai-draft"));
+        QVERIFY(!draft->isEnabled());   // mode code
+        toggle(*w);
+        NotebookSpace *space = w->notebook();
+        EditorTab *note = space->tabs()->openFile(path);
+        QVERIFY(draft->isEnabled());
+
+        QVERIFY(w->commands()->run(QStringLiteral("notebook:ai-draft")));
+        AiProposalView *page = space->proposalView();
+        QVERIFY(page && space->isRewriting());
+        QCOMPARE(page->title(), QStringLiteral("Rédaction"));
+        QVERIFY(!draft->isEnabled());
+        QVERIFY(!w->commands()->action(QStringLiteral("notebook:ai-rewrite"))->isEnabled());
+        QTRY_VERIFY_WITH_TIMEOUT(page->hasProposal(), 5000);
+        QVERIFY(server.last().body.contains("Date du jour"));
+        QVERIFY(server.last().body.contains("type: contact"));   // modèle trouvé par le dossier
+        QCOMPARE(note->text(), pasted);   // rien sans validation
+
+        Q_EMIT page->acceptRequested();
+        QVERIFY(!space->isRewriting());
+        QCOMPARE(note->text(), drafted);
+        note->undo();
+        QCOMPARE(note->text(), pasted);
+
+        // Ni « type: » ni dossier d'un modèle : rien n'est envoyé.
+        writeFile(m_notebook + QStringLiteral("/Vrac.md"), "texte\n");
+        space->tabs()->openFile(m_notebook + QStringLiteral("/Vrac.md"));
+        const int count = server.requestCount();
+        QVERIFY(w->commands()->run(QStringLiteral("notebook:ai-draft")));
+        QVERIFY(!space->isRewriting());
+        QCOMPARE(server.requestCount(), count);
+        QVERIFY(w->statusBar()->currentMessage().contains("pas de modèle"));
     }
 
     void enregistrementAutomatique()

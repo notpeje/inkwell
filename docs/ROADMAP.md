@@ -313,6 +313,14 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Proposition à droite, changements surlignés des deux côtés ; ctrl-entrée accepte (une annulation), échap refuse
 - [x] Tests
 
+## Étape 44 — IA dans le cahier : rédiger une fiche
+- [x] ctrl-alt-d (`notebook:ai-draft`) : texte en vrac collé (mail, signature, notes) rédigé en fiche par l'IA
+- [x] Modèle d'après `type:`, sinon d'après le dossier de la note (`dossier:` du modèle) ; en-tête rempli, sections rédigées
+- [x] Garde-fou : celui de l'étape 43 sans la règle de longueur ; aucun mail ni téléphone du texte perdu
+- [x] Même validation que la réécriture (proposition à droite, ctrl-entrée / échap)
+- [x] Tests
+- [ ] Essai à la main avec le vrai modèle (mail réel dans une fiche Contact, puis Projet)
+
 ## Plus tard (hors MVP, architecture prévue)
 - Dessins : retouches de l'utilisateur après usage, flèches accrochées aux formes (reste de l'étape 36)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas

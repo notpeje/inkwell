@@ -109,8 +109,9 @@ public:
     // Éditeur affiché, sauf si un dessin ou le tableau le couvre.
     EditorTab *textEditor() const;
     // Réécrit la note affichée par l'IA (client non propriétaire) : proposition à droite, à
-    // la place de l'aperçu, remplaçant la note seulement si elle est acceptée.
-    void rewriteWithAi(AiClient *client, const AiSettings &settings);
+    // la place de l'aperçu, remplaçant la note seulement si elle est acceptée. Draft : rédige
+    // la fiche d'après le texte collé ; modèle d'après « type: », sinon d'après le dossier.
+    void rewriteWithAi(AiClient *client, const AiSettings &settings, bool draft = false);
     // Page de la réécriture ouverte (attente, proposition ou erreur).
     bool isRewriting() const;
     void toggleTree();

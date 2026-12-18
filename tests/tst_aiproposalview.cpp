@@ -83,8 +83,9 @@ private Q_SLOTS:
         view.setTheme(Theme::byName(QStringLiteral("cahier")));
         EditorTab note;
         note.setText(Original);
-        view.showPending(QStringLiteral("sans modèle"));
+        view.showPending(QStringLiteral("Rédaction"), QStringLiteral("sans modèle"));
         QVERIFY(view.statusText().contains("attente"));
+        QCOMPARE(view.title(), QStringLiteral("Rédaction"));
         QVERIFY(!view.acceptButton()->isEnabled());
 
         view.showProposal(&note, Original, Proposal);

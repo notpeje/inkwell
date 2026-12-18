@@ -182,6 +182,17 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
   - Refusée d'office si l'IA a perdu une valeur de l'en-tête, un lien `[[…]]`, un tag, une adresse web ou une
     case à cocher, ou si la note a fondu de plus de moitié ; écartée si la note a changé entre-temps.
   - Note de 64 Kio au plus. Les notes partent vers `ai.url` : un serveur local les garde sur la machine.
+- `ctrl-alt-d` (ou clic droit) fait **rédiger une fiche** par l'IA d'après un texte en vrac collé dedans (mail,
+  signature, notes de réunion) : créer la note au bon endroit (`ctrl-n` avec le modèle, ou un simple `.md` dans
+  `Contacts`), coller, puis `ctrl-alt-d`. Le modèle vient du `type:` de la note, sinon de son dossier (ligne
+  `dossier:` d'un modèle) ; sans l'un ni l'autre, rien n'est envoyé.
+  - L'en-tête est rempli d'après le texte (téléphone, mail, adresse, échéance… ; dates en `AAAA-MM-JJ`, « vendredi
+    prochain » calculé d'après la date du jour) ; ce que le texte ne dit pas reste vide. Les valeurs déjà remplies
+    ne changent pas. Le corps est rédigé dans les sections du modèle ; les actions deviennent des cases `- [ ]`.
+  - Formules de politesse, signature, mentions légales et historique du mail peuvent partir ; aucune adresse mail
+    ni aucun numéro de téléphone du texte ne doit se perdre (sinon la proposition est refusée d'office).
+  - Même validation que la réécriture : proposition à droite, `ctrl-entrée` / `échap`, un seul `ctrl-z`. Le tableau
+    des fiches (`ctrl-alt-g`) montre ensuite les propriétés remplies.
 - Terminal, Git, analyse du code et les autres commandes IA y sont absents.
 - Les onglets ouverts et les copies de secours sont dans `<cahier>/.inkwell`.
 - Le dossier personnel et `/` sont refusés : le cahier doit avoir son propre dossier.
@@ -392,6 +403,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `notebook:backlinks` | `ctrl-alt-b` | Affichage | notes qui mènent ici (mode cahier) |
 | `notebook:table` | `ctrl-alt-g` | Affichage | tableau des fiches, ou retour aux notes (mode cahier) |
 | `notebook:ai-rewrite` | `ctrl-alt-r` | Affichage | IA : réécrire la note (mode cahier, aussi au clic droit) : orthographe, clarté et mise en forme, d'après son modèle si elle a un `type:`. Proposition à droite, changements surlignés ; ctrl-entrée accepte (une seule annulation), échap refuse, `n` / `p` vont au changement suivant / précédent |
+| `notebook:ai-draft` | `ctrl-alt-d` | Affichage | IA : rédiger la fiche (mode cahier, aussi au clic droit) d'après le texte collé dedans : en-tête rempli et sections du modèle (`type:` ou dossier) rédigées. Même validation que `notebook:ai-rewrite` |
 | `notebook:export` | | Affichage | cahier en un seul fichier chiffré `.tar.gpg` (mode cahier) |
 | `notebook:import` | | Affichage | remplacer le cahier par un export `.tar.gpg` |
 | `ai:comment-selection` | — | — | IA : commenter la sélection (clic droit) ; voir « IA » |

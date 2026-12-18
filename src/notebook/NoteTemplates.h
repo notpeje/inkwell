@@ -45,6 +45,9 @@ public:
     // Texte brut d'un modèle (« {{…}} » non remplacés), sans sa ligne « dossier: », pour
     // le montrer à l'IA ; vide s'il est illisible.
     QString templateText(const QString &name) const;
+    // Modèle dont la ligne « dossier: » range ses notes dans folder (relatif au cahier, casse
+    // et « / » de bord ignorés) ; vide : aucun.
+    QString forFolder(const QString &folder) const;
 
     // Remplacements seuls (sans fichier).
     static Note fill(const QString &text, const QString &title, const QDateTime &now);

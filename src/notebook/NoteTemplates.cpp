@@ -196,3 +196,27 @@ QString NoteTemplates::templateText(const QString &name) const
     takeFolder(&lines);
     return lines.join(QLatin1Char('\n'));
 }
+
+QString NoteTemplates::forFolder(const QString &folder) const
+{
+    const auto clean = [](QString path) {
+        path = QDir::cleanPath(path.trimmed());
+        while (path.startsWith(QLatin1Char('/')))
+            path.remove(0, 1);
+        return path == QLatin1String(".") ? QString() : path;
+    };
+    const QString wanted = clean(folder);
+    if (wanted.isEmpty())
+        return {};
+    for (const QString &name : names()) {
+        QFile file(QDir(dir()).filePath(name + QStringLiteral(".md")));
+        if (file.size() > MaxSize || !file.open(QIODevice::ReadOnly))
+            continue;
+        QString text = QString::fromUtf8(file.readAll());
+        text.replace(QLatin1String("\r\n"), QLatin1String("\n"));
+        QStringList lines = text.split(QLatin1Char('\n'));
+        if (clean(takeFolder(&lines)).compare(wanted, Qt::CaseInsensitive) == 0)
+            return name;
+    }
+    return {};
+}

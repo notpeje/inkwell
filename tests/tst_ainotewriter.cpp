@@ -1,7 +1,8 @@
 // Tests d'AiNoteWriter (« IA : réécrire la note ») : consigne avec et sans modèle, note tirée
 // de la réponse, garde-fou, proposition qui ne touche pas la note, acceptation en une action
 // annulable, refus si la note a changé ou si l'onglet est fermé. Et le texte d'un modèle
-// montré à l'IA (NoteTemplates::templateText).
+// montré à l'IA (NoteTemplates::templateText). Et « IA : rédiger la fiche » (mode Draft) :
+// consigne, garde-fou des mails et téléphones, modèle retrouvé par son dossier (forFolder).
 
 #include "FakeAiServer.h"
 
@@ -49,6 +50,19 @@ QString userOf(const QJsonArray &messages)
 
 const QString Note = QStringLiteral("---\ntype: contact\nmail: paul@exemple.fr\n---\n\n# Paul\n\nrencontré a la conf [[Lyon]] #pro\n");
 const QString Fixed = QStringLiteral("---\ntype: contact\ntéléphone:\nmail: paul@exemple.fr\n---\n\n# Paul\n\nRencontré à la conférence [[Lyon]] #pro.\n");
+
+// Fiche Contact tout juste créée, un mail collé dedans.
+const QString Pasted = QStringLiteral(
+    "---\ntype: contact\ntéléphone:\nmail:\n---\n\n# Paul Martin\n\n"
+    "Bonjour,\n\nSuite à notre échange au salon, je vous envoie le devis vendredi prochain.\n\n"
+    "Bien cordialement,\nPaul Martin\nResponsable achats — Atelier Lumière\n"
+    "Tél. : +33 (0)6 12 34 56 78\npaul.martin@atelier-lumiere.fr\n"
+    "Ce message et ses pièces jointes sont confidentiels. Si vous n'en êtes pas le destinataire, "
+    "merci de le détruire et d'en avertir l'expéditeur. Toute diffusion est interdite.\n");
+const QString Drafted = QStringLiteral(
+    "---\ntype: contact\ntéléphone: 06 12 34 56 78\nmail: paul.martin@atelier-lumiere.fr\n---\n\n"
+    "# Paul Martin\n\nResponsable achats chez Atelier Lumière, rencontré au salon. Devis promis "
+    "pour le 2026-12-25.\n");
 
 } // namespace
 
@@ -293,6 +307,104 @@ private Q_SLOTS:
         QVERIFY(!writer.start(&editor, AiSettings{}, {}));   // modèle vide
         QVERIFY(message.last().first().toString().contains("non configurée"));
         QVERIFY(!writer.isBusy());
+    }
+
+    void conversationRedaction()
+    {
+        const QJsonArray messages = AiNoteWriter::buildMessages(
+            Pasted, QStringLiteral("---\ntype: contact\ntéléphone:\n---\n# {{titre}}\n"), QStringLiteral("Paul Martin.md"),
+            AiNoteWriter::Mode::Draft, QDate(2026, 12, 18));
+        QCOMPARE(messages.size(), 2);
+        const QString system = systemOf(messages);
+        QVERIFY(system.contains("fiche"));
+        QVERIFY(system.contains("n'invente rien"));
+        QVERIFY(system.contains("AAAA-MM-JJ"));
+        QVERIFY(system.contains("{{curseur}}"));
+        const QString user = userOf(messages);
+        QVERIFY(user.startsWith("Fichier : Paul Martin.md\nDate du jour : 2026-12-18\n"));
+        QVERIFY(user.contains("=== MODÈLE ===\n---\ntype: contact\ntéléphone:\n---\n# {{titre}}\n"));
+        QVERIFY(user.contains("=== NOTE ===\n" + Pasted));
+        // La réécriture garde sa consigne.
+        QVERIFY(!systemOf(AiNoteWriter::buildMessages(Note, {}, QStringLiteral("Paul.md"))).contains("texte brut"));
+    }
+
+    void gardeFouRedaction_data()
+    {
+        QTest::addColumn<QString>("original");
+        QTest::addColumn<QString>("proposal");
+        QTest::addColumn<QString>("refus");   // vide : acceptée
+        // Signature et mentions légales retirées : bien plus courte, mais acceptée.
+        QTest::newRow("correcte") << Pasted << Drafted << QString();
+        QTest::newRow("mail perdu") << Pasted << QString(Drafted).replace("paul.martin@atelier-lumiere.fr", "")
+                                    << QStringLiteral("paul.martin@atelier-lumiere.fr");
+        QTest::newRow("mail en majuscules") << Pasted << QString(Drafted).replace("paul.martin", "Paul.Martin") << QString();
+        QTest::newRow("téléphone perdu") << Pasted << QString(Drafted).replace("06 12 34 56 78", "")
+                                         << QStringLiteral("5678");
+        QTest::newRow("téléphone changé") << Pasted << QString(Drafted).replace("06 12 34 56 78", "06 12 34 56 79")
+                                          << QStringLiteral("téléphone");
+        QTest::newRow("téléphone international") << Pasted << QString(Drafted).replace("06 12 34 56 78", "+33612345678")
+                                                 << QString();
+        // Une date n'est pas un numéro.
+        QTest::newRow("date") << QStringLiteral("Rendez-vous le 2026-12-18 14:30, 20261218 1430.\n")
+                              << QStringLiteral("Rendez-vous.\n") << QString();
+        // Contrôles communs : valeur remplie, lien, case.
+        QTest::newRow("type changé") << Pasted << QString(Drafted).replace("type: contact", "type: personne")
+                                     << QStringLiteral("type");
+        QTest::newRow("lien") << QStringLiteral("vu avec [[Lyon]]\n") << QStringLiteral("vu\n") << QStringLiteral("[[Lyon]]");
+        QTest::newRow("case") << QStringLiteral("- [x] devis\n") << QStringLiteral("devis\n") << QStringLiteral("case");
+    }
+
+    void gardeFouRedaction()
+    {
+        QFETCH(QString, original);
+        QFETCH(QString, proposal);
+        QFETCH(QString, refus);
+        const QString error = AiNoteWriter::check(original, proposal, AiNoteWriter::Mode::Draft);
+        if (refus.isEmpty())
+            QVERIFY2(error.isEmpty(), qPrintable(error));
+        else
+            QVERIFY2(error.contains(refus), qPrintable(error));
+        // En réécriture, la même réponse serait refusée comme résumée.
+        if (QTest::currentDataTag() == QByteArray("correcte"))
+            QVERIFY(AiNoteWriter::check(original, proposal).contains("moitié"));
+    }
+
+    void redactionAcceptee()
+    {
+        FakeAiServer server;
+        server.body = replyWith(Drafted);
+        AiClient client;
+        AiNoteWriter writer(&client);
+        EditorTab editor;
+        editor.setText(Pasted);
+        QSignalSpy proposed(&writer, &AiNoteWriter::proposed);
+        QSignalSpy message(&writer, &AiNoteWriter::message);
+        QVERIFY(writer.start(&editor, settingsFor(server), QStringLiteral("---\ntype: contact\n---\n"),
+                             AiNoteWriter::Mode::Draft));
+        QCOMPARE(writer.mode(), AiNoteWriter::Mode::Draft);
+        QVERIFY(message.last().first().toString().contains("rédaction en cours"));
+        QVERIFY(proposed.wait(5000));
+        QVERIFY(server.last().body.contains("Date du jour"));
+        QVERIFY(message.last().first().toString().contains("rédaction proposée"));
+        QCOMPARE(editor.text(), Pasted);   // rien sans validation
+        QVERIFY(writer.accept());
+        QCOMPARE(editor.text(), Drafted);
+        QVERIFY(message.last().first().toString().contains("fiche rédigée"));
+        editor.undo();
+        QCOMPARE(editor.text(), Pasted);
+    }
+
+    void modeleDuDossier()
+    {
+        QTemporaryDir dir;
+        NoteTemplates templates(dir.path());
+        templates.installDefaults(QDir(dir.path()).filePath(QStringLiteral(".inkwell/modeles")));
+        QCOMPARE(templates.forFolder(QStringLiteral("Contacts")), QStringLiteral("Contact"));
+        QCOMPARE(templates.forFolder(QStringLiteral("projets/")), QStringLiteral("Projet"));
+        QVERIFY(templates.forFolder(QStringLiteral("Contacts/Amis")).isEmpty());
+        QVERIFY(templates.forFolder(QStringLiteral("Divers")).isEmpty());
+        QVERIFY(templates.forFolder(QStringLiteral(".")).isEmpty());
+        QVERIFY(templates.forFolder({}).isEmpty());
     }
 
     void texteDuModele()

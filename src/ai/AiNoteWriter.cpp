@@ -90,6 +90,36 @@ Tasks tasksOf(const QString &text)
     return tasks;
 }
 
+QStringList mailsOf(const QString &text)
+{
+    static const QRegularExpression mail(QStringLiteral("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}"));
+    QStringList mails;
+    for (auto it = mail.globalMatch(text); it.hasNext();)
+        mails << it.next().captured().toLower();
+    return mails;
+}
+
+// Numéros de téléphone : « + » et indicatif, ou « 0 », puis des chiffres séparés au plus par
+// des espaces, points, tirets ou parenthèses (« +33 (0)6 12 34 56 78 », « 06.12.34.56.78 ») ;
+// de 9 à 15 chiffres en tout. Une date (2026-12-18) ne commence pas ainsi. Gardés par leurs
+// 9 derniers chiffres : « +33 6… » et « 06… » sont le même numéro.
+QSet<QString> phonesOf(const QString &text)
+{
+    static const QRegularExpression phone(
+        QStringLiteral("(?<![\\w+])(?:\\+\\d{1,3}|0)(?:[ .\\-]{0,2}\\(?\\d\\)?){8,14}(?!\\w)"));
+    QSet<QString> phones;
+    for (auto it = phone.globalMatch(text); it.hasNext();) {
+        QString digits;
+        for (const QChar c : it.next().captured()) {
+            if (c.isDigit())
+                digits += c;
+        }
+        if (digits.size() >= 9 && digits.size() <= 15)
+            phones.insert(digits.right(9));
+    }
+    return phones;
+}
+
 } // namespace
 
 AiNoteWriter::AiNoteWriter(AiClient *client, QObject *parent)
@@ -100,8 +130,43 @@ AiNoteWriter::AiNoteWriter(AiClient *client, QObject *parent)
     connect(m_client, &AiClient::failed, this, &AiNoteWriter::onFailed);
 }
 
-QJsonArray AiNoteWriter::buildMessages(const QString &note, const QString &templateText, const QString &fileName)
+QJsonArray AiNoteWriter::buildMessages(const QString &note, const QString &templateText, const QString &fileName,
+                                       Mode mode, const QDate &today)
 {
+    if (mode == Mode::Draft) {
+        const QString system = QStringLiteral(
+            "Tu rédiges une fiche personnelle en Markdown à partir d'une note qui contient du texte "
+            "brut collé : un mail, une signature, un extrait de document, des notes de réunion.\n"
+            "Règles :\n"
+            "- La fiche suit le modèle donné : en-tête YAML (entre deux lignes « --- ») avec les "
+            "propriétés du modèle dans son ordre, puis les sections « ## » du modèle dans son ordre.\n"
+            "- Remplis chaque propriété que le texte permet de remplir (téléphone, mail, adresse, "
+            "ville, dates, lien…). Ce que le texte ne dit pas reste vide : n'invente rien.\n"
+            "- Dates au format AAAA-MM-JJ ; une date relative (« vendredi prochain », « dans deux "
+            "semaines ») se calcule d'après la date du jour donnée.\n"
+            "- Les propriétés qui ont déjà une valeur (dont « type: ») sont recopiées telles quelles ; "
+            "celles qui ne sont pas dans le modèle restent à la fin de l'en-tête.\n"
+            "- Corps : garde le titre « # » de la note (ou tire-le du nom du fichier) ; range le "
+            "contenu dans les sections du modèle, rédigé en phrases claires et correctes, dans la "
+            "langue du texte. Garde tous les faits utiles : noms, dates, chiffres, décisions, "
+            "demandes. Les actions à mener deviennent des cases « - [ ] » dans la section des "
+            "tâches si le modèle en a une. Ce qui n'entre dans aucune section va à la fin.\n"
+            "- Tu peux retirer les formules de politesse, la signature déjà passée dans l'en-tête, "
+            "les mentions légales et l'historique cité du mail ; mais chaque adresse mail et chaque "
+            "numéro de téléphone du texte doit rester, dans l'en-tête ou dans le corps.\n"
+            "- Recopie tels quels : les liens [[…]] et ![[…]], les #tags, les adresses web, les blocs "
+            "de code, et les cases à cocher « - [ ] » / « - [x] » avec leur état.\n"
+            "- Les « {{titre}} », « {{date}} », « {{heure}} » et « {{curseur}} » du modèle sont des "
+            "emplacements : ne les recopie jamais.\n"
+            "- Réponds uniquement avec la fiche complète : aucune phrase avant ou après, pas de bloc "
+            "``` autour.");
+        QString user = QStringLiteral("Fichier : %1\nDate du jour : %2\n\n")
+                           .arg(fileName, (today.isValid() ? today : QDate::currentDate()).toString(Qt::ISODate));
+        user += QStringLiteral("=== MODÈLE ===\n%1\n=== FIN DU MODÈLE ===\n\n").arg(templateText);
+        user += QStringLiteral("=== NOTE ===\n%1\n=== FIN DE LA NOTE ===").arg(note);
+        return {chatMessage("system", system), chatMessage("user", user)};
+    }
+
     QString system = QStringLiteral(
         "Tu réécris une note personnelle écrite en Markdown.\n"
         "Règles :\n"
@@ -161,7 +226,7 @@ QString AiNoteWriter::extractText(const QString &reply)
     return inner + QLatin1Char('\n');
 }
 
-QString AiNoteWriter::check(const QString &original, const QString &proposal)
+QString AiNoteWriter::check(const QString &original, const QString &proposal, Mode mode)
 {
     if (proposal.trimmed().isEmpty())
         return tr("réponse vide");
@@ -189,16 +254,29 @@ QString AiNoteWriter::check(const QString &original, const QString &proposal)
     const Tasks now = tasksOf(proposal);
     if (now.done < before.done || now.open < before.open)
         return tr("une case à cocher a été perdue ou changée");
+    if (mode == Mode::Draft) {
+        const QString lower = proposal.toLower();
+        for (const QString &mail : mailsOf(original)) {
+            if (!lower.contains(mail))
+                return tr("l'adresse mail « %1 » a été perdue").arg(mail);
+        }
+        const QSet<QString> phones = phonesOf(proposal);
+        for (const QString &phone : phonesOf(original)) {
+            if (!phones.contains(phone))
+                return tr("un numéro de téléphone (…%1) a été perdu").arg(phone.right(4));
+        }
+        return {};
+    }
     // Une réécriture garde tout : une note bien plus courte a été résumée.
     if (original.size() >= 200 && proposal.size() < original.size() / 2)
         return tr("la note a été raccourcie de plus de moitié");
     return {};
 }
 
-bool AiNoteWriter::start(EditorTab *editor, const AiSettings &settings, const QString &templateText)
+bool AiNoteWriter::start(EditorTab *editor, const AiSettings &settings, const QString &templateText, Mode mode)
 {
     if (isBusy() || hasProposal()) {
-        Q_EMIT message(tr("IA : une réécriture est déjà en cours"));
+        Q_EMIT message(tr("IA : une %1 est déjà en cours").arg(actionName()));
         return false;
     }
     if (!editor)
@@ -209,14 +287,15 @@ bool AiNoteWriter::start(EditorTab *editor, const AiSettings &settings, const QS
         return false;
     }
     if (text.size() > MaxSize) {
-        Q_EMIT message(tr("IA : note trop longue pour être réécrite (%1 Kio au plus)").arg(MaxSize / 1024));
+        Q_EMIT message(tr("IA : note trop longue pour l'IA (%1 Kio au plus)").arg(MaxSize / 1024));
         return false;
     }
+    m_mode = mode;
     m_sent = text;
     m_original = unixLines(text);
     m_editor = editor;
     m_pending = true;
-    if (!m_client->chat(settings, buildMessages(m_original, templateText, editor->displayName()))) {
+    if (!m_client->chat(settings, buildMessages(m_original, templateText, editor->displayName(), mode))) {
         // failed() déjà émis par le client (non configurée) et traité par onFailed ; ou
         // client occupé par une autre requête (test de connexion).
         if (m_pending) {
@@ -226,7 +305,7 @@ bool AiNoteWriter::start(EditorTab *editor, const AiSettings &settings, const QS
         return false;
     }
     Q_EMIT started();
-    Q_EMIT message(tr("IA : réécriture en cours…"));
+    Q_EMIT message(tr("IA : %1 en cours…").arg(actionName()));
     return true;
 }
 
@@ -247,7 +326,7 @@ void AiNoteWriter::onReply(const QString &content)
         error = tr("IA : la note a changé pendant la requête, réponse écartée");
     } else {
         m_proposal = AiCommenter::fitToSelection(extractText(content), m_original, QStringLiteral("\n"));
-        const QString refused = check(m_original, m_proposal);
+        const QString refused = check(m_original, m_proposal, m_mode);
         if (!refused.isEmpty())
             error = tr("IA : proposition refusée, %1").arg(refused);
         else if (m_proposal == m_original)
@@ -260,7 +339,7 @@ void AiNoteWriter::onReply(const QString &content)
         return;
     }
     m_hasProposal = true;
-    Q_EMIT message(tr("IA : réécriture proposée, à accepter (ctrl-entrée) ou refuser (échap)"));
+    Q_EMIT message(tr("IA : %1 proposée, à accepter (ctrl-entrée) ou refuser (échap)").arg(actionName()));
     Q_EMIT proposed(m_original, m_proposal);
 }
 
@@ -280,6 +359,7 @@ bool AiNoteWriter::accept()
     EditorTab *editor = m_editor;
     const QString proposal = m_proposal;
     const bool current = isCurrent();
+    const Mode mode = m_mode;
     reset();
     if (!current) {
         Q_EMIT message(editor ? tr("IA : la note a changé, proposition écartée")
@@ -296,7 +376,8 @@ bool AiNoteWriter::accept()
     editor->restoreText(text, editor->encoding());
     editor->setCursorPosition(std::min(line, editor->lines() - 1), 0);
     editor->SendScintilla(QsciScintilla::SCI_SETFIRSTVISIBLELINE, first);
-    Q_EMIT message(tr("IA : note réécrite (ctrl-z pour annuler)"));
+    Q_EMIT message(mode == Mode::Draft ? tr("IA : fiche rédigée (ctrl-z pour annuler)")
+                                       : tr("IA : note réécrite (ctrl-z pour annuler)"));
     return true;
 }
 
@@ -305,7 +386,7 @@ void AiNoteWriter::reject()
     if (m_pending)
         m_client->cancel();   // sans signal : rien n'arrivera
     if (m_hasProposal)
-        Q_EMIT message(tr("IA : réécriture refusée, note inchangée"));
+        Q_EMIT message(tr("IA : %1 refusée, note inchangée").arg(actionName()));
     reset();
 }
 
@@ -317,4 +398,9 @@ void AiNoteWriter::reset()
     m_sent.clear();
     m_original.clear();
     m_proposal.clear();
+}
+
+QString AiNoteWriter::actionName() const
+{
+    return m_mode == Mode::Draft ? tr("rédaction") : tr("réécriture");
 }

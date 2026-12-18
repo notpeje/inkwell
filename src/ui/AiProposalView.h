@@ -59,8 +59,8 @@ public:
 
     void setTheme(const Theme &theme);
 
-    // Requête partie : « Réécriture », origin (« modèle Contact »), attente.
-    void showPending(const QString &origin);
+    // Requête partie : title (« Réécriture », « Rédaction »), origin (« modèle Contact »), attente.
+    void showPending(const QString &title, const QString &origin);
     // note : éditeur de la note, marqué jusqu'à clear() ou jusqu'à ce qu'elle change.
     void showProposal(EditorTab *note, const QString &original, const QString &proposal);
     void showError(const QString &error);
@@ -74,6 +74,7 @@ public:
     EditorTab *proposalEditor() const { return m_view; }
     QPushButton *acceptButton() const { return m_accept; }
     QString statusText() const;
+    QString title() const;
     bool hasProposal() const { return m_note != nullptr; }
 
 Q_SIGNALS:

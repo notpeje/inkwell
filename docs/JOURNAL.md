@@ -1508,3 +1508,23 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 **Reste à faire**
 - Essai à la main avec le vrai modèle (qualité de la consigne, temps de réponse sur une longue note).
 - Plus tard : orthographe seule, proposition modifiable, acceptation changement par changement.
+
+## 2026-12-18 — Étape 44 : IA dans le cahier, rédiger une fiche
+
+**Fait**
+- `notebook:ai-draft` (`ctrl-alt-d`, menu Affichage, clic droit dans le cahier) : un texte en vrac collé dans une
+  fiche (mail, signature, notes) est rédigé par l'IA en fiche suivant son modèle : en-tête rempli, sections rédigées.
+- `AiNoteWriter::Mode::Draft` : consigne propre (date du jour pour les dates relatives, rien d'inventé, valeurs
+  remplies gardées, politesse et signature retirables) ; `check` sans règle de longueur, mais chaque adresse mail et
+  chaque numéro de téléphone (comparé sur ses 9 derniers chiffres) du texte doit rester.
+- `NoteTemplates::forFolder` : modèle d'une note faite à la main dans `Contacts`, `Projets`…
+- `AiProposalView::showPending(title, origin)` : page titrée « Rédaction » ou « Réécriture ».
+- Tests : `tst_ainotewriter` (consigne, garde-fou, acceptation, `forFolder`), `tst_aiproposalview`,
+  `tst_notebook::redactionParLIa`.
+
+**Choix**
+- Même chemin que la réécriture (pas de nouvelle classe) : seuls la consigne, le garde-fou et les libellés changent.
+- Sans modèle, rien n'est envoyé : une fiche sans modèle n'a pas de propriétés à remplir (ctrl-alt-r reste là).
+
+**Reste à faire**
+- Essai à la main avec le vrai modèle : mail réel dans une fiche Contact puis Projet, puis le tableau `ctrl-alt-g`.

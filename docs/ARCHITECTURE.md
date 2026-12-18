@@ -15,7 +15,7 @@
 | `src/ai` | `AiClient` | API compatible OpenAI (Qt Network) : `POST {url}/chat/completions`, `GET {url}/models` ; asynchrone, une requête à la fois, `QNetworkAccessManager` créé à la première requête ; pas de redirection suivie (la clé ne part pas ailleurs), clé jamais dans les messages | ✓ |
 | | `AiCommenter` | `ai:comment-selection` : sélection + langage + syntaxe de commentaire (`EditorTab::commentSyntax`) envoyés, code commenté remis en une action annulable ; réponse écartée si le code a changé ou l'onglet est fermé | ✓ |
 | | `AiReviewer` | `ai:explain-selection`, `ai:check-selection` : sélection envoyée (numérotée comme l'éditeur pour vérifier), réponse Markdown transmise à `AiResultView` ; code jamais modifié | ✓ |
-| | `AiNoteWriter` | `notebook:ai-rewrite` : note entière envoyée avec le texte de son modèle (`type:`), réponse passée au garde-fou (`check`) puis proposée ; remplace la note sur `accept()` seulement, en une action (`EditorTab::restoreText`), si elle n'a pas changé | ✓ |
+| | `AiNoteWriter` | `notebook:ai-rewrite` : note entière envoyée avec le texte de son modèle (`type:`), réponse passée au garde-fou (`check`) puis proposée ; remplace la note sur `accept()` seulement, en une action (`EditorTab::restoreText`), si elle n'a pas changé. Mode `Draft` (`notebook:ai-draft`) : consigne de rédaction d'une fiche (date du jour fournie), garde-fou sans règle de longueur mais qui exige chaque mail et téléphone (9 derniers chiffres) du texte | ✓ |
 | `src/app` | `FileSyncController` | relie onglets, FileWatcher et DiskChangeBar : rechargement, conflit, suppression | ✓ |
 | | `SearchController` | relie barre de recherche, page de résultats, onglets et FileSearch : aperçu, dossier, tout remplacer | ✓ |
 | | `RecoveryOffer` | bandeau des textes non enregistrés retrouvés, commun au code et au cahier | ✓ |
@@ -68,7 +68,7 @@
 | | `NotebookTransfer`, `ArchivePrompts` | export et import vus d'une fenêtre : questions, dates, échange des dossiers | ✓ |
 | | `FrontMatter` | en-tête YAML : lire les propriétés, en changer une sans toucher au reste | ✓ |
 | | `NoteTableView`, `NoteTableModel`, `NoteTableFilter` | tableau des fiches d'un type : colonnes, tri, filtre, saisie | ✓ |
-| | `NoteTemplates`, `NewNoteDialog` | modèles (notes du dossier `Modèles`) et dialogue de création ; `templateText` : modèle brut montré à l'IA | ✓ |
+| | `NoteTemplates`, `NewNoteDialog` | modèles (notes du dossier `Modèles`) et dialogue de création ; `templateText` : modèle brut montré à l'IA ; `forFolder` : modèle d'un dossier (ligne `dossier:`) | ✓ |
 | | `NotebookClaim` | une seule fenêtre tient le cahier : `flock` sur `<cahier>/.inkwell/lock`, demande par socket locale, reprise forcée d'un tenant figé | ✓ |
 | | `NotebookLocator` | dossier du cahier : réglé, demandé, créé ou refusé (racine, dossier personnel) | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
@@ -590,6 +590,9 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   `AiNoteWriter::check` (en-tête, liens, tags, adresses, cases, longueur), puis la page ; accepter remplace
   par `EditorTab::restoreText` (lignes communes laissées en place, une seule annulation). La commande est
   grisée pendant la requête et tant que la page est ouverte (`rewritingChanged` → `updateCommandStates`).
+  `notebook:ai-draft` (étape 44) passe par le même chemin (`rewriteWithAi(…, draft)`, `AiNoteWriter::Mode::Draft`) ;
+  seul change le choix du modèle : `type:`, sinon `NoteTemplates::forFolder` du dossier de la note, et sans modèle
+  rien n'est envoyé. Les deux commandes sont grisées ensemble.
 
 ## Dépôt et publication
 - Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Privé ; passage en public non prévu pour l'instant.
