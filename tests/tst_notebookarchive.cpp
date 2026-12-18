@@ -204,6 +204,61 @@ private Q_SLOTS:
         QVERIFY(QDir(m_root).entryList({QStringLiteral("*.import-*")}, QDir::AllEntries | QDir::Hidden).isEmpty());
     }
 
+    // Le tar en clair passe par le cahier (disque chiffré), jamais à côté du fichier exporté.
+    void tarEnClairDansLeCahier()
+    {
+        QCOMPARE(NotebookArchive::workDir(m_dir), NotebookSpace::stateDir(m_dir));
+        const QString file = exportNotes();
+        QVERIFY(QFileInfo(file).size() > 0);
+        QCOMPARE(QDir(NotebookArchive::workDir(m_dir)).entryList({QStringLiteral("*.tar")}, QDir::Files | QDir::Hidden),
+                 QStringList());
+        QCOMPARE(leftovers(), QStringList());
+        // Un état d'Inkwell remplacé par un lien : le tar irait ailleurs, refusé.
+        QVERIFY(QDir(NotebookSpace::stateDir(m_dir)).removeRecursively());
+        QVERIFY(QDir().mkpath(m_root + QStringLiteral("/ailleurs")));
+        QVERIFY(QFile::link(m_root + QStringLiteral("/ailleurs"), NotebookSpace::stateDir(m_dir)));
+        QString error;
+        QVERIFY(!NotebookArchive::write(m_dir, m_root + QStringLiteral("/autre.tar.gpg"), Passphrase, {}, nullptr, &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(QDir(m_root + QStringLiteral("/ailleurs")).entryList(QDir::AllEntries | QDir::NoDotAndDotDot), QStringList());
+    }
+
+    // Un cahier avec un lien ne s'exporte pas : son import serait refusé.
+    void lienRefuseALExport()
+    {
+        QVERIFY(QFile::link(QStringLiteral("Accueil.md"), m_dir + QStringLiteral("/Contacts/raccourci.md")));
+        QVERIFY(QFile::link(QStringLiteral("/etc"), NotebookSpace::stateDir(m_dir) + QStringLiteral("/lien")));
+        QCOMPARE(NotebookArchive::firstOddEntry(m_dir), QStringLiteral("Contacts/raccourci.md"));
+        QString error;
+        const QString file = m_root + QStringLiteral("/copie.tar.gpg");
+        QVERIFY(!NotebookArchive::write(m_dir, file, Passphrase, {}, nullptr, &error));
+        QVERIFY2(error.contains(QStringLiteral("Contacts/raccourci.md")), qPrintable(error));
+        QVERIFY(!QFile::exists(file));
+        // Le lien de l'état d'Inkwell, lui, ne voyage pas : il ne gêne pas.
+        QVERIFY(QFile::remove(m_dir + QStringLiteral("/Contacts/raccourci.md")));
+        QCOMPARE(NotebookArchive::firstOddEntry(m_dir), QString());
+        QVERIFY(NotebookArchive::write(m_dir, file, Passphrase, {}, nullptr, &error));
+    }
+
+    // Bombe de compression : gpg s'arrête au plafond, rien ne reste.
+    void bombeDeCompression()
+    {
+        write(m_dir + QStringLiteral("/gros.md"), QByteArray(4 * 1024 * 1024, '\0'));
+        const QString file = exportNotes();
+        QVERIFY(QFileInfo(file).size() < 512 * 1024);   // bien compressé
+        QString error;
+        NotebookArchive::Failure failure = NotebookArchive::Failure::None;
+        QVERIFY(NotebookArchive::extract(file, Passphrase, m_dir, nullptr, &error, &failure, 1024 * 1024).isEmpty());
+        QCOMPARE(failure, NotebookArchive::Failure::Other);
+        QVERIFY2(error.contains(QStringLiteral("trop grande")), qPrintable(error));
+        QCOMPARE(leftovers(), QStringList());
+        // Plafond par défaut : la place libre du disque, assez pour ce cahier.
+        QVERIFY(NotebookArchive::importLimit(m_dir) > 0);
+        const QString stage = NotebookArchive::extract(file, Passphrase, m_dir, nullptr, &error);
+        QVERIFY2(!stage.isEmpty(), qPrintable(error));
+        QVERIFY(QDir(stage).removeRecursively());
+    }
+
     void questionsDeLExport()
     {
         NotebookTransfer transfer(nullptr);

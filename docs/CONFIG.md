@@ -158,7 +158,12 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
 - Export chiffré (paquet `gnupg`) : « Exporter le cahier (chiffré)… » en fait un seul fichier `.tar.gpg`
   (AES-256), protégé par une phrase de passe de 8 caractères au moins, demandée deux fois et gardée nulle part.
   - L'état d'Inkwell (`.inkwell` : index, onglets, copies de secours) n'est pas exporté.
-  - L'archive en clair ne vit qu'un instant à côté du fichier exporté, puis est effacée.
+  - L'archive en clair ne vit qu'un instant dans `<cahier>/.inkwell` (disque du cahier), jamais à côté du
+    fichier exporté (une clé USB garde la trace d'un fichier effacé), puis est effacée.
+  - Un cahier qui contient un lien symbolique ou un fichier spécial ne s'exporte pas (l'import le refuserait) :
+    le message nomme le fichier en cause.
+  - À l'import, l'archive déchiffrée est plafonnée à la place libre du disque du cahier (gpg compresse :
+    un petit fichier piégé pourrait remplir le disque).
   - « Importer un cahier exporté… » le remet en place et garde l'ancien cahier à côté (`….ancien-DATE`),
     après avoir comparé les dates des dernières notes.
   - Sans Inkwell : `gpg -d cahier-AAAA-MM-JJ.tar.gpg | tar -x -C <dossier vide>`.

@@ -1465,3 +1465,19 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Reste à faire**
 - `/audit-securite` sur l'export et l'import du cahier.
+
+## 2026-12-18 — Audit de sécurité de l'export et de l'import du cahier
+
+**Trouvé** (`/audit-securite`, pièges rejoués en bac à sable)
+- Moyenne : le tar en clair de l'export était créé à côté du fichier exporté, donc souvent sur une clé USB ; effacé,
+  il y restait récupérable, et entier si ik était tué pendant l'export.
+- Basse : bombe de compression à l'import (gpg compresse : 2,8 Mo chiffrés donnaient 2 Gio).
+- Basse (bug) : un cahier avec un lien symbolique s'exportait, mais son import était refusé.
+- Sain : tar résiste aux liens, liens durs, `..` et chemins absolus (vérifié avec la commande exacte) ; `.inkwell`
+  d'une archive confiné (session et copies de secours) ; erreurs en texte brut ; arguments sans shell.
+
+**Fait**
+- `NotebookArchive` : tar en clair dans `workDir` (`<cahier>/.inkwell`, déjà exclu du tar ; refusé si c'est un lien),
+  export refusé tant que `firstOddEntry` trouve un lien ou un fichier spécial, import plafonné par
+  `gpg --max-output` à `importLimit` (moitié de la place libre moins une marge).
+- `tst_notebookarchive` : `tarEnClairDansLeCahier`, `lienRefuseALExport`, `bombeDeCompression`.

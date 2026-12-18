@@ -6,17 +6,22 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
+#include <QLocale>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QProgressDialog>
 #include <QStandardPaths>
+#include <QStorageInfo>
 #include <QTemporaryDir>
 #include <QTemporaryFile>
 
+#include <algorithm>
 #include <cstdio>
 #include <unistd.h>
 
 namespace {
+
+const QString StateName = QStringLiteral(".inkwell");   // NotebookSpace::stateDir
 
 QString tr(const char *text)
 {
@@ -116,7 +121,46 @@ QString reserve(QTemporaryFile &file, const QString &pattern, QString *error)
     return file.fileName();
 }
 
+// Tout ce qui n'est ni un fichier ni un dossier (lien, tube, périphérique) sous root, en chemin
+// relatif ; skipState : sans l'état d'Inkwell. Vide s'il n'y en a pas.
+QString oddEntry(const QString &root, bool skipState)
+{
+    const QDir base(root);
+    for (QDirIterator it(root, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
+                         QDirIterator::Subdirectories); it.hasNext();) {
+        const QFileInfo info = it.nextFileInfo();
+        const QString relative = base.relativeFilePath(info.filePath());
+        if (skipState && (relative == StateName || relative.startsWith(StateName + QLatin1Char('/'))))
+            continue;
+        if (info.isSymLink() || (!info.isFile() && !info.isDir()))
+            return relative;
+    }
+    return {};
+}
+
 } // namespace
+
+QString NotebookArchive::workDir(const QString &dir)
+{
+    return QDir(dir).filePath(StateName);
+}
+
+QString NotebookArchive::firstOddEntry(const QString &dir)
+{
+    return oddEntry(dir, true);
+}
+
+qint64 NotebookArchive::importLimit(const QString &dir)
+{
+    // Le cahier peut ne pas exister encore : son dossier parent est sur le même disque.
+    QStorageInfo storage(QFileInfo(dir).absolutePath());
+    storage.refresh();
+    if (!storage.isValid())
+        return 0;
+    const qint64 free = storage.bytesAvailable();
+    const qint64 margin = std::max<qint64>(free / 10, 256LL * 1024 * 1024);
+    return std::max<qint64>(0, (free - margin) / 2);   // le tar, puis ses fichiers
+}
 
 bool NotebookArchive::isAvailable()
 {
@@ -149,13 +193,25 @@ bool NotebookArchive::write(const QString &dir, const QString &file, const QStri
         *error = tr("L'export ne peut pas être dans le cahier lui-même");
         return false;
     }
-    // Tar en clair à côté du fichier, effacé en sortant quoi qu'il arrive.
+    if (const QString odd = firstOddEntry(dir); !odd.isEmpty()) {
+        *error = tr("Le cahier contient « %1 », qui n'est ni un fichier ni un dossier (lien symbolique ?). "
+                    "Le retirer ou le remplacer par une copie avant d'exporter : l'import le refuserait.")
+                     .arg(odd);
+        return false;
+    }
+    // Tar en clair dans le cahier (disque chiffré), jamais à côté du fichier exporté : celui-ci
+    // va souvent sur une clé USB, où une copie effacée reste lisible. Effacé en sortant.
+    const QString work = workDir(dir);
+    if (QFileInfo(work).isSymLink() || !QDir().mkpath(work)) {
+        *error = tr("Impossible d'écrire dans %1").arg(work);
+        return false;
+    }
     QTemporaryFile plain;
-    const QString tarFile = reserve(plain, file + QStringLiteral(".XXXXXX.tar"), error);
+    const QString tarFile = reserve(plain, work + QStringLiteral("/export-XXXXXX.tar"), error);
     if (tarFile.isEmpty())
         return false;
     if (!runTar({QStringLiteral("--create"), QStringLiteral("--force-local"), QStringLiteral("--file=") + tarFile,
-                 QStringLiteral("--exclude=./.inkwell"), QStringLiteral("--directory=") + dir, QStringLiteral(".")},
+                 QStringLiteral("--exclude=./") + StateName, QStringLiteral("--directory=") + dir, QStringLiteral(".")},
                 tr("Copie du cahier…"), parent, error))
         return false;
 
@@ -188,7 +244,7 @@ bool NotebookArchive::write(const QString &dir, const QString &file, const QStri
 }
 
 QString NotebookArchive::extract(const QString &file, const QString &passphrase, const QString &dir, QWidget *parent,
-                                 QString *error, Failure *failure)
+                                 QString *error, Failure *failure, qint64 limit)
 {
     error->clear();
     Failure dummy;
@@ -199,11 +255,20 @@ QString NotebookArchive::extract(const QString &file, const QString &passphrase,
         *error = tr("gpg n'est pas installé (sudo apt install gnupg)");
         return {};
     }
+    // gpg décompresse : quelques Mo peuvent donner des centaines de Go. Plafonné à la place libre.
+    if (limit < 0)
+        limit = importLimit(dir);
+    if (limit <= 0) {
+        *error = tr("Pas assez de place libre sur le disque du cahier");
+        return {};
+    }
     QTemporaryFile plain;
     const QString tarFile = reserve(plain, dir + QStringLiteral(".import-XXXXXX.tar"), error);
     if (tarFile.isEmpty())
         return {};
-    const Run r = run(gpg, gpgOptions() + QStringList{QStringLiteral("--decrypt"), QStringLiteral("--output"), tarFile, file},
+    const Run r = run(gpg,
+                      gpgOptions() + QStringList{QStringLiteral("--max-output"), QString::number(limit),
+                                                 QStringLiteral("--decrypt"), QStringLiteral("--output"), tarFile, file},
                       passphraseInput(passphrase), tr("Déchiffrement…"), parent);
     if (r.canceled) {
         why = Failure::Canceled;
@@ -213,6 +278,9 @@ QString NotebookArchive::extract(const QString &file, const QString &passphrase,
         if (r.stderrText.contains(QLatin1String("Bad session key"), Qt::CaseInsensitive)) {
             why = Failure::BadPassphrase;
             *error = tr("Phrase de passe incorrecte");
+        } else if (r.stderrText.contains(QLatin1String("max-output"), Qt::CaseInsensitive)) {
+            *error = tr("Archive trop grande pour la place libre (plus de %1 une fois déchiffrée)")
+                         .arg(QLocale().formattedDataSize(limit));
         } else if (r.stderrText.contains(QLatin1String("no valid OpenPGP data"), Qt::CaseInsensitive)) {
             *error = tr("Ce fichier n'est pas un cahier exporté");
         } else {
@@ -237,13 +305,9 @@ QString NotebookArchive::extract(const QString &file, const QString &passphrase,
         return {};
     }
     // Un cahier ne contient que des fichiers et des dossiers : un lien viendrait d'ailleurs.
-    for (QDirIterator it(stage.path(), QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
-                         QDirIterator::Subdirectories); it.hasNext();) {
-        const QFileInfo info = it.nextFileInfo();
-        if (info.isSymLink() || (!info.isFile() && !info.isDir())) {
-            *error = tr("Archive refusée : elle contient autre chose que des fichiers et des dossiers");
-            return {};
-        }
+    if (!oddEntry(stage.path(), false).isEmpty()) {
+        *error = tr("Archive refusée : elle contient autre chose que des fichiers et des dossiers");
+        return {};
     }
     stage.setAutoRemove(false);
     why = Failure::None;

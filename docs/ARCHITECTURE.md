@@ -63,7 +63,7 @@
 | | `NoteIndex` | index du cahier en tâche de fond, cache `.inkwell/index.json` ; résolution, rétroliens, renommage | ✓ |
 | | `NoteLinks` | liens dans l'éditeur : couleur, ctrl-clic, complétion (`Autocomplete::setSource`) | ✓ |
 | | `BacklinkFinder` | liste des notes qui mènent à celle-ci | ✓ |
-| | `NotebookArchive` | cahier en un fichier `tar` chiffré par `gpg` (symétrique, AES-256) ; phrase de passe sur l'entrée standard, jamais gardée | ✓ |
+| | `NotebookArchive` | cahier en un fichier `tar` chiffré par `gpg` (symétrique, AES-256) ; phrase de passe sur l'entrée standard, jamais gardée ; tar en clair seulement dans `.inkwell`, import plafonné par `--max-output` | ✓ |
 | | `NotebookTransfer`, `ArchivePrompts` | export et import vus d'une fenêtre : questions, dates, échange des dossiers | ✓ |
 | | `FrontMatter` | en-tête YAML : lire les propriétés, en changer une sans toucher au reste | ✓ |
 | | `NoteTableView`, `NoteTableModel`, `NoteTableFilter` | tableau des fiches d'un type : colonnes, tri, filtre, saisie | ✓ |
