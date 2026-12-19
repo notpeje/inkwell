@@ -128,8 +128,10 @@ std::optional<Autocomplete::External> NoteLinks::complete(const QString &before,
         for (const QString &file : m_index->files()) {
             const bool isNote = file.endsWith(QLatin1String(".md"), Qt::CaseInsensitive);
             const bool drawing = file.endsWith(QLatin1String(".excalidraw"), Qt::CaseInsensitive);
+            // La liste de tâches s'ouvre comme une page : ni lien de note ni insertion.
+            const bool todo = file.endsWith(QLatin1String(".todo"), Qt::CaseInsensitive);
             static const QRegularExpression unusable(QStringLiteral("[\\[\\]|#]"));
-            if ((embed ? !isNote : isNote || drawing) && file != note() && !file.contains(unusable))
+            if (!todo && (embed ? !isNote : isNote || drawing) && file != note() && !file.contains(unusable))
                 texts << m_index->linkText(file);
         }
         if (!after.startsWith(QLatin1String("]]")))

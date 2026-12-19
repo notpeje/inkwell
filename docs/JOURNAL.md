@@ -1629,3 +1629,15 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - Version 0.7.0 : liste de tâches du cahier (étape 45) et ses filtres (étape 46), correctif du garde-fou de la
   rédaction de fiche. Scène de capture `ntaches` (liste d'exemple `tests/captures/demo/cahier/Tâches.todo`),
   section « Suivre ses tâches » de la page de présentation.
+
+## 2026-12-19 — Publication de la version 0.7.1
+
+**Fait**
+- Le workflow de la 0.7.0 a échoué sur `tst_notelinks::completion` : la complétion de `![[` proposait
+  `Tâches.todo`, que le cahier crée désormais toujours. En locale UTF-8, `plan.excalidraw` restait premier,
+  donc l'échec ne se voyait pas en local ; le conteneur de la CI tourne en locale C, où le tri met « T »
+  avant « p ». La liste de tâches est exclue de la complétion des liens ; le test le vérifie. Toute la
+  suite repasse aussi en `LANG=C`. Tag v0.7.0 laissé tel quel, correctif publié en 0.7.1.
+
+**Reste à faire**
+- Faire tourner `scripts/valider.sh` en locale C aussi, pour attraper ce genre d'écart avant la CI.

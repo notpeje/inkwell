@@ -4,6 +4,12 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.7.1 — 2026-12-19
+
+**Correctifs**
+- Cahier : la complétion des liens (`[[` et `![[`) ne propose plus la liste de tâches, qui ne s'insère pas
+  dans une note.
+
 ## v0.7.0 — 2026-12-19
 
 Le cahier a sa liste de tâches.

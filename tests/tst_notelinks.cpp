@@ -279,6 +279,10 @@ private Q_SLOTS:
         QVERIFY(note->isListActive());
         QTest::keyClick(note, Qt::Key_Tab);
         QCOMPARE(note->text(), QStringLiteral("![[plan.excalidraw]]"));
+        type("![[Tach");                                    // la liste de tâches ne s'insère pas
+        QVERIFY(!note->isListActive());
+        type("[[Tach");
+        QVERIFY(!note->isListActive());
         type("#fa");
         QVERIFY(note->isListActive());
         QTest::keyClick(note, Qt::Key_Tab);
