@@ -70,8 +70,10 @@ TodoPage::TodoPage(QWidget *parent)
     , m_doneToggle(new QToolButton(this))
     , m_done(new QListWidget(this))
 {
+    // Posée sur l'éditeur : ni son rôle de fond ni sa police de code, ceux de l'interface.
     setAutoFillBackground(true);
-    QFont base = font();
+    setBackgroundRole(QPalette::Window);
+    QFont base = QApplication::font();
     base.setPointSizeF(base.pointSizeF() + 1);
     setFont(base);
     QFont title = base;

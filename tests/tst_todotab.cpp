@@ -98,6 +98,10 @@ private Q_SLOTS:
         QCOMPARE(page()->geometry(), tabs()->currentEditor()->rect());
         QCOMPARE(QApplication::focusWidget(), page()->field());
         QVERIFY(!m_window->notebook()->textEditor());
+        // Posée sur l'éditeur, elle garde la police de l'interface et son propre fond.
+        QCOMPARE(page()->font().family(), QApplication::font().family());
+        QVERIFY(page()->font().family() != tabs()->currentEditor()->font().family());
+        QCOMPARE(page()->backgroundRole(), QPalette::Window);
         QVERIFY(m_window->notebook()->saveAll());
         QTest::qWait(TodoTab::Delay * 2);
         QVERIFY(!tabs()->currentEditor()->isModified());

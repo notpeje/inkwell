@@ -253,9 +253,9 @@ void TodoFilterBar::setPeriod(const QDate &from, const QDate &to)
 void TodoFilterBar::updatePeriod()
 {
     m_period->setText(periodText(m_from, m_to));
-    QFont font = m_period->font();
-    font.setWeight(m_from.isValid() || m_to.isValid() ? QFont::DemiBold : QFont::Normal);
-    m_period->setFont(font);
+    // Graisse seule : la police reste celle de la page (posée après la création de la barre).
+    m_period->setStyleSheet(m_from.isValid() || m_to.isValid() ? QStringLiteral("QToolButton { font-weight: 600; }")
+                                                              : QString());
     const QScopedValueRollback<bool> guard(m_updating, true);
     m_fromEdit->setDate(m_from.isValid() ? m_from : NoDate);
     m_toEdit->setDate(m_to.isValid() ? m_to : NoDate);
