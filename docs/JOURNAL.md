@@ -1598,3 +1598,24 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
   texte, au format JJ/MM/AAAA (« 12/12/2026 », demandé) ; tâche faite : début et fin (« 02/12/2026 → 12/12/2026 ») ; détail dans la bulle. Écrites aussi sans l'heure dans le
   fichier (`2026-12-19`) ; `TodoList::created` / `doneAt` rendent un `QDate` et lisent encore les dates avec
   heure des premières listes.
+
+## 2026-12-19 — Étape 46 : filtres de la liste de tâches
+
+**Fait**
+- `TodoList::Filter` (texte, tag, période), `accepts`, `overlaps`, `tags`, `hasUntagged`.
+- `TodoFilterBar` sous le champ d'ajout : une pastille par tag présent (couleur du tag) et « sans tag »,
+  bouton de période (panneau « Du … au … » à `QDateEdit` avec calendrier, valeur spéciale « — » pour une
+  borne vide, raccourcis), « Effacer les filtres » quand un filtre ou la recherche est actif.
+- Page : lignes cachées hors filtre, décompte « n tâche(s) trouvée(s) », faites trouvées montrées.
+- Tests : `tst_todolist::periode`, `tst_todolist::filtres`, `tst_todotab::filtresTagEtDates`.
+
+**Choix (avec l'utilisateur)**
+- Un seul tag à la fois ; la recherche texte ne regarde toujours pas le tag.
+- Période = tâches en cours pendant celle-ci (création → fin, ou → aujourd'hui), bornes comprises ; une
+  borne vide ne limite pas ; bornes à l'envers remises dans l'ordre.
+- Un tag allumé qui disparaît de la liste éteint son filtre.
+
+**Reste à faire**
+- Essai à la main du panneau de période (calendrier ouvert depuis le menu).
+- Raccourcis de période revus (demande) : Cette semaine (lundi → dimanche), Ce mois, Cette année, Toutes ;
+  « Aujourd'hui » et « 7 derniers jours » retirés. `TodoFilterBar::preset`.

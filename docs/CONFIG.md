@@ -154,6 +154,11 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
   toutes. Coller plusieurs lignes ajoute une tâche par ligne (`- [ ]` retiré). `ctrl-f` (ou le champ
   « Rechercher » en haut) filtre sur le texte des tâches seulement (pas le tag) : chaque mot doit s'y trouver, sans casse
   ni accents ; les faites trouvées sont montrées même repliées ; échap efface. La recherche du cahier laisse
+  Sous le champ d'ajout, une rangée de filtres : une pastille par tag (et « sans tag »), une seule allumée à
+  la fois, un deuxième clic l'éteint ; « Dates : toutes ▾ » ouvre « Du … au … » (calendrier, raccourcis
+  Cette semaine (lundi à dimanche), Ce mois, Cette année, Toutes ; une borne peut rester vide). La période montre les tâches
+  en cours pendant celle-ci : de leur création à leur fin, ou à aujourd'hui si elles ne sont pas faites.
+  Recherche, tag et période se cumulent ; « Effacer les filtres » remet tout. Filtrer n'écrit rien.
   les listes de côté ; en mode code, un `.todo` reste du texte.
 - `[[Paul]]` est un lien vers la note `Paul`, où qu'elle soit ; complétion après `[[`. Deux notes du même
   nom : `[[Contacts/Paul]]`. `[[Paul#Titre]]` va au titre, `[[Paul|lui]]` change le texte de l'aperçu.

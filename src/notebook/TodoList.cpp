@@ -159,6 +159,49 @@ bool TodoList::matches(const QString &text, const QString &query)
     return std::all_of(words.cbegin(), words.cend(), [&haystack](const QString &word) { return haystack.contains(word); });
 }
 
+bool TodoList::overlaps(const QDate &created, const QDate &doneAt, const QDate &from, const QDate &to,
+                        const QDate &today)
+{
+    const QDate end = doneAt.isValid() ? doneAt : today;
+    if (to.isValid() && created.isValid() && created > to)
+        return false;   // créée après la période
+    if (from.isValid() && end.isValid() && end < from)
+        return false;   // finie avant la période
+    return true;
+}
+
+bool TodoList::accepts(int index, const Filter &filter, const QDate &today) const
+{
+    if (index < 0 || index >= count())
+        return false;
+    if (filter.byTag && tag(index).compare(filter.tag, Qt::CaseInsensitive) != 0)
+        return false;
+    if ((filter.from.isValid() || filter.to.isValid())
+        && !overlaps(created(index), isDone(index) ? doneAt(index) : QDate(), filter.from, filter.to, today))
+        return false;
+    return matches(text(index), filter.text);
+}
+
+QStringList TodoList::tags() const
+{
+    QStringList out;
+    for (int i = 0; i < count(); ++i) {
+        const QString t = tag(i);
+        if (!t.isEmpty() && !out.contains(t, Qt::CaseInsensitive))
+            out << t;
+    }
+    out.sort(Qt::CaseInsensitive);
+    return out;
+}
+
+bool TodoList::hasUntagged() const
+{
+    for (int i = 0; i < count(); ++i)
+        if (tag(i).isEmpty())
+            return true;
+    return false;
+}
+
 int TodoList::indexOf(const QString &id) const
 {
     for (int i = 0; i < count(); ++i)

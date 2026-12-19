@@ -3,6 +3,8 @@
 // Page d'une liste de tâches : champ d'ajout, tâches à faire (cocher, modifier, glisser pour
 // réordonner), puis tâches faites repliées en bas. Ni fichier ni onglet : voir TodoTab.
 
+#include "notebook/TodoList.h"
+
 #include <QWidget>
 
 #include <functional>
@@ -16,7 +18,7 @@ class QScrollArea;
 class QToolButton;
 class Theme;
 class TodoDelegate;
-class TodoList;
+class TodoFilterBar;
 
 class TodoPage : public QWidget
 {
@@ -29,6 +31,9 @@ public:
     QLineEdit *field() const { return m_field; }
     QLineEdit *tagField() const { return m_tagField; }
     QLineEdit *searchField() const { return m_search; }
+    TodoFilterBar *filterBar() const { return m_filterBar; }
+    // Filtres en cours : recherche, tag, période.
+    TodoList::Filter filter() const;
     // ctrl-f : champ de recherche (sur le texte des tâches seulement).
     void focusSearch();
     QListWidget *pendingView() const { return m_pending; }
@@ -74,6 +79,7 @@ private:
     QLineEdit *m_field;
     QLineEdit *m_tagField;
     QLineEdit *m_search;
+    TodoFilterBar *m_filterBar;
     QAction *m_searchIcon;
     QScrollArea *m_scroll;
     QListWidget *m_pending;

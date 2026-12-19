@@ -9,14 +9,18 @@
 #include "notebook/NotebookSpace.h"
 #include "notebook/TodoDelegate.h"
 #include "notebook/TodoEditor.h"
+#include "notebook/TodoFilterBar.h"
 #include "notebook/TodoList.h"
 #include "notebook/TodoPage.h"
 #include "notebook/TodoTab.h"
 
 #include <QApplication>
+#include <QDateEdit>
+#include <QPushButton>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QTemporaryDir>
@@ -432,6 +436,94 @@ private Q_SLOTS:
         QVERIFY(m_window->notebook()->saveAll());
         QVERIFY(tabs()->currentEditor()->text() != text);   // écrit dans le fichier, pas de touche perdue dedans
         QVERIFY(!tabs()->currentEditor()->text().contains(QLatin1Char('\t')));
+    }
+
+    void filtresTagEtDates()
+    {
+        writeFile(m_path, R"({"type": "inkwell-todo", "version": 1, "tasks": [
+            {"id": "a", "text": "garage", "tag": "auto", "created": "2026-12-10"},
+            {"id": "b", "text": "pain", "tag": "maison", "created": "2026-11-01"},
+            {"id": "c", "text": "Paul", "created": "2026-12-02"},
+            {"id": "d", "text": "voiture", "tag": "auto", "done": true, "created": "2026-10-01", "doneAt": "2026-10-05"}]})");
+        open(m_path);
+        const QByteArray before = readFile(m_path);
+        TodoFilterBar *bar = page()->filterBar();
+        QListWidget *pending = page()->pendingView();
+        const auto visible = [](const QListWidget *view) {
+            QStringList out;
+            for (int row = 0; row < view->count(); ++row)
+                if (!view->item(row)->isHidden())
+                    out << view->item(row)->text();
+            return out;
+        };
+        QCOMPARE(bar->chips().size(), 3);                                   // auto, maison, sans tag
+        QCOMPARE(bar->chips().at(0)->text(), QStringLiteral("auto"));
+        QVERIFY(!bar->clearButton()->isVisible());
+        // Un seul tag à la fois ; deuxième clic : éteint.
+        bar->chips().at(0)->click();
+        QCOMPARE(visible(pending), QStringList{QStringLiteral("garage")});
+        QVERIFY(page()->doneView()->isVisible());                           // faite trouvée, montrée
+        QCOMPARE(visible(page()->doneView()), QStringList{QStringLiteral("voiture")});
+        QVERIFY(bar->clearButton()->isVisible());
+        bar->chips().at(2)->click();                                        // sans tag
+        QVERIFY(!bar->chips().at(0)->isChecked());
+        QCOMPARE(visible(pending), QStringList{QStringLiteral("Paul")});
+        bar->chips().at(2)->click();
+        QVERIFY(!bar->byTag());
+        QCOMPARE(visible(pending).size(), 3);
+        // Période par les champs du panneau : en cours pendant.
+        const QList<QDateEdit *> edits = bar->findChildren<QDateEdit *>();
+        QCOMPARE(edits.size(), 2);
+        edits.at(0)->setDate(QDate(2026, 12, 1));
+        QCOMPARE(bar->from(), QDate(2026, 12, 1));
+        QVERIFY(!bar->to().isValid());
+        QCOMPARE(bar->periodButton()->text(), QStringLiteral("depuis le 01/12/2026"));
+        QCOMPARE(visible(pending).size(), 3);                               // pas finies : en cours encore
+        QVERIFY(visible(page()->doneView()).isEmpty());                    // finie en octobre
+        edits.at(1)->setDate(QDate(2026, 12, 5));
+        QCOMPARE(bar->periodButton()->text(), QStringLiteral("01/12/2026 → 05/12/2026"));
+        QCOMPARE(visible(pending), (QStringList{QStringLiteral("pain"), QStringLiteral("Paul")}));
+        // Bornes à l'envers : remises dans l'ordre.
+        bar->setPeriod(QDate(2026, 12, 5), QDate(2026, 12, 1));
+        QCOMPARE(bar->from(), QDate(2026, 12, 1));
+        // Tout se cumule avec la recherche ; « Effacer les filtres » remet tout.
+        bar->chips().at(1)->click();                                        // maison
+        page()->searchField()->setText(QStringLiteral("PAIN"));
+        QCOMPARE(visible(pending), QStringList{QStringLiteral("pain")});
+        bar->clearButton()->click();
+        QVERIFY(!bar->isActive());
+        QCOMPARE(page()->searchField()->text(), QString());
+        QCOMPARE(bar->periodButton()->text(), QStringLiteral("Dates : toutes"));
+        QCOMPARE(edits.at(0)->date(), QDate(2000, 1, 1));                   // champ vidé (« — »)
+        QCOMPARE(visible(pending).size(), 3);
+        QVERIFY(!bar->clearButton()->isVisible());
+        QCOMPARE(readFile(m_path), before);                                 // filtrer n'écrit rien
+        // Tag allumé qui disparaît : filtre retiré.
+        bar->chips().at(1)->click();
+        QCOMPARE(visible(pending), QStringList{QStringLiteral("pain")});
+        list()->setTag(list()->indexOf(QStringLiteral("b")), QString());
+        QVERIFY(!bar->byTag());
+        QCOMPARE(bar->chips().size(), 2);                                   // auto, sans tag
+        QCOMPARE(visible(pending).size(), 3);
+    }
+
+    void raccourcisDePeriode()
+    {
+        using P = TodoFilterBar::Preset;
+        const QDate saturday(2026, 12, 19);
+        QCOMPARE(TodoFilterBar::preset(P::Week, saturday), std::pair(QDate(2026, 12, 14), QDate(2026, 12, 20)));
+        QCOMPARE(TodoFilterBar::preset(P::Week, QDate(2026, 12, 14)).first, QDate(2026, 12, 14));   // lundi
+        QCOMPARE(TodoFilterBar::preset(P::Week, QDate(2026, 12, 20)).first, QDate(2026, 12, 14));   // dimanche
+        QCOMPARE(TodoFilterBar::preset(P::Week, QDate(2026, 12, 31)), std::pair(QDate(2026, 12, 28), QDate(2027, 1, 3)));
+        QCOMPARE(TodoFilterBar::preset(P::Month, QDate(2028, 2, 10)), std::pair(QDate(2028, 2, 1), QDate(2028, 2, 29)));
+        QCOMPARE(TodoFilterBar::preset(P::Year, saturday), std::pair(QDate(2026, 1, 1), QDate(2026, 12, 31)));
+        // Boutons du panneau : plus d'« Aujourd'hui ».
+        open(m_path);
+        QStringList buttons;
+        for (const QPushButton *button : page()->filterBar()->findChildren<QPushButton *>())
+            buttons << button->text();
+        QCOMPARE(buttons, (QStringList{QStringLiteral("Cette semaine"), QStringLiteral("Ce mois"),
+                                       QStringLiteral("Cette année"), QStringLiteral("Toutes")}));
     }
 };
 

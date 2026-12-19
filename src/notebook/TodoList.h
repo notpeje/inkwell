@@ -20,6 +20,16 @@ public:
     static constexpr int UndoLimit = 200;
     static constexpr int TagLength = 6;   // caractères au plus d'un tag
 
+    // Filtres de la page, cumulés : texte (TodoList::matches), un tag, une période.
+    struct Filter
+    {
+        QString text;
+        bool byTag = false;   // vrai : seulement les tâches de tag (vide : sans tag)
+        QString tag;
+        QDate from, to;       // bornes comprises ; invalide : pas de borne
+        bool isActive() const { return !text.trimmed().isEmpty() || byTag || from.isValid() || to.isValid(); }
+    };
+
     explicit TodoList(QObject *parent = nullptr);
 
     // Texte vide : liste neuve. Faux (liste inchangée, error rempli) si illisible.
@@ -39,6 +49,14 @@ public:
     int indexOf(const QString &id) const;   // -1 si absente
     // Recherche dans le texte seul : chaque mot de query s'y trouve, sans casse ni accents.
     static bool matches(const QString &text, const QString &query);
+    // Vie de la tâche (création → fin, ou → today si elle n'est pas faite) et période [from, to]
+    // se croisent. Bornes et dates invalides : pas de limite de ce côté.
+    static bool overlaps(const QDate &created, const QDate &doneAt, const QDate &from, const QDate &to,
+                         const QDate &today);
+    bool accepts(int index, const Filter &filter, const QDate &today = QDate::currentDate()) const;
+    // Tags présents, sans doublons (casse ignorée), dans l'ordre alphabétique.
+    QStringList tags() const;
+    bool hasUntagged() const;
     // Tag tel qu'il est gardé : sans espaces, TagLength caractères au plus.
     static QString cleanTag(const QString &tag);
 

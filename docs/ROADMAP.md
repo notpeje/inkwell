@@ -327,6 +327,12 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Page soignée : titre, lignes hautes à rond, date de création ou de fin, crayon et corbeille au survol
 - [x] Recherche sur le texte des tâches seulement (ctrl-f), sans casse ni accents
 - [x] Petit tag facultatif (6 caractères) saisi devant le texte, montré en pastille de couleur ; modifié avec le texte
+
+## Étape 46 — Filtres de la liste de tâches
+- [x] Pastilles des tags présents (et « sans tag ») : un seul tag à la fois
+- [x] Période « du … au … » (calendrier, raccourcis) : tâches en cours pendant la période
+- [x] Recherche, tag et période cumulés ; « Effacer les filtres »
+- [x] Tests
 - [x] ctrl-alt-k (`notebook:todo`) ouvre la liste, refaite si elle a été supprimée
 - [x] Tests
 

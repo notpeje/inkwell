@@ -115,6 +115,7 @@ add_library(inkwell_core STATIC
     src/notebook/DrawingTab.cpp src/notebook/DrawingTab.h
     src/notebook/TodoDelegate.cpp src/notebook/TodoDelegate.h
     src/notebook/TodoEditor.cpp src/notebook/TodoEditor.h
+    src/notebook/TodoFilterBar.cpp src/notebook/TodoFilterBar.h
     src/notebook/TodoList.cpp src/notebook/TodoList.h
     src/notebook/TodoPage.cpp src/notebook/TodoPage.h
     src/notebook/TodoTab.cpp src/notebook/TodoTab.h

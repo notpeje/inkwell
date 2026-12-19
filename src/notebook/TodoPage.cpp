@@ -3,6 +3,7 @@
 #include "editor/Theme.h"
 #include "notebook/TodoDelegate.h"
 #include "notebook/TodoEditor.h"
+#include "notebook/TodoFilterBar.h"
 #include "notebook/TodoList.h"
 #include "ui/AppStyle.h"
 
@@ -63,6 +64,7 @@ TodoPage::TodoPage(QWidget *parent)
     , m_field(new QLineEdit(this))
     , m_tagField(new QLineEdit(this))
     , m_search(new QLineEdit(this))
+    , m_filterBar(new TodoFilterBar(this))
     , m_scroll(new QScrollArea(this))
     , m_pending(new QListWidget(this))
     , m_doneToggle(new QToolButton(this))
@@ -109,6 +111,12 @@ TodoPage::TodoPage(QWidget *parent)
     m_search->setToolTip(tr("Rechercher dans le texte des tâches (ctrl-f) ; échap efface"));
     m_search->installEventFilter(this);
     connect(m_search, &QLineEdit::textChanged, this, &TodoPage::rebuild);
+    connect(m_filterBar, &TodoFilterBar::changed, this, &TodoPage::rebuild);
+    connect(m_filterBar, &TodoFilterBar::clearRequested, this, [this] {
+        m_filterBar->clear();
+        m_search->clear();
+        rebuild();
+    });
 
     for (QListWidget *view : {m_pending, m_done}) {
         view->setItemDelegate(m_delegate);
@@ -223,7 +231,9 @@ TodoPage::TodoPage(QWidget *parent)
     entry->addWidget(m_tagField);
     entry->addWidget(m_field, 1);
     layout->addLayout(entry);
-    layout->addSpacing(16);
+    layout->addSpacing(12);
+    layout->addWidget(m_filterBar);
+    layout->addSpacing(10);
     layout->addWidget(m_scroll, 1);
     auto *outer = new QHBoxLayout(this);
     outer->setContentsMargins(32, 0, 32, 0);
@@ -257,6 +267,7 @@ void TodoPage::setTheme(const Theme &theme)
     m_delegate->setTagColors({theme.ansi[9], theme.ansi[10], theme.ansi[11], theme.ansi[12], theme.ansi[13],
                               theme.ansi[14]});
     m_searchIcon->setIcon(magnifier(theme.comment));
+    m_filterBar->setTheme(theme, [this](const QString &tag) { return m_delegate->tagColor(tag); });
     m_delegate->setColors(theme.accent(), theme.comment);
     QPalette dim = p;
     for (const QPalette::ColorRole role : {QPalette::WindowText, QPalette::ButtonText})
@@ -287,8 +298,25 @@ QStringList TodoPage::selectedIds() const
     return ids;
 }
 
+TodoList::Filter TodoPage::filter() const
+{
+    TodoList::Filter f;
+    f.text = m_search->text();
+    f.byTag = m_filterBar->byTag();
+    f.tag = m_filterBar->tag();
+    f.from = m_filterBar->from();
+    f.to = m_filterBar->to();
+    return f;
+}
+
 void TodoPage::rebuild()
 {
+    {
+        // Pastilles des tags présents ; un tag allumé disparu s'éteint, sans rappel ici.
+        const QSignalBlocker block(m_filterBar);
+        m_filterBar->setTags(m_list->tags(), m_list->hasUntagged());
+    }
+    m_filterBar->setVisible(m_list->count() > 0);
     const auto state = [](const QListWidget *view) {
         QSet<QString> selected;
         for (const QListWidgetItem *item : view->selectedItems())
@@ -331,7 +359,9 @@ void TodoPage::rebuild()
         return n;
     };
     QString summary;
-    if (m_search->text().trimmed().isEmpty()) {
+    const bool filtered = filter().isActive();
+    m_filterBar->setClearShown(filtered);
+    if (!filtered) {
         summary = pending == 0 ? tr("Rien à faire") : tr("%n à faire", nullptr, pending);
         if (done > 0)
             summary += QStringLiteral("  ·  ") + tr("%n faite(s)", nullptr, done);
@@ -347,6 +377,7 @@ void TodoPage::rebuild()
 void TodoPage::fill(QListWidget *view, int from, int to)
 {
     const bool done = view == m_done;
+    const TodoList::Filter current = filter();
     view->clear();
     for (int i = from; i < to; ++i) {
         auto *item = new QListWidgetItem(m_list->text(i), view);   // à la liste
@@ -359,7 +390,7 @@ void TodoPage::fill(QListWidget *view, int from, int to)
             flags |= Qt::ItemIsDragEnabled;
         item->setFlags(flags);
         item->setCheckState(done ? Qt::Checked : Qt::Unchecked);
-        item->setHidden(!TodoList::matches(m_list->text(i), m_search->text()));
+        item->setHidden(!m_list->accepts(i, current));
     }
     // Toute la liste visible : la zone qui défile est la page.
     int height = 0;
@@ -372,7 +403,7 @@ void TodoPage::fill(QListWidget *view, int from, int to)
 void TodoPage::updateDoneToggle()
 {
     // Pendant une recherche : faites trouvées montrées, même repliées.
-    const bool searching = !m_search->text().trimmed().isEmpty();
+    const bool searching = filter().isActive();
     int done = 0;
     for (int row = 0; row < m_done->count(); ++row)
         done += m_done->item(row)->isHidden() ? 0 : 1;

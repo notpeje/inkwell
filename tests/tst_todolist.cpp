@@ -217,6 +217,68 @@ private Q_SLOTS:
                                      .value(QStringLiteral("tasks")).toArray().at(0).toObject();
         QCOMPARE(task.value(QStringLiteral("created")).toString(), QDate::currentDate().toString(Qt::ISODate));
     }
+
+    void periode()
+    {
+        const QDate today(2026, 12, 19);
+        const QDate from(2026, 12, 1), to(2026, 12, 15);
+        const auto d = [](int month, int day) { return QDate(2026, month, day); };
+        // En cours pendant la période : la vie de la tâche la croise.
+        QVERIFY(TodoList::overlaps(d(11, 25), d(12, 5), from, to, today));    // commencée avant, finie dedans
+        QVERIFY(TodoList::overlaps(d(11, 1), d(12, 31), from, to, today));    // couvre toute la période
+        QVERIFY(TodoList::overlaps(d(12, 10), {}, from, to, today));          // pas finie : jusqu'à aujourd'hui
+        QVERIFY(TodoList::overlaps(d(11, 1), {}, from, to, today));
+        QVERIFY(TodoList::overlaps(d(12, 15), {}, from, to, today));          // bornes comprises
+        QVERIFY(TodoList::overlaps(d(11, 1), d(12, 1), from, to, today));
+        QVERIFY(!TodoList::overlaps(d(12, 16), {}, from, to, today));         // créée après
+        QVERIFY(!TodoList::overlaps(d(11, 1), d(11, 30), from, to, today));   // finie avant
+        // Une seule borne.
+        QVERIFY(TodoList::overlaps(d(11, 1), d(12, 2), from, {}, today));
+        QVERIFY(!TodoList::overlaps(d(11, 1), d(11, 2), from, {}, today));
+        QVERIFY(TodoList::overlaps(d(12, 15), {}, {}, to, today));
+        QVERIFY(!TodoList::overlaps(d(12, 16), {}, {}, to, today));
+        // Dates absentes : pas de limite de ce côté.
+        QVERIFY(TodoList::overlaps({}, {}, from, to, today));
+    }
+
+    void filtres()
+    {
+        TodoList list;
+        QVERIFY(list.fromJson(R"({"type": "inkwell-todo", "tasks": [
+            {"id": "a", "text": "garage", "tag": "Auto", "created": "2026-12-10"},
+            {"id": "b", "text": "pain", "tag": "maison", "created": "2026-11-01"},
+            {"id": "c", "text": "Paul", "created": "2026-12-02"},
+            {"id": "d", "text": "voiture", "tag": "auto", "done": true, "created": "2026-10-01", "doneAt": "2026-10-05"}]})"));
+        QCOMPARE(list.tags(), (QStringList{QStringLiteral("Auto"), QStringLiteral("maison")}));   // sans doublon, triés
+        QVERIFY(list.hasUntagged());
+        const QDate today(2026, 12, 19);
+        const auto shown = [&](const TodoList::Filter &f) {
+            QStringList out;
+            for (int i = 0; i < list.count(); ++i)
+                if (list.accepts(i, f, today))
+                    out << list.text(i);
+            return out;
+        };
+        TodoList::Filter f;
+        QVERIFY(!f.isActive());
+        QCOMPARE(shown(f).size(), 4);
+        f.byTag = true;
+        f.tag = QStringLiteral("AUTO");                                     // casse ignorée
+        QVERIFY(f.isActive());
+        QCOMPARE(shown(f), (QStringList{QStringLiteral("garage"), QStringLiteral("voiture")}));
+        f.tag.clear();                                                      // sans tag
+        QCOMPARE(shown(f), QStringList{QStringLiteral("Paul")});
+        f.byTag = false;
+        f.from = QDate(2026, 12, 1);
+        f.to = QDate(2026, 12, 15);
+        QCOMPARE(shown(f), (QStringList{QStringLiteral("garage"), QStringLiteral("pain"), QStringLiteral("Paul")}));
+        f.byTag = true;                                                     // tout se cumule
+        f.tag = QStringLiteral("auto");
+        f.text = QStringLiteral("GAR");
+        QCOMPARE(shown(f), QStringList{QStringLiteral("garage")});
+        f.text = QStringLiteral("auto");                                    // le texte ne cherche pas le tag
+        QVERIFY(shown(f).isEmpty());
+    }
 };
 
 QTEST_MAIN(TestTodoList)
