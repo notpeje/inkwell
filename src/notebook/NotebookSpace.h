@@ -92,6 +92,12 @@ public:
     // dir vide : dossier demandé par le modèle, sinon racine du cahier.
     void newNote(const QString &dir = {});
     void newDrawing();
+    // La liste de tâches du cahier, une seule, à sa racine : toujours présente (refaite à
+    // l'ouverture du cahier si elle manque) ; ctrl-alt-k l'ouvre.
+    void openTodo();
+    QString todoPath() const;
+    // Crée la liste vide si elle n'existe pas ; faux (message émis) si impossible.
+    bool ensureTodo();
     // Crée un dessin à côté de la note courante et y insère son lien.
     void insertDrawing();
     // Suit le lien sous le curseur ; une note absente est créée.
@@ -101,12 +107,12 @@ public:
     void toggleTable();
     void closeTable();
     bool isTableShown() const;
-    // ctrl-f dans le tableau : son filtre ; faux s'il n'est pas affiché.
+    // ctrl-f dans le tableau ou la liste de tâches : son filtre ; faux s'il n'y en a pas d'affiché.
     bool focusTableFilter();
-    // Commande d'édition appliquée au dessin ou au tableau affiché ; faux s'il n'y en a pas, ou si elle
+    // Commande d'édition appliquée au dessin, à la liste de tâches ou au tableau affiché ; faux s'il n'y en a pas, ou si elle
     // n'y a pas de sens.
     bool runDrawingCommand(const QString &id);
-    // Éditeur affiché, sauf si un dessin ou le tableau le couvre.
+    // Éditeur affiché, sauf si un dessin, une liste de tâches ou le tableau le couvre.
     EditorTab *textEditor() const;
     // Réécrit la note affichée par l'IA (client non propriétaire) : proposition à droite, à
     // la place de l'aperçu, remplaçant la note seulement si elle est acceptée. Draft : rédige
@@ -149,6 +155,8 @@ private:
     void showEditor(EditorTab *editor);
     // Pose ou retire la page de dessin, selon le nom du fichier.
     void updateDrawing(EditorTab *editor);
+    // Pose ou retire la page de tâches, selon le nom du fichier.
+    void updateTodo(EditorTab *editor);
     void followLink(EditorTab *editor, const WikiLinks::Link &link);
     // Fichier ou dossier renommé : les liens qui y menaient suivent.
     void updateLinks(const QString &from, const QString &to);

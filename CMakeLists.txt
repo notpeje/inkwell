@@ -113,6 +113,11 @@ add_library(inkwell_core STATIC
     src/draw/ToolIcons.cpp src/draw/ToolIcons.h
     src/notebook/BacklinkFinder.cpp src/notebook/BacklinkFinder.h
     src/notebook/DrawingTab.cpp src/notebook/DrawingTab.h
+    src/notebook/TodoDelegate.cpp src/notebook/TodoDelegate.h
+    src/notebook/TodoEditor.cpp src/notebook/TodoEditor.h
+    src/notebook/TodoList.cpp src/notebook/TodoList.h
+    src/notebook/TodoPage.cpp src/notebook/TodoPage.h
+    src/notebook/TodoTab.cpp src/notebook/TodoTab.h
     src/notebook/ArchivePrompts.cpp src/notebook/ArchivePrompts.h
     src/notebook/NotebookArchive.cpp src/notebook/NotebookArchive.h
     src/notebook/NotebookClaim.cpp src/notebook/NotebookClaim.h

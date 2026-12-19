@@ -13,6 +13,9 @@
 #include "notebook/BacklinkFinder.h"
 #include "notebook/FrontMatter.h"
 #include "notebook/DrawingTab.h"
+#include "notebook/TodoList.h"
+#include "notebook/TodoPage.h"
+#include "notebook/TodoTab.h"
 #include "notebook/NewNoteDialog.h"
 #include "notebook/NoteLinks.h"
 #include "notebook/NoteSaver.h"
@@ -85,7 +88,7 @@ NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
     m_fileTree->setHiddenFilesShown(false);
     m_fileTree->setDrawingsOffered(true);
     // Un remplacement dans leur JSON les abîmerait.
-    m_search->setSkippedSuffixes({DrawingTab::suffix()});
+    m_search->setSkippedSuffixes({DrawingTab::suffix(), TodoTab::suffix()});
     m_fileTree->setRootPath(m_dir);
     m_askNote = [this](const QStringList &templates) -> NewNote {
         NewNoteDialog dialog(templates, this);
@@ -141,6 +144,8 @@ void NotebookSpace::abandon()
     for (EditorTab *editor : m_tabs->editors())
         if (DrawingTab *drawing = DrawingTab::of(editor))
             drawing->sync();
+        else if (TodoTab *todo = TodoTab::of(editor))
+            todo->sync();
     m_backups->flush();
     // Avant les onglets, dont la fermeture efface les copies. Dossier rendu : proposé à la
     // prochaine ouverture du cahier.
@@ -248,16 +253,22 @@ void NotebookSpace::connectParts()
     connect(m_tabs, &EditorTabs::fileShown, this, &NotebookSpace::closeTable);
     connect(m_search, &SearchController::resultsShown, this, &NotebookSpace::closeTable);
     connect(m_tabs, &EditorTabs::editorOpened, this, [this](EditorTab *editor) {
-        connect(editor, &EditorTab::filePathChanged, this, [this, editor] { updateDrawing(editor); });
+        connect(editor, &EditorTab::filePathChanged, this, [this, editor] {
+            updateDrawing(editor);
+            updateTodo(editor);
+        });
         auto *links = new NoteLinks(editor, m_notes);
         links->setTheme(m_theme);
         connect(links, &NoteLinks::followRequested, this,
                 [this, editor](const WikiLinks::Link &link) { followLink(editor, link); });
         updateDrawing(editor);
+        updateTodo(editor);
     });
     connect(m_tabs, &EditorTabs::editorClosing, this, [](EditorTab *editor) {
         if (DrawingTab *drawing = DrawingTab::of(editor))
             drawing->sync();
+        else if (TodoTab *todo = TodoTab::of(editor))
+            todo->sync();
     });
     connect(m_search, &SearchController::resultsShown, this, [this] {
         closeMarkdown();
@@ -332,8 +343,31 @@ bool NotebookSpace::runDrawingCommand(const QString &id)
             m_table->copyCell();
         return true;   // rien d'autre n'a de sens, et surtout pas sur la note cachée
     }
+    if (const TodoTab *todo = TodoTab::of(m_tabs->currentEditor()))
+        return todo->isActive() && todo->page()->runCommand(id);
     const DrawingTab *drawing = DrawingTab::of(m_tabs->currentEditor());
     return drawing && drawing->isActive() && drawing->page()->runCommand(id);
+}
+
+void NotebookSpace::updateTodo(EditorTab *editor)
+{
+    TodoTab *todo = TodoTab::of(editor);
+    if (TodoTab::supports(editor->filePath()) == (todo != nullptr))
+        return;
+    if (todo) {   // renommé : redevient du texte
+        todo->remove();
+    } else {
+        todo = new TodoTab(editor);
+        todo->setTheme(m_theme);
+        connect(todo, &TodoTab::message, this, &NotebookSpace::message);
+        connect(m_saver, &NoteSaver::flushing, todo, &TodoTab::sync);
+        connect(todo, &TodoTab::activeChanged, this, [this, editor] {
+            if (editor == m_tabs->currentEditor())
+                showEditor(editor);
+        });
+    }
+    if (editor == m_tabs->currentEditor())
+        showEditor(editor);
 }
 
 void NotebookSpace::updateDrawing(EditorTab *editor)
@@ -364,6 +398,7 @@ void NotebookSpace::updateDrawing(EditorTab *editor)
 void NotebookSpace::restore()
 {
     m_templates.installDefaults(QDir(stateDir(m_dir)).filePath(QStringLiteral("templates")));
+    ensureTodo();
     const SessionStore::Session session = m_sessions.session({});
     const QDir root(m_dir);
     EditorTab *current = nullptr;
@@ -445,6 +480,8 @@ void NotebookSpace::applySettings(const EditorSettings &settings, const Theme &t
     for (EditorTab *editor : m_tabs->editors()) {
         if (DrawingTab *drawing = DrawingTab::of(editor))
             drawing->setTheme(theme);
+        if (TodoTab *todo = TodoTab::of(editor))
+            todo->setTheme(theme);
         if (auto *links = editor->findChild<NoteLinks *>(Qt::FindDirectChildrenOnly))
             links->setTheme(theme);
     }
@@ -504,6 +541,32 @@ void NotebookSpace::newDrawing()
     m_fileActions->newDrawing(m_dir, DrawingTab::suffix());
 }
 
+QString NotebookSpace::todoPath() const
+{
+    // Nom fixe, pas traduit : la même liste quelle que soit la langue.
+    return QDir(m_dir).filePath(QStringLiteral("Tâches") + TodoTab::suffix());
+}
+
+bool NotebookSpace::ensureTodo()
+{
+    QFile file(todoPath());
+    if (file.exists())
+        return true;
+    const QByteArray json = TodoList().toJson();
+    if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)   // jamais par-dessus une autre
+        || file.write(json) != json.size() || !file.flush()) {
+        Q_EMIT message(tr("Impossible de créer %1 : %2").arg(QFileInfo(file).fileName(), file.errorString()));
+        return false;
+    }
+    return true;
+}
+
+void NotebookSpace::openTodo()
+{
+    if (ensureTodo())   // supprimée depuis l'ouverture du cahier : refaite
+        m_tabs->openFile(todoPath());
+}
+
 void NotebookSpace::insertDrawing()
 {
     EditorTab *editor = textEditor();
@@ -532,6 +595,10 @@ bool NotebookSpace::isTableShown() const
 
 bool NotebookSpace::focusTableFilter()
 {
+    if (const TodoTab *todo = TodoTab::of(m_tabs->currentEditor()); todo && todo->isActive() && !isTableShown()) {
+        todo->page()->focusSearch();
+        return true;
+    }
     if (!isTableShown())
         return false;
     m_table->focusFilter();

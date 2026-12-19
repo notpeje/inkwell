@@ -187,6 +187,7 @@ palette de commandes (ctrl-shift-p) les montre aussi.
 | alt-enter (ou ctrl-clic) | suivre le lien `[[…]]` |
 | ctrl-alt-b | notes qui mènent ici |
 | ctrl-alt-n / ctrl-alt-e | nouveau dessin / inséré dans la note |
+| ctrl-alt-k | liste de tâches du cahier |
 | ctrl-alt-g | tableau des fiches |
 
 ## Configuration

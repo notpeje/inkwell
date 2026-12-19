@@ -129,6 +129,8 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("terminal:focus"), {QStringLiteral("alt-`"), QStringLiteral("alt-²")}},
         {QStringLiteral("notebook:new-drawing"), {QStringLiteral("ctrl-alt-n")}},
         {QStringLiteral("notebook:insert-drawing"), {QStringLiteral("ctrl-alt-e")}},
+        // ctrl-alt-t ouvre un terminal et ctrl-alt-l verrouille l'écran sous Xfce.
+        {QStringLiteral("notebook:todo"), {QStringLiteral("ctrl-alt-k")}},
         {QStringLiteral("notebook:follow-link"), {QStringLiteral("alt-enter")}},
         {QStringLiteral("notebook:backlinks"), {QStringLiteral("ctrl-alt-b")}},
         {QStringLiteral("notebook:table"), {QStringLiteral("ctrl-alt-g")}},

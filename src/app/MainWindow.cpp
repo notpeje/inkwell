@@ -334,7 +334,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
         {tr("&Affichage"),
          {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"),
           QStringLiteral("encoding-selector:show"), QStringLiteral("theme-selector:show"), QStringLiteral("-"),
-          QStringLiteral("notebook:toggle"), QStringLiteral("notebook:new-drawing"),
+          QStringLiteral("notebook:toggle"), QStringLiteral("notebook:new-drawing"), QStringLiteral("notebook:todo"),
           QStringLiteral("notebook:insert-drawing"), QStringLiteral("notebook:follow-link"),
           QStringLiteral("notebook:backlinks"), QStringLiteral("notebook:table"), QStringLiteral("notebook:ai-rewrite"),
           QStringLiteral("notebook:ai-draft"), QStringLiteral("-"),
@@ -575,6 +575,7 @@ void MainWindow::registerViewCommands()
     };
     note("notebook:new-drawing", tr("Nouveau dessin…"), &NotebookSpace::newDrawing);
     note("notebook:insert-drawing", tr("Insérer un nouveau dessin…"), &NotebookSpace::insertDrawing);
+    note("notebook:todo", tr("Liste de tâches"), &NotebookSpace::openTodo);
     note("notebook:follow-link", tr("Suivre le lien"), &NotebookSpace::followLinkAtCaret);
     note("notebook:backlinks", tr("Notes qui mènent ici…"), &NotebookSpace::toggleBacklinks);
     note("notebook:table", tr("Tableau des fiches"), &NotebookSpace::toggleTable);

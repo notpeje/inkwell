@@ -321,6 +321,15 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests
 - [ ] Essai à la main avec le vrai modèle (mail réel dans une fiche Contact, puis Projet)
 
+## Étape 45 — Listes de tâches
+- [x] Une liste par cahier : `Tâches.todo` à la racine (JSON, champs inconnus gardés), créée si elle manque, montrée comme une page ; texte en mode code
+- [x] Ajouter, cocher, modifier, supprimer, réordonner (glisser, ctrl-haut/bas), annuler ; faites repliées en bas
+- [x] Page soignée : titre, lignes hautes à rond, date de création ou de fin, crayon et corbeille au survol
+- [x] Recherche sur le texte des tâches seulement (ctrl-f), sans casse ni accents
+- [x] Petit tag facultatif (6 caractères) saisi devant le texte, montré en pastille de couleur ; modifié avec le texte
+- [x] ctrl-alt-k (`notebook:todo`) ouvre la liste, refaite si elle a été supprimée
+- [x] Tests
+
 ## Plus tard (hors MVP, architecture prévue)
 - Dessins : retouches de l'utilisateur après usage, flèches accrochées aux formes (reste de l'étape 36)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas

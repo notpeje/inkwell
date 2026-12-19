@@ -1544,3 +1544,57 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
   ne commence pas au milieu d'une date et ne déborde pas sur un nombre collé par un point ou un tiret.
   Une adresse mail perdue n'est plus retrouvée dans une autre qui la contient (« jo@ » dans « bijo@ ») :
   comparaison d'adresses entières. Tests : `tst_ainotewriter::gardeFouRedaction` (5 nouveaux cas).
+
+## 2026-12-19 — Étape 45 : listes de tâches
+
+**Fait**
+- Une seule liste par cahier, `Tâches.todo` à sa racine (JSON `{"type": "inkwell-todo", "version": 1,
+  "tasks": [...]}`, tâche : `id`, `text`, `done`, `created`, `doneAt`), créée à l'ouverture du cahier si elle
+  manque (`NotebookSpace::ensureTodo`), montrée comme une page sur le modèle des dessins.
+- `TodoList` (modèle pur, annulation par instantanés), `TodoPage` (champ, listes à faire et faites),
+  `TodoTab` (page posée sur l'`EditorTab`, même mécanique que `DrawingTab` : enregistrement auto, conflits,
+  copies de secours, session, renommage passent par l'éditeur caché).
+- Commande `notebook:todo` (`ctrl-alt-k`) : ouvre la liste, la refait si elle a été supprimée ; recherche sans
+  les `.todo`.
+- Commandes de la fenêtre routées vers la page (`runDrawingCommand`) : annuler/rétablir, copier/couper/coller
+  (une tâche par ligne), tout sélectionner, déplacer, supprimer la ligne, échap ; dans un champ, celles du champ.
+- Page refaite après un premier essai jugé pas beau : titre « Tâches » et décompte, champ détaché du fond,
+  une seule zone qui défile (listes à hauteur de leur contenu, faites juste dessous), lignes de 40 px dessinées
+  par `TodoDelegate` (rond, filet, date « créée hier, 17:40 » / « faite 12 déc. », dates complètes en
+  bulle) ; crayon et corbeille au survol, demandés pour rendre modifier et supprimer visibles.
+- `TodoList::created`, `TodoList::doneAt`.
+- Recherche demandée « par le texte uniquement » : champ « Rechercher » dans l'en-tête, `ctrl-f` y va
+  (`NotebookSpace::focusTableFilter`) ; `TodoList::matches` (tous les mots, sans casse ni accents) ; lignes
+  cachées, décompte « n tâche(s) trouvée(s) », faites trouvées montrées même repliées ; échap efface.
+- Champ de recherche refait (jugé pas beau) : loupe dessinée, même hauteur et même fond que le champ d'ajout,
+  à droite du titre ; décompte sous le titre. Pas de filet sous la dernière ligne affichée.
+- Tag demandé « juste avant le texte, 6 caractères max » : champ `tag` (6 au plus, sans espaces) devant le
+  champ d'ajout, vidé avec lui ; clé `"tag"` de la tâche, absente plutôt que vide ; `TodoList::tag`,
+  `setTag`, `cleanTag` (coupe un tag trop long écrit à la main). Pastille colorée devant le texte (couleurs
+  vives du terminal du thème, choisies par le tag) ; textes alignés sur la plus large pastille de la liste.
+  Changement par clic sur la pastille ou clic droit (dialogue). La recherche ne regarde pas le tag.
+- Tab ne passait pas du tag au texte : la page est enfant de l'éditeur, et `QsciScintillaBase::focusNextPrevChild`
+  refuse (tab sert au texte). `TodoPage::focusNextPrevChild` fait le tour elle-même : tag, texte, listes
+  affichées, recherche (shift-tab à l'envers).
+- Tests : `tst_todolist`, `tst_todotab` (dont dates et clics sur le rond, le crayon, la corbeille).
+
+**Choix**
+- `ctrl-alt-k` et pas `ctrl-alt-t` (terminal de Xfce) ni `ctrl-alt-l` (verrouillage).
+- Une seule liste, voulue par l'utilisateur : pas de « nouvelle liste », nom fixe non traduit. Un autre `.todo`
+  posé à la main s'affiche quand même comme une liste.
+- Tâches faites rangées après les tâches à faire dans le fichier même : l'ordre du JSON est celui de la page.
+- La page accepte toute touche qu'un enfant laisse passer : `QLineEdit` laisse remonter Entrée, qui
+  s'écrivait dans le JSON caché (trouvé par le test).
+
+**Reste à faire**
+- Essai à la main (créer, glisser, fermer et rouvrir).
+- Plus tard si besoin : échéances et priorités, sous-tâches, liens `[[note]]` dans une tâche.
+- Modifier une tâche modifie aussi son tag (demande) : `TodoEditor`, tag et texte côte à côte sur la ligne,
+  à leur place ; tab de l'un à l'autre (`focusNextPrevChild`), entrée valide, échap annule (y compris par la
+  commande `editor:consolidate-selections`), focus parti ailleurs valide. `TodoDelegate` laisse de côté son
+  filtre habituel pour cet éditeur (il fermait au premier tab) et n'écrit pas dans le modèle : `taskEdited`
+  → `TodoList::update`, texte et tag en une seule annulation.
+- Dates simplifiées (demande) : jour seul, sans heure ni « créée » / « faite » devant, pour laisser la place au
+  texte, au format JJ/MM/AAAA (« 12/12/2026 », demandé) ; tâche faite : début et fin (« 02/12/2026 → 12/12/2026 ») ; détail dans la bulle. Écrites aussi sans l'heure dans le
+  fichier (`2026-12-19`) ; `TodoList::created` / `doneAt` rendent un `QDate` et lisent encore les dates avec
+  heure des premières listes.

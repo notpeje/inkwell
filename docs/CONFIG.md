@@ -140,6 +140,21 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
   lisible par Excalidraw. Outils : `V` sélection, `R` rectangle, `E` ellipse, `A` flèche, `L` ligne,
   `P` crayon, `T` texte ; `ctrl-d` duplique, `ctrl-1` montre tout. La recherche et le remplacement
   laissent les dessins de côté. En mode code, un `.excalidraw` reste du texte (JSON).
+- Le cahier a une liste de tâches, une seule : `Tâches.todo` à sa racine (JSON), créée à l'ouverture du
+  cahier si elle manque, montrée comme une page ; `ctrl-alt-k` l'ouvre. Devant le champ d'ajout, un petit
+  champ « tag » (6 caractères au plus, sans espaces, facultatif) : le tag s'affiche en pastille de couleur
+  devant le texte (même tag, même couleur). Modifier une tâche (crayon, `F2`, double-clic) ouvre son tag et
+  son texte côte à côte : tab passe de l'un à l'autre, entrée valide, échap annule, cliquer ailleurs valide ;
+  le clic sur la pastille ou le clic droit « Changer le tag… » ne change que le tag. Entrée ajoute la tâche tapée ; flèche
+  bas descend dans la liste. Chaque ligne montre une date seule, sans heure (JJ/MM/AAAA : « 12/12/2026 » de création ; « 02/12/2026 → 12/12/2026 », début et
+  fin, une fois faite ; détail au
+  survol) et, au survol, un crayon (modifier) et une corbeille (supprimer). Clic sur le rond ou espace coche ;
+  entrée, `F2` ou double-clic modifie, suppr supprime, glisser ou `ctrl-haut`/`ctrl-bas` réordonne, `ctrl-z`
+  annule. Les tâches faites passent en bas, repliées sous « Faites (n) » ; leur clic droit les supprime
+  toutes. Coller plusieurs lignes ajoute une tâche par ligne (`- [ ]` retiré). `ctrl-f` (ou le champ
+  « Rechercher » en haut) filtre sur le texte des tâches seulement (pas le tag) : chaque mot doit s'y trouver, sans casse
+  ni accents ; les faites trouvées sont montrées même repliées ; échap efface. La recherche du cahier laisse
+  les listes de côté ; en mode code, un `.todo` reste du texte.
 - `[[Paul]]` est un lien vers la note `Paul`, où qu'elle soit ; complétion après `[[`. Deux notes du même
   nom : `[[Contacts/Paul]]`. `[[Paul#Titre]]` va au titre, `[[Paul|lui]]` change le texte de l'aperçu.
   `ctrl-clic` ou `alt-enter` suit le lien ; une note absente (autre couleur) est créée à côté de celle-ci.
@@ -399,6 +414,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `notebook:toggle` | `ctrl-shift-n` | Affichage | passer du code au cahier et inversement |
 | `notebook:new-drawing` | `ctrl-alt-n` | Affichage | nouveau dessin (mode cahier) |
 | `notebook:insert-drawing` | `ctrl-alt-e` | Affichage | nouveau dessin, inséré dans la note (mode cahier) |
+| `notebook:todo` | `ctrl-alt-k` | Affichage | liste de tâches du cahier (mode cahier) |
 | `notebook:follow-link` | `alt-enter` | Affichage | suivre le lien `[[…]]` sous le curseur (mode cahier) |
 | `notebook:backlinks` | `ctrl-alt-b` | Affichage | notes qui mènent ici (mode cahier) |
 | `notebook:table` | `ctrl-alt-g` | Affichage | tableau des fiches, ou retour aux notes (mode cahier) |
