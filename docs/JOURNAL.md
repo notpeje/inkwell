@@ -1534,3 +1534,13 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 **Fait**
 - Version 0.6.2 : IA dans le cahier, réécrire la note (étape 43) et rédiger une fiche d'après un texte collé
   (étape 44), avec validation.
+
+## 2026-12-19 — Correctif : garde-fou de la rédaction de fiche
+
+- Correctif : le garde-fou du mode Rédaction (`AiNoteWriter::check`) prenait pour un numéro de
+  téléphone deux dates à la suite (« 2026-12-05 2026-12-12 ») ou une date et une heure à points
+  (« 05.12.2026 14.30 »), et lisait deux numéros à la suite comme un seul : fiche correcte refusée
+  (« numéro perdu »). Le motif borne désormais les chiffres (« 0 » et 8 à 10 chiffres, « + » et 9 à 15 en tout),
+  ne commence pas au milieu d'une date et ne déborde pas sur un nombre collé par un point ou un tiret.
+  Une adresse mail perdue n'est plus retrouvée dans une autre qui la contient (« jo@ » dans « bijo@ ») :
+  comparaison d'adresses entières. Tests : `tst_ainotewriter::gardeFouRedaction` (5 nouveaux cas).

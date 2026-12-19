@@ -337,6 +337,9 @@ private Q_SLOTS:
         QTest::newRow("correcte") << Pasted << Drafted << QString();
         QTest::newRow("mail perdu") << Pasted << QString(Drafted).replace("paul.martin@atelier-lumiere.fr", "")
                                     << QStringLiteral("paul.martin@atelier-lumiere.fr");
+        // Une adresse perdue n'est pas retrouvée dans une autre plus longue qui la contient.
+        QTest::newRow("mail dans un autre") << QStringLiteral("jo@atelier.fr, bijo@atelier.fr\n")
+                                            << QStringLiteral("mail : bijo@atelier.fr\n") << QStringLiteral("jo@atelier.fr");
         QTest::newRow("mail en majuscules") << Pasted << QString(Drafted).replace("paul.martin", "Paul.Martin") << QString();
         QTest::newRow("téléphone perdu") << Pasted << QString(Drafted).replace("06 12 34 56 78", "")
                                          << QStringLiteral("5678");
@@ -347,6 +350,19 @@ private Q_SLOTS:
         // Une date n'est pas un numéro.
         QTest::newRow("date") << QStringLiteral("Rendez-vous le 2026-12-18 14:30, 20261218 1430.\n")
                               << QStringLiteral("Rendez-vous.\n") << QString();
+        // Dates à la suite, ou date et heure à points, remises en AAAA-MM-JJ comme le demande
+        // la consigne : ce ne sont pas des numéros.
+        QTest::newRow("dates à la suite") << QStringLiteral("Réunions : 2026-12-05 2026-12-12\n")
+                                          << QStringLiteral("Réunions le 2026-12-05 et le 2026-12-12.\n") << QString();
+        QTest::newRow("date à points") << QStringLiteral("RDV le 05.12.2026 14.30\n")
+                                       << QStringLiteral("RDV le 2026-12-05 à 14:30.\n") << QString();
+        // Fixe et portable sur une ligne de signature, rangés chacun dans sa propriété.
+        QTest::newRow("deux numéros à la suite")
+            << QStringLiteral("Tél. 01 23 45 67 89  06 12 34 56 78\n")
+            << QStringLiteral("fixe : 01 23 45 67 89\nportable : 06 12 34 56 78\n") << QString();
+        QTest::newRow("deux numéros, un perdu")
+            << QStringLiteral("Tél. 01 23 45 67 89 06.12.34.56.78\n")
+            << QStringLiteral("fixe : 01 23 45 67 89\n") << QStringLiteral("5678");
         // Contrôles communs : valeur remplie, lien, case.
         QTest::newRow("type changé") << Pasted << QString(Drafted).replace("type: contact", "type: personne")
                                      << QStringLiteral("type");

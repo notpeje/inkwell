@@ -90,23 +90,28 @@ Tasks tasksOf(const QString &text)
     return tasks;
 }
 
-QStringList mailsOf(const QString &text)
+// Adresses mail, en minuscules.
+QSet<QString> mailsOf(const QString &text)
 {
     static const QRegularExpression mail(QStringLiteral("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}"));
-    QStringList mails;
+    QSet<QString> mails;
     for (auto it = mail.globalMatch(text); it.hasNext();)
-        mails << it.next().captured().toLower();
+        mails.insert(it.next().captured().toLower());
     return mails;
 }
 
 // Numéros de téléphone : « + » et indicatif, ou « 0 », puis des chiffres séparés au plus par
 // des espaces, points, tirets ou parenthèses (« +33 (0)6 12 34 56 78 », « 06.12.34.56.78 ») ;
-// de 9 à 15 chiffres en tout. Une date (2026-12-18) ne commence pas ainsi. Gardés par leurs
-// 9 derniers chiffres : « +33 6… » et « 06… » sont le même numéro.
+// de 9 à 15 chiffres en tout (« 0 » et 8 à 10 chiffres). Pas de numéro qui commence au
+// milieu d'une date (« 2026-12-05 ») ni qui déborde sur un nombre collé par un point ou un
+// tiret (« 05.12.2026 14.30 ») ; deux numéros à la suite restent deux numéros. Gardés par
+// leurs 9 derniers chiffres : « +33 6… » et « 06… » sont le même numéro.
 QSet<QString> phonesOf(const QString &text)
 {
     static const QRegularExpression phone(
-        QStringLiteral("(?<![\\w+])(?:\\+\\d{1,3}|0)(?:[ .\\-]{0,2}\\(?\\d\\)?){8,14}(?!\\w)"));
+        QStringLiteral("(?<![\\w+])(?<!\\d[.\\-/])"
+                       "(?:\\+\\d{1,3}(?:[ .\\-]{0,2}\\(?\\d\\)?){7,12}|0(?:[ .\\-]{0,2}\\(?\\d\\)?){8,10})"
+                       "(?![.\\-]?\\d)(?!\\w)"));
     QSet<QString> phones;
     for (auto it = phone.globalMatch(text); it.hasNext();) {
         QString digits;
@@ -255,9 +260,10 @@ QString AiNoteWriter::check(const QString &original, const QString &proposal, Mo
     if (now.done < before.done || now.open < before.open)
         return tr("une case à cocher a été perdue ou changée");
     if (mode == Mode::Draft) {
-        const QString lower = proposal.toLower();
+        // Adresse entière : « jo@… » ne se retrouve pas dans « bijo@… ».
+        const QSet<QString> mails = mailsOf(proposal);
         for (const QString &mail : mailsOf(original)) {
-            if (!lower.contains(mail))
+            if (!mails.contains(mail))
                 return tr("l'adresse mail « %1 » a été perdue").arg(mail);
         }
         const QSet<QString> phones = phonesOf(proposal);
