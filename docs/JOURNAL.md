@@ -1619,3 +1619,13 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - Essai à la main du panneau de période (calendrier ouvert depuis le menu).
 - Raccourcis de période revus (demande) : Cette semaine (lundi → dimanche), Ce mois, Cette année, Toutes ;
   « Aujourd'hui » et « 7 derniers jours » retirés. `TodoFilterBar::preset`.
+- Avant publication : la page de tâches prenait la police de code et le rôle de fond de l'éditeur sur lequel
+  elle est posée (fond plus clair autour des listes) ; vu sur la capture de la vraie fenêtre. Police et
+  rôle de fond de l'interface posés explicitement ; test dans `tst_todotab::ouvreSansReecrire`.
+
+## 2026-12-19 — Publication de la version 0.7.0
+
+**Fait**
+- Version 0.7.0 : liste de tâches du cahier (étape 45) et ses filtres (étape 46), correctif du garde-fou de la
+  rédaction de fiche. Scène de capture `ntaches` (liste d'exemple `tests/captures/demo/cahier/Tâches.todo`),
+  section « Suivre ses tâches » de la page de présentation.

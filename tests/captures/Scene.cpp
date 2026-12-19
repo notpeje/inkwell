@@ -7,6 +7,8 @@
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
 #include "notebook/NotebookSpace.h"
+#include "notebook/TodoPage.h"
+#include "notebook/TodoTab.h"
 #include "project/FileTree.h"
 #include "ui/FindBar.h"
 #include "ui/MemoryIndicator.h"
@@ -18,6 +20,7 @@
 #include <QLineEdit>
 #include <QPainter>
 #include <QTest>
+#include <QToolButton>
 
 #include <cstdio>
 
@@ -44,7 +47,7 @@ QStringList Scene::names()
     return {QStringLiteral("code-encre"), QStringLiteral("code-papier"), QStringLiteral("code-braise"),
             QStringLiteral("code-vice"),  QStringLiteral("fichier"),     QStringLiteral("multi"),
             QStringLiteral("recherche"),  QStringLiteral("graphe"),      QStringLiteral("ncahier"),
-            QStringLiteral("ndessin"),    QStringLiteral("ntableau")};
+            QStringLiteral("ndessin"),    QStringLiteral("ntableau"),    QStringLiteral("ntaches")};
 }
 
 QImage Scene::play()
@@ -150,6 +153,17 @@ bool Scene::openNotebook(MainWindow &window)
     QTest::qWait(kLong);
     if (drawing)
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_1, Qt::ControlModifier);   // montrer tout
+    if (m_name == QLatin1String("ntaches")) {   // liste de tâches, faites dépliées
+        if (!run(window, "notebook:todo"))
+            return false;
+        QTest::qWait(kLong);
+        TodoTab *todo = TodoTab::of(notebook->tabs()->currentEditor());
+        if (!todo)
+            return false;
+        todo->page()->doneToggle()->setChecked(true);
+        QTest::qWait(kLong);
+        return true;
+    }
     return m_name != QLatin1String("ntableau") || run(window, "notebook:table");
 }
 

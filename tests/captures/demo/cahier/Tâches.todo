@@ -1,0 +1,53 @@
+{
+    "tasks": [
+        {
+            "created": "2026-12-14",
+            "done": false,
+            "doneAt": null,
+            "id": "d1semis",
+            "tag": "jardin",
+            "text": "Commander les graines de tomates et de basilic"
+        },
+        {
+            "created": "2026-12-15",
+            "done": false,
+            "doneAt": null,
+            "id": "d2amina",
+            "tag": "contac",
+            "text": "Rappeler Amina pour le devis de la serre"
+        },
+        {
+            "created": "2026-12-16",
+            "done": false,
+            "doneAt": null,
+            "id": "d3meteo",
+            "tag": "code",
+            "text": "Ajouter l'humidité au rapport de la station météo"
+        },
+        {
+            "created": "2026-12-18",
+            "done": false,
+            "doneAt": null,
+            "id": "d4compo",
+            "text": "Retourner le compost avant les gelées"
+        },
+        {
+            "created": "2026-12-08",
+            "done": true,
+            "doneAt": "2026-12-12",
+            "id": "d5plan",
+            "tag": "jardin",
+            "text": "Dessiner le plan des carrés du potager"
+        },
+        {
+            "created": "2026-12-01",
+            "done": true,
+            "doneAt": "2026-12-03",
+            "id": "d6pluie",
+            "tag": "code",
+            "text": "Corriger le cumul de pluie de la semaine"
+        }
+    ],
+    "type": "inkwell-todo",
+    "version": 1
+}

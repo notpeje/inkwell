@@ -243,6 +243,10 @@ ik a.py:42          <span class="c"># un fichier, à la ligne 42</span></code></
 <span class="c">---</span></code></pre>
 <p><kbd>ctrl-alt-g</kbd> réunit celles d'un même type dans un tableau. Entrée modifie une case, un clic sur un titre trie, <kbd>ctrl-f</kbd> filtre.</p>
 <figure><div class="shot crop"><img loading="lazy" alt="Tableau de quatre contacts, une colonne par propriété" src="@@ntableau@@"></div></figure>
+<h3>Suivre ses tâches</h3>
+<p>Le cahier a une liste de tâches, <code>Tâches.todo</code>, toujours présente : <kbd>ctrl-alt-k</kbd> l'ouvre. Un petit tag de six lettres au plus devant le texte, entrée pour ajouter ; le rond coche, le crayon modifie le tag et le texte, la corbeille supprime. Les tâches faites passent en bas avec leurs dates de début et de fin.</p>
+<figure><div class="shot"><img loading="lazy" alt="Liste de tâches avec tags en couleur, dates et tâches faites" src="@@ntaches@@"></div>
+<figcaption>Une pastille de tag ne montre que ses tâches ; « Dates » montre celles en cours pendant une période (cette semaine, ce mois, cette année, ou du … au …). <kbd>ctrl-f</kbd> cherche dans le texte.</figcaption></figure>
 <h3>Protéger le cahier</h3>
 <p>Inkwell ne chiffre pas le cahier : les notes sont des fichiers Markdown ordinaires. Pour les protéger, chiffrer le disque (LUKS, proposé à l'installation de Debian et d'Ubuntu) et verrouiller l'écran en partant.</p>
 <p>Pour une sauvegarde ou un autre ordinateur, « Exporter le cahier (chiffré)… » en fait un seul fichier <code>.tar.gpg</code>, protégé par une phrase de passe gardée nulle part. « Importer un cahier exporté… » le remet en place et garde l'ancien cahier à côté. Sans Inkwell : <code>gpg -d cahier.tar.gpg | tar -x</code>.</p>

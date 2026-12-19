@@ -4,6 +4,28 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.7.0 — 2026-12-19
+
+Le cahier a sa liste de tâches.
+
+**Nouveau**
+- Une liste de tâches dans le cahier, `Tâches.todo` à sa racine, toujours présente : `ctrl-alt-k` l'ouvre. Elle
+  s'affiche comme une page et s'enregistre toute seule ; le fichier reste du JSON lisible ailleurs.
+- Ajouter : un petit tag facultatif (6 caractères au plus) puis le texte, entrée pour valider ; tab passe de
+  l'un à l'autre. Le tag s'affiche en pastille de couleur devant le texte.
+- Chaque tâche montre sa date de création, et « début → fin » une fois faite (JJ/MM/AAAA).
+- Cocher d'un clic sur le rond ou avec espace ; les tâches faites passent en bas, repliées.
+- Modifier (crayon, `F2`, double-clic) ouvre le tag et le texte sur la ligne ; la corbeille ou suppr
+  supprime ; glisser ou `ctrl-haut` / `ctrl-bas` réordonne ; `ctrl-z` annule ; coller plusieurs lignes ajoute
+  une tâche par ligne.
+- Rechercher (`ctrl-f`) dans le texte des tâches, sans casse ni accents.
+- Filtrer par tag (une pastille à la fois) et par période : cette semaine, ce mois, cette année ou « du … au … »,
+  qui montre les tâches en cours pendant la période. Recherche, tag et période se cumulent.
+
+**Correctifs**
+- Rédaction de fiche par l'IA : deux dates à la suite, ou une date et une heure à points, ne sont plus prises
+  pour un numéro de téléphone perdu (fiche correcte qui était refusée).
+
 ## v0.6.2 — 2026-12-18
 
 L'IA entre dans le cahier, toujours avec validation : rien n'est remplacé sans accord.
