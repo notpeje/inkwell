@@ -7,7 +7,7 @@
 struct NotebookSettings
 {
     QString path;                              // dossier, « ~ » accepté ; vide : demandé
-    QString theme = QStringLiteral("cahier");  // identifiant de ThemeCatalog
+    QString theme = QStringLiteral("cahier");  // valeur d'AppColor
 
     bool operator==(const NotebookSettings &) const = default;
 };

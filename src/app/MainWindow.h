@@ -3,6 +3,7 @@
 // Fenêtre principale : arborescence du projet à gauche, onglets d'édition à droite. Second
 // espace, le cahier (NotebookSpace), affiché à la place par notebook:toggle.
 
+#include "editor/AppColor.h"
 #include "notebook/NotebookClaim.h"
 
 #include <QMainWindow>
@@ -64,6 +65,7 @@ class SessionStore;
 class SnippetLibrary;
 class TerminalPanel;
 class ThemeIndicator;
+class AppColorIndicator;
 
 class MainWindow : public QMainWindow
 {
@@ -200,7 +202,9 @@ private:
     void applyNotebookSettings();
     void showSpace(QWidget *space);
     // Thème de l'espace affiché : chacun a le sien.
-    QString spaceTheme() const;
+    Theme spaceTheme() const;
+    // Appli affichée dont la couleur se règle ; sans objet dans le code.
+    AppColor::App colorApp() const;
     void showCode();
     // Affiche une appli, créée au besoin.
     void showTransfers();
@@ -279,6 +283,13 @@ private:
     void applyTerminalSettings();
     // Menu des thèmes : choix écrit dans config.json, appliqué aussitôt.
     void chooseTheme(const QString &id);
+    // Appli affichée, dans la barre d'état ; cachée dans le code.
+    void updateColorIndicator();
+    // Couleur d'une appli : sélecteur libre, puis même chemin que chooseTheme.
+    void pickAppColor(AppColor::App app);
+    void chooseAppColor(AppColor::App app, const QString &value);
+    // Relit config.json, que la fenêtre vient d'écrire.
+    void reloadWrittenConfig();
     // git:graph : montre le graphe du dépôt à droite des éditeurs (à la place des
     // résultats de recherche) ; s'il est visible, le cache.
     // Page des changements, créée au premier usage.
@@ -373,6 +384,7 @@ private:
     LintIndicator *m_lintIndicator;
     GitBranchIndicator *m_gitIndicator;
     ThemeIndicator *m_themeIndicator;
+    AppColorIndicator *m_colorIndicator;   // sa place dans le cahier et les applis
     AiClient *m_ai;
     AiIndicator *m_aiIndicator;
     AiCommenter *m_aiCommenter = nullptr;   // créés au premier usage

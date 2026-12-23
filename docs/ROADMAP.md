@@ -358,6 +358,12 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [ ] Essai à la main avec la vraie boîte
 - [ ] Audit de sécurité des transferts et du mail (`/audit-securite`)
 
+## Étape 50 — Couleur des applis
+- [x] Nom de la couleur dans la barre d'état du cahier, des transferts et du mail, menu au clic (ou `app:color`), comme le thème du code : couleurs proposées, couleur libre, origine
+- [x] `AppColor` : nuances tirées d'une seule couleur, claire ou sombre, texte toujours lisible ; thèmes de code intacts
+- [x] Choix écrit dans config.json (`"#rrggbb"` accepté par `notebook.theme`, `transferTheme`, `mail.theme`)
+- [x] Tests
+
 ## Plus tard (hors MVP, architecture prévue)
 - [ ] Transferts : glisser-déposer, suppression d'un dossier plein, connexion gardée d'un fichier à l'autre
 - [ ] Mail : brouillon gardé après un plantage, recherche sur le serveur, transférer un message, plusieurs boîtes

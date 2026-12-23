@@ -1,6 +1,7 @@
 // Tests des thèmes (ThemeCatalog) : catalogue complet, couleurs lisibles, application
 // aux éditeurs et au terminal, liste commentée de config.json.
 
+#include "editor/AppColor.h"
 #include "editor/LexerFactory.h"
 #include "editor/Theme.h"
 #include "editor/ThemeCatalog.h"
@@ -108,6 +109,42 @@ private Q_SLOTS:
         // Accent (dossier ouvert de l'arbre) visible sur le panneau.
         QCOMPARE(p.color(QPalette::Accent), t.accent());
         QVERIFY2(contrast(t.accent(), t.panelBackground) >= 2.5, qPrintable(id));
+    }
+
+    void couleursDesApplis()
+    {
+        for (const char *bad : {"", "violet", "#12345", "#1234567", "123456", "#12345g", "#123456\n"})
+            QVERIFY2(!AppColor::isValid(QLatin1String(bad)), bad);
+        for (const auto app : {AppColor::App::Notebook, AppColor::App::Transfer, AppColor::App::Mail})
+            QVERIFY(ThemeCatalog::contains(AppColor::original(app)));
+        QCOMPARE(AppColor::theme(QStringLiteral("nord")).background, ThemeCatalog::byId(QStringLiteral("nord")).background);
+        QCOMPARE(AppColor::displayName(QStringLiteral("mail")), QStringLiteral("Bordeaux"));
+        QCOMPARE(AppColor::displayName(QStringLiteral("#3d1c3f")), QStringLiteral("Prune"));
+        QCOMPARE(AppColor::displayName(QStringLiteral("nord")), QStringLiteral("Nord"));
+        QCOMPARE(AppColor::displayName(QStringLiteral("#ABCDEF")), QStringLiteral("#abcdef"));
+        // Couleurs proposées : reprises telles quelles.
+        for (const AppColor::Preset &preset : AppColor::presets()) {
+            QVERIFY(AppColor::isValid(preset.value));
+            QCOMPARE(AppColor::theme(preset.value).background.name(), preset.value);
+        }
+        // N'importe quelle couleur donne une appli lisible, y compris gris, vifs et extrêmes.
+        for (int r = 0; r <= 255; r += 51) {
+            for (int g = 0; g <= 255; g += 51) {
+                for (int b = 0; b <= 255; b += 51) {
+                    const QString value = QColor(r, g, b).name();
+                    const Theme t = AppColor::theme(value);
+                    const QPalette p = t.applicationPalette();
+                    for (const QColor &back : {t.background, t.panelBackground, t.windowBackground})
+                        QVERIFY2(contrast(t.foreground, back) >= 4.5, qPrintable(value + QLatin1Char(' ') + back.name()));
+                    QVERIFY2(contrast(p.color(QPalette::HighlightedText), t.highlight) >= 4.4, qPrintable(value));
+                    QVERIFY2(contrast(t.foreground, t.selection) >= 3.0, qPrintable(value));
+                    for (const QColor &c : {t.accent(), t.comment, t.string, t.number, t.definition, t.error,
+                                            t.operatorColor, t.preprocessor, t.gitAdded, t.gitModified, t.gitConflict})
+                        QVERIFY2(contrast(c, t.background) >= 3.0, qPrintable(value + QLatin1Char(' ') + c.name()));
+                    QVERIFY2(t.selection != t.background && t.highlight != t.panelBackground, qPrintable(value));
+                }
+            }
+        }
     }
 
     void appliqueSansErreur()

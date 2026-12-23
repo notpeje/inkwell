@@ -103,7 +103,7 @@ QByteArray mailBlock()
         "  // Mail : une boîte, lue en IMAP, envoi en SMTP. Rien ne se connecte avant d'ouvrir l'appli.\n"
         "  // Gmail : imap.gmail.com et smtp.gmail.com, avec un « mot de passe d'application ».\n"
         "  \"mail\": {\n"
-        "    // Thème de l'appli, parmi ceux listés en tête de fichier (voir CONFIG.md).\n"
+        "    // Couleur de l'appli (menu de la barre d'état) : \"#rrggbb\", ou un thème (voir CONFIG.md).\n"
         "    \"theme\": \"mail\",\n"
         "    // Ton nom et ton adresse, vus par les destinataires.\n"
         "    \"name\": \"\",\n"
@@ -209,7 +209,7 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "\n"
         "  // Barre des applis à gauche : code, cahier, transferts, mail (true / false).\n"
         "  \"appBar\": true,\n"
-        "  // Thème de l'appli des transferts, parmi ceux listés plus haut.\n"
+        "  // Couleur des transferts (menu de la barre d'état) : \"#rrggbb\", ou un thème listé plus haut.\n"
         "  \"transferTheme\": \"transferts\",\n"
         "\n"
         "  \"editor\": {\n"
@@ -280,7 +280,7 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "  \"notebook\": {\n"
         "    // Dossier du cahier, ex. : \"~/cahier\" ; \"\" = demandé à la première bascule.\n"
         "    \"path\": \"\",\n"
-        "    // Thème du cahier, parmi ceux listés plus haut.\n"
+        "    // Couleur du cahier (menu de la barre d'état) : \"#rrggbb\", ou un thème listé plus haut.\n"
         "    \"theme\": \"cahier\"\n"
         "  },\n"
         "\n")
@@ -369,9 +369,9 @@ void Config::apply(const QJsonObject &root)
         themeName = ThemeCatalog::defaultId();
     }
 
-    m_transferTheme = readTheme(root, QStringLiteral("(racine)"), "transferTheme", QStringLiteral("transferts"));
-    m_mailTheme = readTheme(root.value(QLatin1String("mail")).toObject(), QStringLiteral("mail"), "theme",
-                            QStringLiteral("mail"));
+    m_transferTheme = readAppColor(root, QStringLiteral("(racine)"), "transferTheme", AppColor::App::Transfer);
+    m_mailTheme = readAppColor(root.value(QLatin1String("mail")).toObject(), QStringLiteral("mail"), "theme",
+                               AppColor::App::Mail);
     m_appBar = true;
     readBool(root, QStringLiteral("(racine)"), "appBar", m_appBar, m_warnings);
 
@@ -436,11 +436,7 @@ void Config::apply(const QJsonObject &root)
         const QJsonObject n = notebookValue.toObject();
         const QString s = QStringLiteral("notebook");
         readString(n, s, "path", notebook.path, m_warnings);
-        readString(n, s, "theme", notebook.theme, m_warnings);
-        if (!ThemeCatalog::contains(notebook.theme)) {
-            m_warnings << tr("notebook.theme : « %1 » inconnu").arg(notebook.theme);
-            notebook.theme = NotebookSettings().theme;
-        }
+        notebook.theme = readAppColor(n, s, "theme", AppColor::App::Notebook);
     } else if (!notebookValue.isUndefined()) {
         m_warnings << tr("notebook : objet { … } attendu");
     }
@@ -463,14 +459,24 @@ void Config::apply(const QJsonObject &root)
     checkPermissions();
 }
 
-QString Config::readTheme(const QJsonObject &obj, const QString &section, const char *key, const QString &fallback)
+QString Config::readAppColor(const QJsonObject &obj, const QString &section, const char *key, AppColor::App app)
 {
-    QString theme = fallback;
-    readString(obj, section, key, theme, m_warnings);
-    if (ThemeCatalog::contains(theme))
-        return theme;
-    m_warnings << tr("%1.%2 : « %3 » inconnu").arg(section, QLatin1String(key), theme);
-    return fallback;
+    QString value = AppColor::original(app);
+    readString(obj, section, key, value, m_warnings);
+    if (AppColor::isValid(value))
+        return value;
+    m_warnings << tr("%1.%2 : « %3 » inconnu (couleur \"#rrggbb\" ou thème)").arg(section, QLatin1String(key), value);
+    return AppColor::original(app);
+}
+
+QString Config::appColor(AppColor::App app) const
+{
+    switch (app) {
+    case AppColor::App::Notebook: return m_notebook.theme;
+    case AppColor::App::Transfer: return m_transferTheme;
+    case AppColor::App::Mail: break;
+    }
+    return m_mailTheme;
 }
 
 void Config::applyServers(const QJsonValue &value)
@@ -615,6 +621,22 @@ bool Config::writeTheme(const QString &id, QString *error)
         return false;
     }
     return writeString({}, "theme", id, error);
+}
+
+bool Config::writeAppColor(AppColor::App app, const QString &value, QString *error)
+{
+    if (!AppColor::isValid(value)) {
+        if (error)
+            *error = tr("couleur « %1 » inconnue").arg(value);
+        return false;
+    }
+    switch (app) {
+    case AppColor::App::Notebook: return writeString("notebook", "theme", value, error);
+    case AppColor::App::Transfer: return writeString({}, "transferTheme", value, error);
+    case AppColor::App::Mail: break;
+    }
+    // Section entière d'abord : créée avec sa seule couleur, elle n'aurait plus les champs du compte.
+    return ensureSection(QStringLiteral("mail"), error) && writeString("mail", "theme", value, error);
 }
 
 bool Config::writeNotebookPath(const QString &path, QString *error)

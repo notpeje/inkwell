@@ -88,6 +88,7 @@ add_library(inkwell_core STATIC
     src/editor/TextEncoding.cpp src/editor/TextEncoding.h
     src/editor/TextSearch.cpp   src/editor/TextSearch.h
     src/editor/Theme.cpp        src/editor/Theme.h
+    src/editor/AppColor.cpp     src/editor/AppColor.h
     src/editor/ThemeCatalog.cpp src/editor/ThemeCatalog.h
     src/git/GitBranches.cpp    src/git/GitBranches.h
     src/git/GitChanges.cpp      src/git/GitChanges.h
@@ -167,6 +168,8 @@ add_library(inkwell_core STATIC
     src/transfer/TransferQueue.cpp src/transfer/TransferQueue.h
     src/transfer/TransferSpace.cpp src/transfer/TransferSpace.h
     src/ui/AppBar.cpp           src/ui/AppBar.h
+    src/ui/AppColorIndicator.cpp src/ui/AppColorIndicator.h
+    src/ui/AppColorMenu.cpp     src/ui/AppColorMenu.h
     src/ui/AppButton.cpp        src/ui/AppButton.h
     src/ui/AiIndicator.cpp      src/ui/AiIndicator.h
     src/ui/AiProposalView.cpp   src/ui/AiProposalView.h

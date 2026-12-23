@@ -35,6 +35,7 @@
 | | `LexerFactory` | nom, extension ou `#!` → langage → QsciLexer, + syntaxe de commentaire | ✓ |
 | | `CodeFont` | police du code par défaut (JetBrains Mono si installée, sinon système), variante sans ligatures, interligne égal | ✓ |
 | | `Theme` | couleurs d'un thème appliquées aux lexers, aux marges et à la palette de l'application | ✓ |
+| | `AppColor` | couleur d'une appli, à part des thèmes de code : `#rrggbb` ou thème, nuances tirées de la couleur avec contraste garanti | ✓ |
 | | `ThemeCatalog` | les 18 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
 | | `MultiCursor` | un par éditeur : ctrl-d, alt-f3, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
 | | `LineOps` | commenter, supprimer, déplacer, dupliquer, joindre, sélectionner des lignes (toutes les sélections) | ✓ |
@@ -103,7 +104,8 @@
 | `src/config` | `AiSettings` | struct de la section `ai` (url, model, apiKey) ; `model` vide = IA désactivée | ✓ |
 | `src/config` | `TerminalSettings` | struct de la section `terminal` (shell, police, taille, couleurs) | ✓ |
 | `src/config` | `ServerSettings`, `MailSettings` | un serveur de la liste `servers` ; la section `mail` | ✓ |
-| `src/ui` | `AppBar`, `AppButton` | barre des applis à gauche, icônes dessinées, pastille ; demande seulement, `MainWindow` affiche | ✓ |
+| `src/ui` | `AppColorIndicator`, `AppColorMenu` | couleur de l'appli affichée dans la barre d'état, menu pour en changer (`app:color`) ; demande seulement, `MainWindow` écrit | ✓ |
+| | `AppBar`, `AppButton` | barre des applis à gauche, icônes dessinées, pastille ; demande seulement, `MainWindow` affiche | ✓ |
 | | `AppStyle` | Fusion retouché (QProxyStyle) : onglets en pastilles et leur croix, barres de défilement fines, menus, champs et boutons plats, chevrons, lignes aérées (`setAiry`) | ✓ |
 | | `RoundedPanel` | panneaux flottants : coins arrondis posés sur un widget, fond de la fenêtre (`backdrop`) | ✓ |
 | | `ThemeIndicator` | nom du thème dans la barre d'état, menu pour en changer (`Config::writeTheme`) | ✓ |

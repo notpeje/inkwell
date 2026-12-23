@@ -402,6 +402,21 @@ private Q_SLOTS:
         QCOMPARE(config.warnings().size(), 4);
     }
 
+    void couleurDesApplis()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath("config.json");
+        writeFile(path, "{ \"theme\": \"#123456\", \"transferTheme\": \"#14382F\", \"notebook\": { \"theme\": \"bleu\" } }");
+        Config config(path);
+        QVERIFY(config.load());
+        QCOMPARE(config.themeName(), QStringLiteral("dracula"));   // le code veut un vrai thème
+        QCOMPARE(config.appColor(AppColor::App::Transfer), QStringLiteral("#14382F"));
+        QCOMPARE(config.appColor(AppColor::App::Notebook), QStringLiteral("cahier"));
+        QCOMPARE(config.warnings().size(), 2);
+        QVERIFY(!config.writeAppColor(AppColor::App::Mail, QStringLiteral("bleu")));
+        QVERIFY(!config.writeTheme(QStringLiteral("#123456")));
+    }
+
     void sectionAjoutee()
     {
         QTemporaryDir tmp;

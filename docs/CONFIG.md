@@ -86,7 +86,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `ai.model` | texte | `""` | modèle ; vide = IA désactivée |
 | `ai.apiKey` | texte | `""` | clé d'API (en-tête `Authorization: Bearer`) ; vide = aucune (serveur local) |
 | `notebook.path` | texte | `""` | dossier du cahier, `~/` accepté ; vide = demandé à la première bascule (`~/cahier` proposé) puis écrit ici (voir « Cahier ») |
-| `notebook.theme` | identifiant | `"cahier"` | thème de la fenêtre en mode cahier |
+| `notebook.theme` | couleur `"#rrggbb"` ou identifiant | `"cahier"` | couleur de la fenêtre en mode cahier (voir « Applis ») |
 | `keymap` | objet | `{}` | surcharges de raccourcis (voir plus bas) |
 
 ## IA
@@ -221,7 +221,11 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
 
 ## Applis
 - Barre à gauche : code, cahier, transferts, mail. `"appBar": false` la cache ; les raccourcis et le menu restent.
-- Chaque appli a sa couleur : `transferTheme` (`"transferts"`) et `mail.theme` (`"mail"`), n'importe quel thème de la liste.
+- Chaque appli a sa couleur, à part du thème du code : clic sur son nom dans la barre d'état (ou « Couleur de l'appli… ») pour une
+  couleur proposée, une couleur libre ou celle d'origine. Le choix est écrit dans `config.json` : `notebook.theme`
+  (`"cahier"`), `transferTheme` (`"transferts"`) et `mail.theme` (`"mail"`), une couleur `"#rrggbb"` ou un thème de la liste.
+- Toutes les nuances sont tirées de la couleur ; trop proche du texte, elle est foncée ou éclaircie pour rester lisible.
+  Une couleur claire donne une appli claire.
 - Les boutons « Mes serveurs… » et « Mon compte… » ouvrent `config.json` à la bonne section, ajoutée si elle manque.
 - **Les mots de passe y sont en clair** : ne pas partager ni versionner ce fichier. Il doit rester lisible par soi seul
   (`chmod 600`), sinon Inkwell avertit.
@@ -460,6 +464,7 @@ Linux). La section `keymap` change ses raccourcis :
 | `app:code` | `alt-shift-c` | Affichage | revenir au code |
 | `app:transfer` | `alt-shift-t` | Affichage | transferts de fichiers |
 | `app:mail` | `alt-shift-m` | Affichage | mail |
+| `app:color` | | Affichage | couleur de l'appli affichée (cahier, transferts, mail) |
 | `app-bar:toggle` | | Affichage | afficher ou cacher la barre des applis |
 | `notebook:toggle` | `ctrl-shift-n` | Affichage | passer du code au cahier et inversement |
 | `notebook:new-drawing` | `ctrl-alt-n` | Affichage | nouveau dessin (mode cahier) |

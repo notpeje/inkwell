@@ -1665,3 +1665,19 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - Essais à la main avec de vrais comptes ; `/audit-securite` sur `src/mail` et `src/transfer`.
 - Captures de la page de présentation à refaire à la prochaine version : la barre change toutes les fenêtres.
 - Limites : une connexion par fichier transféré ; brouillon perdu si ik plante ; Outlook.com exige OAuth, non géré.
+
+## 2026-12-23 — Étape 50 : couleur des applis (branche `applis`)
+
+**Fait**
+- Dans la barre d'état du cahier, des transferts et du mail, à la place du thème du code (demande) : `AppColorIndicator`,
+  nom de la couleur ; clic ou commande `app:color` : `AppColorMenu` (couleurs
+  proposées, « Autre couleur… », couleur d'origine). Écrit dans config.json par `Config::writeAppColor`.
+- `AppColor` tire toutes les nuances d'une couleur ; le test essaie 216 couleurs et vérifie les contrastes.
+
+**Choix**
+- Thèmes de code intacts (demande) : `ThemeCatalog` ne change pas, `theme` refuse une couleur, la barre d'état du code montre toujours son thème.
+- Mêmes clés de config.json qu'avant : elles acceptent `"#rrggbb"` en plus d'un identifiant de thème.
+- Mail : section entière ajoutée avant d'écrire la couleur, sinon « Mon compte… » ouvrirait une section sans ses champs.
+
+**Reste à faire**
+- Essai à la main des couleurs sur le vrai écran.

@@ -9,10 +9,14 @@
 #include "editor/EditorTabs.h"
 #include "editor/Theme.h"
 #include "ui/AppBar.h"
+#include "ui/AppColorIndicator.h"
+#include "ui/AppColorMenu.h"
 #include "ui/EditorStatus.h"
 #include "ui/MenuButton.h"
+#include "ui/ThemeIndicator.h"
 
 #include <QAction>
+#include <QColorDialog>
 #include <QFile>
 #include <QLineEdit>
 #include <QTemporaryDir>
@@ -90,6 +94,78 @@ private Q_SLOTS:
         QCOMPARE(window(), of(QStringLiteral("cahier")));
         click(AppBar::App::Code);
         QCOMPARE(window(), code);
+    }
+
+    void changerLaCouleur()
+    {
+        const auto window = [] { return QApplication::palette().color(QPalette::Window); };
+        const auto menu = [this] { return m_window->findChild<AppColorMenu *>(); };
+        const auto pick = [&menu](const QString &value) {
+            for (QAction *action : menu()->actions()) {
+                if (action->data().toString() == value) {
+                    action->trigger();
+                    menu()->close();
+                    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+                    return true;
+                }
+            }
+            return false;
+        };
+        const QColor code = window();
+        const QString codeTheme = m_window->config()->themeName();
+        // Dans le code : le thème du code, pas de couleur d'appli.
+        auto *indicator = m_window->findChild<AppColorIndicator *>();
+        auto *theme = m_window->findChild<ThemeIndicator *>();
+        QVERIFY(indicator && indicator->isHidden() && theme->isVisible());
+        QVERIFY(!enabled("app:color"));
+
+        const QString plum = QStringLiteral("#3d1c3f");
+        for (const auto &[app, target] : {std::pair{AppBar::App::Transfer, AppColor::App::Transfer},
+                                          std::pair{AppBar::App::Mail, AppColor::App::Mail},
+                                          std::pair{AppBar::App::Notebook, AppColor::App::Notebook}}) {
+            click(app);
+            QVERIFY(indicator->isVisible() && !theme->isVisible());
+            QCOMPARE(indicator->text(), AppColor::displayName(AppColor::original(target)));
+            QTest::mouseClick(indicator, Qt::LeftButton);
+            QVERIFY(menu());
+            QVERIFY(pick(plum));
+            QVERIFY(!menu());
+            QCOMPARE(m_window->config()->appColor(target), plum);
+            QCOMPARE(indicator->text(), QStringLiteral("Prune"));
+            QCOMPARE(m_window->config()->themeName(), codeTheme);
+            QCOMPARE(window(), AppColor::theme(plum).windowBackground);
+            // Appliquée aussitôt à l'appli affichée, puis retour à l'origine.
+            QVERIFY(m_window->commands()->run(QStringLiteral("app:color")));
+            QVERIFY(pick(QStringLiteral("#f5ecd9")));
+            QCOMPARE(window(), AppColor::theme(QStringLiteral("#f5ecd9")).windowBackground);
+            QVERIFY(m_window->commands()->run(QStringLiteral("app:color")));
+            QVERIFY(pick(AppColor::original(target)));
+            QCOMPARE(window(), Theme::byName(AppColor::original(target)).windowBackground);
+        }
+        click(AppBar::App::Code);
+        QCOMPARE(window(), code);
+        QVERIFY(indicator->isHidden() && theme->isVisible());
+        // La section du mail a gardé tous ses champs, et les commentaires du fichier aussi.
+        QFile f(m_window->config()->path());
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray json = f.readAll();
+        QVERIFY(json.contains("\"imapHost\""));
+        QVERIFY(json.contains("// mes réglages"));
+    }
+
+    void couleurLibre()
+    {
+        click(AppBar::App::Mail);
+        QVERIFY(m_window->commands()->run(QStringLiteral("app:color")));
+        auto *menu = m_window->findChild<AppColorMenu *>();
+        QVERIFY(menu);
+        menu->actions().last()->trigger();
+        auto *dialog = m_window->findChild<QColorDialog *>();
+        QVERIFY(dialog);
+        Q_EMIT dialog->colorSelected(QColor(0x10, 0x50, 0x20));
+        dialog->close();
+        menu->close();
+        QCOMPARE(m_window->config()->appColor(AppColor::App::Mail), QStringLiteral("#105020"));
     }
 
     void commandesEnVeille()

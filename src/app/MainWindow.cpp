@@ -38,6 +38,7 @@
 #include "terminal/TerminalPanel.h"
 #include "transfer/TransferSpace.h"
 #include "ui/AppBar.h"
+#include "ui/AppColorIndicator.h"
 #include "ui/CommandPalette.h"
 #include "ui/FileFinder.h"
 #include "ui/LanguageSelector.h"
@@ -65,6 +66,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QColorDialog>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
@@ -132,6 +134,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_lintIndicator(new LintIndicator(m_codeStatus))
     , m_gitIndicator(new GitBranchIndicator(m_codeStatus))
     , m_themeIndicator(new ThemeIndicator(m_codeStatus))
+    , m_colorIndicator(new AppColorIndicator(statusBar()))
     , m_ai(new AiClient(this))
     , m_aiIndicator(new AiIndicator(m_ai, m_codeStatus))
     , m_snippets(std::make_unique<SnippetLibrary>(SnippetLibrary::pathNextTo(m_config->path())))
@@ -288,7 +291,10 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     codeStatus->addWidget(m_gitIndicator);
     codeStatus->addWidget(m_themeIndicator);
     statusBar()->addPermanentWidget(m_codeStatus);
+    statusBar()->addPermanentWidget(m_colorIndicator);
     connect(m_themeIndicator, &ThemeIndicator::themeChosen, this, &MainWindow::chooseTheme);
+    connect(m_colorIndicator, &AppColorIndicator::colorChosen, this, &MainWindow::chooseAppColor);
+    connect(m_colorIndicator, &AppColorIndicator::customRequested, this, &MainWindow::pickAppColor);
     statusBar()->addPermanentWidget(new MemoryIndicator(statusBar()));
     connect(m_tabs, &EditorTabs::currentEditorChanged, this, [this](EditorTab *editor) {
         if (inCode())
@@ -363,7 +369,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
          {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"),
           QStringLiteral("encoding-selector:show"), QStringLiteral("theme-selector:show"), QStringLiteral("-"),
           QStringLiteral("app:code"), QStringLiteral("notebook:toggle"), QStringLiteral("app:transfer"),
-          QStringLiteral("app:mail"), QStringLiteral("app-bar:toggle"), QStringLiteral("-"),
+          QStringLiteral("app:mail"), QStringLiteral("app:color"), QStringLiteral("app-bar:toggle"), QStringLiteral("-"),
           QStringLiteral("notebook:new-drawing"), QStringLiteral("notebook:todo"),
           QStringLiteral("notebook:insert-drawing"), QStringLiteral("notebook:follow-link"),
           QStringLiteral("notebook:backlinks"), QStringLiteral("notebook:table"), QStringLiteral("notebook:ai-rewrite"),
@@ -599,6 +605,7 @@ void MainWindow::registerViewCommands()
     c->add(QStringLiteral("app:code"), tr("Code"), [this] { showCode(); });
     c->add(QStringLiteral("app:transfer"), tr("Transferts de fichiers"), [this] { showTransfers(); });
     c->add(QStringLiteral("app:mail"), tr("Mail"), [this] { showMail(); });
+    c->add(QStringLiteral("app:color"), tr("Couleur de l'appli…"), [this] { m_colorIndicator->showMenu(); });
     c->add(QStringLiteral("app-bar:toggle"), tr("Afficher/masquer la barre des applis"),
            [this] { m_appBar->setVisible(m_appBar->isHidden()); });
     // Commandes du cahier, grisées en mode code (updateCommandStates).
@@ -1463,9 +1470,41 @@ void MainWindow::chooseTheme(const QString &id)
         flash(tr("Thème non changé : %1").arg(error), MessageTime::Long);
         return;
     }
+    reloadWrittenConfig();
+}
+
+void MainWindow::reloadWrittenConfig()
+{
     // Comme onFileSaved : relu une seule fois.
     reloadConfig();
     m_settingsWatcher->watch(m_config->path());
+}
+
+void MainWindow::updateColorIndicator()
+{
+    m_colorIndicator->setVisible(!inCode());
+    if (!inCode())
+        m_colorIndicator->setColor(colorApp(), m_config->appColor(colorApp()));
+}
+
+void MainWindow::pickAppColor(AppColor::App app)
+{
+    auto *dialog = new QColorDialog(AppColor::color(m_config->appColor(app)), this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setWindowTitle(tr("Couleur de l'appli"));
+    connect(dialog, &QColorDialog::colorSelected, this,
+            [this, app](const QColor &color) { chooseAppColor(app, color.name()); });
+    dialog->open();
+}
+
+void MainWindow::chooseAppColor(AppColor::App app, const QString &value)
+{
+    QString error;
+    if (!m_config->writeAppColor(app, value, &error)) {
+        flash(tr("Couleur non changée : %1").arg(error), MessageTime::Long);
+        return;
+    }
+    reloadWrittenConfig();
 }
 
 void MainWindow::applyConfig()
@@ -1478,8 +1517,9 @@ void MainWindow::applyConfig()
             app->applySettings(*m_config, theme);
     }
     m_appBar->setVisible(m_config->appBar());
-    QApplication::setPalette(Theme::byName(spaceTheme()).applicationPalette());
+    QApplication::setPalette(spaceTheme().applicationPalette());
     m_themeIndicator->setTheme(theme.name);
+    updateColorIndicator();
     m_tabs->applySettings(m_config->editor(), theme);
     m_linter->setEnabled(m_config->editor().lint);
     m_findBar->setTheme(theme);
@@ -1805,17 +1845,19 @@ void MainWindow::notebookRefused(NotebookClaim::Refusal reason)
 
 void MainWindow::applyNotebookSettings()
 {
-    m_notebook->applySettings(m_config->editor(), Theme::byName(m_config->notebook().theme));
+    m_notebook->applySettings(m_config->editor(), AppColor::theme(m_config->notebook().theme));
 }
 
-QString MainWindow::spaceTheme() const
+Theme MainWindow::spaceTheme() const
+{
+    return inCode() ? Theme::byName(m_config->themeName()) : AppColor::theme(m_config->appColor(colorApp()));
+}
+
+AppColor::App MainWindow::colorApp() const
 {
     if (inNotebook())
-        return m_config->notebook().theme;
-    const AppSpace *app = activeApp();
-    if (!app)
-        return m_config->themeName();
-    return app == m_mailSpace ? m_config->mailTheme() : m_config->transferTheme();
+        return AppColor::App::Notebook;
+    return activeApp() == m_mailSpace ? AppColor::App::Mail : AppColor::App::Transfer;
 }
 
 void MainWindow::showSpace(QWidget *space)
@@ -1826,8 +1868,9 @@ void MainWindow::showSpace(QWidget *space)
     m_appBar->setCurrent(notebook ? AppBar::App::Notebook
                          : !app   ? AppBar::App::Code
                          : app == m_mailSpace ? AppBar::App::Mail : AppBar::App::Transfer);
-    QApplication::setPalette(Theme::byName(spaceTheme()).applicationPalette());
+    QApplication::setPalette(spaceTheme().applicationPalette());
     m_codeStatus->setVisible(!notebook && !app);
+    updateColorIndicator();
     m_editorStatus->setProjectDir(notebook ? m_notebook->dir() : m_projectDir);
     m_editorStatus->setEditor(textEditor());
     updateCommandStates();
@@ -1918,6 +1961,10 @@ void MainWindow::updateCommandStates()
         QStringLiteral("symbols-view:toggle-file-symbols"), QStringLiteral("theme-selector:show")};
     const bool notebook = inNotebook();
     for (const QString &id : m_commands->ids()) {
+        if (id == QLatin1String("app:color")) {   // le code suit son thème
+            m_commands->action(id)->setEnabled(!inCode());
+            continue;
+        }
         // Appli affichée : seulement ce qui vaut pour toute la fenêtre. Un raccourci désactivé
         // laisse sa touche aux champs de l'appli (ctrl-c, ctrl-z…).
         if (activeApp()) {

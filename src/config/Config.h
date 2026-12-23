@@ -15,6 +15,7 @@
 #include "config/NotebookSettings.h"
 #include "config/ServerSettings.h"
 #include "config/TerminalSettings.h"
+#include "editor/AppColor.h"
 #include "editor/ThemeCatalog.h"
 
 #include <QJsonObject>
@@ -49,6 +50,8 @@ public:
     // mise en forme gardés. Ne relit pas : load() ensuite. false (et message) si le JSON est
     // invalide ou le fichier non inscriptible : rien n'est alors changé.
     bool writeTheme(const QString &id, QString *error = nullptr);
+    // Idem pour la couleur d'une appli (valeur d'AppColor) ; le thème du code n'est pas touché.
+    bool writeAppColor(AppColor::App app, const QString &value, QString *error = nullptr);
     // Idem pour « notebook.path » (section ajoutée si elle manque).
     bool writeNotebookPath(const QString &path, QString *error = nullptr);
     // Ajoute au fichier la section « servers » ou « mail », commentée, si elle manque (fichier
@@ -69,9 +72,8 @@ public:
     const NotebookSettings &notebook() const { return m_notebook; }
     const QList<ServerSettings> &servers() const { return m_servers; }
     const MailSettings &mail() const { return m_mail; }
-    // Couleurs des applis (identifiants de ThemeCatalog).
-    QString transferTheme() const { return m_transferTheme; }
-    QString mailTheme() const { return m_mailTheme; }
+    // Couleur d'une appli (valeur d'AppColor).
+    QString appColor(AppColor::App app) const;
     // Barre des applis affichée à gauche.
     bool appBar() const { return m_appBar; }
     QString themeName() const { return m_themeName; }
@@ -83,8 +85,8 @@ Q_SIGNALS:
 
 private:
     void apply(const QJsonObject &root);
-    // Thème d'une appli ; inconnu : fallback, avec un avertissement.
-    QString readTheme(const QJsonObject &obj, const QString &section, const char *key, const QString &fallback);
+    // Couleur d'une appli ; inconnue : fallback, avec un avertissement.
+    QString readAppColor(const QJsonObject &obj, const QString &section, const char *key, AppColor::App app);
     void applyServers(const QJsonValue &value);
     void applyMail(const QJsonValue &value);
     // Mot de passe lisible par d'autres utilisateurs : avertissement.
@@ -101,8 +103,8 @@ private:
     NotebookSettings m_notebook;
     QList<ServerSettings> m_servers;
     MailSettings m_mail;
-    QString m_transferTheme = QStringLiteral("transferts");
-    QString m_mailTheme = QStringLiteral("mail");
+    QString m_transferTheme = AppColor::original(AppColor::App::Transfer);
+    QString m_mailTheme = AppColor::original(AppColor::App::Mail);
     bool m_appBar = true;
     QString m_themeName = ThemeCatalog::defaultId();
     QJsonObject m_keymap;
