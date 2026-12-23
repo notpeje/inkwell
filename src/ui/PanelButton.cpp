@@ -43,5 +43,9 @@ void PanelButton::paintEvent(QPaintEvent *)
         painter.drawPolyline(QPolygonF{tip + QPointF(0, -3.5), tip, tip + QPointF(-3.5, 0)});
         break;
     }
+    case Glyph::Up:
+        painter.drawLine(c + QPointF(0, 5), c + QPointF(0, -5));
+        painter.drawPolyline(QPolygonF{c + QPointF(-4, -1), c + QPointF(0, -5), c + QPointF(4, -1)});
+        break;
     }
 }

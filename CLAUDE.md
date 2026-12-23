@@ -17,7 +17,7 @@ QScintilla (Qt 6), CMake. Linux (Debian 13 / Xubuntu). GPL-3.0.
 
 ## Règles de code
 - Une classe par responsabilité, un couple `.h/.cpp` par classe, rangé par domaine
-  (`src/ai`, `src/app`, `src/config`, `src/editor`, `src/git`, `src/project`, `src/terminal`, `src/ui`).
+  (`src/ai`, `src/app`, `src/config`, `src/editor`, `src/git`, `src/mail`, `src/project`, `src/terminal`, `src/transfer`, `src/ui`).
 - Aucun pointeur brut propriétaire : parent Qt, sinon `std::unique_ptr`. Pas de `new` sans parent.
 - Commentaires en français. Identifiants en anglais (style Qt : `camelCase`, membres `m_`).
 - `Q_SIGNALS` / `Q_SLOTS` / `Q_EMIT` plutôt que `signals` / `slots` / `emit`.

@@ -336,7 +336,31 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] ctrl-alt-k (`notebook:todo`) ouvre la liste, refaite si elle a été supprimée
 - [x] Tests
 
+## Étape 47 — Barre des applis
+- [x] `AppBar` à gauche : code, cahier, transferts, mail, une icône dessinée chacun ; pastille ; masquable (`appBar`, `app-bar:toggle`)
+- [x] `AppSpace` : base des applis, créées au premier affichage ; commandes de l'éditeur désactivées tant qu'une appli est affichée
+- [x] Sections `servers` et `mail` de config.json (mots de passe en clair, fichier en 600), ajoutées à un ancien fichier par `Config::ensureSection`
+- [x] Une couleur par appli, comme le cahier : thèmes `transferts` (vert sapin) et `mail` (bordeaux), réglables
+- [x] Tests AppBar, Config
+
+## Étape 48 — Transferts de fichiers
+- [x] SFTP, FTP et FTPS par `curl` (`CurlCommand`, `RemoteSite`, `RemoteListing`) ; réglages passés par l'entrée standard
+- [x] Deux volets et file de transferts, dossiers compris ; renommer, supprimer, créer un dossier
+- [x] Fichier distant ouvert dans l'éditeur, renvoyé à chaque enregistrement
+- [x] Tests avec un vrai curl et un petit serveur FTP ; essai contre OpenSSH et pyftpdlib
+- [ ] Essai à la main avec les vrais serveurs
+
+## Étape 49 — Mail
+- [x] `ImapClient`, `ImapParser`, `MimeMessage`, écrits à neuf : TLS vérifié, texte brut, contenu borné
+- [x] Dossiers, liste, filtre, lecture, pièces jointes, lu / non lu, corbeille
+- [x] Écrire, répondre, répondre à tous, joindre (`MailBuilder`, `MailSender` par curl), copie dans les envoyés
+- [x] Tests avec faux serveurs IMAP et SMTP ; essai contre Dovecot (ssl et starttls)
+- [ ] Essai à la main avec la vraie boîte
+- [ ] Audit de sécurité des transferts et du mail (`/audit-securite`)
+
 ## Plus tard (hors MVP, architecture prévue)
+- [ ] Transferts : glisser-déposer, suppression d'un dossier plein, connexion gardée d'un fichier à l'autre
+- [ ] Mail : brouillon gardé après un plantage, recherche sur le serveur, transférer un message, plusieurs boîtes
 - Dessins : retouches de l'utilisateur après usage, flèches accrochées aux formes (reste de l'étape 36)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas
 - [ ] Autres encodages (UTF-16…) : choix au clic dans la barre d'état

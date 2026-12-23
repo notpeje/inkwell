@@ -1641,3 +1641,27 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Reste à faire**
 - Faire tourner `scripts/valider.sh` en locale C aussi, pour attraper ce genre d'écart avant la CI.
+
+## 2026-12-23 — Étapes 47 à 49 : barre des applis, transferts, mail (branche `applis`)
+
+**Fait**
+- Barre d'icônes à gauche (code, cahier, transferts, mail) et base commune des applis (`AppSpace`).
+- Transferts SFTP, FTP, FTPS : deux volets, file, édition d'un fichier distant.
+- Mail : une boîte, IMAP pour lire, SMTP pour envoyer. Écrit à neuf, sans reprendre l'essai de l'étape 21.
+- `curl` devient un outil recommandé (`.deb`, `ik --doctor`, CI), comme `git` et `gpg` ; aucune bibliothèque en plus.
+
+**Choix (avec l'utilisateur)**
+- Une seule fenêtre avec une barre, plutôt que des programmes séparés.
+- Une couleur par appli (demande) : thèmes `transferts` et `mail`, clés `transferTheme` et `mail.theme`.
+- Mots de passe en clair dans config.json pour commencer ; fichier remis en 600, avertissement s'il est lisible par d'autres.
+
+**Trouvé en route**
+- Une appli affichée désactive les commandes de l'éditeur : un raccourci Qt désactivé laisse sa touche au champ.
+- `curl` ne lit pas l'accueil SFTP par `pwd` (il rend le chemin de l'URL) : c'est `%{ftp_entry_path}`.
+- File IMAP : la suite d'une commande (FETCH après SELECT) passe avant celles qui attendent, mais jamais avant
+  celle en cours. Le test de suppression sans MOVE l'a montré.
+
+**Reste à faire**
+- Essais à la main avec de vrais comptes ; `/audit-securite` sur `src/mail` et `src/transfer`.
+- Captures de la page de présentation à refaire à la prochaine version : la barre change toutes les fenêtres.
+- Limites : une connexion par fichier transféré ; brouillon perdu si ik plante ; Outlook.com exige OAuth, non géré.

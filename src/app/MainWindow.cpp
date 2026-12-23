@@ -3,6 +3,7 @@
 #include "ai/AiClient.h"
 #include "ai/AiCommenter.h"
 #include "ai/AiReviewer.h"
+#include "app/AppSpace.h"
 #include "app/BackupStore.h"
 #include "app/CommandRegistry.h"
 #include "app/FileActions.h"
@@ -24,6 +25,7 @@
 #include "git/GitGutter.h"
 #include "git/GitRepository.h"
 #include "lint/LintController.h"
+#include "mail/MailSpace.h"
 #include "notebook/BacklinkFinder.h"
 #include "notebook/NotebookLocator.h"
 #include "notebook/NotebookSpace.h"
@@ -34,6 +36,8 @@
 #include "project/ProjectIndex.h"
 #include "terminal/ScriptRunner.h"
 #include "terminal/TerminalPanel.h"
+#include "transfer/TransferSpace.h"
+#include "ui/AppBar.h"
 #include "ui/CommandPalette.h"
 #include "ui/FileFinder.h"
 #include "ui/LanguageSelector.h"
@@ -98,6 +102,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_config(new Config(configPath.isEmpty() ? Config::defaultPath() : configPath, this))
     , m_commands(new CommandRegistry(this))
     , m_keymap(new KeymapManager(m_commands, this))
+    , m_appBar(new AppBar(this))
     , m_spaces(new QStackedWidget(this))
     , m_splitter(new QSplitter(Qt::Horizontal, m_spaces))
     , m_mainMenu(std::make_unique<QMenu>())
@@ -188,9 +193,32 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     RoundedPanel::install(m_recoveryBar, QPalette::NoRole);
     RoundedPanel::install(m_notebookBar, QPalette::NoRole);
     connectNotebook();
-    // Espaces de la fenêtre : le code, puis le cahier à la première bascule.
+    // Espaces de la fenêtre : le code, puis le cahier et les applis à leur premier affichage.
     m_spaces->addWidget(m_splitter);
-    setCentralWidget(m_spaces);
+    auto *central = new QWidget(this);
+    auto *centralLayout = new QHBoxLayout(central);
+    centralLayout->setContentsMargins(0, 0, 0, 0);
+    centralLayout->setSpacing(0);
+    centralLayout->addWidget(m_appBar);
+    centralLayout->addWidget(m_spaces, 1);
+    setCentralWidget(central);
+    connect(m_appBar, &AppBar::chosen, this, [this](AppBar::App app) {
+        switch (app) {
+        case AppBar::App::Code:
+            m_commands->run(QStringLiteral("app:code"));
+            break;
+        case AppBar::App::Notebook:
+            if (!inNotebook())
+                m_commands->run(QStringLiteral("notebook:toggle"));
+            break;
+        case AppBar::App::Transfer:
+            m_commands->run(QStringLiteral("app:transfer"));
+            break;
+        case AppBar::App::Mail:
+            m_commands->run(QStringLiteral("app:mail"));
+            break;
+        }
+    });
 
     // Arbre caché (aucun projet, ctrl-\\) : le bouton ☰ passe à gauche des onglets.
     m_tabsMenuButton = new MenuButton(m_mainMenu.get(), m_tabs);
@@ -263,7 +291,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     connect(m_themeIndicator, &ThemeIndicator::themeChosen, this, &MainWindow::chooseTheme);
     statusBar()->addPermanentWidget(new MemoryIndicator(statusBar()));
     connect(m_tabs, &EditorTabs::currentEditorChanged, this, [this](EditorTab *editor) {
-        if (!inNotebook())
+        if (inCode())
             m_editorStatus->setEditor(editor);
     });
     connect(m_editorStatus, &EditorStatus::languageClicked, this, &MainWindow::toggleLanguageSelector);
@@ -334,7 +362,9 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
         {tr("&Affichage"),
          {QStringLiteral("command-palette:toggle"), QStringLiteral("grammar-selector:show"),
           QStringLiteral("encoding-selector:show"), QStringLiteral("theme-selector:show"), QStringLiteral("-"),
-          QStringLiteral("notebook:toggle"), QStringLiteral("notebook:new-drawing"), QStringLiteral("notebook:todo"),
+          QStringLiteral("app:code"), QStringLiteral("notebook:toggle"), QStringLiteral("app:transfer"),
+          QStringLiteral("app:mail"), QStringLiteral("app-bar:toggle"), QStringLiteral("-"),
+          QStringLiteral("notebook:new-drawing"), QStringLiteral("notebook:todo"),
           QStringLiteral("notebook:insert-drawing"), QStringLiteral("notebook:follow-link"),
           QStringLiteral("notebook:backlinks"), QStringLiteral("notebook:table"), QStringLiteral("notebook:ai-rewrite"),
           QStringLiteral("notebook:ai-draft"), QStringLiteral("-"),
@@ -566,6 +596,11 @@ void MainWindow::registerViewCommands()
     c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { toggleTerminal(); });
     c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"), [this] { toggleTerminalFocus(); });
     c->add(QStringLiteral("notebook:toggle"), tr("Cahier / code"), [this] { toggleNotebook(); });
+    c->add(QStringLiteral("app:code"), tr("Code"), [this] { showCode(); });
+    c->add(QStringLiteral("app:transfer"), tr("Transferts de fichiers"), [this] { showTransfers(); });
+    c->add(QStringLiteral("app:mail"), tr("Mail"), [this] { showMail(); });
+    c->add(QStringLiteral("app-bar:toggle"), tr("Afficher/masquer la barre des applis"),
+           [this] { m_appBar->setVisible(m_appBar->isHidden()); });
     // Commandes du cahier, grisées en mode code (updateCommandStates).
     const auto note = [this, c](const char *id, const QString &title, void (NotebookSpace::*run)()) {
         c->add(QLatin1String(id), title, [this, run] {
@@ -730,7 +765,7 @@ void MainWindow::openProject(const QString &dir)
     m_projectName->setToolTip(ToolTip::plain(m_projectDir));
     m_tabs->setDefaultDir(m_projectDir);
     m_index->setRoot(m_projectDir);   // parcouru au premier ctrl-p
-    if (!inNotebook())
+    if (inCode())
         m_editorStatus->setProjectDir(m_projectDir);
     // Dépôt Git cherché une fois la fenêtre affichée (git lancé hors du démarrage).
     if (!m_git) {
@@ -785,6 +820,12 @@ void MainWindow::connectFileActions()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    for (AppSpace *app : {m_transferSpace, m_mailSpace}) {
+        if (app && !app->prepareClose()) {
+            event->ignore();
+            return;
+        }
+    }
     if (m_notebook && !m_notebookClaim->isHeld())
         loseNotebook();
     if (!m_tabs->confirmCloseAll() || (m_notebook && !m_notebook->prepareClose())) {
@@ -882,6 +923,8 @@ void MainWindow::setTreeVisible(bool visible)
 
 MenuButton *MainWindow::menuButton() const
 {
+    if (AppSpace *app = activeApp())
+        return app->menuButton();
     if (inNotebook())
         return m_notebook->menuButton();
     return m_treePanel->isHidden() ? m_tabsMenuButton : m_treeMenuButton;
@@ -1230,6 +1273,10 @@ void MainWindow::toggleTerminalFocus()
 
 void MainWindow::focusEditor()
 {
+    if (AppSpace *app = activeApp()) {
+        app->focusMain();
+        return;
+    }
     if (inNotebook()) {
         m_notebook->focusEditor();
         return;
@@ -1373,6 +1420,11 @@ void MainWindow::updateTitle()
     EditorTab *code = m_tabs->currentEditor();
     m_fileTree->setCurrentFile(code && !code->isUntitled() ? code->filePath() : QString());
     EditorTab *editor = activeTabs()->currentEditor();
+    if (AppSpace *app = activeApp()) {
+        setWindowModified(false);
+        setWindowTitle(app->title());
+        return;
+    }
     QStringList parts;
     if (editor)
         parts << editor->displayName() + QStringLiteral("[*]");   // [*] : marque « modifié »
@@ -1421,8 +1473,12 @@ void MainWindow::applyConfig()
     const Theme theme = Theme::byName(m_config->themeName());
     if (m_notebook)
         applyNotebookSettings();
-    QApplication::setPalette(inNotebook() ? Theme::byName(m_config->notebook().theme).applicationPalette()
-                                          : theme.applicationPalette());
+    for (AppSpace *app : {m_transferSpace, m_mailSpace}) {
+        if (app)
+            app->applySettings(*m_config, theme);
+    }
+    m_appBar->setVisible(m_config->appBar());
+    QApplication::setPalette(Theme::byName(spaceTheme()).applicationPalette());
     m_themeIndicator->setTheme(theme.name);
     m_tabs->applySettings(m_config->editor(), theme);
     m_linter->setEnabled(m_config->editor().lint);
@@ -1443,6 +1499,8 @@ void MainWindow::applyConfig()
 
 void MainWindow::onFileSaved(const QString &path)
 {
+    if (m_transferSpace)
+        m_transferSpace->onFileSaved(path);
     // Relu tout de suite, et la référence du FileWatcher mise à jour : l'événement disque
     // de ce même enregistrement, qui arrive ensuite, ne relit pas une seconde fois.
     if (path == EditorTab::normalizedPath(m_config->path())) {
@@ -1494,6 +1552,8 @@ EditorTabs *MainWindow::activeTabs() const
 
 EditorTab *MainWindow::textEditor() const
 {
+    if (activeApp())
+        return nullptr;
     return inNotebook() ? m_notebook->textEditor() : m_tabs->currentEditor();
 }
 
@@ -1524,8 +1584,7 @@ void MainWindow::toggleNotebook()
 {
     dismissPopupsExcept(nullptr);
     if (inNotebook()) {
-        m_notebook->saveAll();
-        showSpace(m_splitter);
+        showCode();
     } else if (!m_notebookClaim->isPending()) {   // sinon, il arrive
         openNotebook();
     }
@@ -1749,17 +1808,100 @@ void MainWindow::applyNotebookSettings()
     m_notebook->applySettings(m_config->editor(), Theme::byName(m_config->notebook().theme));
 }
 
+QString MainWindow::spaceTheme() const
+{
+    if (inNotebook())
+        return m_config->notebook().theme;
+    const AppSpace *app = activeApp();
+    if (!app)
+        return m_config->themeName();
+    return app == m_mailSpace ? m_config->mailTheme() : m_config->transferTheme();
+}
+
 void MainWindow::showSpace(QWidget *space)
 {
     m_spaces->setCurrentWidget(space);
     const bool notebook = inNotebook();
-    QApplication::setPalette(Theme::byName(notebook ? m_config->notebook().theme : m_config->themeName())
-                                 .applicationPalette());
-    m_codeStatus->setVisible(!notebook);
+    const AppSpace *app = activeApp();
+    m_appBar->setCurrent(notebook ? AppBar::App::Notebook
+                         : !app   ? AppBar::App::Code
+                         : app == m_mailSpace ? AppBar::App::Mail : AppBar::App::Transfer);
+    QApplication::setPalette(Theme::byName(spaceTheme()).applicationPalette());
+    m_codeStatus->setVisible(!notebook && !app);
     m_editorStatus->setProjectDir(notebook ? m_notebook->dir() : m_projectDir);
     m_editorStatus->setEditor(textEditor());
     updateCommandStates();
     updateTitle();
+    focusEditor();
+}
+
+// --- Applis ---------------------------------------------------------------------
+
+AppSpace *MainWindow::activeApp() const
+{
+    return qobject_cast<AppSpace *>(m_spaces->currentWidget());
+}
+
+bool MainWindow::inCode() const
+{
+    return m_spaces->currentWidget() == m_splitter;
+}
+
+void MainWindow::showCode()
+{
+    dismissPopupsExcept(nullptr);
+    if (inNotebook())
+        m_notebook->saveAll();
+    showSpace(m_splitter);
+}
+
+void MainWindow::showTransfers()
+{
+    if (!m_transferSpace)
+        addApp(m_transferSpace = new TransferSpace(m_mainMenu.get(), m_spaces));
+    showApp(m_transferSpace);
+}
+
+void MainWindow::showMail()
+{
+    if (!m_mailSpace) {
+        addApp(m_mailSpace = new MailSpace(m_mainMenu.get(), m_spaces));
+        connect(m_mailSpace, &AppSpace::badgeChanged, m_appBar->button(AppBar::App::Mail), &AppButton::setBadge);
+    }
+    showApp(m_mailSpace);
+}
+
+void MainWindow::addApp(AppSpace *app)
+{
+    m_spaces->addWidget(app);
+    connect(app, &AppSpace::message, this, [this](const QString &text) { flash(text, MessageTime::Long); });
+    connect(app, &AppSpace::errorOccurred, this, &MainWindow::showError);
+    connect(app, &AppSpace::settingsRequested, this, &MainWindow::openSettings);
+    connect(app, &AppSpace::openFileRequested, this, [this](const QString &path) {
+        showCode();
+        openFile(path);
+        focusEditor();
+    });
+    app->applySettings(*m_config, Theme::byName(m_config->themeName()));
+}
+
+void MainWindow::showApp(AppSpace *app)
+{
+    dismissPopupsExcept(nullptr);
+    if (inNotebook())
+        m_notebook->saveAll();
+    showSpace(app);
+}
+
+void MainWindow::openSettings(const QString &section)
+{
+    QString error;
+    if (!m_config->ensureSection(section, &error)) {
+        showError(tr("Configuration"), error);
+        return;
+    }
+    showCode();
+    openFileAt(m_config->path(), {m_config->sectionLine(section), 1});
     focusEditor();
 }
 
@@ -1776,6 +1918,15 @@ void MainWindow::updateCommandStates()
         QStringLiteral("symbols-view:toggle-file-symbols"), QStringLiteral("theme-selector:show")};
     const bool notebook = inNotebook();
     for (const QString &id : m_commands->ids()) {
+        // Appli affichée : seulement ce qui vaut pour toute la fenêtre. Un raccourci désactivé
+        // laisse sa touche aux champs de l'appli (ctrl-c, ctrl-z…).
+        if (activeApp()) {
+            static const QStringList global = {
+                QStringLiteral("application:quit"), QStringLiteral("notebook:toggle"),
+                QStringLiteral("app-bar:toggle"), QLatin1String(CommandPalette::ToggleId)};
+            m_commands->action(id)->setEnabled(global.contains(id) || id.startsWith(QLatin1String("app:")));
+            continue;
+        }
         static const QStringList everywhere = {QStringLiteral("notebook:toggle"), QStringLiteral("notebook:import")};
         if (id.startsWith(QLatin1String("notebook:")) && !everywhere.contains(id)) {
             // Réécriture : une requête à l'IA, une proposition à la fois.
@@ -1786,8 +1937,10 @@ void MainWindow::updateCommandStates()
         }
         const bool codeOnly = single.contains(id)
             || std::any_of(families.cbegin(), families.cend(), [&id](const QString &f) { return id.startsWith(f); });
-        if (!codeOnly)
+        if (!codeOnly) {
+            m_commands->action(id)->setEnabled(true);
             continue;
+        }
         // Une requête à l'IA à la fois : commandes grisées pendant qu'elle court.
         const bool busy = id.startsWith(QLatin1String("ai:")) && m_ai->isBusy();
         m_commands->action(id)->setEnabled(!notebook && !busy);

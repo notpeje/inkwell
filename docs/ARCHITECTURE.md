@@ -3,7 +3,7 @@
 ## Objectifs qui guident les choix
 - Léger : < 50 Mo de RAM avec quelques fichiers, démarrage quasi instantané.
 - Rendu logiciel Qt Widgets : fonctionne en xrdp / X forwarding.
-- Dépendances : Qt 6 (Widgets, Network pour l'IA ; Test pour les tests), QScintilla et
+- Dépendances : Qt 6 (Widgets, Network pour l'IA et le mail ; Test pour les tests), QScintilla et
   QTermWidget (terminal), rien d'autre.
   Qt fournit le JSON, les processus (QProcess) et la surveillance de fichiers.
 
@@ -22,6 +22,7 @@
 | | `CommandLine` | chemins de la ligne de commande → projet + fichiers | ✓ |
 | | `HealthCheck` | `ik --doctor` : outils, configuration, dossier d'état ; rapport avec les commandes à lancer, sans fenêtre ni écriture | ✓ |
 | | `MemoryTrimmer` | onglets fermés : mémoire rendue au système (`malloc_trim`) 2 s après le dernier | ✓ |
+| | `AppSpace` | base d'une appli de la fenêtre (transferts, mail) : titre, réglages, fermeture, message ; créée au premier affichage | ✓ |
 | | `MainWindow` | assemble arbre + onglets, enregistre les commandes, menus, barre d'état | ✓ |
 | | `CommandRegistry` | actions nommées (`core:save`…) → QAction ; pivot menus/palette/keymap | ✓ |
 | | `KeymapManager` | notation Atom → QKeySequence, défauts + surcharges de la config | ✓ |
@@ -34,7 +35,7 @@
 | | `LexerFactory` | nom, extension ou `#!` → langage → QsciLexer, + syntaxe de commentaire | ✓ |
 | | `CodeFont` | police du code par défaut (JetBrains Mono si installée, sinon système), variante sans ligatures, interligne égal | ✓ |
 | | `Theme` | couleurs d'un thème appliquées aux lexers, aux marges et à la palette de l'application | ✓ |
-| | `ThemeCatalog` | les 16 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
+| | `ThemeCatalog` | les 18 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
 | | `MultiCursor` | un par éditeur : ctrl-d, alt-f3, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
 | | `LineOps` | commenter, supprimer, déplacer, dupliquer, joindre, sélectionner des lignes (toutes les sélections) | ✓ |
 | | `Reindenter` | calcul de l'indentation d'un texte selon le langage ; règles par famille dans `ReindentBlocks`, `ReindentScripts`, `ReindentMarkup`, `ReindentLevels` (interface interne `ReindentRules.h`) | ✓ |
@@ -77,6 +78,17 @@
 | | `NoteTemplates`, `NewNoteDialog` | modèles (notes du dossier `Modèles`) et dialogue de création ; `templateText` : modèle brut montré à l'IA ; `forFolder` : modèle d'un dossier (ligne `dossier:`) | ✓ |
 | | `NotebookClaim` | une seule fenêtre tient le cahier : `flock` sur `<cahier>/.inkwell/lock`, demande par socket locale, reprise forcée d'un tenant figé | ✓ |
 | | `NotebookLocator` | dossier du cahier : réglé, demandé, créé ou refusé (racine, dossier personnel) | ✓ |
+| `src/transfer` | `CurlCommand` | une commande curl sans bloquer : configuration par l'entrée standard, progression, erreurs en français ; sert aussi au SMTP | ✓ |
+| | `RemoteSite` | opération sur un serveur → configuration curl (SFTP, FTP, FTPS) ; pur | ✓ |
+| | `RemoteListing` | listes « ls -l » et Windows, noms dangereux écartés, tailles ; pur | ✓ |
+| | `RemoteModel`, `FilePane` | dossier distant affiché ; volet (chemin, liste, touches) commun aux deux côtés | ✓ |
+| | `TransferQueue` | file des transferts, un à la fois, dossiers développés au fil de l'eau ; réception dans `.ik-part` puis renommage | ✓ |
+| | `TransferSpace` | l'appli : connexion, volets, file, fichiers distants ouverts dans l'éditeur | ✓ |
+| `src/mail` | `ImapParser` | réponses IMAP (littéraux, listes), noms de dossiers ; tailles et imbrication bornées ; pur | ✓ |
+| | `ImapClient` | connexion IMAP (QSslSocket) : une commande à la fois, dossiers, liste, contenu, drapeaux, corbeille, copie des envoyés | ✓ |
+| | `MimeMessage` | message reçu : en-têtes, texte (HTML converti, rien de chargé), pièces jointes, adresses ; pur | ✓ |
+| | `MailBuilder`, `MailSender` | message à envoyer et réponse ; envoi SMTP par `CurlCommand` | ✓ |
+| | `MailListModel`, `MailDelegate`, `MailReader`, `MailComposer`, `MailSpace` | liste, ligne, lecture, rédaction, et l'appli qui les relie | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
 | | `GitStatusProxy` | QIdentityProxyModel entre le modèle de fichiers et FileTree : noms colorés d'après l'état Git (modifié, nouveau, conflit, ignoré), dossiers parents compris | ✓ |
 | | `FileIconProvider` | icônes de l'arbre dessinées à la volée : dossier, image, page ; grises, accent sur la ligne choisie | ✓ |
@@ -90,7 +102,9 @@
 | | `TerminalPanel` | page à droite des éditeurs : un QTermWidget, shell lancé au premier ctrl-`, touches laissées au shell | ✓ |
 | `src/config` | `AiSettings` | struct de la section `ai` (url, model, apiKey) ; `model` vide = IA désactivée | ✓ |
 | `src/config` | `TerminalSettings` | struct de la section `terminal` (shell, police, taille, couleurs) | ✓ |
-| `src/ui` | `AppStyle` | Fusion retouché (QProxyStyle) : onglets en pastilles et leur croix, barres de défilement fines, menus, champs et boutons plats, chevrons, lignes aérées (`setAiry`) | ✓ |
+| `src/config` | `ServerSettings`, `MailSettings` | un serveur de la liste `servers` ; la section `mail` | ✓ |
+| `src/ui` | `AppBar`, `AppButton` | barre des applis à gauche, icônes dessinées, pastille ; demande seulement, `MainWindow` affiche | ✓ |
+| | `AppStyle` | Fusion retouché (QProxyStyle) : onglets en pastilles et leur croix, barres de défilement fines, menus, champs et boutons plats, chevrons, lignes aérées (`setAiry`) | ✓ |
 | | `RoundedPanel` | panneaux flottants : coins arrondis posés sur un widget, fond de la fenêtre (`backdrop`) | ✓ |
 | | `ThemeIndicator` | nom du thème dans la barre d'état, menu pour en changer (`Config::writeTheme`) | ✓ |
 | | `StatusItem` | élément de la barre d'état : texte réduit, couleur estompée suivant le thème, cliquable au besoin (fond au survol) | ✓ |
@@ -632,6 +646,18 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   complétion via QsciAbstractAPIs ou liste maison, aller à la définition = commande du registre.
 - **Autres actions IA** (`src/ai/`) : corriger, compléter… sur le modèle d'`AiCommenter`
   (remplacement) ou d'`AiReviewer` (page de réponse), même `AiClient`.
+
+## Applis : transferts et mail
+- Une appli hérite d'`AppSpace` et s'ajoute à la pile `m_spaces` ; `MainWindow` ne connaît que cette base.
+  `activeApp()` est nul dans le code et le cahier, `inCode()` vrai dans le code seulement.
+- Appli affichée : toutes les commandes sont désactivées sauf les globales (`updateCommandStates`) ; elle pose ses
+  raccourcis en `WidgetWithChildrenShortcut`.
+- **curl** plutôt qu'une bibliothèque : un seul outil pour SFTP, FTP, FTPS et SMTP. Configuration par `-K -`, jamais
+  de mot de passe dans les arguments ; `~/.curlrc` ignoré ; `proto` limité ; `ssl-reqd`, aucun repli en clair.
+  SFTP : serveur absent de `~/.ssh/known_hosts` refusé, l'utilisateur l'accepte lui-même avec `ssh`.
+- Contenu non fiable : noms distants filtrés par `isSafeName` (sortie du dossier, commande FTP coupée), liens non
+  suivis dans un dossier reçu ; mails en texte brut, vraie adresse des liens montrée, noms de pièces jointes nettoyés.
+- `none` (sans chiffrement) n'est accepté que vers cette machine, pour IMAP comme pour SMTP.
 
 ## Deux espaces : code et cahier
 - `MainWindow` empile deux espaces (`QStackedWidget`) : le sien (code) et `NotebookSpace`. Le code

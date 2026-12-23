@@ -1,0 +1,273 @@
+#include "transfer/TransferQueue.h"
+
+#include "transfer/CurlCommand.h"
+#include "transfer/RemoteListing.h"
+#include "ui/ToolTip.h"
+
+#include <QDir>
+#include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
+
+#include <algorithm>
+#include <cstdio>
+
+namespace {
+
+constexpr int MaxDepth = 64;
+constexpr int MaxJobs = 100000;
+
+QString partFile(const QString &local)
+{
+    return local + QStringLiteral(".ik-part");
+}
+
+} // namespace
+
+TransferQueue::TransferQueue(QObject *parent)
+    : QAbstractTableModel(parent)
+    , m_curl(new CurlCommand(this))
+{
+    connect(m_curl, &CurlCommand::finished, this, &TransferQueue::onFinished);
+    connect(m_curl, &CurlCommand::progress, this, [this](int percent) {
+        if (m_current < 0)
+            return;
+        m_jobs[m_current].percent = percent;
+        const QModelIndex cell = index(m_current, Status);
+        Q_EMIT dataChanged(cell, cell);
+    });
+}
+
+void TransferQueue::upload(const RemoteSite &site, const QString &local, const QString &remote)
+{
+    const QFileInfo info(local);
+    if (!info.isDir()) {
+        add({Kind::Upload, site, local, remote});
+    } else {
+        QDirIterator it(local, QDir::Files | QDir::Hidden | QDir::NoSymLinks, QDirIterator::Subdirectories);
+        const QDir root(local);
+        while (it.hasNext()) {
+            const QString file = it.next();
+            add({Kind::Upload, site, file, RemoteListing::join(remote, root.relativeFilePath(file))});
+        }
+    }
+    startNext();
+}
+
+void TransferQueue::download(const RemoteSite &site, const QString &remote, const QString &local, bool isFolder)
+{
+    add({isFolder ? Kind::DownloadFolder : Kind::Download, site, local, remote});
+    startNext();
+}
+
+void TransferQueue::add(const Job &job)
+{
+    if (m_jobs.size() >= MaxJobs)
+        return;
+    const int row = static_cast<int>(m_jobs.size());
+    beginInsertRows({}, row, row);
+    m_jobs << job;
+    endInsertRows();
+    // Un nom local peut contenir un retour à la ligne, qui couperait une commande FTP.
+    for (const QString &part : job.remote.split(QLatin1Char('/'), Qt::SkipEmptyParts)) {
+        if (!RemoteListing::isSafeName(part)) {
+            setState(row, State::Failed, tr("nom de fichier non accepté"));
+            break;
+        }
+    }
+    Q_EMIT changed();
+}
+
+void TransferQueue::startNext()
+{
+    if (m_current >= 0)
+        return;
+    const auto next = std::find_if(m_jobs.begin(), m_jobs.end(), [](const Job &j) { return j.state == State::Waiting; });
+    if (next == m_jobs.end()) {
+        Q_EMIT idle();
+        return;
+    }
+    m_current = static_cast<int>(next - m_jobs.begin());
+    setState(m_current, State::Running);
+    const Job &job = m_jobs.at(m_current);
+    switch (job.kind) {
+    case Kind::Upload:
+        m_curl->start(job.site.upload(job.local, job.remote));
+        break;
+    case Kind::Download:
+        if (!QDir().mkpath(QFileInfo(job.local).absolutePath())) {
+            onFinished(23, {}, CurlCommand::describe(23, {}));
+            return;
+        }
+        QFile::remove(partFile(job.local));
+        m_curl->start(job.site.download(job.remote, partFile(job.local)));
+        break;
+    case Kind::DownloadFolder:
+        m_curl->start(job.site.list(job.remote));
+        break;
+    }
+}
+
+void TransferQueue::onFinished(int code, const QByteArray &output, const QString &error)
+{
+    if (m_current < 0)
+        return;
+    const int row = std::exchange(m_current, -1);
+    const Job job = m_jobs.at(row);   // copie : la liste peut grandir
+    QString problem = code == 0 ? QString() : error;
+    if (code == 0 && job.kind == Kind::DownloadFolder)
+        problem = expandFolder(job, output);
+    else if (code == 0 && job.kind == Kind::Download)
+        problem = completeDownload(job);
+    else if (job.kind == Kind::Download)
+        QFile::remove(partFile(job.local));
+    setState(row, problem.isEmpty() ? State::Done : State::Failed, problem);
+    if (problem.isEmpty() && job.kind == Kind::Upload)
+        Q_EMIT uploaded(job.local, job.remote);
+    else if (problem.isEmpty())
+        Q_EMIT downloaded(job.local);
+    // Pas d'appel direct : une longue suite d'échecs immédiats remplirait la pile.
+    QMetaObject::invokeMethod(this, &TransferQueue::startNext, Qt::QueuedConnection);
+}
+
+QString TransferQueue::expandFolder(const Job &job, const QByteArray &listing)
+{
+    if (job.depth >= MaxDepth)
+        return tr("trop de dossiers imbriqués");
+    if (!QDir().mkpath(job.local))
+        return CurlCommand::describe(23, {});
+    int skipped = 0;
+    for (const RemoteEntry &entry : RemoteListing::parse(listing)) {
+        if (!entry.usable || entry.type == RemoteEntry::Type::Link) {
+            ++skipped;
+            continue;
+        }
+        Job child{entry.type == RemoteEntry::Type::Folder ? Kind::DownloadFolder : Kind::Download, job.site,
+                  RemoteListing::join(job.local, entry.name), RemoteListing::join(job.remote, entry.name)};
+        child.depth = job.depth + 1;
+        add(child);
+    }
+    return skipped == 0 ? QString() : tr("%1 élément(s) laissé(s) de côté (liens ou noms illisibles)").arg(skipped);
+}
+
+QString TransferQueue::completeDownload(const Job &job)
+{
+    const QString part = partFile(job.local);
+    if (!QFileInfo::exists(part)) {   // fichier vide : curl peut ne rien créer
+        QFile empty(part);
+        if (!empty.open(QIODevice::WriteOnly))
+            return CurlCommand::describe(23, {});
+    }
+    // rename(2) remplace d'un coup ; QFile::rename refuse un fichier existant.
+    if (std::rename(QFile::encodeName(part).constData(), QFile::encodeName(job.local).constData()) != 0) {
+        QFile::remove(part);
+        return CurlCommand::describe(23, {});
+    }
+    return {};
+}
+
+void TransferQueue::setState(int row, State state, const QString &error)
+{
+    m_jobs[row].state = state;
+    m_jobs[row].error = error;
+    if (state == State::Running)
+        m_jobs[row].percent = 0;
+    Q_EMIT dataChanged(index(row, 0), index(row, ColumnCount - 1));
+    Q_EMIT changed();
+}
+
+void TransferQueue::cancelAll()
+{
+    if (m_current >= 0) {
+        m_curl->abort();
+        const Job &job = m_jobs.at(m_current);
+        if (job.kind == Kind::Download)
+            QFile::remove(partFile(job.local));
+        m_current = -1;
+    }
+    for (int row = 0; row < m_jobs.size(); ++row) {
+        if (m_jobs.at(row).state == State::Waiting || m_jobs.at(row).state == State::Running)
+            setState(row, State::Cancelled);
+    }
+}
+
+void TransferQueue::retryFailed()
+{
+    for (int row = 0; row < m_jobs.size(); ++row) {
+        if (m_jobs.at(row).state == State::Failed || m_jobs.at(row).state == State::Cancelled)
+            setState(row, State::Waiting);
+    }
+    startNext();
+}
+
+void TransferQueue::clearFinished()
+{
+    beginResetModel();
+    const auto finished = [](const Job &j) { return j.state != State::Waiting && j.state != State::Running; };
+    m_jobs.removeIf(finished);
+    // Le transfert en cours est désormais le premier.
+    m_current = !m_jobs.isEmpty() && m_jobs.first().state == State::Running ? 0 : -1;
+    endResetModel();
+    Q_EMIT changed();
+}
+
+bool TransferQueue::isActive() const
+{
+    return m_current >= 0 || count(State::Waiting) > 0;
+}
+
+int TransferQueue::count(State state) const
+{
+    return static_cast<int>(std::count_if(m_jobs.begin(), m_jobs.end(), [state](const Job &j) { return j.state == state; }));
+}
+
+int TransferQueue::rowCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : static_cast<int>(m_jobs.size());
+}
+
+int TransferQueue::columnCount(const QModelIndex &parent) const
+{
+    return parent.isValid() ? 0 : ColumnCount;
+}
+
+QVariant TransferQueue::data(const QModelIndex &index, int role) const
+{
+    if (!index.isValid())
+        return {};
+    const Job &job = m_jobs.at(index.row());
+    if (role == Qt::ToolTipRole)
+        return ToolTip::plain(job.local + QLatin1Char('\n') + job.site.settings().name + QStringLiteral(" : ") + job.remote
+                              + (job.error.isEmpty() ? QString() : QLatin1Char('\n') + job.error));
+    if (role != Qt::DisplayRole)
+        return {};
+    switch (index.column()) {
+    case Name:
+        return QFileInfo(job.kind == Kind::Upload ? job.local : job.remote).fileName();
+    case Direction:
+        return job.kind == Kind::Upload ? tr("envoi → %1").arg(job.site.settings().name)
+                                        : tr("réception ← %1").arg(job.site.settings().name);
+    default:
+        break;
+    }
+    switch (job.state) {
+    case State::Waiting:
+        return tr("en attente");
+    case State::Running:
+        return QStringLiteral("%1 %").arg(job.percent);
+    case State::Done:
+        return tr("terminé");
+    case State::Cancelled:
+        return tr("annulé");
+    case State::Failed:
+        return tr("échec : %1").arg(job.error);
+    }
+    return {};
+}
+
+QVariant TransferQueue::headerData(int section, Qt::Orientation orientation, int role) const
+{
+    if (orientation != Qt::Horizontal || role != Qt::DisplayRole)
+        return {};
+    return section == Name ? tr("Fichier") : section == Direction ? tr("Sens") : tr("État");
+}

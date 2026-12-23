@@ -45,6 +45,7 @@ add_library(inkwell_core STATIC
     src/ai/AiCommenter.cpp      src/ai/AiCommenter.h
     src/ai/AiNoteWriter.cpp     src/ai/AiNoteWriter.h
     src/ai/AiReviewer.cpp       src/ai/AiReviewer.h
+    src/app/AppSpace.cpp        src/app/AppSpace.h
     src/app/BackupStore.cpp src/app/BackupStore.h
     src/app/CommandLine.cpp     src/app/CommandLine.h
     src/app/CommandRegistry.cpp src/app/CommandRegistry.h
@@ -60,7 +61,9 @@ add_library(inkwell_core STATIC
     src/config/AiSettings.h
     src/config/Config.cpp       src/config/Config.h
     src/config/EditorSettings.h
+    src/config/MailSettings.h
     src/config/NotebookSettings.h
+    src/config/ServerSettings.h
     src/config/TerminalSettings.h
     src/editor/CodeFont.cpp src/editor/CodeFont.h
     src/editor/Autocomplete.cpp src/editor/Autocomplete.h
@@ -111,6 +114,16 @@ add_library(inkwell_core STATIC
     src/draw/StrokeSmoother.cpp src/draw/StrokeSmoother.h
     src/draw/TextOverlay.cpp src/draw/TextOverlay.h
     src/draw/ToolIcons.cpp src/draw/ToolIcons.h
+    src/mail/ImapClient.cpp     src/mail/ImapClient.h
+    src/mail/ImapParser.cpp     src/mail/ImapParser.h
+    src/mail/MailBuilder.cpp    src/mail/MailBuilder.h
+    src/mail/MailComposer.cpp   src/mail/MailComposer.h
+    src/mail/MailDelegate.cpp   src/mail/MailDelegate.h
+    src/mail/MailListModel.cpp  src/mail/MailListModel.h
+    src/mail/MailReader.cpp     src/mail/MailReader.h
+    src/mail/MailSender.cpp     src/mail/MailSender.h
+    src/mail/MailSpace.cpp      src/mail/MailSpace.h
+    src/mail/MimeMessage.cpp    src/mail/MimeMessage.h
     src/notebook/BacklinkFinder.cpp src/notebook/BacklinkFinder.h
     src/notebook/DrawingTab.cpp src/notebook/DrawingTab.h
     src/notebook/TodoDelegate.cpp src/notebook/TodoDelegate.h
@@ -146,6 +159,15 @@ add_library(inkwell_core STATIC
     src/terminal/ScriptRunner.cpp src/terminal/ScriptRunner.h
     src/terminal/TerminalColorScheme.cpp src/terminal/TerminalColorScheme.h
     src/terminal/TerminalPanel.cpp src/terminal/TerminalPanel.h
+    src/transfer/CurlCommand.cpp src/transfer/CurlCommand.h
+    src/transfer/FilePane.cpp   src/transfer/FilePane.h
+    src/transfer/RemoteListing.cpp src/transfer/RemoteListing.h
+    src/transfer/RemoteModel.cpp src/transfer/RemoteModel.h
+    src/transfer/RemoteSite.cpp src/transfer/RemoteSite.h
+    src/transfer/TransferQueue.cpp src/transfer/TransferQueue.h
+    src/transfer/TransferSpace.cpp src/transfer/TransferSpace.h
+    src/ui/AppBar.cpp           src/ui/AppBar.h
+    src/ui/AppButton.cpp        src/ui/AppButton.h
     src/ui/AiIndicator.cpp      src/ui/AiIndicator.h
     src/ui/AiProposalView.cpp   src/ui/AiProposalView.h
     src/ui/AiResultView.cpp     src/ui/AiResultView.h
@@ -238,7 +260,7 @@ set(CPACK_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS         # dossiers en 755 quel q
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "notpeje")
 set(CPACK_DEBIAN_PACKAGE_SECTION editors)
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)          # dépendances calculées par dpkg-shlibdeps
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-svg-plugins, shellcheck")
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-svg-plugins, shellcheck, curl")
 # ruff : absent de Debian 13, un Recommends ne servirait à rien (voir ik --doctor).
 # gnupg : export chiffré du cahier (le cahier lui-même vit sur un disque chiffré, LUKS).
 set(CPACK_DEBIAN_PACKAGE_SUGGESTS "ruff, gnupg")

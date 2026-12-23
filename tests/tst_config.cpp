@@ -369,6 +369,62 @@ private Q_SLOTS:
         QCOMPARE(config.themeName(), QStringLiteral("encre"));
     }
 
+    void serveursEtMail()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath("config.json");
+        writeFile(path, R"({ "appBar": false,
+            "servers": [
+                { "host": "a.fr", "user": "moi", "password": " espace " },
+                { "name": "sans hôte" },
+                { "name": "B", "host": "b.fr", "protocol": "FTPS", "port": 990, "keyFile": "~/k", "path": "/www" },
+                { "host": "c.fr", "protocol": "gopher" } ],
+            "mail": { "address": "moi@m.fr", "password": "x", "imapHost": "i.fr", "imapSecurity": "starttls", "imapPort": 0 } })");
+        QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
+        Config config(path);
+        QVERIFY(config.load());
+        QVERIFY(!config.appBar());
+        QCOMPARE(config.servers().size(), 3);
+        QCOMPARE(config.servers().at(0).name, QStringLiteral("a.fr"));
+        QCOMPARE(config.servers().at(0).password, QStringLiteral(" espace "));
+        QCOMPARE(config.servers().at(0).protocol, ServerSettings::Protocol::Sftp);
+        QCOMPARE(config.servers().at(1).protocol, ServerSettings::Protocol::Ftps);
+        QCOMPARE(config.servers().at(1).port, 990);
+        QCOMPARE(config.mail().login(), QStringLiteral("moi@m.fr"));
+        QCOMPARE(config.mail().imapSecurity, MailSettings::Security::StartTls);
+        QCOMPARE(config.mail().imapPort, 993);
+        QVERIFY(config.mail().canRead());
+        QVERIFY(!config.mail().canSend());
+        QCOMPARE(config.warnings().size(), 3);   // hôte, protocole, port
+        // Mot de passe lisible par d'autres : signalé.
+        QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadOther);
+        QVERIFY(config.load());
+        QCOMPARE(config.warnings().size(), 4);
+    }
+
+    void sectionAjoutee()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath("config.json");
+        for (const QByteArray &before : {QByteArray("{}"), QByteArray("// tête {\n{\n  \"theme\": \"encre\"\n}\n")}) {
+            writeFile(path, before);
+            Config config(path);
+            for (const QString &section : {QStringLiteral("mail"), QStringLiteral("servers")}) {
+                QCOMPARE(config.sectionLine(section), 0);
+                QString error;
+                QVERIFY2(config.ensureSection(section, &error), qPrintable(error));
+                QVERIFY(config.sectionLine(section) > 0);
+            }
+            QVERIFY(config.load());
+            QVERIFY(config.warnings().isEmpty());
+        }
+        writeFile(path, "{ cassé");
+        QVERIFY(!Config(path).ensureSection(QStringLiteral("mail")));
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), QByteArray("{ cassé"));   // intact
+    }
+
     void fichierParDefautCompletEtCommente()
     {
         const QByteArray json = Config::defaultJson();
@@ -395,7 +451,11 @@ private Q_SLOTS:
         QCOMPARE(aiKeys, (QStringList{"apiKey", "model", "url"}));
         QStringList notebookKeys = doc.object().value("notebook").toObject().keys();
         QCOMPARE(notebookKeys, (QStringList{QStringLiteral("path"), QStringLiteral("theme")}));
-        QVERIFY(!doc.object().contains("mail"));
+        QCOMPARE(doc.object().value("mail").toObject().keys(),
+                 (QStringList{"address", "imapHost", "imapPort", "imapSecurity", "name", "password", "smtpHost",
+                              "smtpPort", "smtpSecurity", "theme", "user"}));
+        QVERIFY(doc.object().value("servers").isArray());
+        QCOMPARE(doc.object().value("appBar").toBool(false), true);
         QVERIFY(doc.object().contains("theme"));
         QVERIFY(doc.object().contains("keymap"));
         // Liste des thèmes, avec leur lien, juste au-dessus de la clé.

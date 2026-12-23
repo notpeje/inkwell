@@ -52,6 +52,76 @@ void readString(const QJsonObject &obj, const QString &section, const char *key,
         warnings << QObject::tr("%1.%2 : texte attendu").arg(section, QLatin1String(key));
 }
 
+// Comme readString, espaces de bord gardés (mot de passe).
+void readSecret(const QJsonObject &obj, const QString &section, const char *key, QString &out, QStringList &warnings)
+{
+    const QJsonValue v = obj.value(QLatin1String(key));
+    if (v.isString())
+        out = v.toString();
+    else if (!v.isUndefined())
+        warnings << QObject::tr("%1.%2 : texte attendu").arg(section, QLatin1String(key));
+}
+
+// Une valeur parmi quelques noms ; un nom inconnu garde le défaut.
+template<typename T>
+void readChoice(const QJsonObject &obj, const QString &section, const char *key,
+                const QList<std::pair<QString, T>> &choices, T &out, QStringList &warnings)
+{
+    if (!obj.contains(QLatin1String(key)))
+        return;
+    const QString text = obj.value(QLatin1String(key)).toString().trimmed().toLower();
+    QStringList names;
+    for (const auto &[name, value] : choices) {
+        if (name == text) {
+            out = value;
+            return;
+        }
+        names << name;
+    }
+    warnings << QObject::tr("%1.%2 : %3 attendu").arg(section, QLatin1String(key), names.join(QStringLiteral(", ")));
+}
+
+// Sections commentées, écrites dans un fichier neuf ou ajoutées à un ancien (ensureSection).
+QByteArray serversBlock()
+{
+    return QByteArrayLiteral(
+        "  // Transferts de fichiers : un bloc { … } par serveur, séparés par des virgules.\n"
+        "  // Mots de passe en clair : ne partage pas ce fichier.\n"
+        "  //   protocol : \"sftp\" (SSH, conseillé), \"ftps\" (FTP chiffré), \"ftp\" (tout passe en clair).\n"
+        "  //   port : 0 = celui du protocole. path : dossier ouvert à la connexion, \"\" = l'accueil.\n"
+        "  //   keyFile (sftp) : clé SSH, ex. \"~/.ssh/id_ed25519\" ; password est alors sa phrase de passe.\n"
+        "  // Modèle à recopier entre les crochets, sans les // :\n"
+        "  //   { \"name\": \"Mon site\", \"protocol\": \"sftp\", \"host\": \"exemple.fr\", \"port\": 0,\n"
+        "  //     \"user\": \"moi\", \"password\": \"\", \"keyFile\": \"\", \"path\": \"\" }\n"
+        "  \"servers\": [\n"
+        "  ],\n");
+}
+
+QByteArray mailBlock()
+{
+    return QByteArrayLiteral(
+        "  // Mail : une boîte, lue en IMAP, envoi en SMTP. Rien ne se connecte avant d'ouvrir l'appli.\n"
+        "  // Gmail : imap.gmail.com et smtp.gmail.com, avec un « mot de passe d'application ».\n"
+        "  \"mail\": {\n"
+        "    // Thème de l'appli, parmi ceux listés en tête de fichier (voir CONFIG.md).\n"
+        "    \"theme\": \"mail\",\n"
+        "    // Ton nom et ton adresse, vus par les destinataires.\n"
+        "    \"name\": \"\",\n"
+        "    \"address\": \"\",\n"
+        "    // Identifiant ; \"\" = l'adresse.\n"
+        "    \"user\": \"\",\n"
+        "    // Mot de passe, en clair : ne partage pas ce fichier.\n"
+        "    \"password\": \"\",\n"
+        "    // Sécurité : \"ssl\" (ports 993 et 465) ou \"starttls\" (ports 143 et 587).\n"
+        "    \"imapHost\": \"\",\n"
+        "    \"imapPort\": 993,\n"
+        "    \"imapSecurity\": \"ssl\",\n"
+        "    \"smtpHost\": \"\",\n"
+        "    \"smtpPort\": 465,\n"
+        "    \"smtpSecurity\": \"ssl\"\n"
+        "  },\n");
+}
+
 struct Span
 {
     qsizetype start = -1;
@@ -137,6 +207,11 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         + "  \"theme\": \"" + ThemeCatalog::defaultId().toLatin1() + "\",\n"
         + QByteArrayLiteral(
         "\n"
+        "  // Barre des applis à gauche : code, cahier, transferts, mail (true / false).\n"
+        "  \"appBar\": true,\n"
+        "  // Thème de l'appli des transferts, parmi ceux listés plus haut.\n"
+        "  \"transferTheme\": \"transferts\",\n"
+        "\n"
         "  \"editor\": {\n"
         "    // Police ; \"\" = police à chasse fixe du système. Ex. : \"DejaVu Sans Mono\".\n"
         "    \"fontFamily\": \"\",\n"
@@ -209,6 +284,7 @@ QByteArray Config::defaultJson(const QByteArray &keymapHelp)
         "    \"theme\": \"cahier\"\n"
         "  },\n"
         "\n")
+        + serversBlock() + '\n' + mailBlock() + '\n'
         + (keymapHelp.isEmpty()
                ? QByteArrayLiteral("  // Raccourcis clavier : \"identifiant-de-commande\": \"ctrl-shift-x\" (voir CONFIG.md).\n")
                : keymapHelp)
@@ -293,6 +369,12 @@ void Config::apply(const QJsonObject &root)
         themeName = ThemeCatalog::defaultId();
     }
 
+    m_transferTheme = readTheme(root, QStringLiteral("(racine)"), "transferTheme", QStringLiteral("transferts"));
+    m_mailTheme = readTheme(root.value(QLatin1String("mail")).toObject(), QStringLiteral("mail"), "theme",
+                            QStringLiteral("mail"));
+    m_appBar = true;
+    readBool(root, QStringLiteral("(racine)"), "appBar", m_appBar, m_warnings);
+
     const QJsonValue editorValue = root.value(QLatin1String("editor"));
     if (editorValue.isObject()) {
         const QJsonObject e = editorValue.toObject();
@@ -376,6 +458,133 @@ void Config::apply(const QJsonObject &root)
     m_notebook = notebook;
     m_themeName = themeName;
     m_keymap = keymap;
+    applyServers(root.value(QLatin1String("servers")));
+    applyMail(root.value(QLatin1String("mail")));
+    checkPermissions();
+}
+
+QString Config::readTheme(const QJsonObject &obj, const QString &section, const char *key, const QString &fallback)
+{
+    QString theme = fallback;
+    readString(obj, section, key, theme, m_warnings);
+    if (ThemeCatalog::contains(theme))
+        return theme;
+    m_warnings << tr("%1.%2 : « %3 » inconnu").arg(section, QLatin1String(key), theme);
+    return fallback;
+}
+
+void Config::applyServers(const QJsonValue &value)
+{
+    m_servers.clear();
+    if (!value.isArray()) {
+        if (!value.isUndefined())
+            m_warnings << tr("servers : liste [ … ] attendue");
+        return;
+    }
+    const QJsonArray list = value.toArray();
+    for (qsizetype i = 0; i < list.size(); ++i) {
+        const QString section = QStringLiteral("servers[%1]").arg(i + 1);
+        const QJsonObject o = list.at(i).toObject();
+        ServerSettings server;
+        readString(o, section, "host", server.host, m_warnings);
+        if (server.host.isEmpty()) {
+            m_warnings << tr("%1 : « host » manquant").arg(section);
+            continue;
+        }
+        using Protocol = ServerSettings::Protocol;
+        readChoice<Protocol>(o, section, "protocol",
+                             {{QStringLiteral("sftp"), Protocol::Sftp},
+                              {QStringLiteral("ftps"), Protocol::Ftps},
+                              {QStringLiteral("ftp"), Protocol::Ftp}},
+                             server.protocol, m_warnings);
+        readInt(o, section, "port", 0, 65535, server.port, m_warnings);
+        readString(o, section, "name", server.name, m_warnings);
+        if (server.name.isEmpty())
+            server.name = server.host;
+        readString(o, section, "user", server.user, m_warnings);
+        readSecret(o, section, "password", server.password, m_warnings);
+        readString(o, section, "keyFile", server.keyFile, m_warnings);
+        readString(o, section, "path", server.path, m_warnings);
+        m_servers << server;
+    }
+}
+
+void Config::applyMail(const QJsonValue &value)
+{
+    m_mail = MailSettings();
+    if (!value.isObject()) {
+        if (!value.isUndefined())
+            m_warnings << tr("mail : objet { … } attendu");
+        return;
+    }
+    const QJsonObject o = value.toObject();
+    const QString s = QStringLiteral("mail");
+    using Security = MailSettings::Security;
+    const QList<std::pair<QString, Security>> securities = {{QStringLiteral("ssl"), Security::Ssl},
+                                                            {QStringLiteral("starttls"), Security::StartTls},
+                                                            {QStringLiteral("none"), Security::None}};
+    readString(o, s, "name", m_mail.name, m_warnings);
+    readString(o, s, "address", m_mail.address, m_warnings);
+    readString(o, s, "user", m_mail.user, m_warnings);
+    readSecret(o, s, "password", m_mail.password, m_warnings);
+    readString(o, s, "imapHost", m_mail.imapHost, m_warnings);
+    readInt(o, s, "imapPort", 1, 65535, m_mail.imapPort, m_warnings);
+    readChoice(o, s, "imapSecurity", securities, m_mail.imapSecurity, m_warnings);
+    readString(o, s, "smtpHost", m_mail.smtpHost, m_warnings);
+    readInt(o, s, "smtpPort", 1, 65535, m_mail.smtpPort, m_warnings);
+    readChoice(o, s, "smtpSecurity", securities, m_mail.smtpSecurity, m_warnings);
+}
+
+void Config::checkPermissions()
+{
+    bool secret = !m_mail.password.isEmpty();
+    for (const ServerSettings &server : std::as_const(m_servers))
+        secret = secret || !server.password.isEmpty();
+    if (secret && (QFileInfo(m_path).permissions() & (QFile::ReadGroup | QFile::ReadOther)))
+        m_warnings << tr("mots de passe lisibles par d'autres utilisateurs : chmod 600 %1").arg(m_path);
+}
+
+bool Config::ensureSection(const QString &section, QString *error)
+{
+    auto fail = [error](const QString &message) {
+        if (error)
+            *error = message;
+        return false;
+    };
+    if (!ensureFileExists(error))
+        return false;
+    QFile current(m_path);
+    if (!current.open(QIODevice::ReadOnly))
+        return fail(current.errorString());
+    QByteArray data = current.readAll();
+    current.close();
+    const QByteArray json = stripComments(data);   // mêmes positions que data
+    const QJsonDocument doc = QJsonDocument::fromJson(json);
+    if (!doc.isObject())
+        return fail(tr("config.json contient une erreur, à corriger d'abord"));
+    if (!doc.object().contains(section)) {
+        QByteArray block = section == QLatin1String("mail") ? mailBlock() : serversBlock();
+        if (doc.object().isEmpty())
+            block.remove(block.lastIndexOf(','), 1);
+        data.insert(json.indexOf('{') + 1, '\n' + block);
+        if (!QJsonDocument::fromJson(stripComments(data)).object().contains(section))
+            return fail(tr("section « %1 » à ajouter à la main dans config.json").arg(section));
+        QSaveFile file(m_path);   // lien symbolique (dotfiles) gardé
+        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit())
+            return fail(file.errorString());
+    }
+    QFile::setPermissions(m_path, QFile::ReadOwner | QFile::WriteOwner);
+    return true;
+}
+
+int Config::sectionLine(const QString &section) const
+{
+    QFile file(m_path);
+    if (!file.open(QIODevice::ReadOnly))
+        return 0;
+    const QByteArray json = stripComments(file.readAll());
+    const Span value = rootValue(json, section.toUtf8());
+    return value.start < 0 ? 0 : static_cast<int>(json.first(value.start).count('\n')) + 1;
 }
 
 bool Config::ensureFileExists(QString *error)

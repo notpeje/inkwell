@@ -1,0 +1,257 @@
+// Appli « Transferts » contre un vrai curl et un petit serveur FTP local.
+
+#include "FakeFtpServer.h"
+
+#include "app/CommandRegistry.h"
+#include "app/MainWindow.h"
+#include "config/Config.h"
+#include "editor/EditorTab.h"
+#include "editor/EditorTabs.h"
+#include "transfer/FilePane.h"
+#include "transfer/RemoteModel.h"
+#include "transfer/TransferQueue.h"
+#include "transfer/TransferSpace.h"
+
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTreeView>
+
+#include <memory>
+
+class TestTransfer : public QObject
+{
+    Q_OBJECT
+
+    std::unique_ptr<QTemporaryDir> m_tmp;
+    std::unique_ptr<FakeFtpServer> m_server;
+    std::unique_ptr<MainWindow> m_window;
+    TransferSpace *m_space = nullptr;
+    QString m_remote, m_local;
+    int m_questions = 0;
+
+    static void write(const QString &path, const QByteArray &data)
+    {
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(data);
+    }
+    static QByteArray read(const QString &path)
+    {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("(absent)");
+    }
+    void selectRemote(const QString &name)
+    {
+        RemoteModel *model = m_space->remoteModel();
+        for (int row = 0; row < model->rowCount(); ++row) {
+            if (model->entry(row).name == name) {
+                m_space->remotePane()->view()->setCurrentIndex(model->index(row, 0));
+                return;
+            }
+        }
+        QFAIL(qPrintable(name));
+    }
+    int rowOf(const QString &name) const
+    {
+        for (int row = 0; row < m_space->remoteModel()->rowCount(); ++row)
+            if (m_space->remoteModel()->entry(row).name == name)
+                return row;
+        return -1;
+    }
+
+private Q_SLOTS:
+    void init()
+    {
+        if (QStandardPaths::findExecutable(QStringLiteral("curl")).isEmpty())
+            QSKIP("curl absent");
+        m_tmp = std::make_unique<QTemporaryDir>();
+        m_remote = m_tmp->filePath(QStringLiteral("distant"));
+        m_local = m_tmp->filePath(QStringLiteral("local"));
+        QVERIFY(QDir().mkpath(m_remote + QStringLiteral("/sous/fond")));
+        QVERIFY(QDir().mkpath(m_local));
+        write(m_remote + QStringLiteral("/page é.txt"), "bonjour");
+        write(m_remote + QStringLiteral("/sous/fond/x"), "profond");
+        write(m_remote + QStringLiteral("/sous/vide"), "");
+        m_server = std::make_unique<FakeFtpServer>(m_remote);
+        const QString config = m_tmp->filePath(QStringLiteral("config.json"));
+        const QJsonObject server{{QStringLiteral("name"), QStringLiteral("essai")},
+                                 {QStringLiteral("protocol"), QStringLiteral("ftp")},
+                                 {QStringLiteral("host"), QStringLiteral("127.0.0.1")},
+                                 {QStringLiteral("port"), m_server->serverPort()},
+                                 {QStringLiteral("user"), QStringLiteral("moi")},
+                                 {QStringLiteral("password"), QString::fromLatin1(m_server->password)}};
+        write(config, QJsonDocument(QJsonObject{{QStringLiteral("servers"), QJsonArray{server}}}).toJson());
+        QFile::setPermissions(config, QFile::ReadOwner | QFile::WriteOwner);
+        m_window = std::make_unique<MainWindow>(config);
+        QVERIFY(m_window->commands()->run(QStringLiteral("app:transfer")));
+        m_space = qobject_cast<TransferSpace *>(m_window->transferSpace());
+        QVERIFY(m_space);
+        m_questions = 0;
+        m_space->setConfirm([this](const QString &) { ++m_questions; return true; });
+        m_space->setLocalDir(m_local);
+        m_space->toggleConnection();
+        QTRY_VERIFY_WITH_TIMEOUT(m_space->isConnected(), 10000);
+    }
+    void cleanup()
+    {
+        m_window.reset();
+        m_server.reset();
+        m_tmp.reset();
+    }
+
+    void parcourir()
+    {
+        QCOMPARE(m_space->remotePane()->path(), QStringLiteral("/"));
+        QCOMPARE(m_space->remoteModel()->rowCount(), 2);
+        QCOMPARE(m_space->remoteModel()->entry(0).name, QStringLiteral("sous"));   // dossier en tête
+        m_space->openRemoteDir(QStringLiteral("/sous"));
+        QTRY_COMPARE(m_space->remotePane()->path(), QStringLiteral("/sous"));
+        QCOMPARE(m_space->remoteModel()->rowCount(), 2);
+        // Dossier absent : on reste où l'on est.
+        m_space->openRemoteDir(QStringLiteral("/nulle/part"));
+        QTest::qWait(300);
+        QCOMPARE(m_space->remotePane()->path(), QStringLiteral("/sous"));
+        QVERIFY(m_space->isConnected());
+    }
+
+    void mauvaisMotDePasse()
+    {
+        m_space->toggleConnection();
+        QVERIFY(!m_space->isConnected());
+        m_server->password = "autre";
+        m_space->toggleConnection();
+        QTRY_VERIFY(m_space->remotePane()->placeholder().contains(QStringLiteral("mot de passe refusé")));
+        QVERIFY(!m_space->isConnected());
+    }
+
+    void recevoirUnDossier()
+    {
+        selectRemote(QStringLiteral("sous"));
+        m_space->downloadSelection();
+        QTRY_VERIFY_WITH_TIMEOUT(!m_space->queue()->isActive(), 10000);
+        QCOMPARE(read(m_local + QStringLiteral("/sous/fond/x")), QByteArray("profond"));
+        QCOMPARE(read(m_local + QStringLiteral("/sous/vide")), QByteArray());
+        QCOMPARE(m_space->queue()->count(TransferQueue::State::Failed), 0);
+    }
+
+    void nomPiegeIgnore()
+    {
+        // Le serveur annonce un nom qui sortirait du dossier de réception.
+        m_server->extraListing = "-rw-r--r-- 1 a b 1 Dec 23 18:09 ../evade\r\n";
+        m_space->queue()->download(RemoteSite(m_window->config()->servers().first()), QStringLiteral("/"),
+                                   m_local + QStringLiteral("/copie"), true);
+        QTRY_VERIFY_WITH_TIMEOUT(!m_space->queue()->isActive(), 10000);
+        QVERIFY(QFile::exists(m_local + QStringLiteral("/copie/page é.txt")));
+        QVERIFY(!QFile::exists(m_local + QStringLiteral("/evade")));
+        QCOMPARE(m_space->queue()->count(TransferQueue::State::Failed), 1);   // signalé
+    }
+
+    void envoyer()
+    {
+        QVERIFY(QDir().mkpath(m_local + QStringLiteral("/site/img")));
+        write(m_local + QStringLiteral("/site/index.html"), "<h1>");
+        write(m_local + QStringLiteral("/site/img/a #1.png"), QByteArray(200000, 'p'));
+        const RemoteSite site(m_window->config()->servers().first());
+        m_space->queue()->upload(site, m_local + QStringLiteral("/site"), QStringLiteral("/site"));
+        QTRY_VERIFY_WITH_TIMEOUT(!m_space->queue()->isActive(), 10000);
+        QCOMPARE(read(m_remote + QStringLiteral("/site/index.html")), QByteArray("<h1>"));
+        QCOMPARE(read(m_remote + QStringLiteral("/site/img/a #1.png")).size(), 200000);
+        QTRY_VERIFY(m_space->remoteModel()->containsName(QStringLiteral("site")));   // liste relue
+        // Un retour à la ligne dans un nom couperait la commande.
+        write(m_local + QStringLiteral("/a\nDELE b"), "x");
+        m_space->queue()->upload(site, m_local + QStringLiteral("/a\nDELE b"), QStringLiteral("/a\nDELE b"));
+        QCOMPARE(m_space->queue()->count(TransferQueue::State::Failed), 1);
+    }
+
+    void remplacerDemande()
+    {
+        write(m_local + QStringLiteral("/page é.txt"), "à moi");
+        selectRemote(QStringLiteral("page é.txt"));
+        m_space->setConfirm([](const QString &) { return false; });
+        m_space->downloadSelection();
+        QCOMPARE(m_space->queue()->rowCount(), 0);
+        m_space->setConfirm([](const QString &) { return true; });
+        m_space->downloadSelection();
+        QTRY_VERIFY(!m_space->queue()->isActive());
+        QCOMPARE(read(m_local + QStringLiteral("/page é.txt")), QByteArray("bonjour"));
+    }
+
+    void echecGardeLeFichier()
+    {
+        write(m_local + QStringLiteral("/page é.txt"), "à moi");
+        QVERIFY(QFile::remove(m_remote + QStringLiteral("/page é.txt")));
+        selectRemote(QStringLiteral("page é.txt"));
+        m_space->downloadSelection();
+        QTRY_COMPARE(m_space->queue()->count(TransferQueue::State::Failed), 1);
+        QCOMPARE(read(m_local + QStringLiteral("/page é.txt")), QByteArray("à moi"));
+        QCOMPARE(QDir(m_local).entryList(QDir::Files).size(), 1);   // pas de .ik-part
+        write(m_remote + QStringLiteral("/page é.txt"), "revenu");
+        m_space->queue()->retryFailed();
+        QTRY_COMPARE(read(m_local + QStringLiteral("/page é.txt")), QByteArray("revenu"));
+    }
+
+    void toutArreter()
+    {
+        m_server->stall = true;
+        selectRemote(QStringLiteral("page é.txt"));
+        m_space->downloadSelection();
+        m_space->downloadSelection();
+        QTRY_VERIFY(m_server->commands.last().startsWith("RETR"));
+        // Fermer la fenêtre demande d'abord.
+        m_space->setConfirm([](const QString &) { return false; });
+        QVERIFY(!m_window->close());
+        m_space->queue()->cancelAll();
+        QVERIFY(!m_space->queue()->isActive());
+        QCOMPARE(m_space->queue()->count(TransferQueue::State::Cancelled), 2);
+        QVERIFY(QDir(m_local).isEmpty());
+        m_space->queue()->clearFinished();
+        QCOMPARE(m_space->queue()->rowCount(), 0);
+    }
+
+    void renommerSupprimerCreer()
+    {
+        m_space->setAskName([](const QString &, const QString &) { return QStringLiteral("neuf \"1\""); });
+        selectRemote(QStringLiteral("page é.txt"));
+        m_space->renameSelected(true);
+        QTRY_VERIFY(rowOf(QStringLiteral("neuf \"1\"")) >= 0);
+        selectRemote(QStringLiteral("neuf \"1\""));
+        m_space->removeSelected(true);
+        QCOMPARE(m_questions, 1);
+        QTRY_COMPARE(m_space->remoteModel()->rowCount(), 1);
+        m_space->setAskName([](const QString &, const QString &) { return QStringLiteral("créé"); });
+        m_space->makeFolder(true);
+        QTRY_VERIFY(rowOf(QStringLiteral("créé")) >= 0);
+        QVERIFY(QFileInfo(m_remote + QStringLiteral("/créé")).isDir());
+        // Dossier plein : refusé par le serveur, rien ne disparaît.
+        selectRemote(QStringLiteral("sous"));
+        m_space->removeSelected(true);
+        QTest::qWait(300);
+        QVERIFY(QFile::exists(m_remote + QStringLiteral("/sous/fond/x")));
+    }
+
+    void modifierSurLeServeur()
+    {
+        m_space->editRemote(rowOf(QStringLiteral("page é.txt")));
+        QTRY_COMPARE(m_window->editorTabs()->count(), 1);
+        QVERIFY(m_window->inCode());   // l'éditeur est montré
+        EditorTab *editor = m_window->editorTabs()->currentEditor();
+        QCOMPARE(editor->text(), QStringLiteral("bonjour"));
+        editor->setText(QStringLiteral("corrigé"));
+        QVERIFY(m_window->commands()->run(QStringLiteral("core:save")));
+        QTRY_COMPARE(read(m_remote + QStringLiteral("/page é.txt")), QByteArray("corrigé"));
+        // Rouvert : le même onglet, sans nouvelle réception.
+        QVERIFY(m_window->commands()->run(QStringLiteral("app:transfer")));
+        QTRY_VERIFY(!m_space->queue()->isActive());
+        m_space->editRemote(rowOf(QStringLiteral("page é.txt")));
+        QVERIFY(m_window->inCode());
+        QCOMPARE(m_window->editorTabs()->count(), 1);
+    }
+};
+
+QTEST_MAIN(TestTransfer)
+#include "tst_transfer.moc"

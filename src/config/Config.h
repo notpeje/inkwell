@@ -11,7 +11,9 @@
 
 #include "config/AiSettings.h"
 #include "config/EditorSettings.h"
+#include "config/MailSettings.h"
 #include "config/NotebookSettings.h"
+#include "config/ServerSettings.h"
 #include "config/TerminalSettings.h"
 #include "editor/ThemeCatalog.h"
 
@@ -49,6 +51,12 @@ public:
     bool writeTheme(const QString &id, QString *error = nullptr);
     // Idem pour « notebook.path » (section ajoutée si elle manque).
     bool writeNotebookPath(const QString &path, QString *error = nullptr);
+    // Ajoute au fichier la section « servers » ou « mail », commentée, si elle manque (fichier
+    // créé par une version plus ancienne), et le réserve à l'utilisateur : elle recevra un mot
+    // de passe. Même prudence que writeTheme.
+    bool ensureSection(const QString &section, QString *error = nullptr);
+    // Ligne (depuis 1) de cette section dans le fichier ; 0 : absente.
+    int sectionLine(const QString &section) const;
     // Commentaires de la section keymap du fichier créé par ensureFileExists.
     void setKeymapHelp(const QByteArray &help) { m_keymapHelp = help; }
 
@@ -59,6 +67,13 @@ public:
     const TerminalSettings &terminal() const { return m_terminal; }
     const AiSettings &ai() const { return m_ai; }
     const NotebookSettings &notebook() const { return m_notebook; }
+    const QList<ServerSettings> &servers() const { return m_servers; }
+    const MailSettings &mail() const { return m_mail; }
+    // Couleurs des applis (identifiants de ThemeCatalog).
+    QString transferTheme() const { return m_transferTheme; }
+    QString mailTheme() const { return m_mailTheme; }
+    // Barre des applis affichée à gauche.
+    bool appBar() const { return m_appBar; }
     QString themeName() const { return m_themeName; }
     // Surcharges de raccourcis, appliquées par KeymapManager.
     QJsonObject keymap() const { return m_keymap; }
@@ -68,6 +83,12 @@ Q_SIGNALS:
 
 private:
     void apply(const QJsonObject &root);
+    // Thème d'une appli ; inconnu : fallback, avec un avertissement.
+    QString readTheme(const QJsonObject &obj, const QString &section, const char *key, const QString &fallback);
+    void applyServers(const QJsonValue &value);
+    void applyMail(const QJsonValue &value);
+    // Mot de passe lisible par d'autres utilisateurs : avertissement.
+    void checkPermissions();
     // Écrit un texte dans la clé donnée, de premier niveau (section vide) ou d'une section.
     bool writeString(const QByteArray &section, const QByteArray &key, const QString &value, QString *error);
 
@@ -78,6 +99,11 @@ private:
     TerminalSettings m_terminal;
     AiSettings m_ai;
     NotebookSettings m_notebook;
+    QList<ServerSettings> m_servers;
+    MailSettings m_mail;
+    QString m_transferTheme = QStringLiteral("transferts");
+    QString m_mailTheme = QStringLiteral("mail");
+    bool m_appBar = true;
     QString m_themeName = ThemeCatalog::defaultId();
     QJsonObject m_keymap;
     QByteArray m_keymapHelp;

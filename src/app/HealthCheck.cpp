@@ -59,6 +59,8 @@ QList<HealthCheck::Item> HealthCheck::run(const QString &configPath, const QStri
              ruffInstall(isInstalled(QStringLiteral("uv")), isInstalled(QStringLiteral("pipx")))),
         tool(QStringLiteral("gpg"), QStandardPaths::findExecutable(QStringLiteral("gpg")),
              QStringLiteral("export chiffré du cahier"), QStringLiteral("sudo apt install gnupg")),
+        tool(QStringLiteral("curl"), QStandardPaths::findExecutable(QStringLiteral("curl")),
+             QStringLiteral("transferts de fichiers et envoi des mails"), QStringLiteral("sudo apt install curl")),
         Item{QStringLiteral("icônes SVG"), svg,
              svg ? QStringLiteral("prises en charge") : QStringLiteral("absentes (icône d'Inkwell)"),
              svg ? QStringList() : QStringList{svgInstall}},

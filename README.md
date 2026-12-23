@@ -7,7 +7,7 @@ Présentation et guide d'utilisation : [`docs/presentation.html`](docs/presentat
 
 Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xrdp, X forwarding).
 
-- Onglets, arborescence du projet avec icônes, 16 thèmes sombres ou clairs (Encre, Papier, Dracula,
+- Onglets, arborescence du projet avec icônes, 18 thèmes sombres ou clairs (Encre, Papier, Dracula,
   Nord, Gruvbox, Solarized, Tokyo Night…), terminal compris.
 - Coloration de Python, Java, C/C++, Bash, JavaScript, JSON, YAML (et Ansible), Markdown, SQL, HTML,
   CSS, XML, TOML, INI, CMake, Makefile.
@@ -30,6 +30,8 @@ Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xr
   toutes seules : liens `[[…]]` entre notes, modèles, tableaux de fiches, dessins à main levée au format
   Excalidraw, et export en un seul fichier chiffré par `gpg` (le cahier lui-même vit sur un disque chiffré,
   LUKS par exemple).
+- Barre d'applis à gauche : code, cahier, et deux applis simples, chargées seulement si on les ouvre :
+  transferts de fichiers (SFTP, FTPS, FTP) et mail (IMAP, SMTP, texte brut).
 - IA en option : commenter, expliquer ou vérifier une sélection, avec toute API compatible OpenAI, locale
   comprise. Désactivée par défaut.
 - Aperçu Markdown à droite du texte, mis à jour pendant la frappe, sans accès au réseau.
@@ -45,6 +47,7 @@ sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-base-dev-too
 Facultatif :
 - `shellcheck` (paquet, installé par défaut avec le `.deb`) et `ruff` (`uv tool install ruff` ou `pipx install ruff`) : erreurs
   soulignées en Bash et en Python ;
+- `curl` (installé par défaut avec le `.deb`) : transferts de fichiers et envoi des mails ;
 - `gnupg` : export et import du cahier en un seul fichier chiffré ;
 - `qt6-svg-plugins` : icône d'Inkwell dans la barre de titre et la barre des tâches ;
 - `desktop-file-utils` : validation du fichier `.desktop` par les tests.

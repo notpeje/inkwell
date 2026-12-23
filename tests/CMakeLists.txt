@@ -84,6 +84,11 @@ ik_add_test(tst_codefont)
 ik_add_test(tst_aireviewer)
 ik_add_test(tst_airesultview)
 ik_add_test(tst_markdownview)
+ik_add_test(tst_appbar)
+ik_add_test(tst_remotelisting)
+ik_add_test(tst_transfer)
+ik_add_test(tst_mimemessage)
+ik_add_test(tst_mailspace)
 ik_add_test(tst_install)
 # L'installation testée est celle du dossier de compilation courant.
 target_compile_definitions(tst_install PRIVATE

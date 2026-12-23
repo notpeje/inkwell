@@ -17,6 +17,8 @@ class AiCommenter;
 class AiIndicator;
 class AiResultView;
 class AiReviewer;
+class AppBar;
+class AppSpace;
 class CommandPalette;
 class CommandRegistry;
 class Config;
@@ -132,6 +134,14 @@ public:
     // Snippets fournis et snippets.json de l'utilisateur (à côté de config.json).
     SnippetLibrary *snippets() const { return m_snippets.get(); }
 
+    // Barre des applis ; transferts et mail : nullptr avant leur premier affichage.
+    AppBar *appBar() const { return m_appBar; }
+    AppSpace *transferSpace() const { return m_transferSpace; }
+    AppSpace *mailSpace() const { return m_mailSpace; }
+    // Appli affichée ; nullptr dans le code et le cahier.
+    AppSpace *activeApp() const;
+    bool inCode() const;
+
     // Mode cahier : nullptr avant la première bascule.
     NotebookSpace *notebook() const { return m_notebook; }
     bool inNotebook() const;
@@ -189,6 +199,17 @@ private:
     void reloadNotebookPath();
     void applyNotebookSettings();
     void showSpace(QWidget *space);
+    // Thème de l'espace affiché : chacun a le sien.
+    QString spaceTheme() const;
+    void showCode();
+    // Affiche une appli, créée au besoin.
+    void showTransfers();
+    void showMail();
+    void showApp(AppSpace *app);
+    // Branche une appli tout juste créée sur la fenêtre.
+    void addApp(AppSpace *app);
+    // Ouvre config.json à la section demandée par une appli.
+    void openSettings(const QString &section);
     // Commandes grisées : celles du code dans le cahier, l'IA pendant une requête.
     void updateCommandStates();
     void connectNotebook();
@@ -305,7 +326,10 @@ private:
     CommandRegistry *m_commands;
     KeymapManager *m_keymap;
     QStringList m_keymapWarnings;   // dernier KeymapManager::apply
-    QStackedWidget *m_spaces;       // code | cahier
+    AppBar *m_appBar;
+    QStackedWidget *m_spaces;       // code | cahier | applis
+    AppSpace *m_transferSpace = nullptr;   // créés au premier affichage
+    AppSpace *m_mailSpace = nullptr;
     QSplitter *m_splitter;          // espace du code
     void setTreeVisible(bool visible);
 
