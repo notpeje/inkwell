@@ -4,6 +4,7 @@
 #include "transfer/RemoteListing.h"
 #include "transfer/RemoteSite.h"
 
+#include <QElapsedTimer>
 #include <QTest>
 
 class TestRemoteListing : public QObject
@@ -91,6 +92,21 @@ private Q_SLOTS:
         QVERIFY(RemoteSite(s).list(QStringLiteral("/")).contains("url = \"ftps://exemple.fr:990/%2F\""));
         s.host = QStringLiteral("pirate.fr/x?");
         QVERIFY(!RemoteSite(s).problem().isEmpty());
+    }
+
+    void pieges()
+    {
+        QElapsedTimer timer;
+        timer.start();
+        for (const char *unit : {"1", "1 ", " ", "a", "1 Dec "}) {
+            const QByteArray line = QByteArray(unit).repeated(4000 / qsizetype(qstrlen(unit)));
+            RemoteListing::parse(QByteArray("-rwxrwxrwx 1 " + line + '\n').repeated(200));
+            QVERIFY(RemoteListing::parse("-rwxrwxrwx 1 " + line.repeated(100)).isEmpty());   // ligne géante
+        }
+        QVERIFY2(timer.elapsed() < 5000, qPrintable(QString::number(timer.elapsed())));
+        // « fdp.exe » s'afficherait « exe.pdf » ; un emoji composé reste permis.
+        QVERIFY(!RemoteListing::isSafeName(QStringLiteral("a\u202Efdp.exe")));
+        QVERIFY(RemoteListing::isSafeName(QStringLiteral("\U0001F468\u200D\U0001F469.png")));
     }
 };
 

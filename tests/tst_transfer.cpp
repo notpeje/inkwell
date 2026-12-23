@@ -382,6 +382,19 @@ private Q_SLOTS:
             QCOMPARE(queue.count(state), 0);
     }
 
+    void fichierSansFin()
+    {
+        // Quelques octets annoncés, puis un envoi qui ne s'arrête jamais.
+        m_server->endless = true;
+        TransferQueue queue;
+        const QString local = m_local + QStringLiteral("/petit");
+        queue.download(RemoteSite(m_window->config()->servers().first()), QStringLiteral("/page é.txt"), local, false, 7);
+        QTRY_VERIFY_WITH_TIMEOUT(!queue.isActive(), 20000);
+        QCOMPARE(queue.count(TransferQueue::State::Failed), 1);
+        QVERIFY2(queue.jobs().first().error.contains(QStringLiteral("taille annoncée")), qPrintable(queue.jobs().first().error));
+        QVERIFY(QDir(m_local).isEmpty());   // rien ne reste
+    }
+
     void filePleine()
     {
         m_server->stall = true;

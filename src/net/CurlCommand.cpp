@@ -82,6 +82,8 @@ QString CurlCommand::describe(int code, const QString &detail)
         return tr("connexion chiffrée impossible (%1)").arg(detail);
     case 60:
         return tr("identité du serveur non vérifiée");
+    case 63:
+        return tr("bien plus gros que la taille annoncée : relis le dossier, puis réessaie");
     case 67:
         return tr("identifiant ou mot de passe refusé");
     case 78:

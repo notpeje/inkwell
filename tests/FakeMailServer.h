@@ -37,6 +37,7 @@ public:
                            "* LIST (\\Noselect) \"/\" Racine\r\n"
                            "* LIST (\\HasNoChildren \\Trash) \"/\" \"Corbeille\"\r\n"
                            "* LIST (\\HasNoChildren) \"/\" \"Envoy&AOk-s\"\r\n";
+    QByteArray extraFetch;   // ajouté à la liste des messages
     QByteArray capabilities = "IMAP4rev1 UIDPLUS MOVE";
     QByteArray greeting = "* OK pret\r\n";
     QByteArray login;   // argument reçu
@@ -112,6 +113,7 @@ private:
             selected = command.mid(7).replace("\"", "");
             s->write("* " + QByteArray::number(folders[selected].size()) + " EXISTS\r\n* 0 RECENT\r\n");
         } else if (command.startsWith("FETCH ")) {
+            s->write(extraFetch);
             const QByteArrayList range = words.at(1).split(':');
             for (int i = range.at(0).toInt(); i <= range.at(1).toInt(); ++i) {
                 const Mail &m = mails.at(i - 1);

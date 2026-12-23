@@ -1,15 +1,24 @@
 #include "transfer/RemoteListing.h"
 
+#include "ui/BidiControl.h"
+
 #include <QLocale>
 #include <QRegularExpression>
 
 #include <algorithm>
 
+namespace {
+
+constexpr qsizetype MaxLine = 4096;   // un nom fait 255 octets au plus
+
+} // namespace
+
 QList<RemoteEntry> RemoteListing::parse(const QByteArray &output)
 {
     // type et droits, liens, propriétaire et groupe (parfois absents), taille, date, nom.
+    // Nombres pris en entier (« ++ ») et seulement en début de mot : temps proportionnel à la ligne.
     static const QRegularExpression unixLine(QStringLiteral(
-        "^([-dlbcps])[-rwxsStTlL]{9}\\S?\\s+\\d+\\s.*?(\\d+)\\s+"
+        "^([-dlbcps])[-rwxsStTlL]{9}\\S?\\s++\\d++\\s.*?(?<!\\S)(\\d++)\\s++"
         "([^\\s\\d]{3,5}\\s+\\d{1,2}\\s+(?:\\d{1,2}:\\d{2}|\\d{4})|\\d{4}-\\d{2}-\\d{2}\\s+\\d{2}:\\d{2})\\s(.+)$"));
     static const QRegularExpression dosLine(
         QStringLiteral("^(\\d{2}-\\d{2}-\\d{2,4}\\s+\\d{2}:\\d{2}(?:[AP]M)?)\\s+(<DIR>|\\d+)\\s+(.+)$"));
@@ -17,6 +26,8 @@ QList<RemoteEntry> RemoteListing::parse(const QByteArray &output)
     for (QByteArray raw : output.split('\n')) {
         if (raw.endsWith('\r'))
             raw.chop(1);
+        if (raw.size() > MaxLine)
+            continue;
         const QString line = QString::fromUtf8(raw);
         RemoteEntry entry;
         if (const auto m = unixLine.match(line); m.hasMatch()) {
@@ -56,7 +67,7 @@ bool RemoteListing::isSafeName(const QString &name)
     if (name.isEmpty() || name == QLatin1String(".") || name == QLatin1String("..") || name.contains(QLatin1Char('/')))
         return false;
     return std::none_of(name.begin(), name.end(), [](QChar c) {
-        return c.category() == QChar::Other_Control || c == QChar::ReplacementCharacter;
+        return c.category() == QChar::Other_Control || isBidiControl(c) || c == QChar::ReplacementCharacter;
     });
 }
 

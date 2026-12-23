@@ -466,7 +466,8 @@ void TransferSpace::downloadSelection()
     // Un lien est reçu comme le fichier qu'il désigne ; vers un dossier, l'échec le dit.
     for (const RemoteEntry &entry : std::as_const(entries))
         m_queue->download(m_site, RemoteListing::join(m_remote->path(), entry.name), dir.filePath(entry.name),
-                          entry.type == RemoteEntry::Type::Folder);
+                          entry.type == RemoteEntry::Type::Folder,
+                          entry.type == RemoteEntry::Type::Link ? RemoteSite::UnknownSize : entry.size);
 }
 
 void TransferSpace::editRemote(int row)
@@ -499,7 +500,8 @@ void TransferSpace::editRemote(int row)
     // Chemin sans lien symbolique : celui que rendra l'onglet en enregistrant.
     const QString local = QFileInfo(dir).canonicalFilePath() + QLatin1Char('/') + entry.name;
     m_edited.insert(local, {m_site, remote});
-    m_queue->download(m_site, remote, local, false);
+    // Un lien annonce sa propre taille, pas celle du fichier.
+    m_queue->download(m_site, remote, local, false, entry.type == RemoteEntry::Type::Link ? Large : entry.size);
 }
 
 void TransferSpace::onFileSaved(const QString &path)

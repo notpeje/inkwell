@@ -5,7 +5,9 @@
 namespace {
 
 constexpr qsizetype MaxResponse = 64 * 1024 * 1024;
+constexpr qsizetype MaxLine = 1024 * 1024;   // hors littéraux
 constexpr int MaxDepth = 50;
+constexpr int MaxItems = 100000;
 
 // Littéral annoncé en fin de ligne (« … {123} ») ; -1 : aucun.
 qint64 literalAt(QByteArrayView line)
@@ -33,6 +35,10 @@ public:
         QList<ImapValue> items;
         while (m_pos < m_data.size()) {
             const char c = m_data[m_pos];
+            if (m_items > MaxItems) {   // réponse piégée : abandon
+                m_pos = m_data.size();
+                return items;
+            }
             if (c == ' ' || c == '\r' || c == '\n') {
                 ++m_pos;
             } else if (c == ')') {
@@ -41,6 +47,7 @@ public:
                     return items;
             } else if (c == '(') {
                 ++m_pos;
+                ++m_items;
                 if (depth >= MaxDepth) {   // réponse piégée : abandon
                     m_pos = m_data.size();
                     return items;
@@ -50,6 +57,7 @@ public:
                 value.items = list(depth + 1, true);
                 items << value;
             } else {
+                ++m_items;
                 items << scalar();
             }
         }
@@ -71,8 +79,11 @@ private:
             return value;
         }
         if (m_data[m_pos] == '{') {
-            const qsizetype eol = m_data.indexOf("\r\n", m_pos);
-            const qint64 size = eol < 0 ? -1 : literalAt(QByteArrayView(m_data).sliced(m_pos, eol - m_pos));
+            // Longueur seule entre accolades : inutile de chercher la fin de ligne plus loin.
+            const QByteArrayView start = QByteArrayView(m_data).sliced(m_pos, qMin<qsizetype>(32, m_data.size() - m_pos));
+            const qsizetype length = start.indexOf("\r\n");
+            const qsizetype eol = m_pos + length;
+            const qint64 size = length < 0 ? -1 : literalAt(start.first(length));
             if (size >= 0 && eol + 2 + size <= m_data.size()) {
                 value.type = ImapValue::Type::String;
                 value.text = m_data.mid(eol + 2, size);
@@ -101,6 +112,7 @@ private:
 
     const QByteArray &m_data;
     qsizetype m_pos = 0;
+    int m_items = 0;
 };
 
 } // namespace
@@ -119,15 +131,17 @@ ImapValue ImapValue::after(const char *name) const
     return {};
 }
 
-qsizetype ImapParser::responseSize(const QByteArray &buffer, qsizetype *needed)
+qsizetype ImapParser::responseSize(const QByteArray &buffer, qsizetype *needed, qsizetype *from)
 {
-    qsizetype pos = 0;
+    qsizetype pos = from ? *from : 0;
     while (true) {
+        if (from)
+            *from = pos;
         const qsizetype eol = buffer.indexOf("\r\n", pos);
         if (eol < 0) {
             if (needed)
                 *needed = buffer.size() + 1;
-            return buffer.size() - pos > MaxResponse ? -1 : 0;
+            return buffer.size() - pos > MaxLine ? -1 : 0;
         }
         const qint64 literal = literalAt(QByteArrayView(buffer).sliced(pos, eol - pos));
         if (literal < 0)

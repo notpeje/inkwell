@@ -123,6 +123,7 @@ add_library(inkwell_core STATIC
     src/draw/StrokeSmoother.cpp src/draw/StrokeSmoother.h
     src/draw/TextOverlay.cpp src/draw/TextOverlay.h
     src/draw/ToolIcons.cpp src/draw/ToolIcons.h
+    src/mail/HtmlCleaner.cpp
     src/mail/ImapClient.cpp     src/mail/ImapClient.h
     src/mail/ImapParser.cpp     src/mail/ImapParser.h
     src/mail/MailBuilder.cpp    src/mail/MailBuilder.h

@@ -23,7 +23,8 @@ namespace ImapParser {
 
 // Taille de la première réponse complète du tampon, littéraux et fin de ligne compris ;
 // 0 : il en manque, *needed octets au total au moins. -1 : réponse refusée (démesurée).
-qsizetype responseSize(const QByteArray &buffer, qsizetype *needed = nullptr);
+// *from : début de la ligne inachevée, pour reprendre là quand la suite arrive ; 0 au départ.
+qsizetype responseSize(const QByteArray &buffer, qsizetype *needed = nullptr, qsizetype *from = nullptr);
 // Éléments d'une réponse complète, sans la fin de ligne.
 QList<ImapValue> parse(const QByteArray &response);
 // Chaîne entre guillemets, ou rien si elle demande un littéral (accents, retours à la ligne).

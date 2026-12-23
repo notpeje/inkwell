@@ -33,6 +33,7 @@ public:
         int percent = 0;
         QString error = {};
         int depth = 0;   // dossiers traversés depuis celui demandé
+        qint64 size = 0; // annoncée par le serveur, à la réception d'un fichier
     };
 
     static constexpr qsizetype MaxJobs = 100000;
@@ -41,7 +42,8 @@ public:
 
     // Fichier ou dossier local vers le chemin distant donné.
     void upload(const RemoteSite &site, const QString &local, const QString &remote);
-    void download(const RemoteSite &site, const QString &remote, const QString &local, bool isFolder);
+    // size : celle annoncée par le serveur ; bien au-delà, la réception s'arrête.
+    void download(const RemoteSite &site, const QString &remote, const QString &local, bool isFolder, qint64 size = 0);
     // Arrête le transfert en cours et abandonne les suivants.
     void cancelAll();
     // Remet en attente ce qui a échoué ou a été annulé.

@@ -115,9 +115,17 @@ QByteArray RemoteSite::list(const QString &dir) const
     return connection() + CurlCommand::option("url", url(dir, true));
 }
 
-QByteArray RemoteSite::download(const QString &remote, const QString &local) const
+QByteArray RemoteSite::download(const QString &remote, const QString &local, qint64 size) const
 {
-    return connection() + CurlCommand::option("output", local) + CurlCommand::option("url", url(remote, false));
+    // Arrêt si le serveur envoie bien plus que ce qu'il annonçait : il remplirait le disque. Marge pour
+    // un fichier qui grossit (journal).
+    constexpr qint64 Margin = 64 * 1000 * 1000;
+    const qint64 announced = qMin(size, qint64(1) << 60);
+    const QByteArray limit = size == UnknownSize
+        ? QByteArray()
+        : CurlCommand::option("max-filesize", QString::number(announced + qMax(announced, Margin)));
+    return connection() + limit
+           + CurlCommand::option("output", local) + CurlCommand::option("url", url(remote, false));
 }
 
 QByteArray RemoteSite::upload(const QString &local, const QString &remote) const

@@ -23,7 +23,9 @@ public:
     // Dossier d'accueil, rendu sur la sortie.
     QByteArray home() const;
     QByteArray list(const QString &dir) const;
-    QByteArray download(const QString &remote, const QString &local) const;
+    // size : taille annoncée, au-delà de laquelle la réception finit par s'arrêter.
+    static constexpr qint64 UnknownSize = -1;   // sans limite
+    QByteArray download(const QString &remote, const QString &local, qint64 size) const;
     // Crée les dossiers distants manquants.
     QByteArray upload(const QString &local, const QString &remote) const;
     QByteArray rename(const QString &from, const QString &to) const;

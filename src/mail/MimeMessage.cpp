@@ -1,6 +1,8 @@
 #include "mail/MimeMessage.h"
 
 #include "editor/TextEncoding.h"
+#include "mail/HtmlCleaner.h"
+#include "ui/BidiControl.h"
 
 #include <QRegularExpression>
 #include <QStringDecoder>
@@ -11,7 +13,38 @@ namespace {
 
 constexpr int MaxDepth = 16;
 constexpr int MaxParts = 500;
-constexpr qsizetype MaxHtml = 1024 * 1024;   // au-delà, la conversion figerait la fenêtre
+// Au-delà, la conversion ou l'affichage figeraient la fenêtre.
+constexpr qsizetype MaxHtml = 1024 * 1024;   // pour tout le message
+constexpr qsizetype MaxText = 500 * 1000;
+constexpr qsizetype MaxLine = 5000;
+constexpr qsizetype MaxHeaders = 1024 * 1024;
+constexpr qsizetype MaxHeader = 256 * 1024;   // des milliers de destinataires
+constexpr qsizetype MaxParams = 200;
+constexpr qsizetype MaxSubject = 1000;
+constexpr qsizetype MaxName = 300;
+constexpr qsizetype MaxEmail = 320;   // plus que MailAddress::isValid n'en accepte
+
+// Texte court venu de l'expéditeur, sans caractère qui retournerait ce qui le suit.
+QString shown(QString text, qsizetype size)
+{
+    text.truncate(size);
+    text.removeIf(isBidiControl);
+    return text;
+}
+
+// Texte à afficher : longueur bornée, lignes géantes coupées.
+QString displayable(const QString &text, bool cut)
+{
+    QString out;
+    for (const QStringView line : QStringView(text).first(qMin(text.size(), MaxText)).split(u'\n')) {
+        for (qsizetype pos = 0; pos == 0 || pos < line.size(); pos += MaxLine)
+            out += line.sliced(pos, qMin(MaxLine, line.size() - pos)) + u'\n';
+    }
+    out = out.trimmed();
+    if (cut || text.size() > MaxText)
+        out += QStringLiteral("\n\n") + QObject::tr("(message trop long : la suite n'est pas affichée)");
+    return out;
+}
 
 // Document qui ne charge rien : ni image, ni feuille de style, même locales.
 class OfflineDocument : public QTextDocument
@@ -46,10 +79,14 @@ HeaderValue parseParams(const QByteArray &header)
             parts.last() += header[++i];
         else if (c == '"')
             quoted = !quoted;
-        else if (c == ';' && !quoted)
+        else if (c == ';' && !quoted) {
+            if (parts.size() > MaxParams)
+                break;
             parts << QByteArray();
-        else
+        }
+        else {
             parts.last() += c;
+        }
     }
     HeaderValue result;
     result.value = parts.takeFirst().trimmed().toLower();
@@ -173,13 +210,26 @@ QList<QByteArray> splitParts(const QByteArray &body, const QByteArray &boundary)
     return parts;
 }
 
-// Fin du commentaire ouvert en from ; -1 : parenthèse seule, dans un nom.
-qsizetype commentEnd(const QByteArray &header, qsizetype from)
+// Prochaine occurrence d'un caractère, pour des positions croissantes : chacune n'est cherchée
+// qu'une fois. Fin du texte s'il n'y en a plus.
+class NextChar
 {
-    const qsizetype end = header.indexOf(')', from);
-    const qsizetype angle = header.indexOf('<', from);
-    return angle < 0 || end < angle ? end : -1;
-}
+public:
+    NextChar(const QByteArray &text, char c) : m_text(text), m_char(c) {}
+    qsizetype from(qsizetype pos)
+    {
+        if (m_found < pos) {
+            const qsizetype found = m_text.indexOf(m_char, pos);
+            m_found = found < 0 ? m_text.size() : found;
+        }
+        return m_found;
+    }
+
+private:
+    const QByteArray &m_text;
+    char m_char;
+    qsizetype m_found = -1;
+};
 
 class Collector
 {
@@ -224,13 +274,19 @@ public:
             return;
         }
         QString text = MimeMessage::decodeText(data, type.param("charset"));
-        if (type.value == "text/html")
+        if (type.value == "text/html") {
+            m_cut = m_cut || text.size() > m_html;
+            text.truncate(m_html);
+            m_html -= text.size();
             text = MimeMessage::htmlToText(text);
+        }
         text.replace(QLatin1String("\r\n"), QLatin1String("\n"));
         if (!m_message.text.isEmpty() && !text.trimmed().isEmpty())
             m_message.text += QLatin1String("\n\n");
         m_message.text += text;
     }
+
+    bool isCut() const { return m_cut; }
 
 private:
     // Même contenu sous plusieurs formes : le texte brut s'il dit quelque chose, sinon la suivante.
@@ -254,6 +310,8 @@ private:
 
     MimeMessage &m_message;
     int m_count = 0;
+    qsizetype m_html = MaxHtml;       // HTML encore convertible
+    bool m_cut = false;               // du HTML a été laissé de côté
     bool m_attachmentsOnly = false;   // texte déjà trouvé sous une autre forme
 };
 
@@ -286,12 +344,16 @@ QList<MailAddress> MailAddress::parseList(const QByteArray &header)
             address.email = m.hasMatch() ? m.captured(1) : address.name;
             address.name = m.captured(2).trimmed();
         }
+        address.name = shown(address.name, MaxName);
+        address.email = shown(address.email, MaxEmail);
         if (!address.email.isEmpty())
             result << address;
         name.clear();
         email.clear();
         angle = false;
     };
+    NextChar closing(header, ')');
+    NextChar opening(header, '<');
     for (qsizetype i = 0; i < header.size(); ++i) {
         const char c = header[i];
         if (quoted && c == '\\' && i + 1 < header.size())
@@ -300,8 +362,9 @@ QList<MailAddress> MailAddress::parseList(const QByteArray &header)
             quoted = !quoted;
         else if (quoted)
             name += c;
-        else if (c == '(' && !angle && commentEnd(header, i) > 0) {   // ses virgules ne séparent rien
-            const qsizetype end = commentEnd(header, i);
+        else if (c == '(' && !angle && closing.from(i) < opening.from(i)) {
+            // Commentaire : ses virgules ne séparent rien. Parenthèse seule : elle est dans le nom.
+            const qsizetype end = closing.from(i);
             name += header.mid(i, end - i + 1);
             i = end;
         } else if (c == '<')
@@ -324,19 +387,24 @@ QByteArray MimeMessage::header(const QByteArray &headers, const char *name)
     const QByteArray wanted = QByteArray(name) + ':';
     QByteArray value;
     bool found = false;
-    for (QByteArray line : headers.split('\n')) {
+    const QByteArrayView all = QByteArrayView(headers).first(qMin(headers.size(), MaxHeaders));
+    for (qsizetype pos = 0; pos < all.size() && value.size() < MaxHeader;) {
+        const qsizetype eol = all.indexOf('\n', pos);
+        QByteArrayView line = all.sliced(pos, (eol < 0 ? all.size() : eol) - pos);
+        pos += line.size() + 1;
         if (line.endsWith('\r'))
             line.chop(1);
         const bool folded = !line.isEmpty() && (line[0] == ' ' || line[0] == '\t');
         if (found) {
             if (!folded)
                 break;
-            value += ' ' + line.trimmed();
+            value.append(' ').append(line.trimmed());
         } else if (!folded && line.first(qMin(line.size(), wanted.size())).compare(wanted, Qt::CaseInsensitive) == 0) {
             found = true;
-            value = line.mid(wanted.size()).trimmed();
+            value = line.sliced(wanted.size()).trimmed().toByteArray();
         }
     }
+    value.truncate(MaxHeader);
     return value;
 }
 
@@ -388,11 +456,16 @@ QString MimeMessage::decodeHeader(const QByteArray &value)
     return out.simplified();
 }
 
+QString MimeMessage::decodeSubject(const QByteArray &headers)
+{
+    return shown(decodeHeader(header(headers, "Subject")), MaxSubject);
+}
+
 QString MimeMessage::htmlToText(const QString &html)
 {
     OfflineDocument document;
     document.setUndoRedoEnabled(false);
-    document.setHtml(html.left(MaxHtml));
+    document.setHtml(HtmlCleaner::clean(html.left(MaxHtml)));
     QString out;
     int blank = 0;
     for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
@@ -455,7 +528,7 @@ MimeMessage MimeMessage::parse(const QByteArray &raw)
 {
     MimeMessage message;
     const QByteArray headers = split(raw).first;
-    message.subject = decodeHeader(header(headers, "Subject"));
+    message.subject = decodeSubject(headers);
     message.from = MailAddress::parseList(header(headers, "From"));
     message.to = MailAddress::parseList(header(headers, "To"));
     message.cc = MailAddress::parseList(header(headers, "Cc"));
@@ -463,7 +536,8 @@ MimeMessage MimeMessage::parse(const QByteArray &raw)
     message.date = parseDate(header(headers, "Date"));
     message.messageId = header(headers, "Message-ID");
     message.references = header(headers, "References");
-    Collector(message).visit(raw, 0);
-    message.text = message.text.trimmed();
+    Collector collector(message);
+    collector.visit(raw, 0);
+    message.text = displayable(message.text, collector.isCut());
     return message;
 }

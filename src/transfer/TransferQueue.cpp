@@ -55,9 +55,11 @@ void TransferQueue::upload(const RemoteSite &site, const QString &local, const Q
     startNext();
 }
 
-void TransferQueue::download(const RemoteSite &site, const QString &remote, const QString &local, bool isFolder)
+void TransferQueue::download(const RemoteSite &site, const QString &remote, const QString &local, bool isFolder, qint64 size)
 {
-    add({{isFolder ? Kind::DownloadFolder : Kind::Download, site, local, remote}});
+    Job job{isFolder ? Kind::DownloadFolder : Kind::Download, site, local, remote};
+    job.size = size;
+    add({job});
     startNext();
 }
 
@@ -110,7 +112,7 @@ void TransferQueue::startNext()
             return;
         }
         QFile::remove(partFile(job.local));
-        m_curl->start(job.site.download(job.remote, partFile(job.local)));
+        m_curl->start(job.site.download(job.remote, partFile(job.local), job.size));
         break;
     case Kind::DownloadFolder:
         m_curl->start(job.site.list(job.remote));
@@ -158,6 +160,7 @@ QString TransferQueue::expandFolder(const Job &job, const QByteArray &listing)
         Job child{entry.type == RemoteEntry::Type::Folder ? Kind::DownloadFolder : Kind::Download, job.site,
                   RemoteListing::join(job.local, entry.name), RemoteListing::join(job.remote, entry.name)};
         child.depth = job.depth + 1;
+        child.size = entry.size;
         children << child;
     }
     add(std::move(children));

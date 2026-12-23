@@ -8,6 +8,12 @@
 
 namespace {
 
+// Un serveur hostile peut envoyer sans fin ; de vrais échanges restent loin de ces bornes.
+constexpr qsizetype MaxReceived = 256 * 1024 * 1024;   // par commande
+constexpr qsizetype MaxFolders = 10000;
+constexpr qsizetype MaxFolderName = 1000;
+constexpr qint64 ReadBuffer = 4 * 1024 * 1024;
+
 constexpr int Timeout = 45000;   // ms sans réponse pendant une commande
 
 bool isThisMachine(const QString &host)
@@ -32,6 +38,7 @@ ImapClient::ImapClient(QObject *parent)
     , m_timeout(new QTimer(this))
     , m_ssl(QSslConfiguration::defaultConfiguration())
 {
+    m_socket->setReadBufferSize(ReadBuffer);   // le reste attend sur le réseau, pas en mémoire
     m_timeout->setSingleShot(true);
     m_timeout->setInterval(Timeout);
     connect(m_timeout, &QTimer::timeout, this, [this] { fail(tr("le serveur ne répond plus")); });
@@ -87,7 +94,8 @@ void ImapClient::close()
     m_queue.clear();
     m_running = false;
     m_buffer.clear();
-    m_needed = 0;
+    m_needed = m_scanned = m_received = 0;
+    m_summaryLimit = 0;
     m_capabilities.clear();
     m_folder.clear();
     m_socket->abort();
@@ -139,6 +147,7 @@ void ImapClient::sendNext()
     if (m_queue.isEmpty() || m_state == State::Closed)
         return;
     m_running = true;
+    m_received = 0;
     m_piece = 0;
     m_queue.head().pieces.first().prepend('A' + QByteArray::number(++m_tag) + ' ');
     sendPiece();
@@ -157,14 +166,15 @@ void ImapClient::onReadyRead()
     if (m_running || m_state == State::Greeting)
         m_timeout->start();   // un gros message arrive : tant que ça avance, on attend
     while (m_state != State::Closed && m_buffer.size() >= m_needed) {
-        const qsizetype size = ImapParser::responseSize(m_buffer, &m_needed);
-        if (size < 0) {
+        const qsizetype size = ImapParser::responseSize(m_buffer, &m_needed, &m_scanned);
+        m_received += qMax<qsizetype>(size, 0);
+        if (size < 0 || m_received > MaxReceived) {
             fail(tr("réponse démesurée du serveur"));
             return;
         }
         if (size == 0)
             return;
-        m_needed = 0;
+        m_needed = m_scanned = 0;
         const QByteArray response = m_buffer.first(size);
         m_buffer.remove(0, size);
         onResponse(response);
@@ -210,7 +220,12 @@ void ImapClient::onUntagged(const QList<ImapValue> &values)
         for (const ImapValue &value : values)
             m_capabilities << value.text.toUpper();
     } else if (values.first().isAtom("LIST") && values.size() >= 4) {
-        m_folders << folderFrom(values);
+        if (values.at(3).text.size() > MaxFolderName)
+            return;
+        if (m_folders.size() >= MaxFolders)
+            fail(tr("réponse démesurée du serveur"));
+        else
+            m_folders << folderFrom(values);
     } else if (values.size() >= 2 && values.at(1).isAtom("EXISTS")) {
         m_exists = values.first().text.toInt();
     } else if (values.size() >= 3 && values.at(1).isAtom("FETCH")) {
@@ -219,7 +234,10 @@ void ImapClient::onUntagged(const QList<ImapValue> &values)
             if (data.after("UID").text.toUInt() == m_bodyUid)
                 m_body = body.text;
         } else {
-            addSummary(data);
+            if (m_summaryLimit > 0 && m_summaries.size() >= m_summaryLimit)
+                fail(tr("réponse démesurée du serveur"));
+            else if (m_summaryLimit > 0)
+                addSummary(data);
         }
     }
 }
@@ -240,6 +258,7 @@ void ImapClient::onGreeting()
         }
         // Rien de ce qui est arrivé en clair ne doit compter ensuite.
         m_buffer.clear();
+        m_capabilities.clear();
         m_timeout->start();
         m_socket->startClientEncryption();
     });
@@ -356,9 +375,12 @@ void ImapClient::fetchSummaries(const QByteArray &folder, int limit)
         Q_EMIT messagesListed(folder, {}, 0);
         return;
     }
+    // Le double : un serveur peut annoncer deux fois un message.
+    m_summaryLimit = 2 * static_cast<qsizetype>(qMin(limit, total)) + 100;
     const QByteArray range = QByteArray::number(qMax(1, total - limit + 1)) + ':' + QByteArray::number(total);
     runNext("FETCH " + range + " (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE)])",
         [this, folder, total](bool ok, const QString &text) {
+            m_summaryLimit = 0;
             if (!ok) {
                 Q_EMIT commandFailed(text);
                 return;
@@ -393,7 +415,7 @@ void ImapClient::addSummary(const ImapValue &data)
     };
     summary.from = first("From");
     summary.to = first("To");
-    summary.subject = MimeMessage::decodeHeader(MimeMessage::header(headers, "Subject"));
+    summary.subject = MimeMessage::decodeSubject(headers);
     summary.date = MimeMessage::parseDate(MimeMessage::header(headers, "Date"));
     if (!summary.date.isValid()) {   // « 17-Jul-1996 02:44:25 -0700 »
         QString received = QString::fromLatin1(data.after("INTERNALDATE").text).trimmed();

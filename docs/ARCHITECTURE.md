@@ -98,6 +98,7 @@
 | `src/mail` | `ImapParser` | réponses IMAP (littéraux, listes), noms de dossiers ; tailles et imbrication bornées ; pur | ✓ |
 | | `ImapClient` | connexion IMAP (QSslSocket) : une commande à la fois, dossiers, liste, contenu, drapeaux, corbeille, copie des envoyés | ✓ |
 | | `MimeMessage` | message reçu : en-têtes, texte (HTML converti, rien de chargé), pièces jointes, adresses ; pur | ✓ |
+| | `HtmlCleaner` | HTML d'un mail réécrit avec une imbrication bornée avant `QTextDocument`, qui se figerait ; pur | ✓ |
 | | `MailBuilder`, `MailSender` | message à envoyer et réponse ; envoi SMTP par `CurlCommand` | ✓ |
 | | `MailListModel`, `MailDelegate`, `MailReader`, `MailComposer`, `MailSpace` | liste, ligne, lecture, rédaction, et l'appli qui les relie | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
@@ -671,6 +672,11 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - Contenu non fiable : noms distants filtrés par `isSafeName` (sortie du dossier, commande FTP coupée), liens non
   suivis dans un dossier reçu ; mails en texte brut, vraie adresse des liens montrée, noms de pièces jointes nettoyés.
 - `none` (sans chiffrement) n'est accepté que vers cette machine, pour IMAP comme pour SMTP.
+- Tout ce qui vient d'un serveur ou d'un expéditeur est borné avant d'être analysé ou affiché : en-têtes, objet, noms,
+  texte, imbrication du HTML, longueur des lignes, nombre de dossiers et de messages, octets par commande IMAP. Une
+  réception s'arrête bien au-delà de la taille annoncée (`max-filesize`), sauf pour un lien, dont la taille n'est pas
+  celle du fichier. Une nouvelle analyse doit garder un temps proportionnel à son entrée. Tests : `messageDemesure`,
+  `imapDemesure`, `reponsesSansFin`, `fichierSansFin`, `tst_remotelisting`.
 
 ## Deux espaces : code et cahier
 - `MainWindow` empile deux espaces (`QStackedWidget`) : le sien (code) et `NotebookSpace`. Le code

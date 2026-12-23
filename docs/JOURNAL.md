@@ -1741,3 +1741,17 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Reste à faire**
 - Essais à la main avec de vrais serveurs et une vraie boîte ; `/audit-securite` sur `src/mail` et `src/transfer`.
+
+## 2026-12-23 — Audit de sécurité des transferts et du mail
+
+**Fait**
+- Audit : ni exécution de commande, ni écriture hors du dossier choisi. Sept points corrigés, avec un test par piège.
+- Mail : `HtmlCleaner` borne l'imbrication du HTML (150 Ko figeaient la fenêtre 19 s) ; en-têtes, objet, noms et texte
+  bornés, suite d'un message trop long annoncée ; caractères qui inversent le sens d'écriture retirés des noms et objets.
+- IMAP : dossiers, messages et octets par commande bornés ; tampon de réception limité ; analyse en temps linéaire.
+- Transferts : réception arrêtée si le serveur envoie bien plus qu'annoncé ; lignes de liste géantes ignorées ; noms qui
+  s'afficheraient à l'envers refusés.
+
+**Reste à faire**
+- Non vérifié en vrai, faute de serveur SSH sur la machine : refus d'un serveur SFTP inconnu ou dont la clé a changé, et
+  arrêt d'une réception sans fin en SFTP (vérifié en FTP).

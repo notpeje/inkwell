@@ -1,9 +1,11 @@
 // Lecture et fabrication des mails : encodages, parties, HTML, contenu piégé, en-têtes.
 
+#include "mail/HtmlCleaner.h"
 #include "mail/ImapParser.h"
 #include "mail/MailBuilder.h"
 #include "mail/MimeMessage.h"
 
+#include <QElapsedTimer>
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
@@ -84,6 +86,71 @@ private Q_SLOTS:
         MimeMessage::parse("Content-Type: text/plain\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n=");
         QVERIFY(ImapParser::parse(QByteArray(100000, '(')).size() <= 1);
         QCOMPARE(ImapParser::responseSize("* 1 FETCH (BODY[] {99999999999}\r\n"), -1);
+    }
+
+    void messageDemesure_data()
+    {
+        QTest::addColumn<QByteArray>("raw");
+        const auto html = [](const QByteArray &body) { return "Content-Type: text/html\n\n" + body; };
+        for (const char *tag : {"<div>", "<table><tr><td>", "<blockquote>", "<ul><li>", "<b>", "<x>", "<!--", "</p>", "<p>", "<a href=\""})
+            QTest::newRow(tag) << html(QByteArray(tag).repeated(1000000 / qsizetype(qstrlen(tag))));
+        QTest::newRow("div refermés de travers") << html(QByteArray("<div></b><!-- </div> --><i title='</div>'>").repeated(25000));
+        QTest::newRow("html en morceaux") << "Content-Type: multipart/mixed; boundary=B\n\n"
+                                                 + QByteArray("--B\n" + html(QByteArray("<p><b>a</b> ").repeated(80000)) + '\n').repeated(10);
+        QTest::newRow("en-têtes") << QByteArray("a\n").repeated(12000000);
+        QTest::newRow("parenthèses") << "From: " + QByteArray(1000000, '(') + "\n\nx";
+        QTest::newRow("paramètres") << "Content-Type: text/plain" + QByteArray(";a=b").repeated(250000) + "\n\nx";
+        QTest::newRow("objet") << "Subject: " + QByteArray(1000000, 'a') + "\n\nx";
+        QTest::newRow("ligne") << "\n" + QByteArray(10000000, 'a');
+    }
+    void messageDemesure()
+    {
+        QFETCH(QByteArray, raw);
+        QElapsedTimer timer;
+        timer.start();
+        const MimeMessage m = MimeMessage::parse(raw);
+        qInfo("%lld ms", timer.elapsed());
+        QVERIFY2(timer.elapsed() < 6000, qPrintable(QString::number(timer.elapsed())));   // large : machine chargée
+        QVERIFY(m.subject.size() <= 1000);
+        QVERIFY(m.text.size() < 600000);
+        for (const QString &line : m.text.split(QLatin1Char('\n')))
+            QVERIFY(line.size() <= 5000);
+    }
+
+    void htmlNettoye()
+    {
+        using C = HtmlCleaner;
+        QCOMPARE(C::clean(QStringLiteral("a < b<br/><IMG src=x>c")), QStringLiteral("a &lt; b<br>c"));
+        QCOMPARE(C::clean(QStringLiteral("<style>p{}</style><script>a<b</script><p>x<p>y")), QStringLiteral("<p>x</p><p>y</p>"));
+        QCOMPARE(C::clean(QStringLiteral("<a class=k href='h\"t'>l</a></div>")), QStringLiteral("<a href=\"h&quot;t\">l</a>"));
+        QCOMPARE(C::clean(QStringLiteral("<table><tr><td>a<td>b<tr><td>c</table>d")),
+                 QStringLiteral("<table><tr><td>a</td><td>b</td></tr><tr><td>c</td></tr></table>d"));
+        // Paragraphes jamais refermés, comme en écrivent de vrais logiciels : tous séparés.
+        QCOMPARE(MimeMessage::htmlToText(QStringLiteral("<p>x").repeated(300)).count(QLatin1Char('x')), 300);
+        QVERIFY(MimeMessage::htmlToText(QStringLiteral("<p>x").repeated(300)).count(QLatin1Char('\n')) >= 299);
+        // Au-delà de la profondeur permise, le texte reste.
+        const QString deep = MimeMessage::htmlToText(QStringLiteral("<div>").repeated(500) + QStringLiteral("fond"));
+        QVERIFY(deep.contains(QStringLiteral("fond")));
+    }
+
+    void imapDemesure()
+    {
+        QElapsedTimer timer;
+        timer.start();
+        ImapParser::parse(QByteArray("{ ").repeated(500000) + "\r\n");
+        ImapParser::parse(QByteArray("a ").repeated(500000));
+        QByteArray buffer;
+        qsizetype needed = 0;
+        qsizetype from = 0;
+        qsizetype size = 0;
+        while (size == 0 && buffer.size() < 60000000) {   // littéraux vides à la chaîne
+            buffer += QByteArray("{0}\r\n").repeated(3000);
+            size = ImapParser::responseSize(buffer, &needed, &from);
+        }
+        QCOMPARE(size, 0);
+        QCOMPARE(ImapParser::responseSize(buffer + "fin\r\n", &needed, &from), buffer.size() + 5);
+        QCOMPARE(ImapParser::responseSize(QByteArray(2000000, 'a')), -1);   // ligne sans fin
+        QVERIFY2(timer.elapsed() < 6000, qPrintable(QString::number(timer.elapsed())));
     }
 
     void imap()

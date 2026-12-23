@@ -120,16 +120,19 @@ private:
     MailSettings m_settings;
     State m_state = State::Closed;
     QByteArray m_buffer;
+    qsizetype m_scanned = 0;  // tampon déjà examiné, voir ImapParser::responseSize
     qsizetype m_needed = 0;   // taille en dessous de laquelle inutile de relire le tampon
     QQueue<Command> m_queue;
     bool m_running = false;
     qsizetype m_piece = 0;
     int m_tag = 0;
+    qsizetype m_received = 0;   // octets reçus depuis le départ de la commande
     QByteArrayList m_capabilities;
 
     // Résultats de la commande en cours.
     QList<MailFolder> m_folders;
     QList<MailSummary> m_summaries;
+    qsizetype m_summaryLimit = 0;   // messages acceptés ; 0 : aucune liste demandée
     QByteArray m_body;
     quint32 m_bodyUid = 0;
     int m_exists = 0;

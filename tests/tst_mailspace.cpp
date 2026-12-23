@@ -292,6 +292,36 @@ private Q_SLOTS:
         QTRY_COMPARE(failed.size(), 2);
     }
 
+    void reponsesSansFin_data()
+    {
+        QTest::addColumn<bool>("folders");
+        QTest::newRow("dossiers") << true;
+        QTest::newRow("messages") << false;
+    }
+    void reponsesSansFin()
+    {
+        QFETCH(bool, folders);
+        if (folders)
+            m_imap->listReply = QByteArray("* LIST () \"/\" abc\r\n").repeated(50000);
+        MailSettings s;
+        s.imapHost = QStringLiteral("127.0.0.1");
+        s.imapPort = m_imap->serverPort();
+        s.imapSecurity = MailSettings::Security::None;
+        s.user = s.password = QStringLiteral("x");
+        ImapClient client;
+        QSignalSpy failed(&client, &ImapClient::failed);
+        QSignalSpy listed(&client, &ImapClient::foldersListed);
+        client.open(s);
+        if (!folders) {
+            QTRY_COMPARE(listed.size(), 1);
+            m_imap->extraFetch = QByteArray("* 1 FETCH (UID 9 BODY[HEADER.FIELDS (FROM)] \"Subject: x\")\r\n").repeated(5000);
+            client.list("INBOX", 10);
+        }
+        QTRY_COMPARE(failed.size(), 1);
+        QVERIFY(failed.first().first().toString().contains(QStringLiteral("démesurée")));
+        QVERIFY(!client.isOpen());
+    }
+
     void jamaisEnClairAilleurs()
     {
         MailSettings s;

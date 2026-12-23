@@ -45,6 +45,8 @@ struct MimeMessage
     static QByteArray header(const QByteArray &headers, const char *name);
     // Mots encodés « =?utf-8?Q?…?= » en clair.
     static QString decodeHeader(const QByteArray &value);
+    // Objet, prêt à afficher : longueur bornée.
+    static QString decodeSubject(const QByteArray &headers);
     static QString htmlToText(const QString &html);
     // Date d'un en-tête, commentaires « (CET) » retirés ; invalide si illisible.
     static QDateTime parseDate(const QByteArray &value);

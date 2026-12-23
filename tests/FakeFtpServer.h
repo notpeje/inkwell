@@ -25,6 +25,7 @@ public:
 
     QByteArrayList commands;
     QByteArray password = "s\"e\\c";
+    bool endless = false; // RETR : envoie sans fin
     bool stall = false;   // RETR : ne répond plus
 
 private:
@@ -95,6 +96,15 @@ private:
                 QFile f(real(arg));
                 if (!f.open(QIODevice::ReadOnly))
                     reply("550 absent");
+                else if (server->endless)
+                    withData([](QTcpSocket *d) {
+                        const auto more = [d] {
+                            if (d->bytesToWrite() < 4000000)
+                                d->write(QByteArray(1000000, 'x'));
+                        };
+                        connect(d, &QTcpSocket::bytesWritten, d, more);
+                        more();
+                    });
                 else if (server->stall)
                     withData([](QTcpSocket *) {});
                 else
