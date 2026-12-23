@@ -1720,3 +1720,4 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - `SidePages` : une page visible à la fois, largeur, focus rendu ; commun à la fenêtre et au cahier.
 - `GitPages`, `TerminalPage`, `MarkdownPreview`, `AiActions` (`src/app`) : chaque page de droite avec ses commandes, sorties
   de `MainWindow`. Celle-ci ne garde que le branchement. Comportement inchangé.
+- Barre d'état : version d'Inkwell à droite, dans tous les espaces ; tirée de `CMakeLists.txt`, donc à jour à chaque release.

@@ -57,6 +57,7 @@
 #include "ui/NoticeBar.h"
 #include "ui/RoundedPanel.h"
 #include "ui/SidePages.h"
+#include "ui/StatusItem.h"
 #include "ui/ThemeIndicator.h"
 #include "ui/ToolTip.h"
 #include "ui/SearchResultsView.h"
@@ -295,6 +296,11 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     connect(m_colorIndicator, &AppColorIndicator::colorChosen, this, &MainWindow::chooseAppColor);
     connect(m_colorIndicator, &AppColorIndicator::customRequested, this, &MainWindow::pickAppColor);
     statusBar()->addPermanentWidget(new MemoryIndicator(statusBar()));
+    auto *version = new StatusItem(statusBar());   // celle de CMakeLists.txt, montée par /release
+    version->setObjectName(QStringLiteral("version"));
+    version->setText(QStringLiteral("v" IK_VERSION));
+    version->setToolTip(tr("Version d'Inkwell"));
+    statusBar()->addPermanentWidget(version);
     connect(m_tabs, &EditorTabs::currentEditorChanged, this, [this](EditorTab *editor) {
         if (inCode())
             m_editorStatus->setEditor(editor);

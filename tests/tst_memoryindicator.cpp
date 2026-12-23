@@ -52,6 +52,10 @@ private Q_SLOTS:
         QVERIFY(QTest::qWaitForWindowExposed(&window));
         QVERIFY(m->isVisible());
         QVERIFY(!m->text().isEmpty());
+        // Version, juste à côté.
+        auto *version = window.statusBar()->findChild<StatusItem *>(QStringLiteral("version"));
+        QVERIFY(version && version->isVisible());
+        QCOMPARE(version->text(), QStringLiteral("v" IK_VERSION));
     }
 };
 
