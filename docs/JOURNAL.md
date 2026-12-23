@@ -1697,7 +1697,7 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - `tests/DiskFull.h` simule un disque plein (RLIMIT_FSIZE).
 
 **Reste à faire**
-- Structure : base commune à `DrawingTab` et `TodoTab`, `MainWindow` et `NotebookSpace` à découper.
+- Structure : `MainWindow` et `NotebookSpace` à découper.
 
 ## 2026-12-23 — Trois lenteurs corrigées (branche `applis`)
 
@@ -1705,3 +1705,11 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - `EditorTab::setProblems` ne compte plus les caractères au-delà de la ligne : une étendue vide parcourait tout le document.
 - `TransferQueue` : dossier ajouté d'un coup, un seul signal pour tout arrêter ou réessayer, nombres par état tenus à jour.
 - `TodoList` : collage et réordonnancement par identifiant ; annuler partage les tâches au lieu d'en garder le JSON.
+
+## 2026-12-23 — Base commune des pages du cahier (branche `applis`)
+
+**Fait**
+- `PageTab` : accord entre une page et le texte de son onglet, jusqu'ici en double dans `DrawingTab` et `TodoTab`, qui ne
+  gardent que lire, écrire et commandes. `NotebookSpace::updatePage` remplace `updateDrawing` et `updateTodo`.
+- Une liste de tâches illisible à l'ouverture est maintenant annoncée, comme un dessin.
+- Transferts : message quand la file est pleine (100 000), au lieu d'ignorer le reste sans rien dire.

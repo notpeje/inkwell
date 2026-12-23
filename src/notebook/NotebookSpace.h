@@ -153,10 +153,8 @@ Q_SIGNALS:
 private:
     void buildLayout(QMenu *menu);
     void showEditor(EditorTab *editor);
-    // Pose ou retire la page de dessin, selon le nom du fichier.
-    void updateDrawing(EditorTab *editor);
-    // Pose ou retire la page de tâches, selon le nom du fichier.
-    void updateTodo(EditorTab *editor);
+    // Pose ou retire la page de dessin ou de tâches, selon le nom du fichier.
+    void updatePage(EditorTab *editor);
     void followLink(EditorTab *editor, const WikiLinks::Link &link);
     // Fichier ou dossier renommé : les liens qui y menaient suivent.
     void updateLinks(const QString &from, const QString &to);

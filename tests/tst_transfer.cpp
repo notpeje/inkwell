@@ -381,6 +381,21 @@ private Q_SLOTS:
                                  TransferQueue::State::Failed, TransferQueue::State::Cancelled})
             QCOMPARE(queue.count(state), 0);
     }
+
+    void filePleine()
+    {
+        m_server->stall = true;
+        const RemoteSite site(m_window->config()->servers().first());
+        TransferQueue queue;
+        QSignalSpy full(&queue, &TransferQueue::full);
+        for (qsizetype i = 0; i < TransferQueue::MaxJobs; ++i)
+            queue.download(site, QStringLiteral("/page é.txt"), m_local + QStringLiteral("/x"), false);
+        QCOMPARE(full.size(), 0);
+        queue.download(site, QStringLiteral("/page é.txt"), m_local + QStringLiteral("/x"), false);
+        QCOMPARE(full.size(), 1);
+        QCOMPARE(queue.rowCount(), int(TransferQueue::MaxJobs));
+        queue.cancelAll();
+    }
 };
 
 QTEST_MAIN(TestTransfer)

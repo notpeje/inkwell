@@ -61,13 +61,14 @@
 | | `DrawRenderer`, `RoughGenerator`, `StrokeSmoother`, `HandFont`, `ToolIcons` | tracé fait main (portage de rough.js), police Virgil, icônes | ✓ |
 | `src/notebook` | `NotebookSpace` | le cahier : second espace de la fenêtre (onglets, arbre, recherche, ctrl-p, aperçu) sur son dossier ; état dans `<cahier>/.inkwell`, chemins relatifs ; créé à la première bascule | ✓ |
 | | `NoteSaver` | enregistrement automatique des notes ; attend si le fichier du disque n'est plus celui qu'on connaît | ✓ |
-| | `DrawingTab` | pose une `DrawPage` sur l'`EditorTab` d'un `.excalidraw` et tient les deux d'accord | ✓ |
+| | `PageTab` | base d'une page posée sur l'`EditorTab` d'un fichier JSON : tient la page et le texte d'accord, montre le texte si le fichier est illisible | ✓ |
+| | `DrawingTab` | `PageTab` d'un `.excalidraw` : une `DrawPage` | ✓ |
 | | `TodoList` | liste de tâches d'un `.todo` (JSON, champs inconnus gardés) : à faire puis faites, annulation par instantanés, recherche dans le texte, filtres (tag, période en cours) ; sans widgets | ✓ |
 | | `TodoPage` | page d'une liste : titre, champ d'ajout, tâches à faire (cocher, modifier, glisser) et faites repliées dans une seule zone qui défile ; garde ses touches | ✓ |
 | | `TodoFilterBar` | rangée de filtres de la liste : pastilles de tags (un seul à la fois), période du … au …, « Effacer les filtres » ; émet, ne filtre pas | ✓ |
 | | `TodoEditor` | modification d'une tâche sur sa ligne : tag et texte côte à côte, tab de l'un à l'autre, entrée / échap / clic ailleurs | ✓ |
 | | `TodoDelegate` | ligne d'une tâche : rond à cocher, tag en pastille, texte, date (création ou fin), crayon et corbeille au survol | ✓ |
-| | `TodoTab` | pose une `TodoPage` sur l'`EditorTab` d'un `.todo` et tient les deux d'accord (même mécanique que `DrawingTab`) | ✓ |
+| | `TodoTab` | `PageTab` d'un `.todo` : une `TodoPage` | ✓ |
 | | `WikiLinks` | lecture des `[[liens]]`, tags et propriétés ; réécriture ; Markdown pour l'aperçu | ✓ |
 | | `NoteIndex` | index du cahier en tâche de fond, cache `.inkwell/index.json` ; résolution, rétroliens, renommage | ✓ |
 | | `NoteLinks` | liens dans l'éditeur : couleur, ctrl-clic, complétion (`Autocomplete::setSource`) | ✓ |

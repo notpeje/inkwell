@@ -127,6 +127,7 @@ add_library(inkwell_core STATIC
     src/mail/MimeMessage.cpp    src/mail/MimeMessage.h
     src/notebook/BacklinkFinder.cpp src/notebook/BacklinkFinder.h
     src/notebook/DrawingTab.cpp src/notebook/DrawingTab.h
+    src/notebook/PageTab.cpp src/notebook/PageTab.h
     src/notebook/TodoDelegate.cpp src/notebook/TodoDelegate.h
     src/notebook/TodoEditor.cpp src/notebook/TodoEditor.h
     src/notebook/TodoFilterBar.cpp src/notebook/TodoFilterBar.h

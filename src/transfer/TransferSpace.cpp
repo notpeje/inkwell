@@ -204,6 +204,9 @@ TransferSpace::TransferSpace(QMenu *menu, QWidget *parent)
         Q_EMIT message(tr("%1 : %2").arg(m_site.settings().name, text));
     });
     connect(m_queue, &TransferQueue::changed, this, &TransferSpace::updateButtons);
+    connect(m_queue, &TransferQueue::full, this, [this](qsizetype skipped) {
+        Q_EMIT message(tr("File pleine (%1 transferts au plus) : %2 laissé(s) de côté").arg(TransferQueue::MaxJobs).arg(skipped));
+    });
     connect(m_queue, &TransferQueue::idle, this, &TransferSpace::refreshRemote);
     connect(m_queue, &TransferQueue::downloaded, this, [this](const QString &local) {
         const auto it = m_edited.find(local);

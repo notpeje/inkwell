@@ -142,10 +142,8 @@ void NotebookSpace::abandon()
 {
     m_sessionActive = false;
     for (EditorTab *editor : m_tabs->editors())
-        if (DrawingTab *drawing = DrawingTab::of(editor))
-            drawing->sync();
-        else if (TodoTab *todo = TodoTab::of(editor))
-            todo->sync();
+        if (PageTab *page = PageTab::of(editor))
+            page->sync();
     m_backups->flush();
     // Avant les onglets, dont la fermeture efface les copies. Dossier rendu : proposé à la
     // prochaine ouverture du cahier.
@@ -253,22 +251,16 @@ void NotebookSpace::connectParts()
     connect(m_tabs, &EditorTabs::fileShown, this, &NotebookSpace::closeTable);
     connect(m_search, &SearchController::resultsShown, this, &NotebookSpace::closeTable);
     connect(m_tabs, &EditorTabs::editorOpened, this, [this](EditorTab *editor) {
-        connect(editor, &EditorTab::filePathChanged, this, [this, editor] {
-            updateDrawing(editor);
-            updateTodo(editor);
-        });
+        connect(editor, &EditorTab::filePathChanged, this, [this, editor] { updatePage(editor); });
         auto *links = new NoteLinks(editor, m_notes);
         links->setTheme(m_theme);
         connect(links, &NoteLinks::followRequested, this,
                 [this, editor](const WikiLinks::Link &link) { followLink(editor, link); });
-        updateDrawing(editor);
-        updateTodo(editor);
+        updatePage(editor);
     });
     connect(m_tabs, &EditorTabs::editorClosing, this, [](EditorTab *editor) {
-        if (DrawingTab *drawing = DrawingTab::of(editor))
-            drawing->sync();
-        else if (TodoTab *todo = TodoTab::of(editor))
-            todo->sync();
+        if (PageTab *page = PageTab::of(editor))
+            page->sync();
     });
     connect(m_search, &SearchController::resultsShown, this, [this] {
         closeMarkdown();
@@ -343,51 +335,31 @@ bool NotebookSpace::runDrawingCommand(const QString &id)
             m_table->copyCell();
         return true;   // rien d'autre n'a de sens, et surtout pas sur la note cachée
     }
-    if (const TodoTab *todo = TodoTab::of(m_tabs->currentEditor()))
-        return todo->isActive() && todo->page()->runCommand(id);
-    const DrawingTab *drawing = DrawingTab::of(m_tabs->currentEditor());
-    return drawing && drawing->isActive() && drawing->page()->runCommand(id);
+    PageTab *page = PageTab::of(m_tabs->currentEditor());
+    return page && page->isActive() && page->runCommand(id);
 }
 
-void NotebookSpace::updateTodo(EditorTab *editor)
+void NotebookSpace::updatePage(EditorTab *editor)
 {
-    TodoTab *todo = TodoTab::of(editor);
-    if (TodoTab::supports(editor->filePath()) == (todo != nullptr))
+    const QString path = editor->filePath();
+    PageTab *page = PageTab::of(editor);
+    if (page ? page->accepts(path) : !DrawingTab::supports(path) && !TodoTab::supports(path))
         return;
-    if (todo) {   // renommé : redevient du texte
-        todo->remove();
-    } else {
-        todo = new TodoTab(editor);
-        todo->setTheme(m_theme);
-        connect(todo, &TodoTab::message, this, &NotebookSpace::message);
-        connect(m_saver, &NoteSaver::flushing, todo, &TodoTab::sync);
-        connect(todo, &TodoTab::activeChanged, this, [this, editor] {
+    if (page)   // renommé : redevient du texte, ou une autre page
+        page->remove();
+    page = DrawingTab::supports(path) ? static_cast<PageTab *>(new DrawingTab(editor))
+         : TodoTab::supports(path)    ? new TodoTab(editor)
+                                      : nullptr;
+    if (page) {
+        page->setTheme(m_theme);
+        connect(page, &PageTab::message, this, &NotebookSpace::message);
+        connect(m_saver, &NoteSaver::flushing, page, &PageTab::sync);
+        connect(page, &PageTab::activeChanged, this, [this, editor] {
             if (editor == m_tabs->currentEditor())
                 showEditor(editor);
         });
-    }
-    if (editor == m_tabs->currentEditor())
-        showEditor(editor);
-}
-
-void NotebookSpace::updateDrawing(EditorTab *editor)
-{
-    DrawingTab *drawing = DrawingTab::of(editor);
-    if (DrawingTab::supports(editor->filePath()) == (drawing != nullptr))
-        return;
-    if (drawing) {   // renommé : redevient du texte
-        drawing->remove();
-    } else {
-        drawing = new DrawingTab(editor);
-        drawing->setTheme(m_theme);
-        connect(drawing, &DrawingTab::message, this, &NotebookSpace::message);
-        connect(m_saver, &NoteSaver::flushing, drawing, &DrawingTab::sync);
-        connect(drawing, &DrawingTab::activeChanged, this, [this, editor] {
-            if (editor == m_tabs->currentEditor())
-                showEditor(editor);
-        });
-        if (!drawing->isActive())
-            Q_EMIT message(tr("%1 n'est pas un dessin lisible : montré comme texte").arg(editor->displayName()));
+        if (!page->problem().isEmpty())
+            Q_EMIT message(QStringLiteral("%1 : %2").arg(editor->displayName(), page->problem()));
     }
     if (editor == m_tabs->currentEditor())
         showEditor(editor);
@@ -478,10 +450,8 @@ void NotebookSpace::applySettings(const EditorSettings &settings, const Theme &t
     if (m_proposal)
         m_proposal->setTheme(theme);
     for (EditorTab *editor : m_tabs->editors()) {
-        if (DrawingTab *drawing = DrawingTab::of(editor))
-            drawing->setTheme(theme);
-        if (TodoTab *todo = TodoTab::of(editor))
-            todo->setTheme(theme);
+        if (PageTab *page = PageTab::of(editor))
+            page->setTheme(theme);
         if (auto *links = editor->findChild<NoteLinks *>(Qt::FindDirectChildrenOnly))
             links->setTheme(theme);
     }

@@ -35,6 +35,8 @@ public:
         int depth = 0;   // dossiers traversés depuis celui demandé
     };
 
+    static constexpr qsizetype MaxJobs = 100000;
+
     explicit TransferQueue(QObject *parent = nullptr);
 
     // Fichier ou dossier local vers le chemin distant donné.
@@ -61,6 +63,8 @@ Q_SIGNALS:
     void uploadFailed(const QString &local, const QString &error);
     void downloaded(const QString &local);
     void changed();   // état ou nombre de transferts
+    // La file est pleine : ce nombre de transferts n'y est pas entré.
+    void full(qsizetype skipped);
     void idle();      // plus rien en attente
 
 private:

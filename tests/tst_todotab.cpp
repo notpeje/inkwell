@@ -23,6 +23,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QToolButton>
 #include <QTest>
@@ -113,6 +114,23 @@ private Q_SLOTS:
         QVERIFY(run("notebook:toggle"));
         m_window->openFile(m_path);
         QVERIFY(!TodoTab::of(m_window->editorTabs()->currentEditor()));
+    }
+
+    void renommeEnDessin()
+    {
+        // La page de tâches laisse sa place ; le contenu n'est pas un dessin : montré comme texte.
+        open(m_path);
+        const QByteArray before = readFile(m_path);
+        EditorTab *editor = tabs()->currentEditor();
+        QSignalSpy messages(m_window->notebook(), &NotebookSpace::message);
+        const QString drawing = m_path + QStringLiteral(".excalidraw");
+        QString error;
+        QVERIFY2(editor->saveAs(drawing, &error), qPrintable(error));
+        QVERIFY(!TodoTab::of(editor));
+        QVERIFY(PageTab::of(editor));
+        QVERIFY(!PageTab::of(editor)->isActive());
+        QVERIFY(!messages.isEmpty());
+        QCOMPARE(editor->text().toUtf8(), before);
     }
 
     void ajouterEtEnregistrer()

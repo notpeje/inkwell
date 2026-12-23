@@ -15,7 +15,6 @@
 namespace {
 
 constexpr int MaxDepth = 64;
-constexpr qsizetype MaxJobs = 100000;
 
 QString partFile(const QString &local)
 {
@@ -64,7 +63,11 @@ void TransferQueue::download(const RemoteSite &site, const QString &remote, cons
 
 void TransferQueue::add(QList<Job> jobs)
 {
-    jobs.resize(qMin(jobs.size(), MaxJobs - m_jobs.size()));
+    const qsizetype skipped = jobs.size() - qMin(jobs.size(), MaxJobs - m_jobs.size());
+    if (skipped > 0) {
+        jobs.resize(jobs.size() - skipped);
+        Q_EMIT full(skipped);
+    }
     if (jobs.isEmpty())
         return;
     for (Job &job : jobs) {
