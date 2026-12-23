@@ -15,7 +15,7 @@
 namespace {
 
 constexpr int MaxDepth = 64;
-constexpr int MaxJobs = 100000;
+constexpr qsizetype MaxJobs = 100000;
 
 QString partFile(const QString &local)
 {
@@ -42,39 +42,44 @@ void TransferQueue::upload(const RemoteSite &site, const QString &local, const Q
 {
     const QFileInfo info(local);
     if (!info.isDir()) {
-        add({Kind::Upload, site, local, remote});
+        add({{Kind::Upload, site, local, remote}});
     } else {
         QDirIterator it(local, QDir::Files | QDir::Hidden | QDir::NoSymLinks, QDirIterator::Subdirectories);
         const QDir root(local);
+        QList<Job> files;
         while (it.hasNext()) {
             const QString file = it.next();
-            add({Kind::Upload, site, file, RemoteListing::join(remote, root.relativeFilePath(file))});
+            files << Job{Kind::Upload, site, file, RemoteListing::join(remote, root.relativeFilePath(file))};
         }
+        add(std::move(files));
     }
     startNext();
 }
 
 void TransferQueue::download(const RemoteSite &site, const QString &remote, const QString &local, bool isFolder)
 {
-    add({isFolder ? Kind::DownloadFolder : Kind::Download, site, local, remote});
+    add({{isFolder ? Kind::DownloadFolder : Kind::Download, site, local, remote}});
     startNext();
 }
 
-void TransferQueue::add(const Job &job)
+void TransferQueue::add(QList<Job> jobs)
 {
-    if (m_jobs.size() >= MaxJobs)
+    jobs.resize(qMin(jobs.size(), MaxJobs - m_jobs.size()));
+    if (jobs.isEmpty())
         return;
-    const int row = static_cast<int>(m_jobs.size());
-    beginInsertRows({}, row, row);
-    m_jobs << job;
-    endInsertRows();
-    // Un nom local peut contenir un retour à la ligne, qui couperait une commande FTP.
-    for (const QString &part : job.remote.split(QLatin1Char('/'), Qt::SkipEmptyParts)) {
-        if (!RemoteListing::isSafeName(part)) {
-            setState(row, State::Failed, tr("nom de fichier non accepté"));
-            break;
+    for (Job &job : jobs) {
+        // Un nom local peut contenir un retour à la ligne, qui couperait une commande FTP.
+        const QStringList parts = job.remote.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+        if (!std::all_of(parts.cbegin(), parts.cend(), &RemoteListing::isSafeName)) {
+            job.state = State::Failed;
+            job.error = tr("nom de fichier non accepté");
         }
+        ++m_counts[size_t(job.state)];
     }
+    const int row = static_cast<int>(m_jobs.size());
+    beginInsertRows({}, row, row + static_cast<int>(jobs.size()) - 1);
+    m_jobs << jobs;
+    endInsertRows();
     Q_EMIT changed();
 }
 
@@ -82,12 +87,14 @@ void TransferQueue::startNext()
 {
     if (m_current >= 0)
         return;
-    const auto next = std::find_if(m_jobs.begin(), m_jobs.end(), [](const Job &j) { return j.state == State::Waiting; });
-    if (next == m_jobs.end()) {
+    const auto next = std::find_if(m_jobs.cbegin() + m_firstWaiting, m_jobs.cend(),
+                                   [](const Job &j) { return j.state == State::Waiting; });
+    m_firstWaiting = next - m_jobs.cbegin();
+    if (next == m_jobs.cend()) {
         Q_EMIT idle();
         return;
     }
-    m_current = static_cast<int>(next - m_jobs.begin());
+    m_current = static_cast<int>(m_firstWaiting);
     setState(m_current, State::Running);
     const Job &job = m_jobs.at(m_current);
     switch (job.kind) {
@@ -139,6 +146,7 @@ QString TransferQueue::expandFolder(const Job &job, const QByteArray &listing)
     if (!QDir().mkpath(job.local))
         return CurlCommand::describe(23, {});
     int skipped = 0;
+    QList<Job> children;
     for (const RemoteEntry &entry : RemoteListing::parse(listing)) {
         if (!entry.usable || entry.type == RemoteEntry::Type::Link) {
             ++skipped;
@@ -147,8 +155,9 @@ QString TransferQueue::expandFolder(const Job &job, const QByteArray &listing)
         Job child{entry.type == RemoteEntry::Type::Folder ? Kind::DownloadFolder : Kind::Download, job.site,
                   RemoteListing::join(job.local, entry.name), RemoteListing::join(job.remote, entry.name)};
         child.depth = job.depth + 1;
-        add(child);
+        children << child;
     }
+    add(std::move(children));
     return skipped == 0 ? QString() : tr("%1 élément(s) laissé(s) de côté (liens ou noms illisibles)").arg(skipped);
 }
 
@@ -170,11 +179,38 @@ QString TransferQueue::completeDownload(const Job &job)
 
 void TransferQueue::setState(int row, State state, const QString &error)
 {
-    m_jobs[row].state = state;
-    m_jobs[row].error = error;
-    if (state == State::Running)
-        m_jobs[row].percent = 0;
+    changeState(row, state, error);
     Q_EMIT dataChanged(index(row, 0), index(row, ColumnCount - 1));
+    Q_EMIT changed();
+}
+
+void TransferQueue::changeState(int row, State state, const QString &error)
+{
+    Job &job = m_jobs[row];
+    --m_counts[size_t(job.state)];
+    ++m_counts[size_t(state)];
+    job.state = state;
+    job.error = error;
+    if (state == State::Running)
+        job.percent = 0;
+    if (state == State::Waiting)
+        m_firstWaiting = qMin<qsizetype>(m_firstWaiting, row);
+}
+
+void TransferQueue::changeStates(const QList<State> &from, State to)
+{
+    int first = -1;
+    int last = -1;
+    for (int row = 0; row < m_jobs.size(); ++row) {
+        if (!from.contains(m_jobs.at(row).state))
+            continue;
+        changeState(row, to);
+        first = first < 0 ? row : first;
+        last = row;
+    }
+    if (first < 0)
+        return;
+    Q_EMIT dataChanged(index(first, 0), index(last, ColumnCount - 1));
     Q_EMIT changed();
 }
 
@@ -187,18 +223,12 @@ void TransferQueue::cancelAll()
             QFile::remove(partFile(job.local));
         m_current = -1;
     }
-    for (int row = 0; row < m_jobs.size(); ++row) {
-        if (m_jobs.at(row).state == State::Waiting || m_jobs.at(row).state == State::Running)
-            setState(row, State::Cancelled);
-    }
+    changeStates({State::Waiting, State::Running}, State::Cancelled);
 }
 
 void TransferQueue::retryFailed()
 {
-    for (int row = 0; row < m_jobs.size(); ++row) {
-        if (m_jobs.at(row).state == State::Failed || m_jobs.at(row).state == State::Cancelled)
-            setState(row, State::Waiting);
-    }
+    changeStates({State::Failed, State::Cancelled}, State::Waiting);
     startNext();
 }
 
@@ -207,6 +237,9 @@ void TransferQueue::clearFinished()
     beginResetModel();
     const auto finished = [](const Job &j) { return j.state != State::Waiting && j.state != State::Running; };
     m_jobs.removeIf(finished);
+    m_firstWaiting = 0;
+    for (const State state : {State::Done, State::Failed, State::Cancelled})
+        m_counts[size_t(state)] = 0;
     // Le transfert en cours a pu changer de ligne ; des échecs remis en attente peuvent le précéder.
     const auto running = std::find_if(m_jobs.cbegin(), m_jobs.cend(), [](const Job &j) { return j.state == State::Running; });
     m_current = running == m_jobs.cend() ? -1 : static_cast<int>(running - m_jobs.cbegin());
@@ -228,7 +261,7 @@ bool TransferQueue::isActive() const
 
 int TransferQueue::count(State state) const
 {
-    return static_cast<int>(std::count_if(m_jobs.begin(), m_jobs.end(), [state](const Job &j) { return j.state == state; }));
+    return m_counts[size_t(state)];
 }
 
 int TransferQueue::rowCount(const QModelIndex &parent) const

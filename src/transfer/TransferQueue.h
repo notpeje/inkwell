@@ -10,6 +10,8 @@
 
 #include <QAbstractTableModel>
 
+#include <array>
+
 class CurlCommand;
 
 class TransferQueue : public QAbstractTableModel
@@ -62,15 +64,21 @@ Q_SIGNALS:
     void idle();      // plus rien en attente
 
 private:
-    void add(const Job &job);
+    // Tous d'un coup : un dossier peut avoir des milliers de fichiers.
+    void add(QList<Job> jobs);
     void startNext();
     void onFinished(int code, const QByteArray &output, const QString &error);
     // Dossier listé : le crée ici et met son contenu en file. Message d'erreur, ou vide.
     QString expandFolder(const Job &job, const QByteArray &listing);
     QString completeDownload(const Job &job);
     void setState(int row, State state, const QString &error = {});
+    // Comme setState, sans prévenir.
+    void changeState(int row, State state, const QString &error = {});
+    void changeStates(const QList<State> &from, State to);
 
     QList<Job> m_jobs;
     CurlCommand *m_curl;   // enfant Qt
     int m_current = -1;
+    qsizetype m_firstWaiting = 0;   // aucun transfert en attente avant cette ligne
+    std::array<int, 5> m_counts{};  // transferts par état (State)
 };

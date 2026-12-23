@@ -26,6 +26,7 @@
 #include <QToolTip>
 
 #include <algorithm>
+#include <limits>
 
 EditorTab::EditorTab(QWidget *parent)
     : QsciScintilla(parent)
@@ -239,14 +240,16 @@ void EditorTab::setProblems(const QList<LintProblem> &problems)
         const auto l = static_cast<unsigned long>(line);
         const long start = SendScintilla(SCI_POSITIONFROMLINE, l);
         const long end = SendScintilla(SCI_GETLINEENDPOSITION, l);
-        const long p = SendScintilla(SCI_POSITIONRELATIVE, static_cast<unsigned long>(start), column);
-        return p > end || (p == 0 && column > 0) ? end : p;
+        // Un caractère fait au moins un octet : inutile de compter plus loin que la ligne.
+        if (column >= end - start)
+            return end;
+        return std::min(end, SendScintilla(SCI_POSITIONRELATIVE, static_cast<unsigned long>(start), column));
     };
     for (const LintProblem &problem : problems) {
         LocatedProblem located{position(problem.line, problem.column), position(problem.endLine, problem.endColumn), problem};
         // Étendue vide : un caractère, sinon rien ne serait visible (le dernier en fin de ligne).
         if (located.end <= located.start) {
-            const long lineEnd = position(problem.line, length > 0 ? static_cast<int>(length) : 0);
+            const long lineEnd = position(problem.line, std::numeric_limits<int>::max());
             if (located.start < lineEnd)
                 located.end = SendScintilla(SCI_POSITIONAFTER, located.start);
             else {

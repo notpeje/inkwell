@@ -100,6 +100,16 @@ private Q_SLOTS:
         QCOMPARE(column, 4);
         QCOMPARE(e.goToProblem(1)->code, QStringLiteral("W"));
         QCOMPARE(e.goToProblem(-1)->code, QStringLiteral("F821"));
+        // Colonnes au-delà de la ligne, ligne au-delà du texte : ramenées à la fin.
+        EditorTab borders;
+        borders.setText(QStringLiteral("é\n\nab"));   // octets : 0-2, 3, 4-6
+        borders.setProblems({{0, 50, 0, 50, Severity::Info, {}, {}}, {1, 0, 1, 0, Severity::Info, {}, {}},
+                             {0, 0, 2, 99, Severity::Info, {}, {}}, {9, 0, 9, 1, Severity::Info, {}, {}}});
+        const auto at = [&borders](int i) { return std::pair(borders.problems().at(i).start, borders.problems().at(i).end); };
+        QCOMPARE(at(0), std::pair(0L, 2L));
+        QCOMPARE(at(1), std::pair(3L, 3L));
+        QCOMPARE(at(2), std::pair(0L, 6L));
+        QCOMPARE(at(3), std::pair(6L, 6L));
         e.setProblems({});
         QVERIFY(e.problemTextAt(6).isEmpty());
         QVERIFY(!e.goToProblem(1));

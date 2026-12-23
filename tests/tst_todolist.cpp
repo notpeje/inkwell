@@ -279,6 +279,31 @@ private Q_SLOTS:
         f.text = QStringLiteral("auto");                                    // le texte ne cherche pas le tag
         QVERIFY(shown(f).isEmpty());
     }
+
+    void reordonner()
+    {
+        TodoList list;
+        const QStringList ids = list.addLines(QStringLiteral("a\nb\nc\nd\ne"));
+        list.setDone(4, true);
+        const auto order = [&list] {
+            QString all;
+            for (int i = 0; i < list.count(); ++i)
+                all += list.text(i);
+            return all;
+        };
+        // Inconnue, en double, déjà faite : ignorées ; celles qui manquent suivent dans leur ordre.
+        list.reorderPending({ids.at(3), QStringLiteral("inconnue"), ids.at(4), ids.at(3), ids.at(1)});
+        QCOMPARE(order(), QStringLiteral("dbace"));
+        const QByteArray after = list.toJson();
+        int changes = 0;
+        connect(&list, &TodoList::changed, this, [&changes] { ++changes; });
+        list.reorderPending({ids.at(3), ids.at(1)});   // déjà dans cet ordre
+        QCOMPARE(changes, 0);
+        list.undo();
+        QCOMPARE(order(), QStringLiteral("abcde"));
+        list.redo();
+        QCOMPARE(list.toJson(), after);
+    }
 };
 
 QTEST_MAIN(TestTodoList)

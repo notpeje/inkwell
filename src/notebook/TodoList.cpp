@@ -1,6 +1,7 @@
 #include "notebook/TodoList.h"
 
 #include <QDateTime>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonParseError>
@@ -210,12 +211,21 @@ int TodoList::indexOf(const QString &id) const
     return -1;
 }
 
-QJsonObject TodoList::newTask(const QString &text, const QString &tag) const
+QSet<QString> TodoList::ids() const
+{
+    QSet<QString> all;
+    all.reserve(m_tasks.size());
+    for (const QJsonObject &task : m_tasks)
+        all.insert(task.value(IdKey).toString());
+    return all;
+}
+
+QJsonObject TodoList::newTask(const QString &text, const QString &tag, const QSet<QString> &taken)
 {
     QString id;
     do
         id = QUuid::createUuid().toString(QUuid::Id128).left(12);
-    while (indexOf(id) >= 0);
+    while (taken.contains(id));
     QJsonObject task;
     task.insert(IdKey, id);
     task.insert(TextKey, text);
@@ -233,7 +243,7 @@ QString TodoList::add(const QString &text, const QString &tag)
     if (clean.isEmpty())
         return {};
     record();
-    const QJsonObject task = newTask(clean, cleanTag(tag));
+    const QJsonObject task = newTask(clean, cleanTag(tag), ids());
     m_tasks.insert(pendingCount(), task);
     Q_EMIT changed();
     return task.value(IdKey).toString();
@@ -258,14 +268,17 @@ QStringList TodoList::addLines(const QString &text)
     if (lines.isEmpty())
         return {};
     record();
-    QStringList ids;
+    QStringList added;
+    QSet<QString> taken = ids();
+    qsizetype at = pendingCount();
     for (const QString &line : lines) {
-        const QJsonObject task = newTask(line);
-        m_tasks.insert(pendingCount(), task);
-        ids << task.value(IdKey).toString();
+        const QJsonObject task = newTask(line, {}, taken);
+        m_tasks.insert(at++, task);
+        added << task.value(IdKey).toString();
+        taken.insert(added.last());
     }
     Q_EMIT changed();
-    return ids;
+    return added;
 }
 
 QString TodoList::tag(int index) const
@@ -371,39 +384,42 @@ void TodoList::move(int from, int to)
 void TodoList::reorderPending(const QStringList &ids)
 {
     const int pending = pendingCount();
-    QList<QJsonObject> ordered;
-    for (const QString &id : ids) {
-        const int i = indexOf(id);
-        if (i >= 0 && i < pending && !ordered.contains(m_tasks.at(i)))
-            ordered << m_tasks.at(i);
-    }
+    QHash<QString, int> places;   // tâches pas encore rangées
+    places.reserve(pending);
     for (int i = 0; i < pending; ++i)
-        if (!ordered.contains(m_tasks.at(i)))
-            ordered << m_tasks.at(i);
-    if (ordered == m_tasks.mid(0, pending))
+        places.insert(m_tasks.at(i).value(IdKey).toString(), i);
+    QList<int> order;
+    order.reserve(pending);
+    for (const QString &id : ids) {
+        if (const auto it = places.constFind(id); it != places.cend()) {
+            order << *it;
+            places.erase(it);
+        }
+    }
+    QList<int> others = places.values();
+    std::sort(others.begin(), others.end());
+    order << others;
+    if (std::is_sorted(order.cbegin(), order.cend()))
         return;
     record();
+    const QList<QJsonObject> before = m_tasks;
     for (int i = 0; i < pending; ++i)
-        m_tasks[i] = ordered.at(i);
+        m_tasks[i] = before.at(order.at(i));
     Q_EMIT changed();
 }
 
 void TodoList::record()
 {
-    m_undo << toJson();
+    m_undo << State{m_root, m_tasks};
     if (m_undo.size() > UndoLimit)
         m_undo.removeFirst();
     m_redo.clear();
 }
 
-void TodoList::restore(const QByteArray &json)
+void TodoList::restore(const State &state)
 {
-    const QJsonObject root = QJsonDocument::fromJson(json).object();
-    m_root = root;
-    m_root.remove(TasksKey);
-    m_tasks.clear();
-    for (const QJsonValue &value : root.value(TasksKey).toArray())
-        m_tasks << value.toObject();
+    m_root = state.root;
+    m_tasks = state.tasks;
     Q_EMIT changed();
 }
 
@@ -411,7 +427,7 @@ void TodoList::undo()
 {
     if (m_undo.isEmpty())
         return;
-    m_redo << toJson();
+    m_redo << State{m_root, m_tasks};
     restore(m_undo.takeLast());
 }
 
@@ -419,6 +435,6 @@ void TodoList::redo()
 {
     if (m_redo.isEmpty())
         return;
-    m_undo << toJson();
+    m_undo << State{m_root, m_tasks};
     restore(m_redo.takeLast());
 }

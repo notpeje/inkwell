@@ -10,6 +10,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QStringList>
 
 class TodoList : public QObject
@@ -87,10 +88,17 @@ Q_SIGNALS:
 
 private:
     void record();       // avant un changement
-    void restore(const QByteArray &json);
-    QJsonObject newTask(const QString &text, const QString &tag = {}) const;
+    struct State   // partagé avec la liste : une étape d'annulation ne copie pas les tâches
+    {
+        QJsonObject root;
+        QList<QJsonObject> tasks;
+    };
+    void restore(const State &state);
+    QSet<QString> ids() const;
+    // Identifiant hors de taken.
+    static QJsonObject newTask(const QString &text, const QString &tag, const QSet<QString> &taken);
 
     QJsonObject m_root;          // sans « tasks »
     QList<QJsonObject> m_tasks;
-    QList<QByteArray> m_undo, m_redo;
+    QList<State> m_undo, m_redo;
 };

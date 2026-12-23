@@ -1697,5 +1697,11 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - `tests/DiskFull.h` simule un disque plein (RLIMIT_FSIZE).
 
 **Reste à faire**
-- Lenteurs mesurées : `EditorTab::setProblems` (étendues vides), file de plus de 10 000 transferts, longues listes de tâches.
 - Structure : base commune à `DrawingTab` et `TodoTab`, `MainWindow` et `NotebookSpace` à découper.
+
+## 2026-12-23 — Trois lenteurs corrigées (branche `applis`)
+
+**Fait**
+- `EditorTab::setProblems` ne compte plus les caractères au-delà de la ligne : une étendue vide parcourait tout le document.
+- `TransferQueue` : dossier ajouté d'un coup, un seul signal pour tout arrêter ou réessayer, nombres par état tenus à jour.
+- `TodoList` : collage et réordonnancement par identifiant ; annuler partage les tâches au lieu d'en garder le JSON.

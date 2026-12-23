@@ -350,6 +350,37 @@ private Q_SLOTS:
         QTRY_COMPARE(m_window->editorTabs()->count(), 1);
         QCOMPARE(m_window->editorTabs()->currentEditor()->text(), QStringLiteral("changé là-bas"));
     }
+
+    void grosDossier()
+    {
+        // Un dossier entier : la liste et les boutons ne sont prévenus qu'une fois.
+        const QString dir = m_local + QStringLiteral("/gros");
+        QVERIFY(QDir().mkpath(dir));
+        for (int i = 0; i < 300; ++i)
+            write(dir + QStringLiteral("/%1").arg(i), "x");
+        write(dir + QStringLiteral("/a\nb"), "x");
+        m_server->stall = true;
+        const RemoteSite site(m_window->config()->servers().first());
+        TransferQueue queue;
+        queue.download(site, QStringLiteral("/page é.txt"), m_local + QStringLiteral("/lent"), false);   // occupe la file
+        QSignalSpy changes(&queue, &TransferQueue::changed);
+        QSignalSpy inserted(&queue, &QAbstractItemModel::rowsInserted);
+        queue.upload(site, dir, QStringLiteral("/gros"));
+        QCOMPARE(inserted.size(), 1);
+        QCOMPARE(changes.size(), 1);
+        QCOMPARE(queue.count(TransferQueue::State::Waiting), 300);
+        QCOMPARE(queue.count(TransferQueue::State::Failed), 1);   // nom refusé
+        changes.clear();
+        queue.cancelAll();
+        QCOMPARE(changes.size(), 1);
+        QCOMPARE(queue.count(TransferQueue::State::Cancelled), 301);
+        QVERIFY(!queue.isActive());
+        queue.clearFinished();
+        QCOMPARE(queue.rowCount(), 0);
+        for (const auto state : {TransferQueue::State::Waiting, TransferQueue::State::Running, TransferQueue::State::Done,
+                                 TransferQueue::State::Failed, TransferQueue::State::Cancelled})
+            QCOMPARE(queue.count(state), 0);
+    }
 };
 
 QTEST_MAIN(TestTransfer)
