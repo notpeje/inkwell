@@ -430,6 +430,21 @@ private Q_SLOTS:
         QVERIFY(changes.size() >= 1 && changes.size() <= 3);
         QVERIFY(clock.elapsed() < 2000);
     }
+
+    void rienDEcritSansLeVerrou()
+    {
+        // Cahier repris par une autre fenêtre : un renommage n'y touche plus les notes.
+        write(QStringLiteral("Cible.md"), "cible\n");
+        write(QStringLiteral("Source.md"), "voir [[Cible]]\n");
+        auto w = open();
+        w->notebook()->setGuard([] { return false; });
+        w->notebook()->disconnect(w.get());   // pas de dialogue
+        QSignalSpy errors(w->notebook(), &NotebookSpace::errorOccurred);
+        rename(*w, m_dir + QStringLiteral("/Cible.md"), QStringLiteral("Autre.md"));
+        QCOMPARE(errors.size(), 1);
+        QVERIFY(read(QStringLiteral("Autre.md")) != QStringLiteral("<absent>"));
+        QCOMPARE(read(QStringLiteral("Source.md")), QStringLiteral("voir [[Cible]]\n"));
+    }
 };
 
 QTEST_MAIN(TestNoteLinks)

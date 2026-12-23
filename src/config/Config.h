@@ -31,13 +31,6 @@ public:
 
     // ~/.config/inkwell/config.json (selon XDG_CONFIG_HOME).
     static QString defaultPath();
-    // Contenu écrit à la création du fichier : toutes les clés, valeurs par défaut,
-    // commentaires qui décrivent chaque option. keymapHelp : lignes de commentaire placées
-    // avant la section « keymap » (KeymapManager::configHelp) ; vide : renvoi à la doc.
-    static QByteArray defaultJson(const QByteArray &keymapHelp = {});
-    // Remplace les commentaires // et /* */ (hors chaînes) par des espaces ; les retours
-    // à la ligne et les positions sont conservés pour les messages d'erreur.
-    static QByteArray stripComments(const QByteArray &json);
 
     QString path() const { return m_path; }
 

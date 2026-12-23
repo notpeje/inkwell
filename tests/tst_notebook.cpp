@@ -8,6 +8,7 @@
 #include "app/CommandRegistry.h"
 #include "app/FileActions.h"
 #include "app/MainWindow.h"
+#include "app/SearchController.h"
 #include "config/Config.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
@@ -24,6 +25,7 @@
 #include "ui/MarkdownView.h"
 #include "ui/MenuButton.h"
 #include "ui/NoticeBar.h"
+#include "ui/SearchResultsView.h"
 #include "ui/StatusItem.h"
 
 #include <QAction>
@@ -317,6 +319,16 @@ private Q_SLOTS:
         QVERIFY(!space->isRewriting());
         QVERIFY(!space->noteWriter()->hasProposal());
         QCOMPARE(note->text(), QStringLiteral("note\n"));
+
+        // Résultats de recherche affichés : la page les remplace, sans rouvrir l'aperçu.
+        space->search()->searchInFolder(m_notebook);
+        auto *results = space->findChild<SearchResultsView *>();
+        results->show();
+        QVERIFY(w->commands()->run(QStringLiteral("notebook:ai-rewrite")));
+        QVERIFY(space->isRewriting());
+        QVERIFY(results->isHidden());
+        QVERIFY(space->markdownView()->isHidden());
+        w.reset();   // fenêtre fermée pendant la requête
     }
 
     void redactionParLIa()

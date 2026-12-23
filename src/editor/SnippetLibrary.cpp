@@ -1,6 +1,6 @@
 #include "editor/SnippetLibrary.h"
 
-#include "config/Config.h"
+#include "config/JsonText.h"
 #include "editor/LexerFactory.h"
 
 #include <QDir>
@@ -122,7 +122,7 @@ bool SnippetLibrary::loadUser()
         return false;
     }
     QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(Config::stripComments(file.readAll()), &parseError);
+    const QJsonDocument doc = QJsonDocument::fromJson(JsonText::stripComments(file.readAll()), &parseError);
     if (parseError.error != QJsonParseError::NoError) {
         m_lastError = QObject::tr("%1 : JSON invalide à la position %2 (%3)")
                           .arg(m_userPath)

@@ -1,6 +1,8 @@
 // Tests de Config : défauts, lecture, JSON invalide toléré, clés invalides.
 
 #include "config/Config.h"
+#include "config/ConfigTemplate.h"
+#include "config/JsonText.h"
 #include "editor/ThemeCatalog.h"
 
 #include <QFile>
@@ -112,7 +114,7 @@ private Q_SLOTS:
     {
         QTemporaryDir tmp;
         const QString path = tmp.filePath(QStringLiteral("config.json"));
-        writeFile(path, Config::defaultJson());
+        writeFile(path, ConfigTemplate::full());
         Config config(path);
         QVERIFY(config.load());
         QCOMPARE(config.ai(), AiSettings{});
@@ -247,7 +249,7 @@ private Q_SLOTS:
     void stripCommentsGardeLesPositions()
     {
         const QByteArray in = "{\"a\": \"x\\\"//y\", // c\n\"b\": 1 /* d */}";
-        const QByteArray out = Config::stripComments(in);
+        const QByteArray out = JsonText::stripComments(in);
         QCOMPARE(out.size(), in.size());
         QCOMPARE(out, QByteArray("{\"a\": \"x\\\"//y\",     \n\"b\": 1        }"));
     }
@@ -442,12 +444,12 @@ private Q_SLOTS:
 
     void fichierParDefautCompletEtCommente()
     {
-        const QByteArray json = Config::defaultJson();
+        const QByteArray json = ConfigTemplate::full();
         QVERIFY(json.contains("//"));
         QJsonParseError err;
-        const QJsonDocument doc = QJsonDocument::fromJson(Config::stripComments(json), &err);
+        const QJsonDocument doc = QJsonDocument::fromJson(JsonText::stripComments(json), &err);
         QCOMPARE(err.error, QJsonParseError::NoError);
-        // Toutes les options y figurent (en ajouter une ici et dans defaultJson()).
+        // Toutes les options y figurent (en ajouter une ici et dans ConfigTemplate::full()).
         const QStringList editorKeys = {
             "fontFamily", "fontSize", "tabWidth", "softTabs", "showLineNumbers",
             "highlightCurrentLine", "matchBraces", "folding", "indentGuides",

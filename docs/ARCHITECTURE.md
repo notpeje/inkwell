@@ -31,6 +31,8 @@
 | | `CommandRegistry` | actions nommées (`core:save`…) → QAction ; pivot menus/palette/keymap | ✓ |
 | | `KeymapManager` | notation Atom → QKeySequence, défauts + surcharges de la config | ✓ |
 | `src/config` | `Config` | `~/.config/inkwell/config.json`, défauts, JSON invalide toléré, signal `changed()` ; relu aussi quand il change hors d'Inkwell (`MainWindow`) | ✓ |
+| | `ConfigTemplate` | texte commenté de config.json à sa création, et sections ajoutées à un ancien fichier | ✓ |
+| | `JsonText` | JSON commenté sans le reformater : commentaires ôtés, place d'une valeur | ✓ |
 | | `EditorSettings` | struct des réglages de la section `editor` (valeurs par défaut) | ✓ |
 | `src/editor` | `EditorTab` | hérite de QsciScintilla, un par fichier : chargement, QSaveFile, état modifié | ✓ |
 | | `EditorAccessibility` | accessibilité de QScintilla en veille tant qu'aucun lecteur d'écran n'est actif (elle recompte le document à chaque mouvement du curseur) | ✓ |
@@ -64,6 +66,9 @@
 | | `DrawScene`, `DrawElement` | éléments, annulation, format `.excalidraw` (champs inconnus gardés) | ✓ |
 | | `DrawRenderer`, `RoughGenerator`, `StrokeSmoother`, `HandFont`, `ToolIcons` | tracé fait main (portage de rough.js), police Virgil, icônes | ✓ |
 | `src/notebook` | `NotebookSpace` | le cahier : second espace de la fenêtre (onglets, arbre, recherche, ctrl-p, aperçu) sur son dossier ; état dans `<cahier>/.inkwell`, chemins relatifs ; créé à la première bascule | ✓ |
+| | `NotebookHost` | le cahier dans la fenêtre : dossier, verrou (`NotebookClaim`), création, fermeture, export et import ; `MainWindow` le branche et l'affiche | ✓ |
+| | `NoteRewriter` | notes réécrites sans les ouvrir : liens après un renommage, propriété du tableau ; rien sans le verrou | ✓ |
+| | `NoteAiPage` | réécriture d'une note par l'IA : demande (`AiNoteWriter`), page de la proposition, accord ou refus | ✓ |
 | | `NoteSaver` | enregistrement automatique des notes ; attend si le fichier du disque n'est plus celui qu'on connaît | ✓ |
 | | `PageTab` | base d'une page posée sur l'`EditorTab` d'un fichier JSON : tient la page et le texte d'accord, montre le texte si le fichier est illisible | ✓ |
 | | `DrawingTab` | `PageTab` d'un `.excalidraw` : une `DrawPage` | ✓ |
@@ -84,8 +89,8 @@
 | | `NoteTemplates`, `NewNoteDialog` | modèles (notes du dossier `Modèles`) et dialogue de création ; `templateText` : modèle brut montré à l'IA ; `forFolder` : modèle d'un dossier (ligne `dossier:`) | ✓ |
 | | `NotebookClaim` | une seule fenêtre tient le cahier : `flock` sur `<cahier>/.inkwell/lock`, demande par socket locale, reprise forcée d'un tenant figé | ✓ |
 | | `NotebookLocator` | dossier du cahier : réglé, demandé, créé ou refusé (racine, dossier personnel) | ✓ |
-| `src/transfer` | `CurlCommand` | une commande curl sans bloquer : configuration par l'entrée standard, progression, erreurs en français ; sert aussi au SMTP | ✓ |
-| | `RemoteSite` | opération sur un serveur → configuration curl (SFTP, FTP, FTPS) ; pur | ✓ |
+| `src/net` | `CurlCommand` | une commande curl sans bloquer : configuration par l'entrée standard, progression, erreurs en français ; sert aussi au SMTP | ✓ |
+| `src/transfer` | `RemoteSite` | opération sur un serveur → configuration curl (SFTP, FTP, FTPS) ; pur | ✓ |
 | | `RemoteListing` | listes « ls -l » et Windows, noms dangereux écartés, tailles ; pur | ✓ |
 | | `RemoteModel`, `FilePane` | dossier distant affiché ; volet (chemin, liste, touches) commun aux deux côtés | ✓ |
 | | `TransferQueue` | file des transferts, un à la fois, dossiers développés au fil de l'eau ; réception dans `.ik-part` puis renommage | ✓ |

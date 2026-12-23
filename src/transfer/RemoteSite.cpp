@@ -1,6 +1,6 @@
 #include "transfer/RemoteSite.h"
 
-#include "transfer/CurlCommand.h"
+#include "net/CurlCommand.h"
 
 #include <QDir>
 #include <QFileInfo>

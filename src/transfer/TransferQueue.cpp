@@ -1,6 +1,6 @@
 #include "transfer/TransferQueue.h"
 
-#include "transfer/CurlCommand.h"
+#include "net/CurlCommand.h"
 #include "transfer/RemoteListing.h"
 #include "ui/ToolTip.h"
 

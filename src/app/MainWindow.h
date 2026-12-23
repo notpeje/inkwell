@@ -5,7 +5,6 @@
 
 #include "app/MessageTime.h"
 #include "editor/AppColor.h"
-#include "notebook/NotebookClaim.h"
 
 #include <QMainWindow>
 #include <QStringList>
@@ -49,6 +48,7 @@ class MarkdownPreview;
 class MarkdownView;
 class MemoryTrimmer;
 class MenuButton;
+class NotebookHost;
 class NotebookLocator;
 class NotebookSpace;
 class NotebookTransfer;
@@ -151,10 +151,10 @@ public:
     bool inCode() const;
 
     // Mode cahier : nullptr avant la première bascule.
-    NotebookSpace *notebook() const { return m_notebook; }
+    NotebookSpace *notebook() const;
     bool inNotebook() const;
-    NotebookLocator *notebookLocator() const { return m_notebookLocator.get(); }
-    NotebookTransfer *notebookTransfer() const { return m_transfer; }
+    NotebookLocator *notebookLocator() const;
+    NotebookTransfer *notebookTransfer() const;
     // Cahier exporté (.tar.gpg) à mettre à la place du cahier, après questions.
     void importNotebook(const QString &file);
     // « Ce dossier est celui du cahier » : proposé quand on l'ouvre comme projet.
@@ -187,24 +187,8 @@ private:
     void newFile();
     // notebook:toggle : passe du code au cahier, créé (et son dossier demandé) au premier usage.
     void toggleNotebook();
-    // Trouve le dossier et demande le cahier ; l'affiche tout de suite, ou quand la fenêtre
-    // qui le tient l'a rendu.
-    void openNotebook();
-    void createNotebook();
-    void dropNotebook();
-    // Une autre fenêtre demande le cahier : enregistré et fermé, ou gardé (faux).
-    bool yieldNotebook();
-    // Une autre fenêtre l'a repris d'office (celle-ci ne répondait plus).
-    void loseNotebook();
-    void notebookRefused(NotebookClaim::Refusal reason);
-    // Dossier du verrou entre fenêtres, dans le cahier.
-    QString notebookLockDir() const;
-    // Écritures permises : cahier tenu.
-    bool canWriteNotebook();
-    void exportNotebook();
-    void importNotebook();
-    // Dossier retenu à l'instant dans config.json : relu une seule fois.
-    void reloadNotebookPath();
+    // Cahier tout juste créé : réglages, commandes, signaux.
+    void setUpNotebook(NotebookSpace *space);
     void applyNotebookSettings();
     void showSpace(QWidget *space);
     // Thème de l'espace affiché : chacun a le sien.
@@ -355,12 +339,7 @@ private:
     QString m_projectDir;
     std::unique_ptr<SnippetLibrary> m_snippets;
     FileWatcher *m_settingsWatcher;   // config.json et snippets.json, relus s'ils changent
-    std::unique_ptr<NotebookLocator> m_notebookLocator;
-    NotebookClaim *m_notebookClaim;
-    NotebookTransfer *m_transfer;          // export et import chiffrés (enfant Qt)
-    bool m_notebookBusy = false;           // import en cours
-    QString m_notebookDir;                 // cahier demandé ou ouvert
-    NotebookSpace *m_notebook = nullptr;   // créé à la première bascule
+    NotebookHost *m_notebookHost;          // cahier : dossier, verrou, ouverture
     QString m_offeredNotebook;             // dossier du bandeau m_notebookBar
     QString m_allowedNotebook;             // ouvert comme projet malgré le bandeau
 };

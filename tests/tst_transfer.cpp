@@ -7,7 +7,7 @@
 #include "config/Config.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
-#include "transfer/CurlCommand.h"
+#include "net/CurlCommand.h"
 #include "transfer/FilePane.h"
 #include "transfer/RemoteModel.h"
 #include "transfer/TransferQueue.h"

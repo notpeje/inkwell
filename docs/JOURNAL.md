@@ -1697,7 +1697,6 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - `tests/DiskFull.h` simule un disque plein (RLIMIT_FSIZE).
 
 **Reste à faire**
-- Structure : `MainWindow` et `NotebookSpace` à découper.
 
 ## 2026-12-23 — Trois lenteurs corrigées (branche `applis`)
 
@@ -1721,3 +1720,15 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - `GitPages`, `TerminalPage`, `MarkdownPreview`, `AiActions` (`src/app`) : chaque page de droite avec ses commandes, sorties
   de `MainWindow`. Celle-ci ne garde que le branchement. Comportement inchangé.
 - Barre d'état : version d'Inkwell à droite, dans tous les espaces ; tirée de `CMakeLists.txt`, donc à jour à chaque release.
+
+## 2026-12-23 — Cahier, `Config` et `curl` découpés (branche `applis`)
+
+**Fait**
+- `NotebookHost` : dossier, verrou, ouverture, export et import du cahier, sortis de `MainWindow`.
+- `NoteRewriter` et `NoteAiPage` : liens et propriétés, réécriture par l'IA, sortis de `NotebookSpace`.
+- `ConfigTemplate` et `JsonText` sortis de `Config` ; `CurlCommand` dans `src/net`, commun aux transferts et au mail.
+- Correctif : plantage possible en fermant la fenêtre pendant une requête à l'IA (`~MainWindow` coupe les signaux de ses
+  enfants).
+- Correctif : l'aperçu se rouvrait à côté de la réécriture par l'IA lancée depuis les résultats de recherche.
+- Tests sous ASan et UBSan pour le cahier : aucune alerte.
+- Captures de la présentation refaites.

@@ -2,7 +2,8 @@
 
 #include "app/CommandRegistry.h"
 #include "app/KeymapManager.h"
-#include "config/Config.h"
+#include "config/ConfigTemplate.h"
+#include "config/JsonText.h"
 
 #include <QAction>
 #include <QJsonDocument>
@@ -220,10 +221,10 @@ private Q_SLOTS:
             QVERIFY(line.isEmpty() || line.startsWith("  //"));
 
         // Le fichier généré avec cette aide reste du JSON valide.
-        const QByteArray file = Config::defaultJson(help);
+        const QByteArray file = ConfigTemplate::full(help);
         QVERIFY(file.contains(help));
         QJsonParseError err;
-        const QJsonDocument doc = QJsonDocument::fromJson(Config::stripComments(file), &err);
+        const QJsonDocument doc = QJsonDocument::fromJson(JsonText::stripComments(file), &err);
         QCOMPARE(err.error, QJsonParseError::NoError);
         QVERIFY(doc.object().value(QLatin1String("keymap")).isObject());
     }

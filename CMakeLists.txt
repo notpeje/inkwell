@@ -66,6 +66,8 @@ add_library(inkwell_core STATIC
     src/ui/SidePages.cpp src/ui/SidePages.h
     src/config/AiSettings.h
     src/config/Config.cpp       src/config/Config.h
+    src/config/ConfigTemplate.cpp src/config/ConfigTemplate.h
+    src/config/JsonText.cpp src/config/JsonText.h
     src/config/EditorSettings.h
     src/config/MailSettings.h
     src/config/NotebookSettings.h
@@ -133,6 +135,9 @@ add_library(inkwell_core STATIC
     src/mail/MimeMessage.cpp    src/mail/MimeMessage.h
     src/notebook/BacklinkFinder.cpp src/notebook/BacklinkFinder.h
     src/notebook/DrawingTab.cpp src/notebook/DrawingTab.h
+    src/notebook/NoteAiPage.cpp src/notebook/NoteAiPage.h
+    src/notebook/NoteRewriter.cpp src/notebook/NoteRewriter.h
+    src/notebook/NotebookHost.cpp src/notebook/NotebookHost.h
     src/notebook/PageTab.cpp src/notebook/PageTab.h
     src/notebook/TodoDelegate.cpp src/notebook/TodoDelegate.h
     src/notebook/TodoEditor.cpp src/notebook/TodoEditor.h
@@ -167,7 +172,7 @@ add_library(inkwell_core STATIC
     src/terminal/ScriptRunner.cpp src/terminal/ScriptRunner.h
     src/terminal/TerminalColorScheme.cpp src/terminal/TerminalColorScheme.h
     src/terminal/TerminalPanel.cpp src/terminal/TerminalPanel.h
-    src/transfer/CurlCommand.cpp src/transfer/CurlCommand.h
+    src/net/CurlCommand.cpp src/net/CurlCommand.h
     src/transfer/FilePane.cpp   src/transfer/FilePane.h
     src/transfer/RemoteListing.cpp src/transfer/RemoteListing.h
     src/transfer/RemoteModel.cpp src/transfer/RemoteModel.h

@@ -36,6 +36,8 @@ class FileTree;
 class FindBar;
 class MarkdownView;
 class MenuButton;
+class NoteAiPage;
+class NoteRewriter;
 class NoteSaver;
 class NoteTableView;
 class NoticeBar;
@@ -141,8 +143,8 @@ public:
     NoteIndex *noteIndex() const { return m_notes; }
     MarkdownView *markdownView() const { return m_markdown; }
     NoteTableView *table() const { return m_table; }
-    AiProposalView *proposalView() const { return m_proposal; }
-    AiNoteWriter *noteWriter() const { return m_writer; }
+    AiProposalView *proposalView() const;
+    AiNoteWriter *noteWriter() const;
 
 Q_SIGNALS:
     void currentEditorChanged(EditorTab *editor);
@@ -157,13 +159,6 @@ private:
     // Pose ou retire la page de dessin ou de tâches, selon le nom du fichier.
     void updatePage(EditorTab *editor);
     void followLink(EditorTab *editor, const WikiLinks::Link &link);
-    // Fichier ou dossier renommé : les liens qui y menaient suivent.
-    void updateLinks(const QString &from, const QString &to);
-    bool rewriteLinks(const NoteIndex::Change &change);
-    // Réécrit une note, dans son onglet si elle est ouverte. change : nouveau texte, ou rien
-    // pour renoncer.
-    bool rewriteNote(const QString &file, const std::function<std::optional<QString>(const QString &)> &change);
-    bool setProperty(const QString &file, const QString &key, const QString &value);
     void connectParts();
     void setTreeVisible(bool visible);
     void saveSession();
@@ -172,9 +167,6 @@ private:
     void showMarkdown();
     void closeMarkdown();
     void sizeSidePage(QWidget *page);
-    AiProposalView *ensureProposal();
-    // Ferme la page de la réécriture ; accepted : proposition acceptée, sinon refusée.
-    void closeProposal(bool accepted);
 
     QString m_dir;
     QSplitter *m_splitter;         // enfants Qt
@@ -194,6 +186,7 @@ private:
     BackupStore *m_backups;
     ProjectIndex *m_index;         // ctrl-p
     NoteIndex *m_notes;            // liens, tags, propriétés
+    NoteRewriter *m_rewriter;
     FileActions *m_fileActions;
     QTimer *m_sessionTimer;
     MenuButton *m_treeMenuButton = nullptr;
@@ -203,11 +196,10 @@ private:
     MarkdownView *m_markdown = nullptr;
     bool m_previewSized = false;
     NoteTableView *m_table = nullptr;       // à la demande
-    AiProposalView *m_proposal = nullptr;   // idem
-    AiNoteWriter *m_writer = nullptr;       // idem
     QString m_preferredTemplate;            // proposé par « Nouvelle fiche »
     SessionStore m_sessions;
     NoteTemplates m_templates;
+    NoteAiPage *m_aiPage;
     NoteAsker m_askNote;
     bool m_sessionActive = false;
     std::function<bool()> m_guard;

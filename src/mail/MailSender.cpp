@@ -1,6 +1,6 @@
 #include "mail/MailSender.h"
 
-#include "transfer/CurlCommand.h"
+#include "net/CurlCommand.h"
 
 #include <QHostAddress>
 #include <QTemporaryFile>

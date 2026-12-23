@@ -1,6 +1,6 @@
 // Transferts, partie pure : listes de dossiers, noms dangereux, configuration de curl.
 
-#include "transfer/CurlCommand.h"
+#include "net/CurlCommand.h"
 #include "transfer/RemoteListing.h"
 #include "transfer/RemoteSite.h"
 

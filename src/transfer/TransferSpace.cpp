@@ -2,7 +2,7 @@
 
 #include "config/Config.h"
 #include "project/FileIconProvider.h"
-#include "transfer/CurlCommand.h"
+#include "net/CurlCommand.h"
 #include "transfer/RemoteListing.h"
 #include "transfer/FilePane.h"
 #include "transfer/RemoteModel.h"

@@ -29,10 +29,9 @@
 #include "lint/LintController.h"
 #include "mail/MailSpace.h"
 #include "notebook/BacklinkFinder.h"
+#include "notebook/NotebookHost.h"
 #include "notebook/NotebookLocator.h"
 #include "notebook/NotebookSpace.h"
-#include "notebook/NotebookArchive.h"
-#include "notebook/NotebookTransfer.h"
 #include "project/FileTree.h"
 #include "project/FileWatcher.h"
 #include "project/ProjectIndex.h"
@@ -142,9 +141,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_aiIndicator(new AiIndicator(m_ai, m_codeStatus))
     , m_snippets(std::make_unique<SnippetLibrary>(SnippetLibrary::pathNextTo(m_config->path())))
     , m_settingsWatcher(new FileWatcher(this))
-    , m_notebookLocator(std::make_unique<NotebookLocator>(m_config, this))
-    , m_notebookClaim(new NotebookClaim(this))
-    , m_transfer(new NotebookTransfer(this, this))
+    , m_notebookHost(new NotebookHost(m_config, m_mainMenu.get(), m_spaces, this))
 {
     m_tabs->setSnippetLibrary(m_snippets.get());
     m_trimmer->watch(m_tabs);
@@ -259,8 +256,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     connect(m_config, &Config::changed, this, &MainWindow::applyConfig);
     connect(m_keymap, &KeymapManager::shortcutsApplied, this, [this] {
         m_tabs->setReservedKeys(m_keymap->allShortcuts());
-        if (m_notebook)
-            m_notebook->setReservedKeys(m_keymap->allShortcuts());
+        if (notebook())
+            notebook()->setReservedKeys(m_keymap->allShortcuts());
         m_terminalPage->applySettings();
     });
 
@@ -326,7 +323,13 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
 
 // Les onglets (enfants Qt) disparaissent avec la fenêtre, après la bibliothèque de
 // snippets : ils ne s'en servent plus à ce moment-là.
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow()
+{
+    // En se défaisant, les enfants émettent encore (requête à l'IA interrompue, onglets) : nos
+    // slots ne doivent plus servir.
+    for (const QObject *child : findChildren<QObject *>())
+        child->disconnect(this);
+}
 
 const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
 {
@@ -441,16 +444,14 @@ void MainWindow::registerFileCommands()
     c->add(QStringLiteral("application:open-file"), tr("Ouvrir un fichier…"), [this] { chooseFile(); });
     c->add(QStringLiteral("application:open-folder"), tr("Ouvrir un dossier…"), [this] { chooseProject(); });
     c->add(QStringLiteral("core:save"), tr("Enregistrer"), [this] {
-        if (inNotebook() && !m_notebookClaim->isHeld())
-            loseNotebook();
-        else
+        if (!inNotebook() || m_notebookHost->checkHeld())
             activeTabs()->save(activeTabs()->currentEditor());
     });
     c->add(QStringLiteral("core:save-as"), tr("Enregistrer sous…"),
            [this] { m_tabs->saveAs(m_tabs->currentEditor()); });
     c->add(QStringLiteral("core:close"), tr("Fermer l'onglet"), [this] {
-        if (inNotebook() && m_notebook->isTableShown())
-            m_notebook->closeTable();
+        if (inNotebook() && notebook()->isTableShown())
+            notebook()->closeTable();
         else
             activeTabs()->closeCurrentTab();
     });
@@ -568,7 +569,7 @@ void MainWindow::registerFindCommands()
     const auto f = [this] { return activeFindBar(); };   // celle de l'espace affiché
     auto find = [this, c](const char *id, const QString &title, std::function<void()> fn) {
         c->add(QLatin1String(id), title, [this, fn = std::move(fn)] {
-            if (!inNotebook() || !m_notebook->focusTableFilter())   // tableau de fiches : son filtre
+            if (!inNotebook() || !notebook()->focusTableFilter())   // tableau de fiches : son filtre
                 fn();
         });
     };
@@ -618,7 +619,7 @@ void MainWindow::registerViewCommands()
     const auto note = [this, c](const char *id, const QString &title, void (NotebookSpace::*run)()) {
         c->add(QLatin1String(id), title, [this, run] {
             if (inNotebook())
-                (m_notebook->*run)();
+                (notebook()->*run)();
         });
     };
     note("notebook:new-drawing", tr("Nouveau dessin…"), &NotebookSpace::newDrawing);
@@ -629,14 +630,16 @@ void MainWindow::registerViewCommands()
     note("notebook:table", tr("Tableau des fiches"), &NotebookSpace::toggleTable);
     c->add(QStringLiteral("notebook:ai-rewrite"), tr("IA : réécrire la note"), [this] {
         if (inNotebook() && m_aiActions->checkConfigured())
-            m_notebook->rewriteWithAi(m_ai, m_config->ai());
+            notebook()->rewriteWithAi(m_ai, m_config->ai());
     });
     c->add(QStringLiteral("notebook:ai-draft"), tr("IA : rédiger la fiche"), [this] {
         if (inNotebook() && m_aiActions->checkConfigured())
-            m_notebook->rewriteWithAi(m_ai, m_config->ai(), true);
+            notebook()->rewriteWithAi(m_ai, m_config->ai(), true);
     });
-    c->add(QStringLiteral("notebook:export"), tr("Exporter le cahier (chiffré)…"), [this] { exportNotebook(); });
-    c->add(QStringLiteral("notebook:import"), tr("Importer un cahier exporté…"), [this] { importNotebook(); });
+    c->add(QStringLiteral("notebook:export"), tr("Exporter le cahier (chiffré)…"),
+           [this] { m_notebookHost->exportNotebook(); });
+    c->add(QStringLiteral("notebook:import"), tr("Importer un cahier exporté…"),
+           [this] { m_notebookHost->importNotebook(); });
     c->add(QStringLiteral("script:run"), tr("Exécuter le script"),
            [this] { m_terminalPage->runScript(m_projectDir, currentFolder()); });
     c->add(QStringLiteral("markdown-preview:toggle"), tr("Afficher/masquer l'aperçu Markdown"),
@@ -690,7 +693,7 @@ void MainWindow::buildMenus()
 
 void MainWindow::openProject(const QString &dir)
 {
-    if (dir != m_allowedNotebook && m_notebookLocator->contains(dir)) {
+    if (dir != m_allowedNotebook && m_notebookHost->locator()->contains(dir)) {
         offerNotebook(dir);
         return;
     }
@@ -752,8 +755,7 @@ void MainWindow::connectFileActions()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (m_notebook && !m_notebookClaim->isHeld())
-        loseNotebook();
+    m_notebookHost->checkHeld();
     // Onglets d'abord : enregistrer un fichier distant lance son envoi, que l'appli doit voir.
     if (!m_tabs->confirmCloseAll()) {
         event->ignore();
@@ -765,14 +767,14 @@ void MainWindow::closeEvent(QCloseEvent *event)
             return;
         }
     }
-    if (m_notebook && !m_notebook->prepareClose()) {
+    if (notebook() && !notebook()->prepareClose()) {
         event->ignore();
         return;
     }
     saveSession();
     m_sessionActive = false;
     m_backups->finish();   // tout est enregistré, ou abandonné exprès
-    m_notebookClaim->release();
+    m_notebookHost->release();
     event->accept();
 }
 
@@ -846,7 +848,7 @@ void MainWindow::changeEvent(QEvent *event)
 void MainWindow::toggleFileTree()
 {
     if (inNotebook()) {
-        m_notebook->toggleTree();
+        notebook()->toggleTree();
         return;
     }
     setTreeVisible(m_treePanel->isHidden());
@@ -863,7 +865,7 @@ MenuButton *MainWindow::menuButton() const
     if (AppSpace *app = activeApp())
         return app->menuButton();
     if (inNotebook())
-        return m_notebook->menuButton();
+        return notebook()->menuButton();
     return m_treePanel->isHidden() ? m_tabsMenuButton : m_treeMenuButton;
 }
 
@@ -957,7 +959,7 @@ void MainWindow::focusEditor()
         return;
     }
     if (inNotebook()) {
-        m_notebook->focusEditor();
+        notebook()->focusEditor();
         return;
     }
     if (EditorTab *editor = m_tabs->currentEditor())
@@ -990,7 +992,7 @@ void MainWindow::chooseFile()
 void MainWindow::findInProject()
 {
     if (inNotebook()) {
-        m_notebook->findInNotebook();
+        notebook()->findInNotebook();
         return;
     }
     const QString dir = currentFolder();
@@ -1000,8 +1002,8 @@ void MainWindow::findInProject()
 void MainWindow::showFileFinder(bool openFilesOnly)
 {
     if (inNotebook()) {
-        dismissPopupsExcept(m_notebook->finder());
-        m_notebook->toggleFinder(openFilesOnly);
+        dismissPopupsExcept(notebook()->finder());
+        notebook()->toggleFinder(openFilesOnly);
         return;
     }
     if (!openFilesOnly)
@@ -1079,8 +1081,8 @@ void MainWindow::dismissPopupsExcept(const QWidget *keep)
                               static_cast<FuzzyPopup *>(m_languageSelector),
                               static_cast<FuzzyPopup *>(m_branchSelector), static_cast<FuzzyPopup *>(m_symbolSelector),
                               static_cast<FuzzyPopup *>(m_goToLine),
-                              static_cast<FuzzyPopup *>(m_notebook ? m_notebook->finder() : nullptr),
-                              static_cast<FuzzyPopup *>(m_notebook ? m_notebook->backlinkFinder() : nullptr)}) {
+                              static_cast<FuzzyPopup *>(notebook() ? notebook()->finder() : nullptr),
+                              static_cast<FuzzyPopup *>(notebook() ? notebook()->backlinkFinder() : nullptr)}) {
         if (popup && popup != keep && popup->isOpen())
             popup->dismiss();
     }
@@ -1182,7 +1184,7 @@ void MainWindow::chooseAppColor(AppColor::App app, const QString &value)
 void MainWindow::applyConfig()
 {
     const Theme theme = Theme::byName(m_config->themeName());
-    if (m_notebook)
+    if (notebook())
         applyNotebookSettings();
     for (AppSpace *app : {m_transferSpace, m_mailSpace}) {
         if (app)
@@ -1249,40 +1251,40 @@ void MainWindow::openUserSnippets()
 
 bool MainWindow::inNotebook() const
 {
-    return m_notebook && m_spaces->currentWidget() == m_notebook;
+    return m_notebookHost->isShown();
 }
 
 EditorTabs *MainWindow::activeTabs() const
 {
-    return inNotebook() ? m_notebook->tabs() : m_tabs;
+    return inNotebook() ? notebook()->tabs() : m_tabs;
 }
 
 EditorTab *MainWindow::textEditor() const
 {
     if (activeApp())
         return nullptr;
-    return inNotebook() ? m_notebook->textEditor() : m_tabs->currentEditor();
+    return inNotebook() ? notebook()->textEditor() : m_tabs->currentEditor();
 }
 
 bool MainWindow::runDrawingCommand(const QString &id)
 {
-    return inNotebook() && m_notebook->runDrawingCommand(id);
+    return inNotebook() && notebook()->runDrawingCommand(id);
 }
 
 FindBar *MainWindow::activeFindBar() const
 {
-    return inNotebook() ? m_notebook->findBar() : m_findBar;
+    return inNotebook() ? notebook()->findBar() : m_findBar;
 }
 
 SearchController *MainWindow::activeSearch() const
 {
-    return inNotebook() ? m_notebook->search() : m_search;
+    return inNotebook() ? notebook()->search() : m_search;
 }
 
 void MainWindow::newFile()
 {
     if (inNotebook())
-        m_notebook->newNote();   // nommée tout de suite, pour s'enregistrer seule
+        notebook()->newNote();   // nommée tout de suite, pour s'enregistrer seule
     else
         m_tabs->newFile();
 }
@@ -1292,227 +1294,53 @@ void MainWindow::toggleNotebook()
     dismissPopupsExcept(nullptr);
     if (inNotebook()) {
         showCode();
-    } else if (!m_notebookClaim->isPending()) {   // sinon, il arrive
-        openNotebook();
+    } else if (!m_notebookHost->isPending()) {   // sinon, il arrive
+        m_notebookHost->open();
     }
 }
 
-void MainWindow::openNotebook()
+NotebookSpace *MainWindow::notebook() const
 {
-    QString error;
-    const bool unset = m_config->notebook().path.isEmpty();
-    const QString dir = m_notebookLocator->ensure(&error);
-    if (unset && !dir.isEmpty())
-        reloadNotebookPath();
-    if (dir.isEmpty()) {
-        if (!error.isEmpty())
-            flash(tr("Cahier : %1").arg(error), MessageTime::Long);
-        return;
-    }
-    if (m_notebook && !m_notebookClaim->isHeld())
-        loseNotebook();
-    if (m_notebook && m_notebookDir == dir) {
-        m_notebook->saveAll();
-        showSpace(m_notebook);
-        return;
-    }
-    if (m_notebook) {   // autre dossier dans config.json depuis la dernière fois
-        if (!m_notebook->prepareClose())
-            return;
-        dropNotebook();
-    }
-    m_notebookDir = dir;
-    if (m_notebookClaim->acquire(notebookLockDir()))
-        createNotebook();
+    return m_notebookHost->space();
 }
 
-QString MainWindow::notebookLockDir() const
+NotebookLocator *MainWindow::notebookLocator() const
 {
-    return NotebookSpace::stateDir(m_notebookDir);
+    return m_notebookHost->locator();
 }
 
-bool MainWindow::canWriteNotebook()
+NotebookTransfer *MainWindow::notebookTransfer() const
 {
-    if (!m_notebookClaim->isHeld()) {
-        // Pas tout de suite : appelé depuis le cahier, qui va être détruit.
-        QMetaObject::invokeMethod(this, &MainWindow::loseNotebook, Qt::QueuedConnection);
-        return false;
-    }
-    return true;
+    return m_notebookHost->transfer();
 }
 
-void MainWindow::createNotebook()
+void MainWindow::importNotebook(const QString &file)
 {
-    const QString dir = m_notebookDir;
-    if (const QString intruder = NotebookSpace::intruderInState(dir); !intruder.isEmpty()) {
-        m_notebookClaim->release();
-        flash(tr("Cahier refusé : %1 n'est pas un fichier ordinaire").arg(intruder), MessageTime::Long);
-        return;
-    }
-    m_notebook = new NotebookSpace(dir, m_mainMenu.get(), m_spaces);
-    m_spaces->addWidget(m_notebook);
-    m_trimmer->watch(m_notebook->tabs());
-    m_notebook->setGuard([this] { return canWriteNotebook(); });
-    connect(m_notebook, &NotebookSpace::currentEditorChanged, this, [this] {
+    m_notebookHost->importNotebook(file);
+}
+
+void MainWindow::setUpNotebook(NotebookSpace *space)
+{
+    m_trimmer->watch(space->tabs());
+    connect(space, &NotebookSpace::currentEditorChanged, this, [this] {
         if (!inNotebook())
             return;
         m_editorStatus->setEditor(textEditor());
         updateTitle();
     });
-    connect(m_notebook, &NotebookSpace::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
-    connect(m_notebook, &NotebookSpace::errorOccurred, this, &MainWindow::showError);
-    connect(m_notebook, &NotebookSpace::rewritingChanged, this, &MainWindow::updateCommandStates);
-    m_notebook->tabs()->setContextActions({m_commands->action(QStringLiteral("notebook:ai-rewrite")),
-                                           m_commands->action(QStringLiteral("notebook:ai-draft"))});
-    m_notebook->setSnippetLibrary(m_snippets.get());
-    m_notebook->setReservedKeys(m_keymap->allShortcuts());
+    connect(space, &NotebookSpace::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
+    connect(space, &NotebookSpace::errorOccurred, this, &MainWindow::showError);
+    connect(space, &NotebookSpace::rewritingChanged, this, &MainWindow::updateCommandStates);
+    space->tabs()->setContextActions({m_commands->action(QStringLiteral("notebook:ai-rewrite")),
+                                      m_commands->action(QStringLiteral("notebook:ai-draft"))});
+    space->setSnippetLibrary(m_snippets.get());
+    space->setReservedKeys(m_keymap->allShortcuts());
     applyNotebookSettings();
-    m_notebook->restore();
-    showSpace(m_notebook);
-}
-
-void MainWindow::dropNotebook()
-{
-    if (inNotebook())
-        showSpace(m_splitter);
-    // Mis à zéro d'abord : la destruction des onglets émet encore des signaux.
-    m_notebook->disconnect(this);
-    delete std::exchange(m_notebook, nullptr);
-}
-
-bool MainWindow::yieldNotebook()
-{
-    if (m_notebookBusy)   // question ouverte, ou copie en cours
-        return false;
-    if (!m_notebook)
-        return true;
-    if (!m_notebookClaim->isHeld()) {
-        loseNotebook();
-        return true;
-    }
-    // Un dialogue ou un menu du cahier est peut-être ouvert, ou une note en conflit.
-    if (QApplication::activeModalWidget() || QApplication::activePopupWidget() || !m_notebook->saveAll()
-        || !m_notebook->prepareClose())
-        return false;
-    dropNotebook();
-    flash(tr("Cahier passé dans une autre fenêtre"), MessageTime::Normal);
-    return true;
-}
-
-void MainWindow::loseNotebook()
-{
-    // Dialogue ouvert depuis le cahier : le garder en vie, la prochaine écriture rappellera.
-    if (!m_notebook || QApplication::activeModalWidget())
-        return;
-    m_notebook->abandon();
-    dropNotebook();
-    m_notebookClaim->release();
-    flash(tr("Cahier repris par une autre fenêtre ; le texte non enregistré y sera proposé à la prochaine ouverture"),
-          MessageTime::Long);
-}
-
-void MainWindow::reloadNotebookPath()
-{
-    reloadConfig();
-    m_settingsWatcher->watch(m_config->path());
-}
-
-void MainWindow::exportNotebook()
-{
-    if (!m_notebook)
-        return;
-    if (!m_notebook->saveAll())
-        return;
-    const QString name = QStringLiteral("cahier-%1.tar.gpg").arg(QDate::currentDate().toString(Qt::ISODate));
-    // La question « remplacer ? » compare aussi les dates : posée par NotebookTransfer.
-    const QString file = QFileDialog::getSaveFileName(this, tr("Exporter le cahier"), QDir::home().filePath(name),
-                                                      tr("Cahier exporté (*.tar.gpg)"));
-    if (!file.isEmpty())
-        m_transfer->exportTo(m_notebookDir, file);
-}
-
-void MainWindow::importNotebook()
-{
-    const QString file = QFileDialog::getOpenFileName(this, tr("Importer un cahier exporté"), QDir::homePath(),
-                                                      tr("Cahier exporté (*.tar.gpg *.gpg)"));
-    if (!file.isEmpty())
-        importNotebook(file);
-}
-
-void MainWindow::importNotebook(const QString &file)
-{
-    QString dir = m_notebookLocator->configured();
-    const bool unset = dir.isEmpty();
-    if (unset) {
-        dir = QDir::home().filePath(QStringLiteral("cahier"));
-        if (QFileInfo::exists(dir) && !QDir(dir).isEmpty(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot))
-            dir += QStringLiteral("-importe");
-    } else if (const QString error = NotebookLocator::folderError(dir); !error.isEmpty()) {
-        flash(tr("Cahier : %1").arg(error), MessageTime::Long);
-        return;
-    }
-    if (const QString real = QFileInfo(dir).canonicalFilePath(); !real.isEmpty())
-        dir = real;
-
-    // Personne ne doit écrire dans le cahier remplacé : fermé ici, et pris aux autres fenêtres.
-    QDateTime newest;
-    const bool shown = inNotebook();
-    if (m_notebook) {
-        if (!m_notebook->saveAll() || !m_notebook->prepareClose())
-            return;
-        newest = NotebookArchive::newestNote(m_notebook->dir());
-        dropNotebook();
-    } else if (QFileInfo::exists(dir)) {
-        m_notebookDir = dir;
-        if (!m_notebookClaim->acquire(notebookLockDir())) {
-            m_notebookClaim->release();
-            flash(tr("Cahier ouvert dans une autre fenêtre : l'y fermer d'abord"), MessageTime::Long);
-            return;
-        }
-        newest = NotebookArchive::newestNote(dir);
-    }
-    m_notebookBusy = true;
-    const bool imported = m_transfer->importFrom(file, dir, newest);
-    m_notebookBusy = false;
-    m_notebookClaim->release();
-    if (!imported) {
-        if (shown)
-            openNotebook();   // rien n'a changé : le cahier revient
-        return;
-    }
-    QString error;
-    if (unset && !m_config->writeNotebookPath(dir, &error)) {
-        showError(tr("Importer un cahier"), error);
-        return;
-    }
-    if (unset)
-        reloadNotebookPath();
-    openNotebook();
-}
-
-void MainWindow::notebookRefused(NotebookClaim::Refusal reason)
-{
-    switch (reason) {
-    case NotebookClaim::Refusal::Kept:
-        flash(tr("L'autre fenêtre garde le cahier : une question ou une note en conflit y attend une réponse"),
-              MessageTime::Long);
-        break;
-    case NotebookClaim::Refusal::Error:
-        flash(tr("Cahier : impossible d'écrire dans %1").arg(notebookLockDir()), MessageTime::Long);
-        break;
-    case NotebookClaim::Refusal::NoAnswer:
-        if (m_notebookLocator->confirm(tr("La fenêtre qui tient le cahier ne répond pas.\n\nReprendre le cahier ici ? "
-                                          "Elle ne pourra plus y écrire ; ce qu'elle n'a pas enregistré restera dans "
-                                          "les copies de secours."))
-            && m_notebookClaim->force(notebookLockDir()))
-            createNotebook();
-        break;
-    }
 }
 
 void MainWindow::applyNotebookSettings()
 {
-    m_notebook->applySettings(m_config->editor(), AppColor::theme(m_config->notebook().theme));
+    notebook()->applySettings(m_config->editor(), AppColor::theme(m_config->notebook().theme));
 }
 
 Theme MainWindow::spaceTheme() const
@@ -1530,15 +1358,15 @@ AppColor::App MainWindow::colorApp() const
 void MainWindow::showSpace(QWidget *space)
 {
     m_spaces->setCurrentWidget(space);
-    const bool notebook = inNotebook();
+    const bool inNotes = inNotebook();
     const AppSpace *app = activeApp();
-    m_appBar->setCurrent(notebook ? AppBar::App::Notebook
+    m_appBar->setCurrent(inNotes ? AppBar::App::Notebook
                          : !app   ? AppBar::App::Code
                          : app == m_mailSpace ? AppBar::App::Mail : AppBar::App::Transfer);
     QApplication::setPalette(spaceTheme().applicationPalette());
-    m_codeStatus->setVisible(!notebook && !app);
+    m_codeStatus->setVisible(!inNotes && !app);
     updateColorIndicator();
-    m_editorStatus->setProjectDir(notebook ? m_notebook->dir() : m_projectDir);
+    m_editorStatus->setProjectDir(inNotes ? notebook()->dir() : m_projectDir);
     m_editorStatus->setEditor(textEditor());
     updateCommandStates();
     updateTitle();
@@ -1561,7 +1389,7 @@ void MainWindow::showCode()
 {
     dismissPopupsExcept(nullptr);
     if (inNotebook())
-        m_notebook->saveAll();
+        notebook()->saveAll();
     showSpace(m_splitter);
 }
 
@@ -1602,7 +1430,7 @@ void MainWindow::showApp(AppSpace *app)
 {
     dismissPopupsExcept(nullptr);
     if (inNotebook())
-        m_notebook->saveAll();
+        notebook()->saveAll();
     showSpace(app);
 }
 
@@ -1629,7 +1457,7 @@ void MainWindow::updateCommandStates()
         QStringLiteral("application:open-your-snippets"), QStringLiteral("core:save-as"),
         QStringLiteral("markdown-preview:toggle"),
         QStringLiteral("symbols-view:toggle-file-symbols"), QStringLiteral("theme-selector:show")};
-    const bool notebook = inNotebook();
+    const bool inNotes = inNotebook();
     for (const QString &id : m_commands->ids()) {
         if (id == QLatin1String("app:color")) {   // le code suit son thème
             m_commands->action(id)->setEnabled(!inCode());
@@ -1648,8 +1476,8 @@ void MainWindow::updateCommandStates()
         if (id.startsWith(QLatin1String("notebook:")) && !everywhere.contains(id)) {
             // Réécriture : une requête à l'IA, une proposition à la fois.
             const bool busy = (id == QLatin1String("notebook:ai-rewrite") || id == QLatin1String("notebook:ai-draft"))
-                              && (m_ai->isBusy() || (m_notebook && m_notebook->isRewriting()));
-            m_commands->action(id)->setEnabled(notebook && !busy);
+                              && (m_ai->isBusy() || (notebook() && notebook()->isRewriting()));
+            m_commands->action(id)->setEnabled(inNotes && !busy);
             continue;
         }
         const bool codeOnly = single.contains(id)
@@ -1660,17 +1488,25 @@ void MainWindow::updateCommandStates()
         }
         // Une requête à l'IA à la fois : commandes grisées pendant qu'elle court.
         const bool busy = id.startsWith(QLatin1String("ai:")) && m_ai->isBusy();
-        m_commands->action(id)->setEnabled(!notebook && !busy);
+        m_commands->action(id)->setEnabled(!inNotes && !busy);
     }
 }
 
 void MainWindow::connectNotebook()
 {
-    m_notebookClaim->setYielder([this] { return yieldNotebook(); });
-    connect(m_notebookClaim, &NotebookClaim::granted, this, &MainWindow::createNotebook);
-    connect(m_notebookClaim, &NotebookClaim::refused, this, &MainWindow::notebookRefused);
-    connect(m_transfer, &NotebookTransfer::message, this, [this](const QString &text) { flash(text, MessageTime::Long); });
-    connect(m_transfer, &NotebookTransfer::errorOccurred, this, &MainWindow::showError);
+    connect(m_notebookHost, &NotebookHost::created, this, &MainWindow::setUpNotebook);
+    connect(m_notebookHost, &NotebookHost::closing, this, [this](NotebookSpace *space) {
+        if (inNotebook())
+            showSpace(m_splitter);
+        space->disconnect(this);
+    });
+    connect(m_notebookHost, &NotebookHost::showRequested, this, [this] { showSpace(notebook()); });
+    connect(m_notebookHost, &NotebookHost::configWritten, this, [this] {
+        reloadConfig();
+        m_settingsWatcher->watch(m_config->path());
+    });
+    connect(m_notebookHost, &NotebookHost::message, this, &MainWindow::flash);
+    connect(m_notebookHost, &NotebookHost::errorOccurred, this, &MainWindow::showError);
     m_notebookBar->setText(tr("Ce dossier est celui du cahier."));
     m_notebookBar->primaryButton()->setText(tr("Passer en mode cahier"));
     m_notebookBar->secondaryButton()->setText(tr("Ouvrir ici quand même"));

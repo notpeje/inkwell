@@ -4,7 +4,6 @@
 #include "app/FileActions.h"
 #include "app/FileSyncController.h"
 #include "app/RecoveryOffer.h"
-#include "ai/AiNoteWriter.h"
 #include "app/SearchController.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
@@ -17,12 +16,13 @@
 #include "notebook/TodoPage.h"
 #include "notebook/TodoTab.h"
 #include "notebook/NewNoteDialog.h"
+#include "notebook/NoteAiPage.h"
 #include "notebook/NoteLinks.h"
+#include "notebook/NoteRewriter.h"
 #include "notebook/NoteSaver.h"
 #include "notebook/NoteTableView.h"
 #include "project/FileTree.h"
 #include "project/ProjectIndex.h"
-#include "ui/AiProposalView.h"
 #include "ui/DiskChangeBar.h"
 #include "ui/FileFinder.h"
 #include "ui/FindBar.h"
@@ -44,7 +44,6 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QRegularExpression>
-#include <QSaveFile>
 #include <QSplitter>
 #include <QTimer>
 #include <QUrl>
@@ -79,10 +78,12 @@ NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
     , m_index(new ProjectIndex(this))
     , m_notes(new NoteIndex(dir, QDir(stateDir(dir)).filePath(QStringLiteral("index.json")),
                             QDir(NoteTemplates(dir).dir()).dirName(), this))
+    , m_rewriter(new NoteRewriter(m_notes, m_tabs, m_saver, this))
     , m_fileActions(new FileActions(m_tabs, this))
     , m_sessionTimer(new QTimer(this))
     , m_sessions(stateDir(dir))
     , m_templates(dir)
+    , m_aiPage(new NoteAiPage(dir, &m_templates, m_sidePages, this))
     , m_theme(Theme::byName(QStringLiteral("cahier")))
 {
     buildLayout(menu);
@@ -123,6 +124,7 @@ FileFinder *NotebookSpace::finder() const
 void NotebookSpace::setGuard(std::function<bool()> guard)
 {
     m_guard = guard;
+    m_rewriter->setGuard(guard);
     m_saver->setGuard(std::move(guard));
 }
 
@@ -232,7 +234,7 @@ void NotebookSpace::connectParts()
     connect(m_fileActions, &FileActions::renamed, this,
             [this](const QString &from, const QString &to) {
                 m_fileTree->reveal(to);
-                updateLinks(from, to);
+                m_rewriter->updateLinks(from, to);
             });
     connect(m_fileActions, &FileActions::created, m_notes, [this](const QString &path, bool isDir) {
         if (!isDir)
@@ -278,6 +280,25 @@ void NotebookSpace::connectParts()
     connect(m_fileSync, &FileSyncController::errorOccurred, this, &NotebookSpace::errorOccurred);
     connect(m_fileActions, &FileActions::errorOccurred, this, &NotebookSpace::errorOccurred);
 
+    connect(m_rewriter, &NoteRewriter::message, this, &NotebookSpace::message);
+    connect(m_rewriter, &NoteRewriter::errorOccurred, this, &NotebookSpace::errorOccurred);
+    connect(m_aiPage, &NoteAiPage::message, this, &NotebookSpace::message);
+    connect(m_aiPage, &NoteAiPage::opened, this, [this](QWidget *page) {
+        closeMarkdown();
+        if (!m_results->isHidden())
+            m_search->closeResults();
+        sizeSidePage(page);
+        Q_EMIT rewritingChanged();
+    });
+    connect(m_aiPage, &NoteAiPage::closed, this, [this](EditorTab *editor, bool hadFocus) {
+        showMarkdown();
+        if (hadFocus && editor && editor == m_tabs->currentEditor())
+            editor->setFocus(Qt::OtherFocusReason);
+        else if (hadFocus)
+            focusEditor();
+        Q_EMIT rewritingChanged();
+    });
+
     // Fermer une note l'enregistre sans rien demander, sauf si le disque a changé entre-temps.
     m_tabs->setCloseAsker([this](EditorTab *editor) {
         m_saver->flush();
@@ -310,8 +331,8 @@ void NotebookSpace::connectParts()
 void NotebookSpace::showEditor(EditorTab *editor)
 {
     // La proposition ne vaut que pour sa note.
-    if (isRewriting() && editor != m_writer->editor())
-        closeProposal(false);
+    if (isRewriting() && editor != m_aiPage->editor())
+        m_aiPage->close(false);
     m_findBar->setEditor(textEditor());
     m_fileTree->setCurrentFile(editor && !editor->isUntitled() ? editor->filePath() : QString());
     if (m_sessionActive)   // pas à chaque onglet rouvert par restore
@@ -446,8 +467,7 @@ void NotebookSpace::applySettings(const EditorSettings &settings, const Theme &t
     m_fileTree->setTheme(theme);
     if (m_markdown)
         m_markdown->setTheme(theme);
-    if (m_proposal)
-        m_proposal->setTheme(theme);
+    m_aiPage->applyTheme(theme);
     for (EditorTab *editor : m_tabs->editors()) {
         if (PageTab *page = PageTab::of(editor))
             page->setTheme(theme);
@@ -588,7 +608,7 @@ void NotebookSpace::toggleTable()
         RoundedPanel::install(m_table, QPalette::AlternateBase);
         static_cast<QVBoxLayout *>(m_editorArea->layout())->insertWidget(m_editorArea->layout()->indexOf(m_editorSplitter), m_table, 1);
         m_table->setGuard([this] { return !m_guard || m_guard(); });
-        m_table->setEditor([this](const QString &file, const QString &key, const QString &value) { return setProperty(file, key, value); });
+        m_table->setEditor([this](const QString &file, const QString &key, const QString &value) { return m_rewriter->setProperty(file, key, value); });
         connect(m_table, &NoteTableView::openRequested, this, [this](const QString &file) { m_tabs->openFile(m_notes->absolute(file)); });
         connect(m_table, &NoteTableView::newRequested, this, [this](const QString &type) {
             m_preferredTemplate = m_templates.forType(type).name;
@@ -696,84 +716,6 @@ void NotebookSpace::toggleBacklinks()
     if (!m_backlinks)
         m_backlinks = new BacklinkFinder(m_tabs, m_notes, window());
     m_backlinks->toggle(editor->filePath());
-}
-
-void NotebookSpace::updateLinks(const QString &from, const QString &to)
-{
-    const QList<NoteIndex::Change> changes = m_notes->rename(m_notes->relative(from), m_notes->relative(to));
-    int done = 0;
-    QStringList failed;
-    for (const NoteIndex::Change &change : changes) {
-        if (rewriteLinks(change))
-            ++done;
-        else
-            failed << change.note;
-    }
-    if (!failed.isEmpty())
-        Q_EMIT errorOccurred(tr("Renommer"), tr("Liens non mis à jour dans :\n%1").arg(failed.join(QLatin1Char('\n'))));
-    else if (done > 0)
-        Q_EMIT message(done == 1 ? tr("Liens mis à jour dans 1 note") : tr("Liens mis à jour dans %1 notes").arg(done));
-}
-
-bool NotebookSpace::rewriteLinks(const NoteIndex::Change &change)
-{
-    return rewriteNote(change.note, [&change](const QString &text) -> std::optional<QString> {
-        return WikiLinks::retarget(text, change.targets);
-    });
-}
-
-bool NotebookSpace::setProperty(const QString &file, const QString &key, const QString &value)
-{
-    bool refused = false;
-    const bool done = rewriteNote(file, [&](const QString &text) {
-        const auto changed = FrontMatter::set(text, key, value);
-        refused = !changed;
-        return changed;
-    });
-    if (refused)
-        Q_EMIT message(tr("« %1 » est trop particulier pour le tableau : à changer dans la note").arg(key));
-    else if (!done)
-        Q_EMIT message(tr("%1 n'a pas pu être modifiée").arg(file));
-    else
-        m_saver->flush();   // note ouverte : écrite tout de suite, le tableau la relit
-    return done;
-}
-
-bool NotebookSpace::rewriteNote(const QString &note, const std::function<std::optional<QString>(const QString &)> &change)
-{
-    if (m_guard && !m_guard())
-        return false;
-    const QString path = m_notes->absolute(note);
-    if (EditorTab *editor = m_tabs->findEditor(path)) {   // annulable ; NoteSaver l'écrira
-        const auto text = change(editor->text());
-        if (!text)
-            return false;
-        int line = 0;
-        int column = 0;
-        editor->getCursorPosition(&line, &column);
-        editor->restoreText(*text, editor->encoding());
-        editor->setCursorPosition(line, std::min(column, editor->lineLength(line)));
-        return true;
-    }
-    QFile file(path);
-    if (QFileInfo(path).isSymLink() || !file.open(QIODevice::ReadOnly))
-        return false;
-    const QByteArray data = file.readAll();
-    file.close();
-    const QString text = QString::fromUtf8(data);
-    const bool bom = data.startsWith("\xEF\xBB\xBF");
-    const auto encode = [bom](const QString &s) { return (bom ? QByteArray("\xEF\xBB\xBF") : QByteArray()) + s.toUtf8(); };
-    if (encode(text) != data)   // pas de l'UTF-8 : la réécrire l'abîmerait
-        return false;
-    const auto result = change(text);
-    if (!result)
-        return false;
-    QSaveFile out(path);
-    const QByteArray changed = encode(*result);
-    if (!out.open(QIODevice::WriteOnly) || out.write(changed) != changed.size() || !out.commit())
-        return false;
-    m_notes->updateFile(path);
-    return true;
 }
 
 void NotebookSpace::setTreeVisible(bool visible)
@@ -886,96 +828,20 @@ void NotebookSpace::closeMarkdown()
 
 bool NotebookSpace::isRewriting() const
 {
-    return m_proposal && !m_proposal->isHidden();
+    return m_aiPage->isOpen();
 }
 
 void NotebookSpace::rewriteWithAi(AiClient *client, const AiSettings &settings, bool draft)
 {
-    EditorTab *editor = textEditor();
-    if (!editor || !MarkdownView::supports(editor)) {
-        Q_EMIT message(tr("IA : ouvrir d'abord une note"));
-        return;
-    }
-    if (isRewriting()) {
-        m_proposal->focusProposal();
-        return;
-    }
-    if (!m_writer) {
-        m_writer = new AiNoteWriter(client, this);
-        connect(m_writer, &AiNoteWriter::message, this, &NotebookSpace::message);
-        connect(m_writer, &AiNoteWriter::failed, this, [this](const QString &error) {
-            if (isRewriting())
-                m_proposal->showError(error);
-        });
-        connect(m_writer, &AiNoteWriter::proposed, this, [this](const QString &original, const QString &proposal) {
-            if (!isRewriting() || !m_writer->editor())
-                return;
-            // Le clavier va à la page s'il était dans la note ou dans la page : accepter ou
-            // refuser tout de suite.
-            const bool focus = m_writer->editor()->hasFocus() || m_proposal->isAncestorOf(QApplication::focusWidget());
-            m_proposal->showProposal(m_writer->editor(), original, proposal);
-            if (focus)
-                m_proposal->focusProposal();
-        });
-    }
-    // Modèle de la note, d'après la propriété « type: » ; pour une fiche à rédiger, sinon
-    // d'après son dossier (note créée à la main dans « Contacts »).
-    const QString type = FrontMatter::value(FrontMatter::read(editor->text()), QStringLiteral("type"));
-    QString name = type.isEmpty() ? QString() : m_templates.forType(type).name;
-    if (name.isEmpty() && draft && !editor->isUntitled()) {
-        const QString folder = QDir(m_dir).relativeFilePath(QFileInfo(editor->filePath()).path());
-        if (!folder.startsWith(QLatin1String("..")))
-            name = m_templates.forFolder(folder);
-    }
-    const QString templateText = m_templates.templateText(name);
-    if (draft && templateText.isEmpty()) {
-        Q_EMIT message(tr("IA : pas de modèle pour cette note (ni « type: » ni dossier d'un modèle) ; "
-                          "ctrl-alt-r pour une simple réécriture"));
-        return;
-    }
-    if (!m_writer->start(editor, settings, templateText, draft ? AiNoteWriter::Mode::Draft : AiNoteWriter::Mode::Rewrite))
-        return;
-    AiProposalView *page = ensureProposal();
-    page->showPending(draft ? tr("Rédaction") : tr("Réécriture"),
-                      templateText.isEmpty() ? tr("sans modèle") : tr("modèle %1").arg(name));
-    closeMarkdown();
-    if (!m_results->isHidden())
-        m_search->closeResults();
-    page->show();
-    sizeSidePage(page);
-    Q_EMIT rewritingChanged();
+    m_aiPage->start(textEditor(), client, settings, draft);
 }
 
-AiProposalView *NotebookSpace::ensureProposal()
+AiProposalView *NotebookSpace::proposalView() const
 {
-    if (m_proposal)
-        return m_proposal;
-    m_proposal = new AiProposalView(m_editorSplitter);
-    m_sidePages->add(m_proposal);
-    m_proposal->setTheme(m_theme);
-    connect(m_proposal, &AiProposalView::acceptRequested, this, [this] { closeProposal(true); });
-    connect(m_proposal, &AiProposalView::rejectRequested, this, [this] { closeProposal(false); });
-    return m_proposal;
+    return m_aiPage->view();
 }
 
-void NotebookSpace::closeProposal(bool accepted)
+AiNoteWriter *NotebookSpace::noteWriter() const
 {
-    if (!isRewriting())
-        return;
-    const bool hadFocus = m_proposal->isAncestorOf(QApplication::focusWidget());
-    EditorTab *editor = m_writer->editor();
-    m_proposal->clear();   // marques retirées avant le remplacement
-    if (accepted)
-        m_writer->accept();
-    else
-        m_writer->reject();
-    m_proposal->hide();
-    showMarkdown();
-    if (hadFocus) {
-        if (editor && editor == m_tabs->currentEditor())
-            editor->setFocus(Qt::OtherFocusReason);
-        else
-            focusEditor();
-    }
-    Q_EMIT rewritingChanged();
+    return m_aiPage->writer();
 }

@@ -1,5 +1,7 @@
 #include "config/Config.h"
 
+#include "config/ConfigTemplate.h"
+#include "config/JsonText.h"
 #include "editor/ThemeCatalog.h"
 
 #include <QDir>
@@ -81,102 +83,6 @@ void readChoice(const QJsonObject &obj, const QString &section, const char *key,
     warnings << QObject::tr("%1.%2 : %3 attendu").arg(section, QLatin1String(key), names.join(QStringLiteral(", ")));
 }
 
-// Sections commentées, écrites dans un fichier neuf ou ajoutées à un ancien (ensureSection).
-QByteArray serversBlock()
-{
-    return QByteArrayLiteral(
-        "  // Transferts de fichiers : un bloc { … } par serveur, séparés par des virgules.\n"
-        "  // Mots de passe en clair : ne partage pas ce fichier.\n"
-        "  //   protocol : \"sftp\" (SSH, conseillé), \"ftps\" (FTP chiffré), \"ftp\" (tout passe en clair).\n"
-        "  //   port : 0 = celui du protocole. path : dossier ouvert à la connexion, \"\" = l'accueil.\n"
-        "  //   keyFile (sftp) : clé SSH, ex. \"~/.ssh/id_ed25519\" ; password est alors sa phrase de passe.\n"
-        "  // Modèle à recopier entre les crochets, sans les // :\n"
-        "  //   { \"name\": \"Mon site\", \"protocol\": \"sftp\", \"host\": \"exemple.fr\", \"port\": 0,\n"
-        "  //     \"user\": \"moi\", \"password\": \"\", \"keyFile\": \"\", \"path\": \"\" }\n"
-        "  \"servers\": [\n"
-        "  ],\n");
-}
-
-QByteArray mailBlock()
-{
-    return QByteArrayLiteral(
-        "  // Mail : une boîte, lue en IMAP, envoi en SMTP. Rien ne se connecte avant d'ouvrir l'appli.\n"
-        "  // Gmail : imap.gmail.com et smtp.gmail.com, avec un « mot de passe d'application ».\n"
-        "  \"mail\": {\n"
-        "    // Couleur de l'appli (menu de la barre d'état) : \"#rrggbb\", ou un thème (voir CONFIG.md).\n"
-        "    \"theme\": \"mail\",\n"
-        "    // Ton nom et ton adresse, vus par les destinataires.\n"
-        "    \"name\": \"\",\n"
-        "    \"address\": \"\",\n"
-        "    // Identifiant ; \"\" = l'adresse.\n"
-        "    \"user\": \"\",\n"
-        "    // Mot de passe, en clair : ne partage pas ce fichier.\n"
-        "    \"password\": \"\",\n"
-        "    // Sécurité : \"ssl\" (ports 993 et 465) ou \"starttls\" (ports 143 et 587).\n"
-        "    \"imapHost\": \"\",\n"
-        "    \"imapPort\": 993,\n"
-        "    \"imapSecurity\": \"ssl\",\n"
-        "    \"smtpHost\": \"\",\n"
-        "    \"smtpPort\": 465,\n"
-        "    \"smtpSecurity\": \"ssl\"\n"
-        "  },\n");
-}
-
-struct Span
-{
-    qsizetype start = -1;
-    qsizetype length = 0;
-};
-
-// Valeur (guillemets compris) de la clé de premier niveau dans un JSON valide, sans
-// commentaires, objets et listes compris. Clé répétée : la dernière, comme QJsonDocument.
-// start = -1 : absente.
-Span rootValue(const QByteArray &json, const QByteArray &key)
-{
-    Span found;
-    int depth = 0;
-    bool wanted = false;   // la valeur qui vient est celle de la clé
-    qsizetype nested = -1; // début de la valeur cherchée, si c'est un objet ou une liste
-    for (qsizetype i = 0; i < json.size(); ++i) {
-        const char c = json[i];
-        if (c == '"') {
-            const qsizetype start = i++;
-            while (i < json.size() && json[i] != '"')
-                i += json[i] == '\\' ? 2 : 1;
-            qsizetype next = i + 1;
-            while (next < json.size() && QByteArrayView(" \t\r\n").contains(json[next]))
-                ++next;
-            const bool isKey = next < json.size() && json[next] == ':';
-            if (wanted)
-                found = {start, i + 1 - start};
-            wanted = depth == 1 && isKey && json.mid(start + 1, i - start - 1) == key;
-            if (isKey)
-                i = next;
-        } else if (c == '{' || c == '[') {
-            if (wanted)
-                nested = i;
-            ++depth;
-            wanted = false;
-        } else if (c == '}' || c == ']') {
-            --depth;
-            wanted = false;
-            if (depth == 1 && nested >= 0) {
-                found = {nested, i + 1 - nested};
-                nested = -1;
-            }
-        } else if (wanted && !QByteArrayView(" \t\r\n").contains(c)) {
-            // Ni texte ni objet (nombre, true, null…) : jusqu'au séparateur.
-            const qsizetype start = i;
-            while (i < json.size() && !QByteArrayView(" \t\r\n,}").contains(json[i]))
-                ++i;
-            found = {start, i - start};
-            wanted = false;
-            --i;
-        }
-    }
-    return found;
-}
-
 } // namespace
 
 Config::Config(const QString &path, QObject *parent)
@@ -189,142 +95,6 @@ QString Config::defaultPath()
 {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
            + QStringLiteral("/inkwell/config.json");
-}
-
-QByteArray Config::defaultJson(const QByteArray &keymapHelp)
-{
-    // Écrit à la main pour l'ordre et les commentaires ; un test vérifie qu'il redonne
-    // exactement les défauts d'EditorSettings. Toute nouvelle option s'ajoute ici.
-    return QByteArrayLiteral(
-        "// Configuration d'Inkwell : seul endroit où régler l'éditeur.\n"
-        "// Enregistrer ce fichier (dans Inkwell ou ailleurs) applique les changements aussitôt.\n"
-        "// Une clé absente ou invalide reprend sa valeur par défaut (celles écrites ici).\n"
-        "// JSON avec commentaires // et /* */ ; pas de virgule après le dernier élément.\n"
-        "{\n"
-        "  // Thème de l'éditeur, de la fenêtre et du terminal. Enregistrer ce fichier\n"
-        "  // l'applique aussitôt : essaie-les ! Chaque lien montre le thème d'origine.\n")
-        + ThemeCatalog::configHelp()
-        + "  \"theme\": \"" + ThemeCatalog::defaultId().toLatin1() + "\",\n"
-        + QByteArrayLiteral(
-        "\n"
-        "  // Barre des applis à gauche : code, cahier, transferts, mail (true / false).\n"
-        "  \"appBar\": true,\n"
-        "  // Couleur des transferts (menu de la barre d'état) : \"#rrggbb\", ou un thème listé plus haut.\n"
-        "  \"transferTheme\": \"transferts\",\n"
-        "\n"
-        "  \"editor\": {\n"
-        "    // Police ; \"\" = police à chasse fixe du système. Ex. : \"DejaVu Sans Mono\".\n"
-        "    \"fontFamily\": \"\",\n"
-        "    // Taille de la police en points, de 6 à 72.\n"
-        "    \"fontSize\": 10,\n"
-        "    // Largeur d'une tabulation et d'un niveau d'indentation, de 1 à 16.\n"
-        "    \"tabWidth\": 4,\n"
-        "    // true : la touche Tab insère des espaces ; false : un caractère tabulation.\n"
-        "    \"softTabs\": true,\n"
-        "    // Marge des numéros de ligne (true / false).\n"
-        "    \"showLineNumbers\": true,\n"
-        "    // Fond distinct pour la ligne du curseur (true / false).\n"
-        "    \"highlightCurrentLine\": true,\n"
-        "    // Surligne la parenthèse, l'accolade ou le crochet apparié (true / false).\n"
-        "    \"matchBraces\": true,\n"
-        "    // Marge de pliage des blocs, pour les fichiers colorés (true / false).\n"
-        "    \"folding\": true,\n"
-        "    // Guides verticaux d'indentation (true / false).\n"
-        "    \"indentGuides\": true,\n"
-        "    // Affiche espaces (·) et tabulations (→) (true / false).\n"
-        "    \"showWhitespace\": false,\n"
-        "    // Retour à la ligne automatique des lignes longues (true / false).\n"
-        "    \"wordWrap\": false,\n"
-        "    // Liste de complétion pendant la frappe : snippets et mots des onglets ouverts\n"
-        "    // (true / false). ctrl-space l'ouvre à la demande dans tous les cas.\n"
-        "    \"autocomplete\": true,\n"
-        "    // Nombre de lettres tapées avant que la liste s'ouvre, de 1 à 10.\n"
-        "    \"autocompleteMinLength\": 3,\n"
-        "    // Souligne les erreurs pendant la frappe : ruff pour Python, shellcheck pour Bash,\n"
-        "    // s'ils sont installés (true / false).\n"
-        "    \"lint\": true,\n"
-        "    // Au lancement, rouvre les onglets du projet ; lancé sans dossier depuis le menu du\n"
-        "    // bureau, rouvre le dernier projet (true / false).\n"
-        "    \"restoreSession\": true\n"
-        "  },\n"
-        "\n"
-        "  // Terminal intégré (ctrl-shift-t).\n"
-        "  \"terminal\": {\n"
-        "    // Programme lancé ; \"\" = $SHELL, sinon /bin/bash. Ex. : \"/usr/bin/zsh\".\n"
-        "    \"shell\": \"\",\n"
-        "    // Police ; \"\" = celle de l'éditeur.\n"
-        "    \"fontFamily\": \"\",\n"
-        "    // Taille en points, de 6 à 72 ; 0 = celle de l'éditeur.\n"
-        "    \"fontSize\": 0,\n"
-        "    // Couleurs : \"\" = celles du thème. Sinon un schéma de QTermWidget : Linux,\n"
-        "    // Solarized, SolarizedLight, Tango, Ubuntu, WhiteOnBlack, DarkPastels,\n"
-        "    // BlackOnWhite, BreezeModified, Falcon, GreenOnBlack…\n"
-        "    \"colorScheme\": \"\"\n"
-        "  },\n"
-        "\n"
-        "  // IA, toute API compatible OpenAI (clic droit sur une sélection : « IA : commenter »).\n"
-        "  // Rien n'est envoyé tant qu'on ne lance pas une commande IA.\n"
-        "  \"ai\": {\n"
-        "    // Adresse de base de l'API, sans /chat/completions. Ex. : OpenAI\n"
-        "    // \"https://api.openai.com/v1\", Mistral \"https://api.mistral.ai/v1\",\n"
-        "    // Ollama \"http://localhost:11434/v1\", LM Studio \"http://localhost:1234/v1\".\n"
-        "    \"url\": \"https://api.openai.com/v1\",\n"
-        "    // Modèle ; \"\" = IA désactivée. Ex. : \"gpt-4o-mini\", \"mistral-small-latest\".\n"
-        "    \"model\": \"\",\n"
-        "    // Clé d'API, en clair dans ce fichier (chmod 600 conseillé) ; \"\" = aucune.\n"
-        "    \"apiKey\": \"\"\n"
-        "  },\n"
-        "\n"
-        "  // Mode cahier (ctrl-shift-n) : des notes Markdown dans leur propre dossier, à part du projet.\n"
-        "  // Elles s'enregistrent toutes seules.\n"
-        "  \"notebook\": {\n"
-        "    // Dossier du cahier, ex. : \"~/cahier\" ; \"\" = demandé à la première bascule.\n"
-        "    \"path\": \"\",\n"
-        "    // Couleur du cahier (menu de la barre d'état) : \"#rrggbb\", ou un thème listé plus haut.\n"
-        "    \"theme\": \"cahier\"\n"
-        "  },\n"
-        "\n")
-        + serversBlock() + '\n' + mailBlock() + '\n'
-        + (keymapHelp.isEmpty()
-               ? QByteArrayLiteral("  // Raccourcis clavier : \"identifiant-de-commande\": \"ctrl-shift-x\" (voir CONFIG.md).\n")
-               : keymapHelp)
-        + QByteArrayLiteral(
-        "  \"keymap\": {}\n"
-        "}\n");
-}
-
-QByteArray Config::stripComments(const QByteArray &json)
-{
-    QByteArray out = json;
-    const qsizetype n = out.size();
-    bool inString = false;
-    for (qsizetype i = 0; i < n; ++i) {
-        const char c = out[i];
-        if (inString) {
-            if (c == '\\')
-                ++i;                       // caractère échappé, y compris \"
-            else if (c == '"')
-                inString = false;
-        } else if (c == '"') {
-            inString = true;
-        } else if (c == '/' && i + 1 < n && out[i + 1] == '/') {
-            while (i < n && out[i] != '\n')
-                out[i++] = ' ';
-        } else if (c == '/' && i + 1 < n && out[i + 1] == '*') {
-            out[i] = out[i + 1] = ' ';
-            i += 2;
-            while (i < n && !(out[i] == '*' && i + 1 < n && out[i + 1] == '/')) {
-                if (out[i] != '\n')
-                    out[i] = ' ';
-                ++i;
-            }
-            if (i < n) {                   // « */ » trouvé ; sinon le JSON restera invalide
-                out[i] = out[i + 1] = ' ';
-                ++i;
-            }
-        }
-    }
-    return out;
 }
 
 bool Config::load()
@@ -341,7 +111,7 @@ bool Config::load()
         return false;
     }
     QJsonParseError parseError;
-    const QJsonDocument doc = QJsonDocument::fromJson(stripComments(file.readAll()), &parseError);
+    const QJsonDocument doc = QJsonDocument::fromJson(JsonText::stripComments(file.readAll()), &parseError);
     if (parseError.error != QJsonParseError::NoError) {
         m_lastError = tr("%1 : JSON invalide à la position %2 (%3)")
                           .arg(m_path).arg(parseError.offset).arg(parseError.errorString());
@@ -564,16 +334,16 @@ bool Config::ensureSection(const QString &section, QString *error)
         return fail(current.errorString());
     QByteArray data = current.readAll();
     current.close();
-    const QByteArray json = stripComments(data);   // mêmes positions que data
+    const QByteArray json = JsonText::stripComments(data);   // mêmes positions que data
     const QJsonDocument doc = QJsonDocument::fromJson(json);
     if (!doc.isObject())
         return fail(tr("config.json contient une erreur, à corriger d'abord"));
     if (!doc.object().contains(section)) {
-        QByteArray block = section == QLatin1String("mail") ? mailBlock() : serversBlock();
+        QByteArray block = section == QLatin1String("mail") ? ConfigTemplate::mail() : ConfigTemplate::servers();
         if (doc.object().isEmpty())
             block.remove(block.lastIndexOf(','), 1);
         data.insert(json.indexOf('{') + 1, '\n' + block);
-        if (!QJsonDocument::fromJson(stripComments(data)).object().contains(section))
+        if (!QJsonDocument::fromJson(JsonText::stripComments(data)).object().contains(section))
             return fail(tr("section « %1 » à ajouter à la main dans config.json").arg(section));
         QSaveFile file(m_path);   // lien symbolique (dotfiles) gardé
         if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit())
@@ -588,8 +358,8 @@ int Config::sectionLine(const QString &section) const
     QFile file(m_path);
     if (!file.open(QIODevice::ReadOnly))
         return 0;
-    const QByteArray json = stripComments(file.readAll());
-    const Span value = rootValue(json, section.toUtf8());
+    const QByteArray json = JsonText::stripComments(file.readAll());
+    const JsonText::Span value = JsonText::rootValue(json, section.toUtf8());
     return value.start < 0 ? 0 : static_cast<int>(json.first(value.start).count('\n')) + 1;
 }
 
@@ -603,7 +373,7 @@ bool Config::ensureFileExists(QString *error)
         return false;
     }
     QSaveFile file(m_path);
-    const QByteArray data = defaultJson(m_keymapHelp);
+    const QByteArray data = ConfigTemplate::full(m_keymapHelp);
     if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
         || file.write(data) != data.size() || !file.commit()) {
         if (error)
@@ -658,7 +428,7 @@ bool Config::writeString(const QByteArray &section, const QByteArray &key, const
         return fail(current.errorString());
     QByteArray data = current.readAll();
     current.close();
-    const QByteArray json = stripComments(data);   // mêmes positions que data
+    const QByteArray json = JsonText::stripComments(data);   // mêmes positions que data
     const QJsonDocument doc = QJsonDocument::fromJson(json);
     if (!doc.isObject())
         return fail(tr("config.json contient une erreur, à corriger d'abord"));
@@ -668,12 +438,12 @@ bool Config::writeString(const QByteArray &section, const QByteArray &key, const
     value = value.mid(1, value.size() - 2);
 
     // Objet qui contient la clé : la racine, ou la section.
-    Span object{json.indexOf('{'), json.lastIndexOf('}') + 1 - json.indexOf('{')};
+    JsonText::Span object{json.indexOf('{'), json.lastIndexOf('}') + 1 - json.indexOf('{')};
     bool empty = doc.object().isEmpty();
     QByteArray entry = '"' + key + "\": " + value;
     QByteArray indent = "  ";
     if (!section.isEmpty()) {
-        const Span found = rootValue(json, section);
+        const JsonText::Span found = JsonText::rootValue(json, section);
         if (found.start >= 0 && json[found.start] != '{')
             return fail(tr("« %1 » à corriger à la main dans config.json").arg(QString::fromUtf8(section)));
         if (found.start >= 0) {
@@ -684,8 +454,8 @@ bool Config::writeString(const QByteArray &section, const QByteArray &key, const
             entry = '"' + section + "\": {\n    " + entry + "\n  }";
         }
     }
-    const Span old = indent.size() == 4 || section.isEmpty()
-        ? rootValue(json.mid(object.start, object.length), key) : Span{};
+    const JsonText::Span old = indent.size() == 4 || section.isEmpty()
+        ? JsonText::rootValue(json.mid(object.start, object.length), key) : JsonText::Span{};
     // Un objet ou une liste à la place du texte : à l'utilisateur de voir.
     if (old.start >= 0 && QByteArrayView("{[").contains(json[object.start + old.start]))
         return fail(tr("clé « %1 » à changer à la main dans config.json").arg(QString::fromUtf8(key)));
@@ -695,7 +465,7 @@ bool Config::writeString(const QByteArray &section, const QByteArray &key, const
         data.insert(object.start + 1, '\n' + indent + entry + (empty ? "\n" : ","));
 
     // Dernière sécurité : on n'écrit que ce qui se relit avec la bonne valeur.
-    const QJsonObject root = QJsonDocument::fromJson(stripComments(data)).object();
+    const QJsonObject root = QJsonDocument::fromJson(JsonText::stripComments(data)).object();
     const QJsonObject holder = section.isEmpty() ? root : root.value(QString::fromUtf8(section)).toObject();
     if (holder.value(QString::fromUtf8(key)).toString() != text)
         return fail(tr("clé « %1 » à changer à la main dans config.json").arg(QString::fromUtf8(key)));

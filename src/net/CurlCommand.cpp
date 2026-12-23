@@ -1,4 +1,4 @@
-#include "transfer/CurlCommand.h"
+#include "net/CurlCommand.h"
 
 #include <QCoreApplication>
 #include <QProcess>
