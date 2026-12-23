@@ -51,8 +51,11 @@ public:
 
     // Questions posées à l'utilisateur ; remplacées dans les tests.
     using Confirm = std::function<bool(const QString &question)>;
+    using IsOpen = std::function<bool(const QString &path)>;
     using AskName = std::function<QString(const QString &title, const QString &initial)>;
     void setConfirm(Confirm confirm) { m_confirm = std::move(confirm); }
+    // Dit si un fichier est ouvert dans un onglet du code.
+    void setOpenCheck(IsOpen isOpen) { m_isOpen = std::move(isOpen); }
     void setAskName(AskName ask) { m_askName = std::move(ask); }
 
     FilePane *localPane() const { return m_local; }
@@ -72,6 +75,7 @@ private:
     void refreshRemote();
     void updateButtons();
     void showMenu(bool remote, const QPoint &pos);
+    QStringList unsentFiles() const;
     QString localFile(const QModelIndex &index) const;
     bool confirmReplace(const QStringList &names);
 
@@ -103,10 +107,12 @@ private:
         RemoteSite site;
         QString remote;
         bool opened = false;
+        bool unsent = false;   // enregistré, pas encore arrivé au serveur
     };
     QHash<QString, Edited> m_edited;
     std::unique_ptr<QTemporaryDir> m_editDir;
     int m_editCount = 0;
     Confirm m_confirm;
+    IsOpen m_isOpen;
     AskName m_askName;
 };

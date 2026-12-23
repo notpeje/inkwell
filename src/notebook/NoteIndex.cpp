@@ -239,8 +239,8 @@ void NoteIndex::writeCache(const QString &path, const Notes &notes)
     QSaveFile file(path);   // perdu ou illisible : simplement refait
     if (file.open(QIODevice::WriteOnly)) {
         file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
-        file.write(data);
-        file.commit();
+        if (file.write(data) == data.size())
+            file.commit();
     }
 }
 

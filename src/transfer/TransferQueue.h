@@ -46,6 +46,7 @@ public:
 
     bool isActive() const;
     int count(State state) const;
+    bool isUploadWaiting(const QString &local) const;
     const QList<Job> &jobs() const { return m_jobs; }
 
     int rowCount(const QModelIndex &parent = {}) const override;
@@ -55,6 +56,7 @@ public:
 
 Q_SIGNALS:
     void uploaded(const QString &local, const QString &remote);
+    void uploadFailed(const QString &local, const QString &error);
     void downloaded(const QString &local);
     void changed();   // état ou nombre de transferts
     void idle();      // plus rien en attente

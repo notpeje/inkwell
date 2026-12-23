@@ -124,6 +124,8 @@ void TransferQueue::onFinished(int code, const QByteArray &output, const QString
     setState(row, problem.isEmpty() ? State::Done : State::Failed, problem);
     if (problem.isEmpty() && job.kind == Kind::Upload)
         Q_EMIT uploaded(job.local, job.remote);
+    else if (job.kind == Kind::Upload)
+        Q_EMIT uploadFailed(job.local, problem);
     else if (problem.isEmpty())
         Q_EMIT downloaded(job.local);
     // Pas d'appel direct : une longue suite d'échecs immédiats remplirait la pile.
@@ -205,10 +207,18 @@ void TransferQueue::clearFinished()
     beginResetModel();
     const auto finished = [](const Job &j) { return j.state != State::Waiting && j.state != State::Running; };
     m_jobs.removeIf(finished);
-    // Le transfert en cours est désormais le premier.
-    m_current = !m_jobs.isEmpty() && m_jobs.first().state == State::Running ? 0 : -1;
+    // Le transfert en cours a pu changer de ligne ; des échecs remis en attente peuvent le précéder.
+    const auto running = std::find_if(m_jobs.cbegin(), m_jobs.cend(), [](const Job &j) { return j.state == State::Running; });
+    m_current = running == m_jobs.cend() ? -1 : static_cast<int>(running - m_jobs.cbegin());
     endResetModel();
     Q_EMIT changed();
+}
+
+bool TransferQueue::isUploadWaiting(const QString &local) const
+{
+    return std::any_of(m_jobs.cbegin(), m_jobs.cend(), [&local](const Job &j) {
+        return j.kind == Kind::Upload && j.state == State::Waiting && j.local == local;
+    });
 }
 
 bool TransferQueue::isActive() const

@@ -127,17 +127,21 @@ void SearchResultsView::fillHitItem(QTreeWidgetItem *item, const SearchHit &hit)
     qsizetype from = 0;
     while (from < hit.column && line.at(from).isSpace())
         ++from;
+    // Jamais de copie du reste de la ligne : elle peut être énorme (fichier minifié).
+    const bool cut = hit.column - from > ContextBefore;
+    if (cut)
+        from = hit.column - ContextBefore;
     QString before = line.mid(from, hit.column - from);
-    if (before.size() > ContextBefore)
-        before = ellipsis + before.right(ContextBefore);
-    QString after = line.mid(hit.column + hit.length);
+    if (cut)
+        before.prepend(ellipsis);
+    QString after = line.mid(hit.column + hit.length, ContextAfter + 1);
     if (after.size() > ContextAfter)
         after = after.left(ContextAfter) + ellipsis;
     item->setData(0, SearchResultDelegate::LineRole, hit.line + 1);
     item->setData(0, SearchResultDelegate::BeforeRole, before);
     item->setData(0, SearchResultDelegate::MatchRole, line.mid(hit.column, hit.length));
     item->setData(0, SearchResultDelegate::AfterRole, after);
-    item->setToolTip(0, ToolTip::plain(line.trimmed().left(500)));
+    item->setToolTip(0, ToolTip::plain(QStringView(line).trimmed().left(500).toString()));
 }
 
 void SearchResultsView::setSummary(const QString &summary)

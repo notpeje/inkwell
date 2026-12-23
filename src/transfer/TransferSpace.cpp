@@ -149,10 +149,8 @@ TransferSpace::TransferSpace(QMenu *menu, QWidget *parent)
 
     connect(settings, &QPushButton::clicked, this, [this] { Q_EMIT settingsRequested(QStringLiteral("servers")); });
     connect(m_connect, &QPushButton::clicked, this, &TransferSpace::toggleConnection);
-    connect(m_servers, &QComboBox::currentIndexChanged, this, [this] {
-        if (m_connected)
-            disconnectServer();
-    });
+    // Connexion en cours comprise : elle aboutirait à un autre serveur que celui de la liste.
+    connect(m_servers, &QComboBox::currentIndexChanged, this, &TransferSpace::disconnectServer);
     connect(m_upload, &QPushButton::clicked, this, &TransferSpace::uploadSelection);
     connect(m_download, &QPushButton::clicked, this, &TransferSpace::downloadSelection);
     connect(m_cancel, &QPushButton::clicked, m_queue, &TransferQueue::cancelAll);
@@ -215,8 +213,16 @@ TransferSpace::TransferSpace(QMenu *menu, QWidget *parent)
         }
     });
     connect(m_queue, &TransferQueue::uploaded, this, [this](const QString &local, const QString &remote) {
+        const auto it = m_edited.find(local);
+        if (it == m_edited.end())
+            return;
+        // Enregistré de nouveau pendant l'envoi : la dernière version attend encore.
+        it->unsent = m_queue->isUploadWaiting(local);
+        Q_EMIT message(tr("Renvoyé au serveur : %1").arg(remote));
+    });
+    connect(m_queue, &TransferQueue::uploadFailed, this, [this](const QString &local, const QString &error) {
         if (m_edited.contains(local))
-            Q_EMIT message(tr("Renvoyé au serveur : %1").arg(remote));
+            Q_EMIT message(tr("« %1 » n'a pas été renvoyé au serveur : %2").arg(QFileInfo(local).fileName(), error));
     });
 
     setLocalDir(QDir::homePath());
@@ -251,12 +257,28 @@ void TransferSpace::applySettings(const Config &config, const Theme &)
 
 bool TransferSpace::prepareClose()
 {
-    if (!m_queue->isActive())
+    const QStringList unsent = unsentFiles();
+    if (!m_queue->isActive() && unsent.isEmpty())
         return true;
-    if (!m_confirm(tr("Des transferts sont en cours. Les arrêter et quitter ?")))
+    QString question = m_queue->isActive() ? tr("Des transferts sont en cours. Les arrêter et quitter ?") : tr("Quitter ?");
+    if (!unsent.isEmpty())   // leur seule copie est dans le dossier temporaire, effacé en quittant
+        question += tr("\n\nCes fichiers modifiés n'ont pas été renvoyés au serveur, leurs modifications seront perdues :\n%1")
+                        .arg(unsent.first(qMin<qsizetype>(unsent.size(), 10)).join(QLatin1Char('\n')));
+    if (!m_confirm(question))
         return false;
     m_queue->cancelAll();
     return true;
+}
+
+QStringList TransferSpace::unsentFiles() const
+{
+    QStringList files;
+    for (const Edited &edited : m_edited) {
+        if (edited.unsent)
+            files << edited.remote;
+    }
+    files.sort();
+    return files;
 }
 
 void TransferSpace::focusMain()
@@ -451,8 +473,11 @@ void TransferSpace::editRemote(int row)
         return;
     const QString remote = RemoteListing::join(m_remote->path(), entry.name);
     for (auto it = m_edited.cbegin(); it != m_edited.cend(); ++it) {
-        if (it->remote == remote && it->site.settings() == m_site.settings() && it->opened) {
-            Q_EMIT openFileRequested(it.key());   // déjà ouvert : garder les modifications
+        // Encore ouvert, ou pas arrivé au serveur : garder les modifications. Sinon, le fichier
+        // a pu changer là-bas : il est reçu de nouveau.
+        if (it->remote == remote && it->site.settings() == m_site.settings() && it->opened
+            && (it->unsent || (m_isOpen && m_isOpen(it.key())))) {
+            Q_EMIT openFileRequested(it.key());
             return;
         }
     }
@@ -476,9 +501,11 @@ void TransferSpace::editRemote(int row)
 
 void TransferSpace::onFileSaved(const QString &path)
 {
-    const auto it = m_edited.constFind(path);
-    if (it != m_edited.cend())
-        m_queue->upload(it->site, path, it->remote);
+    const auto it = m_edited.find(path);
+    if (it == m_edited.end())
+        return;
+    it->unsent = true;
+    m_queue->upload(it->site, path, it->remote);
 }
 
 // --- Renommer, supprimer, créer ----------------------------------------------------

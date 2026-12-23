@@ -122,7 +122,9 @@ void SearchController::showFilePreview()
             hit.line = static_cast<int>(editor->SendScintilla(Sci::SCI_LINEFROMPOSITION, static_cast<unsigned long>(m.start)));
             const auto lineStart = static_cast<int>(editor->SendScintilla(Sci::SCI_POSITIONFROMLINE, static_cast<unsigned long>(hit.line)));
             const auto lineEnd = static_cast<int>(editor->SendScintilla(Sci::SCI_GETLINEENDPOSITION, static_cast<unsigned long>(hit.line)));
-            hit.lineText = editor->text(lineStart, lineEnd);
+            // Texte partagé entre les occurrences d'une même ligne (fichier minifié).
+            const bool sameLine = !file.hits.isEmpty() && file.hits.last().line == hit.line;
+            hit.lineText = sameLine ? file.hits.last().lineText : editor->text(lineStart, lineEnd);
             hit.column = editor->text(lineStart, static_cast<int>(m.start)).size();
             hit.length = editor->text(static_cast<int>(m.start), std::min(static_cast<int>(m.end), lineEnd)).size();
             hit.captures = TextSearch::captures(editor, options, m);

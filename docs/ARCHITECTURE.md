@@ -84,7 +84,7 @@
 | | `RemoteListing` | listes « ls -l » et Windows, noms dangereux écartés, tailles ; pur | ✓ |
 | | `RemoteModel`, `FilePane` | dossier distant affiché ; volet (chemin, liste, touches) commun aux deux côtés | ✓ |
 | | `TransferQueue` | file des transferts, un à la fois, dossiers développés au fil de l'eau ; réception dans `.ik-part` puis renommage | ✓ |
-| | `TransferSpace` | l'appli : connexion, volets, file, fichiers distants ouverts dans l'éditeur | ✓ |
+| | `TransferSpace` | l'appli : connexion, volets, file, fichiers distants ouverts dans l'éditeur, suivis jusqu'à leur arrivée au serveur | ✓ |
 | `src/mail` | `ImapParser` | réponses IMAP (littéraux, listes), noms de dossiers ; tailles et imbrication bornées ; pur | ✓ |
 | | `ImapClient` | connexion IMAP (QSslSocket) : une commande à la fois, dossiers, liste, contenu, drapeaux, corbeille, copie des envoyés | ✓ |
 | | `MimeMessage` | message reçu : en-têtes, texte (HTML converti, rien de chargé), pièces jointes, adresses ; pur | ✓ |

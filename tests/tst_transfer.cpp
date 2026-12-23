@@ -7,15 +7,18 @@
 #include "config/Config.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
+#include "transfer/CurlCommand.h"
 #include "transfer/FilePane.h"
 #include "transfer/RemoteModel.h"
 #include "transfer/TransferQueue.h"
 #include "transfer/TransferSpace.h"
 
+#include <QComboBox>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
@@ -85,7 +88,9 @@ private Q_SLOTS:
                                  {QStringLiteral("port"), m_server->serverPort()},
                                  {QStringLiteral("user"), QStringLiteral("moi")},
                                  {QStringLiteral("password"), QString::fromLatin1(m_server->password)}};
-        write(config, QJsonDocument(QJsonObject{{QStringLiteral("servers"), QJsonArray{server}}}).toJson());
+        QJsonObject second = server;
+        second.insert(QStringLiteral("name"), QStringLiteral("autre"));
+        write(config, QJsonDocument(QJsonObject{{QStringLiteral("servers"), QJsonArray{server, second}}}).toJson());
         QFile::setPermissions(config, QFile::ReadOwner | QFile::WriteOwner);
         m_window = std::make_unique<MainWindow>(config);
         QVERIFY(m_window->commands()->run(QStringLiteral("app:transfer")));
@@ -250,6 +255,100 @@ private Q_SLOTS:
         m_space->editRemote(rowOf(QStringLiteral("page é.txt")));
         QVERIFY(m_window->inCode());
         QCOMPARE(m_window->editorTabs()->count(), 1);
+    }
+
+    void effacerPendantUnTransfert()
+    {
+        // Faux curl : échoue sur « absent », met une seconde pour le reste.
+        const QString curl = QStandardPaths::findExecutable(QStringLiteral("curl"));
+        const QString script = m_tmp->filePath(QStringLiteral("curl.sh"));
+        write(script, "#!/bin/sh\ncase \"$(cat)\" in *absent*) exit 78;; esac\nsleep 1\n");
+        QVERIFY(QFile::setPermissions(script, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        CurlCommand::setProgram(script);
+        const auto restore = qScopeGuard([&curl] { CurlCommand::setProgram(curl); });
+        const QString kept = m_local + QStringLiteral("/absent.txt");
+        write(kept, "à moi");
+        const RemoteSite site(m_window->config()->servers().first());
+        TransferQueue queue;
+        queue.download(site, QStringLiteral("/absent.txt"), kept, false);
+        queue.download(site, QStringLiteral("/b.txt"), m_local + QStringLiteral("/b.txt"), false);
+        QTRY_COMPARE(queue.jobs().at(1).state, TransferQueue::State::Running);
+        queue.retryFailed();   // en attente, au-dessus du transfert en cours
+        queue.clearFinished();
+        queue.download(site, QStringLiteral("/c.txt"), m_local + QStringLiteral("/c.txt"), false);
+        QCOMPARE(queue.count(TransferQueue::State::Running), 1);
+        QTRY_VERIFY_WITH_TIMEOUT(!queue.isActive(), 10000);
+        QCOMPARE(read(kept), QByteArray("à moi"));
+        QCOMPARE(queue.count(TransferQueue::State::Failed), 1);
+        QCOMPARE(queue.count(TransferQueue::State::Done), 2);
+    }
+
+    void changerDeServeurPendantLaConnexion()
+    {
+        m_space->toggleConnection();
+        m_space->toggleConnection();
+        QVERIFY(!m_space->isConnected());
+        m_space->serverBox()->setCurrentIndex(1);
+        QTest::qWait(500);
+        QVERIFY(!m_space->isConnected());
+        m_space->toggleConnection();
+        QTRY_VERIFY(m_space->isConnected());
+        QVERIFY(m_space->title().startsWith(QStringLiteral("autre")));
+    }
+
+    void renvoiRate()
+    {
+        m_space->editRemote(rowOf(QStringLiteral("page é.txt")));
+        QTRY_COMPARE(m_window->editorTabs()->count(), 1);
+        // Un dossier à la place du fichier : le serveur refuse l'envoi.
+        const QString remote = m_remote + QStringLiteral("/page é.txt");
+        QVERIFY(QFile::remove(remote));
+        QVERIFY(QDir().mkdir(remote));
+        QSignalSpy messages(m_space, &AppSpace::message);
+        m_window->editorTabs()->currentEditor()->setText(QStringLiteral("travail"));
+        QVERIFY(m_window->commands()->run(QStringLiteral("core:save")));
+        QTRY_COMPARE(m_space->queue()->count(TransferQueue::State::Failed), 1);
+        QVERIFY(!messages.isEmpty());
+        // Effacé de la file : toujours pas arrivé, quitter le demande.
+        m_space->queue()->clearFinished();
+        QString question;
+        m_space->setConfirm([&question](const QString &q) { question = q; return false; });
+        QVERIFY(!m_window->close());
+        QVERIFY(question.contains(QStringLiteral("/page é.txt")));
+        QVERIFY(QDir().rmdir(remote));
+        m_window->editorTabs()->currentEditor()->setText(QStringLiteral("travail 2"));
+        QVERIFY(m_window->commands()->run(QStringLiteral("core:save")));
+        QTRY_COMPARE(read(remote), QByteArray("travail 2"));
+        QTRY_VERIFY(!m_space->queue()->isActive());
+        question.clear();
+        QVERIFY(m_space->prepareClose());
+        QVERIFY(question.isEmpty());
+    }
+
+    void enregistrerEnQuittant()
+    {
+        m_space->editRemote(rowOf(QStringLiteral("page é.txt")));
+        QTRY_COMPARE(m_window->editorTabs()->count(), 1);
+        m_window->editorTabs()->currentEditor()->setText(QStringLiteral("dernier"));
+        m_window->editorTabs()->setCloseAsker([](EditorTab *) { return EditorTabs::CloseChoice::Save; });
+        m_space->setConfirm([this](const QString &) { ++m_questions; return false; });
+        QVERIFY(!m_window->close());   // l'envoi vient de partir : la fenêtre le dit
+        QCOMPARE(m_questions, 1);
+        QTRY_COMPARE(read(m_remote + QStringLiteral("/page é.txt")), QByteArray("dernier"));
+    }
+
+    void rouvrirRelitLeServeur()
+    {
+        m_space->editRemote(rowOf(QStringLiteral("page é.txt")));
+        QTRY_COMPARE(m_window->editorTabs()->count(), 1);
+        QVERIFY(m_window->commands()->run(QStringLiteral("core:close")));
+        QTRY_COMPARE(m_window->editorTabs()->count(), 0);
+        write(m_remote + QStringLiteral("/page é.txt"), "changé là-bas");
+        QVERIFY(m_window->commands()->run(QStringLiteral("app:transfer")));
+        QTRY_VERIFY(!m_space->queue()->isActive());
+        m_space->editRemote(rowOf(QStringLiteral("page é.txt")));
+        QTRY_COMPARE(m_window->editorTabs()->count(), 1);
+        QCOMPARE(m_window->editorTabs()->currentEditor()->text(), QStringLiteral("changé là-bas"));
     }
 };
 

@@ -173,6 +173,14 @@ QList<QByteArray> splitParts(const QByteArray &body, const QByteArray &boundary)
     return parts;
 }
 
+// Fin du commentaire ouvert en from ; -1 : parenthèse seule, dans un nom.
+qsizetype commentEnd(const QByteArray &header, qsizetype from)
+{
+    const qsizetype end = header.indexOf(')', from);
+    const qsizetype angle = header.indexOf('<', from);
+    return angle < 0 || end < angle ? end : -1;
+}
+
 class Collector
 {
 public:
@@ -202,6 +210,12 @@ public:
         if (name.isEmpty())
             name = decodedParam(type, "name");
         const bool isText = type.value == "text/plain" || type.value == "text/html";
+        if (m_attachmentsOnly) {
+            // Autre forme du texte déjà lu : ni elle, ni ses images (Content-ID).
+            const bool inlined = disposition.value != "attachment" && !MimeMessage::header(headers, "Content-ID").isEmpty();
+            if (name.isEmpty() || inlined)
+                return;
+        }
         const QByteArray data = decodeBody(body, encoding);
         if (!isText || disposition.value == "attachment" || !name.isEmpty()) {
             if (name.isEmpty())
@@ -220,21 +234,27 @@ public:
 
 private:
     // Même contenu sous plusieurs formes : le texte brut s'il dit quelque chose, sinon la suivante.
+    // Les formes suivantes peuvent porter les pièces jointes (Apple Mail).
     void alternative(const QList<QByteArray> &parts, int depth)
     {
         const QString before = m_message.text;
+        const bool outer = m_attachmentsOnly;
         for (const QByteArray &part : parts) {
-            m_message.text.clear();
+            if (!m_attachmentsOnly)
+                m_message.text.clear();
             visit(part, depth + 1);
-            if (!m_message.text.trimmed().isEmpty())
-                break;
+            m_attachmentsOnly = m_attachmentsOnly || !m_message.text.trimmed().isEmpty();
         }
+        m_attachmentsOnly = outer;
+        if (outer)
+            return;   // texte intact
         if (!before.isEmpty())
             m_message.text = before + QLatin1String("\n\n") + m_message.text;
     }
 
     MimeMessage &m_message;
     int m_count = 0;
+    bool m_attachmentsOnly = false;   // texte déjà trouvé sous une autre forme
 };
 
 } // namespace
@@ -260,9 +280,11 @@ QList<MailAddress> MailAddress::parseList(const QByteArray &header)
     bool angle = false;
     const auto flush = [&] {
         MailAddress address{MimeMessage::decodeHeader(name.trimmed()), QString::fromUtf8(email.trimmed())};
-        if (address.email.isEmpty()) {   // adresse seule
-            address.email = address.name;
-            address.name.clear();
+        if (address.email.isEmpty()) {   // adresse seule, ou « adresse (Nom) »
+            static const QRegularExpression commented(QStringLiteral("^(\\S+@\\S+)\\s*\\((.*)\\)$"));
+            const QRegularExpressionMatch m = commented.match(address.name);
+            address.email = m.hasMatch() ? m.captured(1) : address.name;
+            address.name = m.captured(2).trimmed();
         }
         if (!address.email.isEmpty())
             result << address;
@@ -278,7 +300,11 @@ QList<MailAddress> MailAddress::parseList(const QByteArray &header)
             quoted = !quoted;
         else if (quoted)
             name += c;
-        else if (c == '<')
+        else if (c == '(' && !angle && commentEnd(header, i) > 0) {   // ses virgules ne séparent rien
+            const qsizetype end = commentEnd(header, i);
+            name += header.mid(i, end - i + 1);
+            i = end;
+        } else if (c == '<')
             angle = true;
         else if (c == '>')
             angle = false;
@@ -419,6 +445,12 @@ QString MimeMessage::safeFileName(const QString &name)
     return safe.isEmpty() ? QStringLiteral("piece-jointe") : safe.left(120);
 }
 
+QDateTime MimeMessage::parseDate(const QByteArray &value)
+{
+    static const QRegularExpression comment(QStringLiteral("\\([^()]*\\)"));
+    return QDateTime::fromString(QString::fromLatin1(value).remove(comment).simplified(), Qt::RFC2822Date);
+}
+
 MimeMessage MimeMessage::parse(const QByteArray &raw)
 {
     MimeMessage message;
@@ -428,7 +460,7 @@ MimeMessage MimeMessage::parse(const QByteArray &raw)
     message.to = MailAddress::parseList(header(headers, "To"));
     message.cc = MailAddress::parseList(header(headers, "Cc"));
     message.replyTo = MailAddress::parseList(header(headers, "Reply-To"));
-    message.date = QDateTime::fromString(QString::fromLatin1(header(headers, "Date")), Qt::RFC2822Date);
+    message.date = parseDate(header(headers, "Date"));
     message.messageId = header(headers, "Message-ID");
     message.references = header(headers, "References");
     Collector(message).visit(raw, 0);

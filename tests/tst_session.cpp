@@ -1,6 +1,8 @@
 // Tests de SessionStore, BackupStore et de leur branchement dans la fenêtre : onglets
 // rouverts, textes non enregistrés retrouvés après la mort d'une fenêtre, rien de perdu.
 
+#include "DiskFull.h"
+
 #include "app/BackupStore.h"
 #include "app/MainWindow.h"
 #include "app/SessionStore.h"
@@ -223,6 +225,37 @@ private Q_SLOTS:
         window.editorTabs()->setCloseAsker([](EditorTab *) { return EditorTabs::CloseChoice::Discard; });
         QVERIFY(window.close());
         QCOMPARE(backupDirs(state), 0);
+    }
+
+    void disquePleinGardeLaCopie()
+    {
+        QTemporaryDir state;
+        EditorTabs tabs;
+        BackupStore store(state.path(), &tabs);
+        EditorTab *editor = tabs.newFile();
+        editor->setText(QStringLiteral("travail"));
+        store.flush();
+        const auto copies = [&store] {
+            QByteArrayList all;
+            for (const QFileInfo &info : QDir(store.dir()).entryInfoList({QStringLiteral("*.json")}, QDir::Files)) {
+                QFile f(info.filePath());
+                if (f.open(QIODevice::ReadOnly))
+                    all << f.readAll();
+            }
+            return all;
+        };
+        const QByteArrayList before = copies();
+        QCOMPARE(before.size(), 1);
+        editor->setText(QString(200000, QLatin1Char('x')));
+        {
+            const DiskFull full(1000);
+            store.flush();
+        }
+        QVERIFY(copies() == before);
+        editor->setText(QStringLiteral("place revenue"));
+        store.flush();
+        QCOMPARE(copies().size(), 1);
+        QVERIFY(copies().first().contains("place revenue"));
     }
 };
 

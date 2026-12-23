@@ -322,8 +322,9 @@ void NoteTableView::saveState()
         return;
     QSaveFile file(m_statePath);   // perdue : présentation par défaut
     if (file.open(QIODevice::WriteOnly)) {
-        file.write(QJsonDocument(m_state).toJson());
-        file.commit();
+        const QByteArray data = QJsonDocument(m_state).toJson();
+        if (file.write(data) == data.size())
+            file.commit();
     }
 }
 

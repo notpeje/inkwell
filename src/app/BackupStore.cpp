@@ -113,9 +113,10 @@ bool BackupStore::write(const QString &file, const EditorTab *editor) const
         {QStringLiteral("encoding"), TextEncoding::key(editor->encoding())},
         {QStringLiteral("disk"), conflict ? QString() : QString::fromLatin1(hashOf(editor->filePath()).toHex())},
         {QStringLiteral("text"), editor->text()}};
-    QSaveFile out(file);
-    return out.open(QIODevice::WriteOnly) && out.setPermissions(OwnerOnly)
-           && out.write(QJsonDocument(object).toJson(QJsonDocument::Compact)) > 0 && out.commit();
+    const QByteArray data = QJsonDocument(object).toJson(QJsonDocument::Compact);
+    QSaveFile out(file);   // disque plein : write peut n'écrire qu'une partie
+    return out.open(QIODevice::WriteOnly) && out.setPermissions(OwnerOnly) && out.write(data) == data.size()
+           && out.commit();
 }
 
 bool BackupStore::read(const QString &file, Backup *backup)
@@ -153,10 +154,9 @@ void BackupStore::flush()
         QString &file = m_files[editor];
         if (file.isEmpty())
             file = m_dir + QStringLiteral("/%1.json").arg(m_next++);
-        if (!write(file, editor)) {   // disque plein… : nouvel essai à la prochaine frappe
-            QFile::remove(file);
+        // Disque plein… : nouvel essai à la prochaine frappe ; la copie d'avant, entière, reste.
+        if (!write(file, editor) && !QFile::exists(file))
             m_files.remove(editor);
-        }
     }
 }
 

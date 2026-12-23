@@ -7,6 +7,7 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimeZone>
 
 class TestMimeMessage : public QObject
 {
@@ -152,6 +153,33 @@ private Q_SLOTS:
         QCOMPARE(MimeMessage::header(data, "References"), QByteArray("<0@x> <1@x>"));
         m.subject = QStringLiteral("RE: déjà");
         QCOMPARE(MailBuilder::reply(m, false, {}).subject, QStringLiteral("RE: déjà"));
+    }
+
+    void piecesJointesDansUneAutreForme()
+    {
+        // Apple Mail : le PDF est à côté du HTML, dans la seconde forme du texte.
+        const MimeMessage m = MimeMessage::parse(
+            "Content-Type: multipart/alternative; boundary=A\n\n--A\nContent-Type: text/plain\n\nbonjour\n"
+            "--A\nContent-Type: multipart/mixed; boundary=B\n\n--B\nContent-Type: text/html\n\n<b>bonjour</b>\n"
+            "--B\nContent-Type: image/png; name=logo.png\nContent-ID: <1>\n\nPNG\n"
+            "--B\nContent-Type: application/pdf\nContent-Disposition: inline; filename=f.pdf\n\nPDF\n--B--\n--A--\n");
+        QCOMPARE(m.text, QStringLiteral("bonjour"));
+        QCOMPARE(m.attachments.size(), 1);   // ni le HTML, ni son image
+        QCOMPARE(m.attachments.first().name, QStringLiteral("f.pdf"));
+    }
+
+    void commentaires()
+    {
+        const QDateTime date = MimeMessage::parse("Date: Wed, 23 Dec 2026 10:00:00 +0100 (CET)\n\nx").date;
+        QCOMPARE(date.toUTC(), QDateTime(QDate(2026, 12, 23), QTime(9, 0), QTimeZone::UTC));
+        const auto list = MailAddress::parseList("jean@x.fr (Dupont, Jean), Paul (Compta) <paul@x.fr>, \"Zoé :(\" <z@x.fr>, a@x.fr");
+        QCOMPARE(list.size(), 4);
+        QCOMPARE(list.at(0).email, QStringLiteral("jean@x.fr"));
+        QCOMPARE(list.at(0).name, QStringLiteral("Dupont, Jean"));
+        QCOMPARE(list.at(1).name, QStringLiteral("Paul (Compta)"));
+        QCOMPARE(list.at(1).email, QStringLiteral("paul@x.fr"));
+        QCOMPARE(list.at(2).email, QStringLiteral("z@x.fr"));
+        QCOMPARE(list.at(3).email, QStringLiteral("a@x.fr"));
     }
 };
 

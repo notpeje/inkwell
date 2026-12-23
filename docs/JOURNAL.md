@@ -1681,3 +1681,21 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Reste à faire**
 - Essai à la main des couleurs sur le vrai écran.
+
+## 2026-12-23 — Audit du code : onze correctifs (branche `applis`)
+
+**Fait**
+- Correctif : disque plein, « Tout remplacer » dans un dossier tronquait les fichiers, et une copie de secours tronquée
+  remplaçait la bonne. `QSaveFile::write` peut n'écrire qu'une partie sans erreur : la taille écrite est comparée partout.
+- Correctif : « Effacer les terminés » pendant un transfert perdait celui en cours et pouvait vider un fichier d'ici.
+- Correctif : renvoi d'un fichier distant raté sans message ni question en quittant ; enregistré en quittant, son envoi
+  était coupé (les onglets sont maintenant demandés avant les applis).
+- Correctif : changer de serveur pendant la connexion menait au premier ; fichier distant refermé puis rouvert : relu.
+- Correctif : recherche dans un fichier minifié, une copie de la ligne par occurrence (572 Mo pour 1000 occurrences).
+- Correctif : mail, pièces jointes d'Apple Mail invisibles, dates « (CET) » et adresses « a@b (Nom) » mal lues.
+- Correctif : `FuzzyPopup` appelée pendant sa destruction (vu par UBSan dans `tst_branchselector`).
+- `tests/DiskFull.h` simule un disque plein (RLIMIT_FSIZE).
+
+**Reste à faire**
+- Lenteurs mesurées : `EditorTab::setProblems` (étendues vides), file de plus de 10 000 transferts, longues listes de tâches.
+- Structure : base commune à `DrawingTab` et `TodoTab`, `MainWindow` et `NotebookSpace` à découper.

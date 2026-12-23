@@ -72,6 +72,12 @@ FuzzyPopup::FuzzyPopup(QWidget *window)
     hide();
 }
 
+FuzzyPopup::~FuzzyPopup()
+{
+    // Le champ perd le focus quand QWidget détruit ses enfants : cet objet n'existe déjà plus.
+    disconnect(qApp, nullptr, this, nullptr);
+}
+
 void FuzzyPopup::applyColors()
 {
     // Un peu plus clair (thème sombre) que les panneaux : la fenêtre est au-dessus d'eux.

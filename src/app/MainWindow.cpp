@@ -827,15 +827,20 @@ void MainWindow::connectFileActions()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    if (m_notebook && !m_notebookClaim->isHeld())
+        loseNotebook();
+    // Onglets d'abord : enregistrer un fichier distant lance son envoi, que l'appli doit voir.
+    if (!m_tabs->confirmCloseAll()) {
+        event->ignore();
+        return;
+    }
     for (AppSpace *app : {m_transferSpace, m_mailSpace}) {
         if (app && !app->prepareClose()) {
             event->ignore();
             return;
         }
     }
-    if (m_notebook && !m_notebookClaim->isHeld())
-        loseNotebook();
-    if (!m_tabs->confirmCloseAll() || (m_notebook && !m_notebook->prepareClose())) {
+    if (m_notebook && !m_notebook->prepareClose()) {
         event->ignore();
         return;
     }
@@ -1900,8 +1905,11 @@ void MainWindow::showCode()
 
 void MainWindow::showTransfers()
 {
-    if (!m_transferSpace)
-        addApp(m_transferSpace = new TransferSpace(m_mainMenu.get(), m_spaces));
+    if (!m_transferSpace) {
+        auto *space = new TransferSpace(m_mainMenu.get(), m_spaces);
+        space->setOpenCheck([this](const QString &path) { return m_tabs->findEditor(path) != nullptr; });
+        addApp(m_transferSpace = space);
+    }
     showApp(m_transferSpace);
 }
 

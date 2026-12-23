@@ -46,6 +46,7 @@ public:
     static constexpr int VisibleRows = 10;   // hauteur de la liste, en lignes
 
     explicit FuzzyPopup(QWidget *window);
+    ~FuzzyPopup() override;
 
     // Affiche la popup, champ vidé, focus dans le champ.
     void popup();

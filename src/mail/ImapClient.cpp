@@ -394,7 +394,7 @@ void ImapClient::addSummary(const ImapValue &data)
     summary.from = first("From");
     summary.to = first("To");
     summary.subject = MimeMessage::decodeHeader(MimeMessage::header(headers, "Subject"));
-    summary.date = QDateTime::fromString(QString::fromLatin1(MimeMessage::header(headers, "Date")), Qt::RFC2822Date);
+    summary.date = MimeMessage::parseDate(MimeMessage::header(headers, "Date"));
     if (!summary.date.isValid()) {   // « 17-Jul-1996 02:44:25 -0700 »
         QString received = QString::fromLatin1(data.after("INTERNALDATE").text).trimmed();
         if (received.size() > 11)

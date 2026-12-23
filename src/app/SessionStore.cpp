@@ -79,7 +79,8 @@ bool SessionStore::save(const Session &session) const
     }
     if (!QDir().mkpath(QFileInfo(m_path).absolutePath()))
         return false;
+    const QByteArray data = QJsonDocument(QJsonObject{{QStringLiteral("sessions"), array}}).toJson();
     QSaveFile file(m_path);
     return file.open(QIODevice::WriteOnly) && file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
-           && file.write(QJsonDocument(QJsonObject{{QStringLiteral("sessions"), array}}).toJson()) > 0 && file.commit();
+           && file.write(data) == data.size() && file.commit();
 }

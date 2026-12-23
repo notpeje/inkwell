@@ -3,6 +3,8 @@
 // annulation, remplacement dans un fichier (BOM gardé), liens symboliques (sortants
 // écartés, jamais réécrits).
 
+#include "DiskFull.h"
+
 #include "project/FileSearch.h"
 
 #include <QDir>
@@ -215,6 +217,38 @@ private Q_SLOTS:
         QCOMPARE(FileSearch::replaceInFile(projet.filePath(QStringLiteral("interne.txt")), sp, QStringLiteral("X"), &error), -1);
         QCOMPARE(read(dir, QStringLiteral("dehors/secret.txt")), QByteArray("SECRET\n"));
         QCOMPARE(read(dir, QStringLiteral("projet/vrai.txt")), QByteArray("SECRET\n"));
+    }
+
+    void disquePlein()
+    {
+        QTemporaryDir dir;
+        const QByteArray original = QByteArray("ancien texte\n").repeated(20000);
+        const QString path = dir.filePath(QStringLiteral("source.cpp"));
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(original);
+        f.close();
+        QString error;
+        int count = 0;
+        {
+            const DiskFull full(50000);
+            count = FileSearch::replaceInFile(path, SearchPattern(options(QStringLiteral("ancien"))),
+                                              QStringLiteral("nouveau"), &error);
+        }
+        QCOMPARE(count, -1);
+        QVERIFY(!error.isEmpty());
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QVERIFY(f.readAll() == original);
+    }
+
+    void ligneEnormePartagee()
+    {
+        // Fichier minifié : une copie de la ligne par occurrence prendrait des Go.
+        const QString text = QStringLiteral("/* licence */\n") + QStringLiteral("ab ").repeated(1000);
+        const QList<SearchHit> hits = FileSearch::hitsIn(text, SearchPattern(options(QStringLiteral("a"))), 500);
+        QCOMPARE(hits.size(), 500);
+        QCOMPARE(hits.last().lineText.size(), 3000);
+        QVERIFY(hits.at(1).lineText.constData() == hits.last().lineText.constData());
     }
 };
 

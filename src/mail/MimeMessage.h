@@ -46,6 +46,8 @@ struct MimeMessage
     // Mots encodés « =?utf-8?Q?…?= » en clair.
     static QString decodeHeader(const QByteArray &value);
     static QString htmlToText(const QString &html);
+    // Date d'un en-tête, commentaires « (CET) » retirés ; invalide si illisible.
+    static QDateTime parseDate(const QByteArray &value);
     static QString decodeText(const QByteArray &data, const QByteArray &charset);
     static QString safeFileName(const QString &name);
 };

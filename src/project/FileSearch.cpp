@@ -129,6 +129,7 @@ QList<SearchHit> FileSearch::hitsIn(const QString &text, const SearchPattern &pa
     qsizetype pos = 0;         // position atteinte dans le parcours des lignes
     qsizetype lineStart = 0;
     qsizetype lineEnd = -1;    // fin de la ligne courante, calculée à la demande
+    QString lineText;          // partagé par ses occurrences : une ligne peut être énorme (fichier minifié)
     for (const SearchPattern::Occurrence &o : pattern.findAll(text, limit)) {
         // Lignes passées jusqu'au début de l'occurrence (\n, \r\n ou \r seul).
         for (; pos < o.start; ++pos) {
@@ -145,12 +146,13 @@ QList<SearchHit> FileSearch::hitsIn(const QString &text, const SearchPattern &pa
             lineEnd = lineStart;
             while (lineEnd < text.size() && !isLineBreak(text.at(lineEnd)))
                 ++lineEnd;
+            lineText = text.mid(lineStart, lineEnd - lineStart);
         }
         SearchHit hit;
         hit.line = line;
         hit.column = o.start - lineStart;
         hit.length = std::max<qsizetype>(0, std::min(o.length, lineEnd - o.start));
-        hit.lineText = text.mid(lineStart, lineEnd - lineStart);
+        hit.lineText = lineText;
         hit.captures = o.captures;
         hits << hit;
     }
@@ -262,12 +264,13 @@ int FileSearch::replaceInFile(const QString &path, const SearchPattern &pattern,
             *error = file.errorString();
         return -1;
     }
-    if (bytes.startsWith(utf8Bom))
-        file.write(utf8Bom);   // BOM d'origine gardé
-    file.write(replaced.toUtf8());
-    if (!file.commit()) {
+    // BOM d'origine gardé. Disque plein : write peut n'écrire qu'une partie sans signaler
+    // d'erreur ; sans ce contrôle, commit remplacerait le fichier par un texte tronqué.
+    const QByteArray out = (bytes.startsWith(utf8Bom) ? utf8Bom : QByteArray()) + replaced.toUtf8();
+    const bool complete = file.write(out) == out.size();
+    if (!complete || !file.commit()) {
         if (error)
-            *error = file.errorString();
+            *error = complete ? file.errorString() : QObject::tr("écriture incomplète (disque plein ?)");
         return -1;
     }
     return count;

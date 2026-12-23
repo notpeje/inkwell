@@ -299,8 +299,9 @@ bool DrawScene::load(const QString &path, QString *error)
 bool DrawScene::save(const QString &path, QString *error)
 {
     // Écriture atomique : l'ancien fichier reste entier si quelque chose échoue.
+    const QByteArray data = toJson();
     QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || file.write(toJson()) < 0 || !file.commit()) {
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
         *error = file.errorString();
         return false;
     }
