@@ -1755,3 +1755,8 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 **Reste à faire**
 - Non vérifié en vrai, faute de serveur SSH sur la machine : refus d'un serveur SFTP inconnu ou dont la clé a changé, et
   arrêt d'une réception sans fin en SFTP (vérifié en FTP).
+
+## 2026-12-23 — Publication de la version 0.8.1
+
+**Fait**
+- Correctifs de l'audit de sécurité des transferts et du mail.

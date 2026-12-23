@@ -4,6 +4,19 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.8.1 — 2026-12-23
+
+Mise à jour conseillée à qui lit son mail dans Inkwell 0.8.0.
+
+**Sécurité**
+- Mail : un message piégé (HTML très imbriqué, objet ou en-têtes démesurés, ligne géante) ne fige plus la fenêtre. Un
+  texte trop long est coupé, et c'est indiqué.
+- Mail : un serveur qui répond sans fin ne remplit plus la mémoire, la connexion est fermée.
+- Transferts : la réception s'arrête si le serveur envoie bien plus que la taille annoncée, au lieu de remplir le disque.
+- Transferts : une liste de fichiers piégée ne fige plus la fenêtre.
+- Noms de fichiers distants, noms d'expéditeurs et objets : les caractères invisibles qui inversent le sens de lecture
+  (« exe.pdf » pour « fdp.exe ») sont refusés ou retirés.
+
 ## v0.8.0 — 2026-12-23
 
 Deux applis rejoignent le code et le cahier : les transferts de fichiers et le mail. Toutes deux sont neuves :
