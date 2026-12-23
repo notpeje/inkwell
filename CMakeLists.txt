@@ -45,19 +45,25 @@ add_library(inkwell_core STATIC
     src/ai/AiCommenter.cpp      src/ai/AiCommenter.h
     src/ai/AiNoteWriter.cpp     src/ai/AiNoteWriter.h
     src/ai/AiReviewer.cpp       src/ai/AiReviewer.h
+    src/app/AiActions.cpp src/app/AiActions.h
     src/app/AppSpace.cpp        src/app/AppSpace.h
     src/app/BackupStore.cpp src/app/BackupStore.h
     src/app/CommandLine.cpp     src/app/CommandLine.h
     src/app/CommandRegistry.cpp src/app/CommandRegistry.h
     src/app/FileActions.cpp    src/app/FileActions.h
     src/app/FileSyncController.cpp src/app/FileSyncController.h
+    src/app/GitPages.cpp src/app/GitPages.h
     src/app/HealthCheck.cpp     src/app/HealthCheck.h
+    src/app/MarkdownPreview.cpp src/app/MarkdownPreview.h
     src/app/MemoryTrimmer.cpp   src/app/MemoryTrimmer.h
     src/app/KeymapManager.cpp   src/app/KeymapManager.h
     src/app/MainWindow.cpp      src/app/MainWindow.h
+    src/app/MessageTime.h
     src/app/RecoveryOffer.cpp   src/app/RecoveryOffer.h
     src/app/SearchController.cpp src/app/SearchController.h
     src/app/SessionStore.cpp src/app/SessionStore.h
+    src/app/TerminalPage.cpp src/app/TerminalPage.h
+    src/ui/SidePages.cpp src/ui/SidePages.h
     src/config/AiSettings.h
     src/config/Config.cpp       src/config/Config.h
     src/config/EditorSettings.h

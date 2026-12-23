@@ -3,6 +3,7 @@
 // Fenêtre principale : arborescence du projet à gauche, onglets d'édition à droite. Second
 // espace, le cahier (NotebookSpace), affiché à la place par notebook:toggle.
 
+#include "app/MessageTime.h"
 #include "editor/AppColor.h"
 #include "notebook/NotebookClaim.h"
 
@@ -13,6 +14,7 @@
 #include <memory>
 #include <utility>
 
+class AiActions;
 class AiClient;
 class AiCommenter;
 class AiIndicator;
@@ -42,6 +44,8 @@ class GitBranchIndicator;
 class GitChangesView;
 class GitGraphView;
 class GitGutter;
+class GitPages;
+class MarkdownPreview;
 class MarkdownView;
 class MemoryTrimmer;
 class MenuButton;
@@ -62,7 +66,9 @@ class QSplitter;
 class QStackedWidget;
 class QTimer;
 class SessionStore;
+class SidePages;
 class SnippetLibrary;
+class TerminalPage;
 class TerminalPanel;
 class ThemeIndicator;
 class AppColorIndicator;
@@ -91,7 +97,7 @@ public:
 
     QString projectDir() const { return m_projectDir; }
     BackupStore *backups() const { return m_backups; }
-    GitChangesView *gitChanges() const { return m_gitChanges; }   // nullptr avant le premier usage
+    GitChangesView *gitChanges() const;   // nullptr avant le premier usage
     LintController *linter() const { return m_linter; }
     MemoryTrimmer *memoryTrimmer() const { return m_trimmer; }
     LintIndicator *lintIndicator() const { return m_lintIndicator; }
@@ -116,7 +122,7 @@ public:
     FileActions *fileActions() const { return m_fileActions; }
     BranchSelector *branchSelector() const { return m_branchSelector; }
     // Terminal : nullptr tant que ctrl-` n'a pas servi.
-    TerminalPanel *terminalPanel() const { return m_terminal; }
+    TerminalPanel *terminalPanel() const;
     // Barre d'état : éditeur courant, branche Git (dépôt : nullptr tant qu'aucun dossier
     // n'est ouvert).
     EditorStatus *editorStatus() const { return m_editorStatus; }
@@ -124,15 +130,15 @@ public:
     // IA : client partagé, état dans la barre d'état ; « commenter » créé au premier usage.
     AiClient *aiClient() const { return m_ai; }
     AiIndicator *aiIndicator() const { return m_aiIndicator; }
-    AiCommenter *aiCommenter() const { return m_aiCommenter; }
-    AiReviewer *aiReviewer() const { return m_aiReviewer; }
+    AiCommenter *aiCommenter() const;
+    AiReviewer *aiReviewer() const;
     // Page de réponse de l'IA (expliquer, vérifier) : nullptr tant qu'elle n'a pas servi.
-    AiResultView *aiResultView() const { return m_aiResult; }
+    AiResultView *aiResultView() const;
     // Aperçu Markdown : nullptr tant que markdown-preview:toggle n'a pas servi.
-    MarkdownView *markdownView() const { return m_markdown; }
+    MarkdownView *markdownView() const;
     GitRepository *gitRepository() const { return m_git; }
     // Graphe Git : nullptr tant que git:graph n'a pas servi.
-    GitGraphView *gitGraph() const { return m_gitGraph; }
+    GitGraphView *gitGraph() const;
     // Snippets fournis et snippets.json de l'utilisateur (à côté de config.json).
     SnippetLibrary *snippets() const { return m_snippets.get(); }
 
@@ -219,9 +225,6 @@ private:
     void connectNotebook();
     void offerNotebook(const QString &dir);
 
-    // Durée d'un message dans la barre d'état (ms).
-    enum class MessageTime { Short = 3000, Normal = 5000, Long = 10000 };
-
     // Toutes les commandes de la fenêtre, dans le registre, par menu.
     void registerCommands();
     void registerFileCommands();
@@ -230,14 +233,6 @@ private:
     void registerFindCommands();
     void registerViewCommands();
     void registerAiCommands();
-    // ai:comment-selection : sélection de l'éditeur courant commentée par l'IA.
-    void commentSelectionWithAi();
-    // ai:explain-selection, ai:check-selection : réponse dans la page de droite.
-    void reviewSelectionWithAi(int task);
-    AiResultView *ensureAiResult();
-    void closeAiResult();
-    // false (et message) si la section ai de config.json est incomplète.
-    bool checkAiConfigured();
     // Commande qui agit sur l'éditeur courant (sans effet s'il n'y en a pas).
     void addEditorCommand(const QString &id, const QString &title, std::function<void(EditorTab *)> fn);
     // Barre de menus construite depuis le registre et menuLayout().
@@ -268,19 +263,9 @@ private:
     void toggleBranchSelector();
     // Une seule popup à la fois : ferme les autres (le focus revient d'abord à l'éditeur).
     void dismissPopupsExcept(const QWidget *keep);
-    // terminal:toggle : montre le terminal et lui donne le focus ; s'il est visible, le
-    // cache (focus rendu à l'éditeur s'il était dans le terminal).
-    void toggleTerminal();
-    // terminal:focus : passe le focus de l'éditeur au terminal (montré au besoin) et retour.
-    void toggleTerminalFocus();
-    void showTerminal();
-    // script:run : enregistre le script de l'onglet courant s'il le faut, puis l'exécute
-    // dans le terminal, depuis son dossier.
-    void runScript();
+    // Pages de droite : messages, focus rendu à l'éditeur.
+    void connectSidePages();
     void focusEditor();
-    // Terminal créé au premier usage, page à droite des éditeurs.
-    TerminalPanel *ensureTerminal();
-    void applyTerminalSettings();
     // Menu des thèmes : choix écrit dans config.json, appliqué aussitôt.
     void chooseTheme(const QString &id);
     // Appli affichée, dans la barre d'état ; cachée dans le code.
@@ -290,31 +275,7 @@ private:
     void chooseAppColor(AppColor::App app, const QString &value);
     // Relit config.json, que la fenêtre vient d'écrire.
     void reloadWrittenConfig();
-    // git:graph : montre le graphe du dépôt à droite des éditeurs (à la place des
-    // résultats de recherche) ; s'il est visible, le cache.
-    // Page des changements, créée au premier usage.
-    GitChangesView *ensureGitChanges();
-    void toggleGitChanges();
-    void closeGitChanges();
     void revertHunk();
-    // markdown-preview:toggle : aperçu de l'onglet Markdown courant, à droite des éditeurs.
-    MarkdownView *ensureMarkdown();
-    void toggleMarkdown();
-    void closeMarkdown();
-    // Aperçu visible : suit l'onglet Markdown courant, se ferme avec son onglet.
-    void followMarkdown(EditorTab *current);
-    void toggleGitGraph();
-    void closeGitGraph();
-    GitGraphView *ensureGitGraph();
-    // Une seule page à droite (résultats, Git, IA, aperçu, terminal) : cache toutes les autres. Le
-    // focus revient à l'éditeur s'il était dans l'une d'elles.
-    void hideSidePages(const QWidget *keep);
-    // Dépôt changé : graphe visible relu (ou fermé si le dossier n'est plus un dépôt).
-    void onGitChanged();
-    // Ligne « Modifications en cours » du graphe, d'après l'état lu par GitRepository.
-    void updateWorkingChanges();
-    // Page de droite : pageWidth, ou deux cinquièmes de la largeur (0).
-    void sizeSidePage(QWidget *page, int pageWidth = 0);
     void showError(const QString &title, const QString &message);
     void updateTitle();
     // linter:next-problem, linter:previous-problem : curseur et message.
@@ -355,6 +316,7 @@ private:
     QSplitter *m_editorSplitter;  // onglets | pages de droite (une visible au plus)
     EditorTabs *m_tabs;
     SearchResultsView *m_results;
+    SidePages *m_sidePages;
     FindBar *m_findBar;
     SearchController *m_search;
     DiskChangeBar *m_diskBar;           // fichier courant changé ou supprimé sur le disque
@@ -373,26 +335,23 @@ private:
     GoToLine *m_goToLine = nullptr;
     FileActions *m_fileActions;
     BranchSelector *m_branchSelector = nullptr;
-    TerminalPanel *m_terminal = nullptr;   // créé au premier ctrl-`
     EditorStatus *m_editorStatus;
     MemoryTrimmer *m_trimmer;           // mémoire des onglets fermés rendue au système
     LintController *m_linter;
     GitGutter *m_gitGutter;
     QTimer *m_gitPulse;                 // relecture de l'état Git pendant une sortie du terminal
-    GitChangesView *m_gitChanges = nullptr;
     QWidget *m_codeStatus;              // éléments de la barre d'état propres au code
     LintIndicator *m_lintIndicator;
     GitBranchIndicator *m_gitIndicator;
     ThemeIndicator *m_themeIndicator;
     AppColorIndicator *m_colorIndicator;   // sa place dans le cahier et les applis
+    GitPages *m_gitPages;               // pages de droite, créées au premier usage
+    TerminalPage *m_terminalPage;
+    MarkdownPreview *m_markdownPreview;
     AiClient *m_ai;
+    AiActions *m_aiActions;
     AiIndicator *m_aiIndicator;
-    AiCommenter *m_aiCommenter = nullptr;   // créés au premier usage
-    AiReviewer *m_aiReviewer = nullptr;
-    AiResultView *m_aiResult = nullptr;
-    MarkdownView *m_markdown = nullptr;
     GitRepository *m_git = nullptr;        // créé à l'ouverture d'un dossier
-    GitGraphView *m_gitGraph = nullptr;    // créé au premier git:graph
     QString m_projectDir;
     std::unique_ptr<SnippetLibrary> m_snippets;
     FileWatcher *m_settingsWatcher;   // config.json et snippets.json, relus s'ils changent

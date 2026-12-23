@@ -45,6 +45,7 @@ class QSplitter;
 class QTimer;
 class SearchController;
 class SearchResultsView;
+class SidePages;
 class SnippetLibrary;
 
 class NotebookSpace : public QWidget
@@ -183,6 +184,7 @@ private:
     QSplitter *m_editorSplitter;
     EditorTabs *m_tabs;
     SearchResultsView *m_results;
+    SidePages *m_sidePages;
     FindBar *m_findBar;
     SearchController *m_search;
     DiskChangeBar *m_diskBar;

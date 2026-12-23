@@ -32,6 +32,7 @@
 #include "ui/NoticeBar.h"
 #include "ui/RoundedPanel.h"
 #include "ui/SearchResultsView.h"
+#include "ui/SidePages.h"
 #include "ui/ToolTip.h"
 
 #include <QApplication>
@@ -67,6 +68,7 @@ NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
     , m_editorSplitter(new QSplitter(Qt::Horizontal, m_editorArea))
     , m_tabs(new EditorTabs(m_editorSplitter))
     , m_results(new SearchResultsView(m_editorSplitter))
+    , m_sidePages(new SidePages(m_editorSplitter, this))
     , m_findBar(new FindBar(m_editorArea))
     , m_search(new SearchController(m_findBar, m_results, m_tabs, this))
     , m_diskBar(new DiskChangeBar(m_editorArea))
@@ -153,10 +155,8 @@ void NotebookSpace::abandon()
 void NotebookSpace::buildLayout(QMenu *menu)
 {
     m_editorSplitter->addWidget(m_tabs);
-    m_editorSplitter->addWidget(m_results);
     m_editorSplitter->setStretchFactor(0, 3);
-    m_editorSplitter->setStretchFactor(1, 2);
-    m_results->hide();
+    m_sidePages->add(m_results);
     auto *editorLayout = new QVBoxLayout(m_editorArea);
     editorLayout->setContentsMargins(0, 0, 0, 0);
     editorLayout->setSpacing(RoundedPanel::Gap);
@@ -193,7 +193,6 @@ void NotebookSpace::buildLayout(QMenu *menu)
     m_splitter->setContentsMargins(RoundedPanel::Gap, RoundedPanel::Gap, RoundedPanel::Gap, 0);
     RoundedPanel::install(m_treePanel);
     RoundedPanel::install(m_tabs, QPalette::AlternateBase);
-    RoundedPanel::install(m_results);
     RoundedPanel::install(m_findBar);
     RoundedPanel::install(m_diskBar, QPalette::NoRole);
     RoundedPanel::install(m_recoveryBar, QPalette::NoRole);
@@ -827,12 +826,7 @@ void NotebookSpace::sizeSidePage(QWidget *page)
         });
         return;
     }
-    const int width = m_editorSplitter->width();
-    const int side = width * 2 / 5;
-    QList<int> sizes(m_editorSplitter->count(), 0);
-    sizes[0] = width - side - m_editorSplitter->handleWidth();
-    sizes[m_editorSplitter->indexOf(page)] = side;
-    m_editorSplitter->setSizes(sizes);
+    m_sidePages->resize(page);
 }
 
 void NotebookSpace::showMarkdown()
@@ -848,10 +842,7 @@ void NotebookSpace::showMarkdown()
     if (!m_markdown) {
         m_markdown = new MarkdownView(m_editorSplitter);
         m_markdown->setClosable(false);
-        m_markdown->hide();   // sinon montré par addWidget, sans passer par sizeSidePage
-        RoundedPanel::install(m_markdown);
-        m_editorSplitter->addWidget(m_markdown);
-        m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_markdown), 2);
+        m_sidePages->add(m_markdown);
         m_markdown->setTheme(m_theme);
         m_markdown->setFilter([this](const QString &text, const QString &path) {
             return WikiLinks::toMarkdown(text, [this, from = m_notes->relative(path)](const QString &target) {
@@ -960,10 +951,7 @@ AiProposalView *NotebookSpace::ensureProposal()
     if (m_proposal)
         return m_proposal;
     m_proposal = new AiProposalView(m_editorSplitter);
-    m_proposal->hide();
-    RoundedPanel::install(m_proposal);
-    m_editorSplitter->addWidget(m_proposal);
-    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_proposal), 2);
+    m_sidePages->add(m_proposal);
     m_proposal->setTheme(m_theme);
     connect(m_proposal, &AiProposalView::acceptRequested, this, [this] { closeProposal(true); });
     connect(m_proposal, &AiProposalView::rejectRequested, this, [this] { closeProposal(false); });

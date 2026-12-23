@@ -24,6 +24,10 @@
 | | `MemoryTrimmer` | onglets fermés : mémoire rendue au système (`malloc_trim`) 2 s après le dernier | ✓ |
 | | `AppSpace` | base d'une appli de la fenêtre (transferts, mail) : titre, réglages, fermeture, message ; créée au premier affichage | ✓ |
 | | `MainWindow` | assemble arbre + onglets, enregistre les commandes, menus, barre d'état | ✓ |
+| | `GitPages` | graphe et changements Git à droite des éditeurs, tenus à jour avec le dépôt | ✓ |
+| | `TerminalPage` | terminal à droite des éditeurs : montrer, focus, `script:run` | ✓ |
+| | `MarkdownPreview` | aperçu Markdown du code : suit l'onglet courant, se ferme avec lui | ✓ |
+| | `AiActions` | commandes de l'IA sur le code (commenter, expliquer, vérifier) et leur page de réponse | ✓ |
 | | `CommandRegistry` | actions nommées (`core:save`…) → QAction ; pivot menus/palette/keymap | ✓ |
 | | `KeymapManager` | notation Atom → QKeySequence, défauts + surcharges de la config | ✓ |
 | `src/config` | `Config` | `~/.config/inkwell/config.json`, défauts, JSON invalide toléré, signal `changed()` ; relu aussi quand il change hors d'Inkwell (`MainWindow`) | ✓ |
@@ -106,6 +110,7 @@
 | `src/config` | `TerminalSettings` | struct de la section `terminal` (shell, police, taille, couleurs) | ✓ |
 | `src/config` | `ServerSettings`, `MailSettings` | un serveur de la liste `servers` ; la section `mail` | ✓ |
 | `src/ui` | `AppColorIndicator`, `AppColorMenu` | couleur de l'appli affichée dans la barre d'état, menu pour en changer (`app:color`) ; demande seulement, `MainWindow` écrit | ✓ |
+| | `SidePages` | pages à droite des éditeurs (code et cahier) : une visible à la fois, largeur, focus rendu | ✓ |
 | | `AppBar`, `AppButton` | barre des applis à gauche, icônes dessinées, pastille ; demande seulement, `MainWindow` affiche | ✓ |
 | | `AppStyle` | Fusion retouché (QProxyStyle) : onglets en pastilles et leur croix, barres de défilement fines, menus, champs et boutons plats, chevrons, lignes aérées (`setAiry`) | ✓ |
 | | `RoundedPanel` | panneaux flottants : coins arrondis posés sur un widget, fond de la fenêtre (`backdrop`) | ✓ |
@@ -201,19 +206,19 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   `unwatch`. `FileWatcher::fileChanged` → rechargement si l'éditeur n'est pas modifié, sinon
   `DiskState::Changed` ; `fileRemoved` → `Removed` (onglet « (supprimé) ») ; `fileRestored`
   → `Synced`. `DiskChangeBar` suit l'onglet courant et se montre hors de `Synced`.
-- **Terminal** : page de droite comme les autres (`m_editorSplitter`, `hideSidePages`). Premier
-  ctrl-` → `MainWindow::ensureTerminal` crée le `TerminalPanel` (deux cinquièmes de la largeur)
+- **Terminal** : page de droite comme les autres (`SidePages`). Premier
+  ctrl-` → `TerminalPage` crée le `TerminalPanel` (deux cinquièmes de la largeur)
   puis `start` lance le shell dans le projet, sinon le dossier du fichier courant, sinon
   `$HOME`. `QTermWidget::finished` (exit) → le QTermWidget est jeté (`deleteLater`), le
   panneau caché, le focus rendu à l'éditeur ; le ctrl-` suivant relance un shell.
-  `Config::changed` et `KeymapManager::shortcutsApplied` → `applyTerminalSettings`.
+  `Config::changed` et `KeymapManager::shortcutsApplied` → `TerminalPage::applySettings`.
   `openProject` avec un shell lancé → `TerminalPanel::changeDir` : ` cd -- '<dossier>'`
   envoyé seulement si le shell est à l'invite (`getForegroundProcessId() == getShellPID()`),
   espace devant pour rester hors de l'historique ; occupé : message dans la barre d'état.
 - **Taille du terminal** : QTermWidget coupe les lignes affichées quand il rétrécit. Une bascule
   de page passe par des largeurs quelconques (dont 0) : `TerminalPanel` ne retaille le terminal
   qu'une fois la taille stable (minuterie à 0) et jamais caché ; `showTerminal` lui rend sa largeur.
-- **Exécuter le script** : ctrl-shift-r → `MainWindow::runScript` : langage, enregistrement au
+- **Exécuter le script** : ctrl-shift-r → `TerminalPage::runScript` : langage, enregistrement au
   besoin, `ScriptRunner::command`, `showTerminal`, `TerminalPanel::run`. `env -C` plutôt que `cd` :
   le shell garde son dossier, et la syntaxe vaut pour bash, zsh et fish. Shell tout juste lancé
   (rien affiché) : la commande est envoyée quand même, le tty la garde jusqu'à l'invite. Un

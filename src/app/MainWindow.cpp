@@ -1,18 +1,20 @@
 #include "app/MainWindow.h"
 
 #include "ai/AiClient.h"
-#include "ai/AiCommenter.h"
-#include "ai/AiReviewer.h"
+#include "app/AiActions.h"
 #include "app/AppSpace.h"
 #include "app/BackupStore.h"
 #include "app/CommandRegistry.h"
 #include "app/FileActions.h"
 #include "app/FileSyncController.h"
+#include "app/GitPages.h"
 #include "app/KeymapManager.h"
+#include "app/MarkdownPreview.h"
 #include "app/MemoryTrimmer.h"
 #include "app/RecoveryOffer.h"
 #include "app/SearchController.h"
 #include "app/SessionStore.h"
+#include "app/TerminalPage.h"
 
 #include "config/Config.h"
 #include "editor/Autocomplete.h"
@@ -34,7 +36,6 @@
 #include "project/FileTree.h"
 #include "project/FileWatcher.h"
 #include "project/ProjectIndex.h"
-#include "terminal/ScriptRunner.h"
 #include "terminal/TerminalPanel.h"
 #include "transfer/TransferSpace.h"
 #include "ui/AppBar.h"
@@ -45,20 +46,17 @@
 #include "ui/DiskChangeBar.h"
 #include "ui/EditorStatus.h"
 #include "ui/AiIndicator.h"
-#include "ui/AiResultView.h"
 #include "ui/BranchSelector.h"
 #include "ui/GitBranchIndicator.h"
-#include "ui/GitChangesView.h"
-#include "ui/GitGraphView.h"
 #include "ui/FindBar.h"
 #include "ui/GoToLine.h"
 #include "ui/LintIndicator.h"
 #include "ui/SymbolSelector.h"
 #include "ui/MemoryIndicator.h"
-#include "ui/MarkdownView.h"
 #include "ui/MenuButton.h"
 #include "ui/NoticeBar.h"
 #include "ui/RoundedPanel.h"
+#include "ui/SidePages.h"
 #include "ui/ThemeIndicator.h"
 #include "ui/ToolTip.h"
 #include "ui/SearchResultsView.h"
@@ -67,7 +65,6 @@
 #include <QApplication>
 #include <QCloseEvent>
 #include <QColorDialog>
-#include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -114,6 +111,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_editorSplitter(new QSplitter(Qt::Horizontal, m_editorArea))
     , m_tabs(new EditorTabs(m_editorSplitter))
     , m_results(new SearchResultsView(m_editorSplitter))
+    , m_sidePages(new SidePages(m_editorSplitter, this))
     , m_findBar(new FindBar(m_editorArea))
     , m_search(new SearchController(m_findBar, m_results, m_tabs, this))
     , m_diskBar(new DiskChangeBar(m_editorArea))
@@ -135,7 +133,11 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_gitIndicator(new GitBranchIndicator(m_codeStatus))
     , m_themeIndicator(new ThemeIndicator(m_codeStatus))
     , m_colorIndicator(new AppColorIndicator(statusBar()))
+    , m_gitPages(new GitPages(m_config, m_sidePages, this))
+    , m_terminalPage(new TerminalPage(m_config, m_keymap, m_tabs, m_sidePages, this))
+    , m_markdownPreview(new MarkdownPreview(m_config, m_tabs, m_sidePages, this))
     , m_ai(new AiClient(this))
+    , m_aiActions(new AiActions(m_config, m_ai, m_sidePages, this))
     , m_aiIndicator(new AiIndicator(m_ai, m_codeStatus))
     , m_snippets(std::make_unique<SnippetLibrary>(SnippetLibrary::pathNextTo(m_config->path())))
     , m_settingsWatcher(new FileWatcher(this))
@@ -148,11 +150,9 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     // Côté droit : les onglets et, à leur droite, la page de résultats (cachée tant
     // qu'il n'y a rien à montrer) ; la barre de recherche dessous.
     m_editorSplitter->addWidget(m_tabs);
-    m_editorSplitter->addWidget(m_results);
     m_editorSplitter->setStretchFactor(0, 3);
-    m_editorSplitter->setStretchFactor(1, 2);
     m_editorSplitter->setChildrenCollapsible(false);
-    m_results->hide();
+    m_sidePages->add(m_results, QPalette::Base, [this] { m_search->closeResults(); });   // arrête aussi la recherche
     auto *editorLayout = new QVBoxLayout(m_editorArea);
     editorLayout->setContentsMargins(0, 0, 0, 0);
     editorLayout->setSpacing(RoundedPanel::Gap);
@@ -190,7 +190,6 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     m_splitter->setContentsMargins(RoundedPanel::Gap, RoundedPanel::Gap, RoundedPanel::Gap, 0);
     RoundedPanel::install(m_treePanel);
     RoundedPanel::install(m_tabs, QPalette::AlternateBase);   // fond de l'éditeur
-    RoundedPanel::install(m_results);
     RoundedPanel::install(m_findBar);
     RoundedPanel::install(m_diskBar, QPalette::NoRole);
     RoundedPanel::install(m_recoveryBar, QPalette::NoRole);
@@ -229,16 +228,16 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     qApp->installEventFilter(this);
     connect(m_fileTree, &FileTree::fileActivated, this, &MainWindow::openFile);
     connect(m_tabs, &EditorTabs::currentEditorChanged, this, &MainWindow::updateTitle);
-    connect(m_tabs, &EditorTabs::currentEditorChanged, this, &MainWindow::followMarkdown);
     connect(m_tabs, &EditorTabs::currentEditorChanged, m_findBar,
             [this](EditorTab *editor) { m_findBar->setEditor(editor); });
     connect(m_findBar, &FindBar::message, this, [this](const QString &text) { flash(text, MessageTime::Short); });
     connect(m_search, &SearchController::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
     connect(m_search, &SearchController::errorOccurred, this, &MainWindow::showError);
     connect(m_search, &SearchController::resultsShown, this, [this] {
-        hideSidePages(m_results);
-        sizeSidePage(m_results);
+        m_sidePages->hideOthers(m_results);
+        m_sidePages->resize(m_results);
     });
+    connectSidePages();
     connect(m_fileTree, &FileTree::searchInFolderRequested, m_search, &SearchController::searchInFolder);
     connectFileActions();
     // Commande dans le terminal, fichier ouvert réécrit : état Git relu, au plus toutes les 3 s.
@@ -261,7 +260,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
         m_tabs->setReservedKeys(m_keymap->allShortcuts());
         if (m_notebook)
             m_notebook->setReservedKeys(m_keymap->allShortcuts());
-        applyTerminalSettings();
+        m_terminalPage->applySettings();
     });
 
     // Onglets du projet retenus peu après chaque changement (et à la fermeture).
@@ -469,14 +468,14 @@ void MainWindow::registerEditCommands()
     addEditorCommand(QStringLiteral("core:cut"), tr("Couper"), [](EditorTab *e) { e->multiCursor()->cut(); });
     // Depuis le menu, le focus peut être dans le terminal.
     c->add(QStringLiteral("core:copy"), tr("Copier"), [this] {
-        if (m_terminal && m_terminal->hasTerminalFocus())
-            m_terminal->copy();
+        if (m_terminalPage->hasFocus())
+            m_terminalPage->panel()->copy();
         else if (!runDrawingCommand(QStringLiteral("core:copy")))
             withEditor([](EditorTab *e) { e->multiCursor()->copy(); });
     });
     c->add(QStringLiteral("core:paste"), tr("Coller"), [this] {
-        if (m_terminal && m_terminal->hasTerminalFocus())
-            m_terminal->paste();
+        if (m_terminalPage->hasFocus())
+            m_terminalPage->panel()->paste();
         else if (!runDrawingCommand(QStringLiteral("core:paste")))
             withEditor([](EditorTab *e) { e->multiCursor()->paste(); });
     });
@@ -599,8 +598,9 @@ void MainWindow::registerViewCommands()
 {
     CommandRegistry *c = m_commands;
     c->add(QStringLiteral("tree-view:toggle"), tr("Afficher/masquer l'arborescence"), [this] { toggleFileTree(); });
-    c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { toggleTerminal(); });
-    c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"), [this] { toggleTerminalFocus(); });
+    c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { m_terminalPage->toggle(currentFolder()); });
+    c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"),
+           [this] { m_terminalPage->toggleFocus(currentFolder()); });
     c->add(QStringLiteral("notebook:toggle"), tr("Cahier / code"), [this] { toggleNotebook(); });
     c->add(QStringLiteral("app:code"), tr("Code"), [this] { showCode(); });
     c->add(QStringLiteral("app:transfer"), tr("Transferts de fichiers"), [this] { showTransfers(); });
@@ -622,18 +622,21 @@ void MainWindow::registerViewCommands()
     note("notebook:backlinks", tr("Notes qui mènent ici…"), &NotebookSpace::toggleBacklinks);
     note("notebook:table", tr("Tableau des fiches"), &NotebookSpace::toggleTable);
     c->add(QStringLiteral("notebook:ai-rewrite"), tr("IA : réécrire la note"), [this] {
-        if (inNotebook() && checkAiConfigured())
+        if (inNotebook() && m_aiActions->checkConfigured())
             m_notebook->rewriteWithAi(m_ai, m_config->ai());
     });
     c->add(QStringLiteral("notebook:ai-draft"), tr("IA : rédiger la fiche"), [this] {
-        if (inNotebook() && checkAiConfigured())
+        if (inNotebook() && m_aiActions->checkConfigured())
             m_notebook->rewriteWithAi(m_ai, m_config->ai(), true);
     });
     c->add(QStringLiteral("notebook:export"), tr("Exporter le cahier (chiffré)…"), [this] { exportNotebook(); });
     c->add(QStringLiteral("notebook:import"), tr("Importer un cahier exporté…"), [this] { importNotebook(); });
-    c->add(QStringLiteral("script:run"), tr("Exécuter le script"), [this] { runScript(); });
-    c->add(QStringLiteral("markdown-preview:toggle"), tr("Afficher/masquer l'aperçu Markdown"), [this] { toggleMarkdown(); });
-    c->add(QStringLiteral("git:changes"), tr("Relire et commiter les changements"), [this] { toggleGitChanges(); });
+    c->add(QStringLiteral("script:run"), tr("Exécuter le script"),
+           [this] { m_terminalPage->runScript(m_projectDir, currentFolder()); });
+    c->add(QStringLiteral("markdown-preview:toggle"), tr("Afficher/masquer l'aperçu Markdown"),
+           [this] { m_markdownPreview->toggle(); });
+    c->add(QStringLiteral("git:changes"), tr("Relire et commiter les changements"),
+           [this] { m_gitPages->toggleChanges(); });
     c->add(QStringLiteral("git-diff:move-to-next-diff"), tr("Changement Git suivant"), [this] {
         if (!m_gitGutter->goToChange(1))
             flash(tr("Aucun changement Git dans ce fichier"), MessageTime::Short);
@@ -643,7 +646,7 @@ void MainWindow::registerViewCommands()
             flash(tr("Aucun changement Git dans ce fichier"), MessageTime::Short);
     });
     c->add(QStringLiteral("git-diff:revert-hunk"), tr("Annuler le bloc modifié"), [this] { revertHunk(); });
-    c->add(QStringLiteral("git:graph"), tr("Afficher/masquer le graphe Git"), [this] { toggleGitGraph(); });
+    c->add(QStringLiteral("git:graph"), tr("Afficher/masquer le graphe Git"), [this] { m_gitPages->toggleGraph(); });
     c->add(QStringLiteral("git:switch-branch"), tr("Changer de branche…"), [this] { toggleBranchSelector(); });
     c->add(QLatin1String(CommandPalette::ToggleId), tr("Palette de commandes…"), [this] { toggleCommandPalette(); });
     c->add(QStringLiteral("encoding-selector:show"), tr("Choisir l'encodage…"), [this] { m_editorStatus->showEncodingMenu(); });
@@ -661,95 +664,16 @@ void MainWindow::registerAiCommands()
 {
     CommandRegistry *c = m_commands;
     const QList<QAction *> actions = {
-        c->add(QStringLiteral("ai:comment-selection"), tr("IA : commenter"), [this] { commentSelectionWithAi(); }),
+        c->add(QStringLiteral("ai:comment-selection"), tr("IA : commenter"),
+               [this] { m_aiActions->comment(m_tabs->currentEditor()); }),
         c->add(QStringLiteral("ai:explain-selection"), tr("IA : expliquer"),
-               [this] { reviewSelectionWithAi(static_cast<int>(AiReviewer::Task::Explain)); }),
+               [this] { m_aiActions->review(m_tabs->currentEditor(), AiReviewer::Task::Explain); }),
         c->add(QStringLiteral("ai:check-selection"), tr("IA : vérifier"),
-               [this] { reviewSelectionWithAi(static_cast<int>(AiReviewer::Task::Check)); }),
+               [this] { m_aiActions->review(m_tabs->currentEditor(), AiReviewer::Task::Check); }),
     };
     m_tabs->setContextActions(actions);
     // Une requête à la fois : commandes IA grisées pendant qu'elle court.
     connect(m_ai, &AiClient::busyChanged, this, &MainWindow::updateCommandStates);
-}
-
-bool MainWindow::checkAiConfigured()
-{
-    if (m_config->ai().isConfigured())
-        return true;
-    flash(tr("IA non configurée : section « ai » de config.json (url, model, apiKey)"), MessageTime::Long);
-    return false;
-}
-
-void MainWindow::commentSelectionWithAi()
-{
-    EditorTab *editor = m_tabs->currentEditor();
-    if (!editor || !checkAiConfigured())
-        return;
-    if (!m_aiCommenter) {
-        m_aiCommenter = new AiCommenter(m_ai, this);
-        // Message gardé jusqu'au suivant pendant la requête, temporaire ensuite.
-        connect(m_aiCommenter, &AiCommenter::message, this, [this](const QString &text) {
-            if (m_aiCommenter->isBusy())
-                statusBar()->showMessage(text);
-            else
-                flash(text, MessageTime::Long);
-        });
-    }
-    m_aiCommenter->start(editor, m_config->ai());
-}
-
-void MainWindow::reviewSelectionWithAi(int task)
-{
-    EditorTab *editor = m_tabs->currentEditor();
-    if (!editor || !checkAiConfigured())
-        return;
-    if (!m_aiReviewer) {
-        m_aiReviewer = new AiReviewer(m_ai, this);
-        connect(m_aiReviewer, &AiReviewer::message, this, [this](const QString &text) { flash(text, MessageTime::Long); });
-        connect(m_aiReviewer, &AiReviewer::started, this, [this](const QString &title, const QString &origin) {
-            AiResultView *page = ensureAiResult();
-            page->showPending(title, origin);
-            hideSidePages(page);
-            if (page->isHidden()) {
-                page->show();
-                sizeSidePage(page);
-            }
-        });
-        connect(m_aiReviewer, &AiReviewer::answered, this, [this](const QString &markdown) {
-            if (m_aiResult)
-                m_aiResult->showAnswer(markdown);
-        });
-        connect(m_aiReviewer, &AiReviewer::failed, this, [this](const QString &error) {
-            if (m_aiResult && m_aiResult->isVisible())
-                m_aiResult->showError(error);
-            flash(error, MessageTime::Long);
-        });
-    }
-    m_aiReviewer->start(editor, m_config->ai(), static_cast<AiReviewer::Task>(task));
-}
-
-AiResultView *MainWindow::ensureAiResult()
-{
-    if (m_aiResult)
-        return m_aiResult;
-    m_aiResult = new AiResultView(m_editorSplitter);
-    RoundedPanel::install(m_aiResult);
-    m_editorSplitter->addWidget(m_aiResult);
-    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_aiResult), 2);
-    m_aiResult->hide();
-    m_aiResult->setTheme(Theme::byName(m_config->themeName()));
-    connect(m_aiResult, &AiResultView::closeRequested, this, &MainWindow::closeAiResult);
-    return m_aiResult;
-}
-
-void MainWindow::closeAiResult()
-{
-    if (!m_aiResult)
-        return;
-    const bool hadFocus = m_aiResult->isAncestorOf(QApplication::focusWidget());
-    m_aiResult->hide();
-    if (hadFocus)
-        focusEditor();
 }
 
 void MainWindow::buildMenus()
@@ -780,16 +704,11 @@ void MainWindow::openProject(const QString &dir)
         m_gitIndicator->setRepository(m_git);
         m_fileTree->setGitRepository(m_git);
         m_gitGutter->setRepository(m_git);
-        connect(m_git, &GitRepository::refreshed, this, [this] {
-            if (m_gitChanges && !m_gitChanges->isHidden())
-                m_gitChanges->reload();
-        });
-        connect(m_git, &GitRepository::changed, this, &MainWindow::onGitChanged);
+        m_gitPages->setRepository(m_git);
     }
     QTimer::singleShot(0, m_git, [git = m_git, dir = m_projectDir] { git->setRoot(dir); });
-    // Un shell déjà lancé suit le dossier ouvert, s'il attend à l'invite.
-    if (m_terminal && m_terminal->isRunning() && !m_terminal->changeDir(m_projectDir))
-        flash(tr("Terminal occupé : il reste dans son dossier"), MessageTime::Normal);
+    m_markdownPreview->setProjectDir(m_projectDir);
+    m_terminalPage->changeDir(m_projectDir);
     updateTitle();
 }
 
@@ -968,319 +887,61 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
     return QMainWindow::eventFilter(watched, event);
 }
 
-TerminalPanel *MainWindow::ensureTerminal()
-{
-    if (m_terminal)
-        return m_terminal;
-    m_terminal = new TerminalPanel(m_editorSplitter);
-    RoundedPanel::install(m_terminal, QPalette::NoRole);   // QTermWidget peint son fond
-    m_editorSplitter->addWidget(m_terminal);
-    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_terminal), 2);
-    m_terminal->hide();
-    applyTerminalSettings();
-    // exit ou ctrl-d : le panneau se ferme, le prochain ctrl-` relance un shell.
-    connect(m_terminal, &TerminalPanel::outputReceived, this, [this] {
-        if (!m_gitPulse->isActive())
-            m_gitPulse->start();
-    });
-    connect(m_terminal, &TerminalPanel::shellFinished, this, [this] {
-        const bool hadFocus = m_terminal->isAncestorOf(QApplication::focusWidget());
-        m_terminal->hide();
-        if (hadFocus || !QApplication::focusWidget())
-            focusEditor();
-    });
-    return m_terminal;
-}
-
-void MainWindow::applyTerminalSettings()
-{
-    if (!m_terminal)
-        return;
-    m_terminal->applySettings(m_config->terminal(), m_config->editor(),
-                              Theme::byName(m_config->themeName()));
-    m_terminal->setReservedKeys(m_keymap->shortcuts(QStringLiteral("terminal:toggle"))
-                                + m_keymap->shortcuts(QStringLiteral("terminal:focus"))
-                                + m_keymap->shortcuts(QStringLiteral("notebook:toggle")));
-}
-
-void MainWindow::sizeSidePage(QWidget *page, int pageWidth)
-{
-    // Tailles données pour chaque page du séparateur (les cachées comptent aussi).
-    const int width = m_editorSplitter->width();
-    QList<int> sizes(m_editorSplitter->count(), 0);
-    // Fenêtre rétrécie entre-temps : les éditeurs gardent au moins un cinquième.
-    const int side = pageWidth > 0 ? std::min(pageWidth, width * 4 / 5) : width - width * 3 / 5;
-    sizes[0] = width - side - m_editorSplitter->handleWidth();
-    sizes[m_editorSplitter->indexOf(page)] = side;
-    m_editorSplitter->setSizes(sizes);
-}
-
-void MainWindow::hideSidePages(const QWidget *keep)
-{
-    bool hadFocus = false;
-    for (QWidget *page : std::initializer_list<QWidget *>{m_results, m_gitGraph, m_gitChanges, m_aiResult, m_markdown,
-                                                        m_terminal}) {
-        if (!page || page == keep || page->isHidden())
-            continue;
-        hadFocus = hadFocus || page->isAncestorOf(QApplication::focusWidget());
-        if (page == m_results)
-            m_search->closeResults();   // arrête aussi la recherche
-        else
-            page->hide();
-    }
-    if (hadFocus)
-        focusEditor();
-}
-
-GitGraphView *MainWindow::ensureGitGraph()
-{
-    if (m_gitGraph)
-        return m_gitGraph;
-    m_gitGraph = new GitGraphView(m_editorSplitter);
-    RoundedPanel::install(m_gitGraph);
-    m_editorSplitter->addWidget(m_gitGraph);
-    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_gitGraph), 2);
-    m_gitGraph->hide();
-    m_gitGraph->setTheme(Theme::byName(m_config->themeName()));
-    connect(m_gitGraph, &GitGraphView::closeRequested, this, &MainWindow::closeGitGraph);
-    connect(m_gitGraph, &GitGraphView::message, this, [this](const QString &text) { flash(text, MessageTime::Short); });
-    return m_gitGraph;
-}
-
-GitChangesView *MainWindow::ensureGitChanges()
-{
-    if (m_gitChanges)
-        return m_gitChanges;
-    m_gitChanges = new GitChangesView(m_editorSplitter);
-    RoundedPanel::install(m_gitChanges);
-    m_editorSplitter->addWidget(m_gitChanges);
-    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_gitChanges), 2);
-    m_gitChanges->hide();
-    m_gitChanges->setTheme(Theme::byName(m_config->themeName()));
-    connect(m_gitChanges, &GitChangesView::closeRequested, this, &MainWindow::closeGitChanges);
-    connect(m_gitChanges, &GitChangesView::message, this, [this](const QString &text) { flash(text, MessageTime::Short); });
-    connect(m_gitChanges, &GitChangesView::errorOccurred, this,
-            [this](const QString &error) { flash(tr("Git : %1").arg(error), MessageTime::Long); });
-    connect(m_gitChanges, &GitChangesView::openRequested, this,
-            [this](const QString &path, int line) { openFileAt(path, {line, 1}); });
-    connect(m_gitChanges, &GitChangesView::repositoryChanged, this, [this] {
-        if (m_git)
-            m_git->refresh();
-    });
-    return m_gitChanges;
-}
-
-void MainWindow::toggleGitChanges()
-{
-    if (m_gitChanges && m_gitChanges->isVisible()) {
-        closeGitChanges();
-        return;
-    }
-    if (!m_git || !m_git->isRepository()) {
-        flash(tr("Pas de dépôt Git dans le dossier ouvert"), MessageTime::Short);
-        return;
-    }
-    GitChangesView *page = ensureGitChanges();
-    page->setDir(m_git->topLevel());
-    page->reload();
-    hideSidePages(page);
-    page->show();
-    sizeSidePage(page);
-    page->focusList();
-}
-
-void MainWindow::closeGitChanges()
-{
-    if (!m_gitChanges)
-        return;
-    const bool hadFocus = m_gitChanges->isAncestorOf(QApplication::focusWidget());
-    m_gitChanges->hide();
-    if (hadFocus)
-        focusEditor();
-}
-
-MarkdownView *MainWindow::ensureMarkdown()
-{
-    if (m_markdown)
-        return m_markdown;
-    m_markdown = new MarkdownView(m_editorSplitter);
-    RoundedPanel::install(m_markdown);
-    m_editorSplitter->addWidget(m_markdown);
-    m_editorSplitter->setStretchFactor(m_editorSplitter->indexOf(m_markdown), 2);
-    m_markdown->hide();
-    m_markdown->setTheme(Theme::byName(m_config->themeName()));
-    connect(m_markdown, &MarkdownView::closeRequested, this, &MainWindow::closeMarkdown);
-    connect(m_markdown, &MarkdownView::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
-    connect(m_markdown, &MarkdownView::openRequested, this, &MainWindow::openFile);
-    connect(m_markdown, &MarkdownView::externalRequested, this, [](const QUrl &url) { QDesktopServices::openUrl(url); });
-    return m_markdown;
-}
-
-void MainWindow::toggleMarkdown()
-{
-    if (m_markdown && m_markdown->isVisible()) {
-        closeMarkdown();
-        return;
-    }
-    EditorTab *editor = m_tabs->currentEditor();
-    if (!MarkdownView::supports(editor)) {
-        flash(tr("L'onglet courant n'est pas du Markdown"), MessageTime::Short);
-        return;
-    }
-    // Le focus reste à l'éditeur : l'aperçu suit la frappe.
-    MarkdownView *page = ensureMarkdown();
-    hideSidePages(page);
-    page->show();
-    sizeSidePage(page);
-    page->setEditor(nullptr, {});   // cachée par une autre page : texte peut-être ancien
-    page->setEditor(editor, m_projectDir);
-}
-
-void MainWindow::closeMarkdown()
-{
-    if (!m_markdown)
-        return;
-    const bool hadFocus = m_markdown->isAncestorOf(QApplication::focusWidget());
-    m_markdown->hide();
-    m_markdown->setEditor(nullptr, {});
-    if (hadFocus)
-        focusEditor();
-}
-
-void MainWindow::followMarkdown(EditorTab *current)
-{
-    if (!m_markdown || m_markdown->isHidden())
-        return;
-    if (MarkdownView::supports(current))
-        m_markdown->setEditor(current, m_projectDir);
-    else if (!m_tabs->editors().contains(m_markdown->editor()))
-        closeMarkdown();
-}
-
 void MainWindow::revertHunk()
 {
     flash(m_gitGutter->revertHunk() ? tr("Bloc rétabli (ctrl-z pour revenir)") : tr("Aucun changement Git sous le curseur"),
           MessageTime::Short);
 }
 
-void MainWindow::toggleGitGraph()
+void MainWindow::connectSidePages()
 {
-    if (m_gitGraph && m_gitGraph->isVisible()) {
-        closeGitGraph();
-        return;
-    }
-    if (!m_git || !m_git->isRepository()) {
-        flash(tr("Pas de dépôt Git dans le dossier ouvert"), MessageTime::Short);
-        return;
-    }
-    GitGraphView *graph = ensureGitGraph();
-    graph->setDir(m_git->topLevel());
-    updateWorkingChanges();
-    graph->reload();
-    hideSidePages(graph);
-    graph->show();
-    sizeSidePage(graph);
-    graph->focusList();
+    connect(m_sidePages, &SidePages::focusReleased, this, &MainWindow::focusEditor);
+    connect(m_gitPages, &GitPages::message, this, &MainWindow::flash);
+    connect(m_gitPages, &GitPages::openRequested, this,
+            [this](const QString &path, int line) { openFileAt(path, {line, 1}); });
+    connect(m_terminalPage, &TerminalPage::message, this, &MainWindow::flash);
+    connect(m_terminalPage, &TerminalPage::editorFocusRequested, this, &MainWindow::focusEditor);
+    connect(m_terminalPage, &TerminalPage::outputReceived, this, [this] {
+        if (!m_gitPulse->isActive())
+            m_gitPulse->start();
+    });
+    connect(m_markdownPreview, &MarkdownPreview::message, this, &MainWindow::flash);
+    connect(m_aiActions, &AiActions::message, this, &MainWindow::flash);
 }
 
-void MainWindow::closeGitGraph()
+GitChangesView *MainWindow::gitChanges() const
 {
-    if (!m_gitGraph)
-        return;
-    const bool hadFocus = m_gitGraph->isAncestorOf(QApplication::focusWidget());
-    m_gitGraph->hide();
-    if (hadFocus)
-        focusEditor();
+    return m_gitPages->changes();
 }
 
-void MainWindow::onGitChanged()
+GitGraphView *MainWindow::gitGraph() const
 {
-    if (m_gitChanges) {
-        m_gitChanges->setDir(m_git->topLevel());   // autre projet : jamais le dépôt d'avant
-        if (!m_git->isRepository())
-            closeGitChanges();
-    }
-    if (!m_gitGraph || m_gitGraph->isHidden())
-        return;
-    if (!m_git->isRepository()) {
-        m_gitGraph->setDir({});
-        closeGitGraph();
-        return;
-    }
-    m_gitGraph->setDir(m_git->topLevel());
-    updateWorkingChanges();
-    m_gitGraph->reload();
+    return m_gitPages->graph();
 }
 
-void MainWindow::updateWorkingChanges()
+TerminalPanel *MainWindow::terminalPanel() const
 {
-    const GitRepository::Status &status = m_git->status();
-    const bool present = std::any_of(status.files.cbegin(), status.files.cend(),
-                                     [](const GitRepository::FileStatus &f) { return f.index != '!'; });
-    m_gitGraph->setWorkingChanges(present, status.oid);
+    return m_terminalPage->panel();
 }
 
-void MainWindow::showTerminal()
+MarkdownView *MainWindow::markdownView() const
 {
-    TerminalPanel *terminal = ensureTerminal();
-    hideSidePages(terminal);
-    // Largeur gardée d'une fois à l'autre : rétréci, le terminal couperait ses lignes.
-    if (terminal->isHidden()) {
-        terminal->show();
-        sizeSidePage(terminal, terminal->terminalWidth());
-    }
-    if (!terminal->isRunning()) {
-        const QString dir = currentFolder();
-        terminal->start(dir.isEmpty() ? QDir::homePath() : dir);
-    }
-    terminal->focusTerminal();
+    return m_markdownPreview->view();
 }
 
-void MainWindow::runScript()
+AiCommenter *MainWindow::aiCommenter() const
 {
-    EditorTab *editor = m_tabs->currentEditor();
-    auto supported = [this, editor] {
-        if (editor && ScriptRunner::supports(editor->language()))
-            return true;
-        flash(tr("Exécution : fichiers Python et Bash seulement"), MessageTime::Short);
-        return false;
-    };
-    if (!supported())
-        return;
-    if (editor->isModified() || editor->isUntitled() || !QFileInfo::exists(editor->filePath())) {
-        // Enregistré sous un autre nom : le langage a pu changer.
-        if (!m_tabs->save(editor) || !supported())
-            return;
-    }
-    const std::optional<QString> command =
-        ScriptRunner::command(editor->language(), editor->filePath(), editor->text(0).trimmed(), m_projectDir);
-    if (!command) {
-        flash(tr("Script non lancé : caractère de contrôle dans son nom ou sa ligne #!"), MessageTime::Long);
-        return;
-    }
-    showTerminal();
-    if (!m_terminal->run(*command))
-        flash(tr("Terminal occupé : script non lancé"), MessageTime::Normal);
+    return m_aiActions->commenter();
 }
 
-void MainWindow::toggleTerminal()
+AiReviewer *MainWindow::aiReviewer() const
 {
-    if (m_terminal && m_terminal->isVisible()) {
-        const bool hadFocus = m_terminal->hasTerminalFocus();
-        m_terminal->hide();
-        if (hadFocus)
-            focusEditor();
-    } else {
-        showTerminal();
-    }
+    return m_aiActions->reviewer();
 }
 
-void MainWindow::toggleTerminalFocus()
+AiResultView *MainWindow::aiResultView() const
 {
-    if (m_terminal && m_terminal->isVisible() && m_terminal->hasTerminalFocus())
-        focusEditor();
-    else
-        showTerminal();
+    return m_aiActions->resultView();
 }
 
 void MainWindow::focusEditor()
@@ -1530,15 +1191,10 @@ void MainWindow::applyConfig()
     m_findBar->setTheme(theme);
     m_results->setTheme(theme);
     m_fileTree->setTheme(theme);
-    if (m_gitGraph)
-        m_gitGraph->setTheme(theme);
-    if (m_gitChanges)
-        m_gitChanges->setTheme(theme);
-    if (m_aiResult)
-        m_aiResult->setTheme(theme);
-    if (m_markdown)
-        m_markdown->setTheme(theme);
-    m_keymapWarnings = m_keymap->apply(m_config->keymap());   // puis applyTerminalSettings
+    m_gitPages->applyTheme(theme);
+    m_aiActions->applyTheme(theme);
+    m_markdownPreview->applyTheme(theme);
+    m_keymapWarnings = m_keymap->apply(m_config->keymap());   // puis réglages du terminal
     m_aiIndicator->setSettings(m_config->ai());
 }
 

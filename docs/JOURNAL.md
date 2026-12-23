@@ -1713,3 +1713,10 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
   gardent que lire, écrire et commandes. `NotebookSpace::updatePage` remplace `updateDrawing` et `updateTodo`.
 - Une liste de tâches illisible à l'ouverture est maintenant annoncée, comme un dessin.
 - Transferts : message quand la file est pleine (100 000), au lieu d'ignorer le reste sans rien dire.
+
+## 2026-12-23 — `MainWindow` allégée de ses pages de droite (branche `applis`)
+
+**Fait**
+- `SidePages` : une page visible à la fois, largeur, focus rendu ; commun à la fenêtre et au cahier.
+- `GitPages`, `TerminalPage`, `MarkdownPreview`, `AiActions` (`src/app`) : chaque page de droite avec ses commandes, sorties
+  de `MainWindow`. Celle-ci ne garde que le branchement. Comportement inchangé.
