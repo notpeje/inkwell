@@ -4,6 +4,35 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.8.0 — 2026-12-23
+
+Deux applis rejoignent le code et le cahier : les transferts de fichiers et le mail. Toutes deux sont neuves :
+les essayer d'abord sur des fichiers et une boîte sans enjeu.
+
+**Nouveau**
+- Une barre à gauche passe du code au cahier, aux transferts et au mail (`alt-shift-c`, `ctrl-shift-n`, `alt-shift-t`,
+  `alt-shift-m`). `"appBar": false` la cache.
+- Transferts en SFTP, FTPS ou FTP : deux volets, dossiers compris, file d'attente. Un fichier distant s'ouvre dans
+  l'éditeur et repart au serveur à chaque enregistrement. Serveurs à décrire dans `servers` de `config.json`.
+- Mail : une boîte, lue en IMAP, envoi en SMTP. Lire, filtrer, écrire, répondre, joindre, mettre à la corbeille.
+  Compte à décrire dans `mail` de `config.json`.
+- Une couleur par appli, à choisir d'un clic dans la barre d'état ; la couleur libre reste lisible.
+- La version d'Inkwell est affichée en bas à droite.
+
+**Correctifs**
+- Disque plein : « Tout remplacer » dans un dossier ne tronque plus les fichiers, et une copie de secours incomplète
+  ne remplace plus la bonne.
+- Plantage possible en fermant la fenêtre pendant une réponse de l'IA.
+- Recherche dans un fichier minifié : beaucoup moins de mémoire. Fichier plein d'erreurs soulignées et longues listes
+  de tâches : plus de blocage.
+- Une liste de tâches illisible est annoncée et montrée comme texte.
+- Réécriture par l'IA lancée depuis les résultats de recherche : l'aperçu ne s'ouvre plus à côté.
+
+**Sécurité**
+- Les mots de passe des serveurs et du mail sont écrits en clair dans `config.json` : « Mes serveurs… » et « Mon
+  compte… » le réservent à son propriétaire, et un avertissement s'affiche si d'autres peuvent le lire. Ne pas le publier.
+- FTP simple : mot de passe et fichiers passent en clair sur le réseau. Préférer SFTP ou FTPS.
+
 ## v0.7.1 — 2026-12-19
 
 **Correctifs**

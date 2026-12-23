@@ -87,7 +87,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 1.5rem 3rem;color:var(--dim)}
 <body>
 <header class="hero">
   <div class="name">@@SVG@@<h1>Inkwell</h1></div>
-  <p class="lead">Un éditeur de code léger pour Linux, avec les raccourcis de Pulsar, Git, un terminal et un cahier de notes. Il se lance avec <code>ik</code>.</p>
+  <p class="lead">Un éditeur de code léger pour Linux, avec les raccourcis de Pulsar, Git, un terminal, un cahier de notes, les transferts de fichiers et le mail. Il se lance avec <code>ik</code>.</p>
   <fieldset class="themes"><legend>Essayer un thème</legend>
     <label><input type="radio" name="t" value="encre">Encre</label>
     <label><input type="radio" name="t" value="papier">Papier</label>
@@ -99,7 +99,7 @@ footer{max-width:1180px;margin:0 auto;padding:0 1.5rem 3rem;color:var(--dim)}
 
 <div class="layout">
 <nav aria-label="Sommaire">
-<a href="#installer">Installer</a><a href="#ouvrir">Ouvrir un projet</a><a href="#trouver">Aller quelque part</a><a href="#ecrire">Écrire plus vite</a><a href="#chercher">Chercher, remplacer</a><a href="#executer">Exécuter un script</a><a href="#git">Relire et commiter</a><a href="#markdown">Écrire du Markdown</a><a href="#cahier">Prendre des notes</a><a href="#ia">Interroger une IA</a><a href="#perdre">Ne rien perdre</a><a href="#regler">Régler Inkwell</a><a href="#raccourcis">Tous les raccourcis</a>
+<a href="#installer">Installer</a><a href="#ouvrir">Ouvrir un projet</a><a href="#trouver">Aller quelque part</a><a href="#ecrire">Écrire plus vite</a><a href="#chercher">Chercher, remplacer</a><a href="#executer">Exécuter un script</a><a href="#git">Relire et commiter</a><a href="#markdown">Écrire du Markdown</a><a href="#cahier">Prendre des notes</a><a href="#transferts">Transférer des fichiers</a><a href="#mail">Lire ses mails</a><a href="#ia">Interroger une IA</a><a href="#perdre">Ne rien perdre</a><a href="#regler">Régler Inkwell</a><a href="#raccourcis">Tous les raccourcis</a>
 </nav>
 <main>
 
@@ -107,10 +107,11 @@ footer{max-width:1180px;margin:0 auto;padding:0 1.5rem 3rem;color:var(--dim)}
 <p>Avec le paquet <code>.deb</code>, sur Debian 13 ou Ubuntu (amd64) :</p>
 <pre><code>sudo apt install ./inkwell_<span class="s">X.Y.Z</span>_amd64.deb
 ik --doctor</code></pre>
-<p><code>ik --doctor</code> vérifie l'installation et dit ce qui manque. Trois outils facultatifs ajoutent des fonctions :</p>
+<p><code>ik --doctor</code> vérifie l'installation et dit ce qui manque. Quatre outils facultatifs ajoutent des fonctions :</p>
 <div class="table"><table class="keys"><tbody>
 <tr><td><code>ruff</code></td><td>souligne les erreurs en Python (<code>pipx install ruff</code>)</td></tr>
 <tr><td><code>shellcheck</code></td><td>souligne les erreurs en Bash (installé d'office avec le paquet)</td></tr>
+<tr><td><code>curl</code></td><td>transfère les fichiers et envoie les mails (installé d'office avec le paquet)</td></tr>
 <tr><td><code>gnupg</code></td><td>exporte le cahier en un seul fichier chiffré</td></tr>
 </tbody></table></div>
 <p>Pour compiler depuis les sources, voir le <code>README.md</code> du projet.</p>
@@ -124,10 +125,11 @@ ik a.py:42          <span class="c"># un fichier, à la ligne 42</span></code></
 <p>Dans la fenêtre, <kbd>ctrl-o</kbd> ouvre un fichier et <kbd>ctrl-shift-o</kbd> un dossier.</p>
 <h3>La fenêtre</h3>
 <ul>
+<li><strong>Tout à gauche</strong>, la barre des applis : code, cahier, transferts et mail. <code>"appBar": false</code> la cache.</li>
 <li><strong>À gauche</strong>, les fichiers du projet. <kbd>ctrl-\</kbd> les cache. <kbd>f2</kbd> renomme, <kbd>suppr</kbd> met à la corbeille, le clic droit crée un fichier ou un dossier.</li>
 <li><strong>Au milieu</strong>, les onglets. <kbd>ctrl-tab</kbd> revient au dernier utilisé, <kbd>ctrl-w</kbd> ferme.</li>
 <li><strong>À droite</strong>, une page à la fois : terminal, résultats de recherche, Git ou aperçu Markdown.</li>
-<li><strong>En bas</strong>, la barre d'état. Les fins de ligne, l'encodage, le langage, la branche Git et le thème s'y changent d'un clic.</li>
+<li><strong>En bas</strong>, la barre d'état. Les fins de ligne, l'encodage, le langage, la branche Git et le thème s'y changent d'un clic. La version d'Inkwell est tout au bout.</li>
 </ul>
 <p>Le menu est derrière le bouton ☰, ou la touche <kbd>alt</kbd>.</p>
 </section>
@@ -250,6 +252,24 @@ ik a.py:42          <span class="c"># un fichier, à la ligne 42</span></code></
 <h3>Protéger le cahier</h3>
 <p>Inkwell ne chiffre pas le cahier : les notes sont des fichiers Markdown ordinaires. Pour les protéger, chiffrer le disque (LUKS, proposé à l'installation de Debian et d'Ubuntu) et verrouiller l'écran en partant.</p>
 <p>Pour une sauvegarde ou un autre ordinateur, « Exporter le cahier (chiffré)… » en fait un seul fichier <code>.tar.gpg</code>, protégé par une phrase de passe gardée nulle part. « Importer un cahier exporté… » le remet en place et garde l'ancien cahier à côté. Sans Inkwell : <code>gpg -d cahier.tar.gpg | tar -x</code>.</p>
+</section>
+
+<section id="transferts"><h2>Transférer des fichiers</h2>
+<p class="note">Disponible à partir de la version 0.8.0.</p>
+<p><kbd>alt-shift-t</kbd> ouvre les transferts : l'ordinateur d'un côté, le serveur de l'autre, la file d'attente dessous. Les dossiers passent entiers. Un fichier du serveur s'ouvre dans l'éditeur et repart à chaque enregistrement.</p>
+<p>Chaque serveur est décrit dans <code>config.json</code> :</p>
+<pre><code><span class="k">"servers"</span>: [
+  { <span class="k">"name"</span>: <span class="s">"Mon site"</span>, <span class="k">"protocol"</span>: <span class="s">"sftp"</span>, <span class="k">"host"</span>: <span class="s">"exemple.fr"</span>,
+    <span class="k">"user"</span>: <span class="s">"moi"</span>, <span class="k">"keyFile"</span>: <span class="s">"~/.ssh/id_ed25519"</span> }
+]</code></pre>
+<p>Protocoles : <code>sftp</code> (conseillé), <code>ftps</code>, ou <code>ftp</code>, où tout passe en clair.</p>
+</section>
+
+<section id="mail"><h2>Lire ses mails</h2>
+<p class="note">Disponible à partir de la version 0.8.0.</p>
+<p><kbd>alt-shift-m</kbd> ouvre le mail : dossiers, liste et message, montré en texte brut. On y répond, on joint des fichiers, on met à la corbeille. Rien ne se connecte avant d'ouvrir cette page.</p>
+<p>Le compte se règle dans la section <code>mail</code> de <code>config.json</code> : une seule boîte, lue en IMAP, envoi en SMTP. Avec Gmail, il faut un mot de passe d'application ; Outlook.com n'est pas géré.</p>
+<p>Les mots de passe des serveurs et du mail sont en clair dans <code>config.json</code> : ne pas publier ce fichier.</p>
 </section>
 
 <section id="ia"><h2>Interroger une IA</h2>

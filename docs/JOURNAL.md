@@ -1732,3 +1732,12 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - Correctif : l'aperçu se rouvrait à côté de la réécriture par l'IA lancée depuis les résultats de recherche.
 - Tests sous ASan et UBSan pour le cahier : aucune alerte.
 - Captures de la présentation refaites.
+
+## 2026-12-23 — Publication de la version 0.8.0
+
+**Fait**
+- Branche `applis` fusionnée dans `main` : barre des applis, transferts, mail, couleurs, audit et découpage du code.
+- Page de présentation : transferts, mail, barre des applis.
+
+**Reste à faire**
+- Essais à la main avec de vrais serveurs et une vraie boîte ; `/audit-securite` sur `src/mail` et `src/transfer`.
