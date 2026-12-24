@@ -39,7 +39,7 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # QT_WARN_DEPRECATED_UP_TO : signale aussi ce que Qt ne dépréciera que plus tard.
       - name: Compilation

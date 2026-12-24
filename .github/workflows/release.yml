@@ -30,7 +30,7 @@ jobs:
             libqscintilla2-qt6-dev libqtermwidget-dev libgl-dev \
             desktop-file-utils dpkg-dev file git ca-certificates
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
 
@@ -65,7 +65,7 @@ jobs:
           test -s notes.md || echo "Inkwell $TAG" > notes.md
           cat notes.md
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
           name: Inkwell ${{ env.TAG }}

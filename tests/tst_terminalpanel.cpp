@@ -21,6 +21,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QKeyEvent>
+#include <QApplication>
 #include <QSignalSpy>
 #include <QSplitter>
 #include <QTemporaryDir>
@@ -157,6 +158,33 @@ private Q_SLOTS:
         QVERIFY(panel->isRunning());
         QVERIFY(panel->isVisible());
         QVERIFY(shellRuns(panel, project.path(), QStringLiteral("b.txt")));
+    }
+
+    // Tué ou en échec : la fin est annoncée une fois, sans boîte de dialogue (QTermWidget 2.5).
+    void finBrutale()
+    {
+        QTemporaryDir tmp;
+        TerminalPanel panel;
+        panel.show();
+        QSignalSpy finished(&panel, &TerminalPanel::shellFinished);
+        const QString shell = QStringLiteral("/bin/sh");
+        for (const char *command : {"kill -9 $$", "exit 3", "exit 0"}) {
+            finished.clear();
+            panel.startProgram(tmp.path(), shell, {QStringLiteral("-c"), QLatin1String(command)});
+            QTRY_VERIFY2(!panel.isRunning(), command);
+            QVERIFY(!QApplication::activeModalWidget());
+            QTest::qWait(400);   // deux voies annoncent la fin : une seule compte
+            QCOMPARE(finished.count(), 1);
+        }
+        finished.clear();
+        TerminalSettings settings;
+        settings.shell = shell;
+        panel.applySettings(settings, EditorSettings(), Theme::dark());
+        panel.start(tmp.path());
+        QVERIFY(panel.isRunning());
+        QVERIFY(panel.run(QStringLiteral("kill -9 $$")));
+        QTRY_COMPARE(finished.count(), 1);
+        QVERIFY(!panel.isRunning() && !QApplication::activeModalWidget());
     }
 
     void suitLeDossierOuvert()

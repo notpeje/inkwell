@@ -103,6 +103,7 @@ private:
     // Terminal prêt à lancer, à la place d'un éventuel programme terminé.
     void create(const QString &dir);
     void launch();
+    void dropTerminal();
     void watchExit();
     static constexpr int ExitDelay = 200;
     void applyLook();

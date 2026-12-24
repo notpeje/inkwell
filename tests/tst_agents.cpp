@@ -21,6 +21,9 @@
 #include "ui/AppBar.h"
 #include "ui/AppButton.h"
 
+#include <qtermwidget.h>
+
+#include <QBuffer>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -254,6 +257,32 @@ private Q_SLOTS:
             const Theme terminal = AgentRuns::terminalTheme(theme);
             QVERIFY2(terminal.panelBackground.lightness() <= theme.background.lightness(), id);
             QVERIFY(terminal.name != theme.name);
+        }
+    }
+
+    // Fini, échoué ou arrêté : ce qu'il a écrit reste à l'écran.
+    void reponseGardee()
+    {
+        QStackedWidget stack;
+        stack.resize(600, 300);
+        stack.show();
+        AgentRuns runs(&stack);
+        const QString dir = folder(QStringLiteral("d"));
+        const QString agent = QStringLiteral("/a.md");
+        for (const char *end : {"exit 0", "exit 3", "kill -9 $$"}) {
+            const QString program = write(QStringLiteral("bin/bref"), QByteArray("#!/bin/sh\necho Une seule phrase.\n") + end + "\n");
+            QFile::setPermissions(program, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+            runs.setProgram(program);
+            QCOMPARE(runs.start(agent, QStringLiteral("a"), dir, QStringLiteral("x")), QString());
+            QTRY_COMPARE(runs.state(agent, dir), State::Done);
+            QTest::qWait(300);
+            auto *term = runs.terminal(agent, dir)->findChild<QTermWidget *>();
+            QVERIFY(term && term->focusProxy());
+            QVERIFY2(term->isVisible() && term->focusProxy()->isVisible(), end);   // l'affichage lui-même
+            QBuffer text;
+            QVERIFY(text.open(QIODevice::ReadWrite));
+            term->saveHistory(&text);
+            QVERIFY2(text.data().contains("Une seule phrase."), end);
         }
     }
 

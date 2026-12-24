@@ -14,6 +14,7 @@
 #include <csignal>
 #include <sys/syscall.h>
 #include <unistd.h>
+#include <utility>
 
 TerminalPanel::TerminalPanel(QWidget *parent)
     : QWidget(parent)
@@ -30,6 +31,17 @@ TerminalPanel::~TerminalPanel()
     // Un programme lancé ici ne survit pas à sa fenêtre, même s'il ignore la fin de son terminal.
     if (const int pid = m_keepsOutput && isRunning() ? m_term->getShellPID() : 0; pid > 0)
         ::kill(pid, SIGKILL);
+    dropTerminal();
+}
+
+void TerminalPanel::dropTerminal()
+{
+    if (!m_term)
+        return;
+    // Détruit, il peut encore annoncer sa fin : elle ne concerne plus personne.
+    m_term->disconnect(this);
+    m_display = nullptr;
+    delete std::exchange(m_term, nullptr);
 }
 
 QString TerminalPanel::shellProgram(const TerminalSettings &settings)
@@ -101,7 +113,7 @@ void TerminalPanel::stop()
 
 void TerminalPanel::create(const QString &dir)
 {
-    delete m_term;   // programme terminé
+    dropTerminal();   // programme terminé
     m_ended = false;
     m_term = new QTermWidget(0, this);   // 0 : lancé par launch(), une fois réglé
     m_term->setWorkingDirectory(dir);
@@ -125,7 +137,13 @@ void TerminalPanel::launch()
     // L'affichage reçoit le focus et les frappes (focus proxy du QTermWidget).
     m_display = m_term->focusProxy() ? m_term->focusProxy() : m_term;
     m_display->installEventFilter(this);
-    connect(m_term, &QTermWidget::finished, this, &TerminalPanel::onFinished);
+    // Sans cela, QTermWidget 2.5 ouvre une boîte de dialogue quand un programme est tué ou échoue.
+    // Il n'annonce plus alors la fin que par son titre.
+    m_term->setAutoClose(false);
+    connect(m_term, &QTermWidget::titleChanged, this, [this] {
+        if (isRunning() && m_term->getShellPID() <= 0)
+            onFinished();
+    });
     connect(m_term, &QTermWidget::receivedData, this, [this] {
         m_hasOutput = true;
         Q_EMIT outputReceived();
@@ -136,7 +154,7 @@ void TerminalPanel::launch()
 
 void TerminalPanel::watchExit()
 {
-    // QTermWidget se tait quand le programme est tué par un signal : on surveille aussi le processus.
+    // Le processus lui-même, quoi qu'en dise QTermWidget d'une version à l'autre.
     const int pid = m_term->getShellPID();
     const int fd = pid > 0 ? static_cast<int>(::syscall(SYS_pidfd_open, pid, 0)) : -1;
     if (fd < 0)
@@ -145,7 +163,7 @@ void TerminalPanel::watchExit()
     connect(notifier, &QObject::destroyed, [fd] { ::close(fd); });
     connect(notifier, &QSocketNotifier::activated, this, [this, notifier] {
         notifier->setEnabled(false);
-        // Le temps de lire ses dernières lignes et de recevoir finished(), s'il vient.
+        // Le temps de lire ses dernières lignes.
         QTimer::singleShot(ExitDelay, notifier, [this] { onFinished(); });
     });
 }
@@ -186,8 +204,8 @@ void TerminalPanel::onFinished()
     if (m_display)
         m_display->removeEventFilter(this);
     m_display = nullptr;
-    if (m_term)
-        m_term->deleteLater();
+    m_term->disconnect(this);
+    m_term->deleteLater();
     m_term = nullptr;
     Q_EMIT shellFinished();
 }

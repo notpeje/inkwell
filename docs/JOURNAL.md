@@ -1806,3 +1806,13 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Décisions**
 - Un test qui passe par `MainWindow` ne doit rien faire qui puisse échouer selon la machine : ses erreurs sont modales.
+
+## 2026-12-24 — Compatibilité avec QTermWidget 2.5 (Debian testing)
+
+**Fait**
+- Correctif : la réponse d'un agent disparaissait dès qu'il avait fini (QTermWidget ferme son affichage à la fin du
+  programme) ; elle reste maintenant à l'écran, qu'il réussisse, échoue ou soit arrêté.
+- Correctif : avec QTermWidget 2.5 (Debian testing), arrêter un agent ou perdre brutalement un shell ouvrait une boîte de
+  dialogue. `TerminalPanel` suit maintenant lui-même la fin des programmes (`setAutoClose(false)`).
+- Vérifié contre la 2.1 (Debian 13) et la 2.5, compilée à part avec le Qt de Debian 13.
+- Workflows : `actions/checkout@v7` et `softprops/action-gh-release@v3` (Node.js 24).
