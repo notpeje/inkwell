@@ -3,7 +3,8 @@
 Éditeur de code graphique léger inspiré de Pulsar/Atom, en C++20, Qt 6 Widgets et
 QScintilla. Exécutable : `ik`. Licence GPL-3.0.
 
-Présentation et guide d'utilisation : [`docs/presentation.html`](docs/presentation.html), à ouvrir dans un navigateur.
+**Présentation et guide d'utilisation : <https://notpeje.github.io/inkwell/>** (la même page, lisible sans réseau :
+[`docs/presentation.html`](docs/presentation.html)).
 
 Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xrdp, X forwarding).
 

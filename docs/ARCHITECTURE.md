@@ -626,17 +626,20 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   rien n'est envoyé. Les deux commandes sont grisées ensemble.
 
 ## Dépôt et publication
-- Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Privé ; passage en public non prévu pour l'instant.
+- Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Public depuis le 2026-12-24.
 - Identité des commits fixée dans la config git **locale** du dépôt :
   `notpeje <3115145+notpeje@users.noreply.github.com>` (adresse masquée de GitHub).
-- Règles, puisque tout l'historique sera public :
+- Site : <https://notpeje.github.io/inkwell/> (GitHub Pages). `.github/workflows/pages.yml` y met seulement
+  `docs/presentation.html` et son image d'aperçu, quand ils changent sur `main` ; le reste de `docs/` n'y est pas.
+- Failles : signalement privé sur GitHub (`SECURITY.md`). `main` protégée contre le push forcé et la suppression.
+- Règles, puisque tout l'historique est public :
   - aucun secret, jeton, mot de passe, adresse e-mail ou chemin personnel dans les fichiers
     suivis, les messages de commit, les tests ou la documentation ;
   - exemples de chemins génériques dans les tests (`/home/u/…`) ;
   - fichiers locaux hors du dépôt : `build/`, `.claude/settings.local.json` et autres
     réglages personnels (`.gitignore`) ; `tests/local.valide` ne contient qu'une date et
     une empreinte ;
-  - avant chaque push et avant le passage en public : recherche dans tout l'historique
+  - avant chaque push : recherche dans tout l'historique
     (`git grep … $(git rev-list --all)`) et contrôle des auteurs (`git log --format='%an <%ae>'`).
 - Versions : skill `/release` (`.claude/skills/release`) → bump de `VERSION` dans
   `CMakeLists.txt`, section `## vX.Y.Z — date` dans `docs/CHANGELOG.md`, validation, commit,

@@ -1846,3 +1846,16 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 **Fait**
 - `ThemeCatalog::defaultId()` = `encre`, au lieu de `dracula` : config neuve, clé absente ou nom inconnu. Une config qui
   nomme déjà son thème ne change pas.
+
+## 2026-12-24 — Dépôt public et site
+
+**Fait**
+- Historique relu avant l'ouverture : ni secret, ni donnée personnelle, auteurs et tags à l'adresse masquée.
+- Dépôt public ; détection de secrets avec blocage au push, signalement privé des failles (`SECURITY.md`), `main`
+  protégée contre le push forcé et la suppression. Branche `applis`, déjà dans `main`, supprimée de GitHub.
+- Site <https://notpeje.github.io/inkwell/> : la page de présentation, mise en ligne par `.github/workflows/pages.yml`.
+- Page : boutons « Télécharger » (dernière Release) et « Code source », description et image d'aperçu du lien partagé.
+
+**Décisions**
+- Seule la page est publiée, pas tout `docs/` : le journal et la feuille de route n'ont rien à faire sur le site.
+- « Télécharger » mène à la dernière Release et non au fichier `.deb`, absent le temps que GitHub le construise.

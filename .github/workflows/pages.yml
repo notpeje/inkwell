@@ -1,0 +1,42 @@
+# Site d'Inkwell (GitHub Pages) : met en ligne la page de présentation et son image d'aperçu.
+# Seulement elles : le reste de docs/ se lit sur GitHub.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/presentation.html
+      - docs/presentation/captures/code-encre.png
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Page et image d'aperçu
+        run: |
+          mkdir site
+          cp docs/presentation.html site/index.html
+          cp docs/presentation/captures/code-encre.png site/apercu.png
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploiement
+        uses: actions/deploy-pages@v5
