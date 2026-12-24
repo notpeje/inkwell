@@ -27,7 +27,9 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
+#include <QJsonDocument>
 #include <QLabel>
+#include <QSet>
 #include <QLineEdit>
 #include <QProcess>
 #include <QPushButton>
@@ -137,6 +139,40 @@ private Q_SLOTS:
         QCOMPARE(file.rules, (QList<AgentRule>{{"edit", "*", "deny"}, {"shell", "*", "ask"}, {"shell", "git diff", "allow"},
                                                {"external_directory", "*", "deny"}, {"edit", "*", "deny"}}));
         QVERIFY(!file.mayLeaveFolder());
+    }
+
+    // Les dossiers opencode donnés en exemple dans la page de présentation.
+    void exemplesDeLaPresentation()
+    {
+        const QDir dir(QStringLiteral(IK_TEST_DATA "/../../docs/presentation/opencode"));
+        const QString everywhere = dir.filePath(QStringLiteral("partout"));
+        const QList<AgentCatalog::Entry> entries = AgentCatalog::scan({}, everywhere)
+                                                   + AgentCatalog::scan(dir.filePath(QStringLiteral("meteo")), everywhere);
+        QStringList agents;
+        int chiefs = 0;
+        QSet<AgentCatalog::Kind> kinds;
+        for (const AgentCatalog::Entry &entry : entries) {
+            kinds << entry.kind;
+            if (entry.kind == AgentCatalog::Kind::Agent)
+                agents << entry.name;
+        }
+        QCOMPARE(agents.size(), 4);
+        QCOMPARE(kinds.size(), 4);   // agents, commandes, skills et réglages
+        for (const AgentCatalog::Entry &entry : entries) {
+            if (entry.name.endsWith(QLatin1String(".json"))) {
+                QFile in(entry.path);
+                QVERIFY2(in.open(QIODevice::ReadOnly) && QJsonDocument::fromJson(in.readAll()).isObject(), qPrintable(entry.path));
+            }
+            if (entry.kind != AgentCatalog::Kind::Agent)
+                continue;
+            const AgentFile &file = entry.agent;
+            QVERIFY2(!file.description.isEmpty() && !file.rules.isEmpty() && !file.rulesUnread, qPrintable(entry.name));
+            QVERIFY2(!file.mayLeaveFolder() && !file.isSubagent(), qPrintable(entry.name));
+            for (const QString &called : file.calls())
+                QVERIFY2(agents.contains(called), qPrintable(entry.name + u' ' + called));
+            chiefs += file.isChief();
+        }
+        QCOMPARE(chiefs, 2);
     }
 
     void reglesAmbigues()

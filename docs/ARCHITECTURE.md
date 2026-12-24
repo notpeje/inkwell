@@ -477,6 +477,8 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **Présentation** : `scripts/presentation.py` assemble `docs/presentation.html` à partir de
   `docs/presentation/` (modèle et captures), de `docs/CONFIG.md` (commandes) et de `ThemeCatalog`.
   Il s'arrête si une commande du code manque dans CONFIG. Lancé par `/release`.
+  La page a une bande par appli, à la couleur de son thème (`BANDS`). `.cut` montre un détail d'une capture de
+  1800 px (`--x --y --w --h`) : à revoir si la scène bouge.
 - **Captures** : `scripts/captures.sh` lance `ik_captures` (`tests/captures`, hors de ctest) sur un projet et un
   cahier de démonstration, dans un faux dossier personnel (`bwrap`, sans réseau). `Scene` met la fenêtre dans l'état
   à montrer, `PaletteReducer` allège l'image. Deux prises du même écran sont identiques (mémoire masquée, dates

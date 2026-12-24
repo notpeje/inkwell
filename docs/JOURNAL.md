@@ -1826,3 +1826,17 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - Consigne d'un agent : QTermWidget y remplace les variables connues (`$HOME`…) par leur valeur ; lu dans son code, à
   confirmer par un test.
 - Essai à la main d'un chef et de ses sous-agents avec un vrai modèle.
+
+## 2026-12-24 — Page de présentation refaite
+
+**Fait**
+- Une vraie présentation avant le mode d'emploi : ouverture avec la commande d'installation, puis une bande par appli
+  (code, cahier, agents) à la couleur de son thème, puis installation, réglages et raccourcis.
+- Captures recadrées sur le détail décrit, sans nouvelle image ; le choix du thème ne change plus que la capture du haut.
+- `scripts/presentation.py` : version, nombre de thèmes et de commandes, police Virgil, espaces insécables.
+- Référence des agents : réglages, règles et deux agents et deux chefs à copier avec leurs réglages, consignes, commande et skill (`docs/presentation/opencode/`), relus par
+  `tst_agents` et montrés dans la capture (`scripts/captures.sh` les reprend). Format vérifié dans la documentation d'opencode 2.
+- Raccourcis essentiels en tête de chaque appli.
+
+**Reste à faire**
+- Lancer les quatre exemples avec opencode et un vrai modèle : seule leur lecture par Inkwell est testée.

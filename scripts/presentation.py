@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Assemble docs/presentation.html, un seul fichier lisible sans réseau.
 
-Écrits à la main : docs/presentation/modele.html (textes, style) et
-docs/presentation/captures/*.png. Repris du dépôt : commandes et raccourcis
-(docs/CONFIG.md), thèmes (ThemeCatalog.cpp), icône. Dans le modèle, @@NOM@@
-est une partie générée et @@nom@@ la capture nom.png.
+Écrits à la main : docs/presentation/modele.html (textes, style),
+docs/presentation/opencode/ (exemples, vérifiés par tst_agents) et docs/presentation/captures/*.png. Repris du dépôt : commandes et raccourcis
+(docs/CONFIG.md), thèmes (ThemeCatalog.cpp), version, icône, police Virgil. Dans le modèle, @@NOM@@
+est une partie générée, @@EX-dossier-chemin@@ un exemple,
+@@TREE-dossier@@ son arborescence et @@nom@@ la capture nom.png.
 
 S'arrête sans rien écrire si une commande du code manque dans docs/CONFIG.md.
 """
@@ -17,7 +18,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "docs/presentation"
 TARGET = ROOT / "docs/presentation.html"
-PAGE_THEMES = ["encre", "papier", "braise", "vice"]   # proposés en haut de la page
+HERO_THEMES = ["encre", "papier", "braise", "vice"]   # proposés sous la capture du haut
+TREE_NOTES = {   # commentaires des arborescences d'exemple
+    "opencode.json": "réglages", "AGENTS.md": "consignes", "agents/": "un fichier par agent",
+    "commands/": "tapées avec / dans opencode", "skills/": "un dossier par skill", ".opencode/": "propre au projet",
+    "revue.md": "agent", "correction.md": "agent", "revue-puis-correction.md": "chef", "tests-au-vert.md": "chef"}
+BANDS = ["encre", "cahier", "agents", "papier"]       # couleurs des bandes de la page
 MENUS = ["Fichier", "Édition", "Sélection", "Rechercher", "Affichage", "—"]
 
 
@@ -66,18 +72,19 @@ def theme_css(theme):
 
 
 def page_css(themes):
-    css = {i: theme_css(themes[i]) for i in PAGE_THEMES}
-    return (f":root{{{css['papier']}}}\n"
-            f"@media(prefers-color-scheme:dark){{:root{{{css['encre']}}}}}\n"
-            + "\n".join(f":root[data-theme={i}]{{{css[i]}}}" for i in PAGE_THEMES))
+    """Une classe par thème de bande ; .notice suit le réglage clair ou sombre du lecteur."""
+    css = {i: theme_css(themes[i]) for i in BANDS}
+    return ("\n".join(f".{i}{{{css[i]}}}" for i in BANDS) + f"\n.notice{{{css['papier']}}}\n"
+            f"@media(prefers-color-scheme:dark){{.notice{{{css['encre']}}}}}")
 
 
 def hero_css():
-    shown = ",".join(f":root[data-theme={i}] .hero .shot img.{i}" for i in PAGE_THEMES)
-    return (".hero .shot img.papier{display:block}\n"
-            "@media(prefers-color-scheme:dark){.hero .shot img.papier{display:none}"
-            ".hero .shot img.encre{display:block}}\n"
-            ":root[data-theme] .hero .shot img{display:none}\n" + shown + "{display:block}")
+    shown = ",".join(f".hero:has([value={i}]:checked) .{i}" for i in HERO_THEMES)
+    return ".hero .shot img{display:none}\n" + shown + "{display:block}"
+
+
+def version():
+    return re.search(r"project\(.*?VERSION ([\d.]+)", read("CMakeLists.txt"), re.S)[1]
 
 
 def capture(name):
@@ -89,7 +96,7 @@ def hero(themes):
     return "".join(
         f'<img class="{i}" alt="Inkwell en thème {themes[i][0]} : arborescence, script Python '
         f'et terminal" width="1800" height="1110" src="{capture("code-" + i)}">'
-        for i in PAGE_THEMES)
+        for i in HERO_THEMES)
 
 
 def swatches(themes):
@@ -136,6 +143,63 @@ def command_rows(commands):
     return rows
 
 
+def example(path):
+    """Fichier à copier, coloré ; le texte copié reste exactement celui du fichier."""
+    text = path.read_text(encoding="utf-8").rstrip("\n")
+    if path.suffix == ".json":
+        shown = re.sub(r'("[^"]*")(:?)', lambda m: f'<span class="{"k" if m[2] else "s"}">{m[1]}</span>{m[2]}',
+                       html.escape(text, quote=False))
+    elif text.startswith("---\n"):
+        _, header, body = text.split("---\n", 2)
+        header = re.sub(r"([\w]+:)( .*)?$",
+                        lambda m: f'<span class="k">{m[1]}</span>'
+                                  f'<span class="{effect_class(m[1], m[2])}">{html.escape(m[2] or "", quote=False)}</span>',
+                        header, flags=re.M)
+        shown = ('<span class="c">---</span>\n' + header + '<span class="c">---</span>\n'
+                 + html.escape(body, quote=False))
+    else:
+        shown = html.escape(text, quote=False)
+    return f'<div class="copy"><pre tabindex="0"><code>{shown}</code></pre></div>'
+
+
+def tree(folder, title):
+    """Arborescence d'un dossier d'exemple, telle qu'elle est dans le dépôt."""
+    lines = [(f'<span class="k">{title}</span>', len(title), "")]
+
+    def walk(directory, indent):
+        # Fichiers d'abord, puis dossiers.
+        entries = sorted(directory.iterdir(), key=lambda p: (p.is_dir(), p.name.lower()))
+        for entry in entries:
+            last = entry is entries[-1]
+            branch = indent + ("└── " if last else "├── ")
+            name = entry.name + ("/" if entry.is_dir() else "")
+            shown = f'<span class="k">{name}</span>' if entry.is_dir() else name
+            lines.append((branch + shown, len(branch + name), TREE_NOTES.get(name, "")))
+            if entry.is_dir():
+                walk(entry, indent + ("    " if last else "│   "))
+
+    walk(folder, "")
+    width = max(size for _, size, _ in lines) + 2
+    return "<pre><code>" + "\n".join(
+        shown + (" " * (width - size) + f'<span class="c"># {note}</span>' if note else "")
+        for shown, size, note in lines) + "</code></pre>"
+
+
+def effect_class(key, value):
+    if key != "effect:":
+        return "s"
+    return "no" if value.strip() == "deny" else "yes"
+
+
+def french_spaces(page):
+    """Espaces insécables devant « : ; ? ! » et dans les guillemets, hors code, script et style."""
+    parts = re.split(r"(<(pre|code|script|style)\b.*?</\2>|<[^>]*>)", page, flags=re.S)
+    for i in range(0, len(parts), 3):   # texte, balise, nom de l'élément sauté
+        parts[i] = re.sub(r" (?=[:;?!»])|(?<=«) ", "\u00a0", parts[i])
+        parts[i + 1:i + 3] = [parts[i + 1], ""] if i + 1 < len(parts) else []
+    return "".join(parts)
+
+
 def main():
     themes = load_themes()
     commands = load_commands()
@@ -146,13 +210,23 @@ def main():
         "HERO": hero(themes),
         "SWATCHES": swatches(themes),
         "KEYS": command_rows(commands),
+        "VERSION": version(),
+        "NTHEMES": str(len(themes)),
+        "NCOMMANDS": str(sum(map(len, commands.values()))),
+        "VIRGIL": base64.b64encode((ROOT / "resources/fonts/Virgil.woff2").read_bytes()).decode(),
         "ICON": base64.b64encode(icon.encode()).decode(),
         "SVG": re.sub(r"<!--.*?-->", "", icon, flags=re.S).replace(
             "<svg ", '<svg aria-hidden="true" '),
     }
+    for folder, title in (("partout", "~/.config/opencode/"), ("meteo", "~/meteo/")):
+        root = SOURCE / "opencode" / folder
+        parts["TREE-" + folder] = tree(root, title)
+        for path in root.rglob("*"):
+            if path.is_file():
+                parts["EX-" + folder + "-" + re.sub(r"\W+", "-", str(path.relative_to(root)))] = example(path)
     template = (SOURCE / "modele.html").read_text(encoding="utf-8")
     page = re.sub(r"@@([\w-]+)@@",
-                  lambda m: parts[m[1]] if m[1] in parts else capture(m[1]), template)
+                  lambda m: parts[m[1]] if m[1] in parts else capture(m[1]), french_spaces(template))
     TARGET.write_text(page, encoding="utf-8")
     print(f"{TARGET.relative_to(ROOT)} : {sum(map(len, commands.values()))} commandes, "
           f"{len(themes)} thèmes, {len(page) // 1000} Ko")

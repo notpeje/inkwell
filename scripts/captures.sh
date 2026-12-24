@@ -13,6 +13,7 @@ racine="$(cd "$(dirname "$0")/.." && pwd)"
 build="$racine/build"
 demo="$racine/tests/captures/demo"
 images="$racine/docs/presentation/captures"
+exemples="$racine/docs/presentation/opencode"
 command -v bwrap >/dev/null || { echo "captures : installer le paquet bubblewrap." >&2; exit 2; }
 
 [ -f "$build/CMakeCache.txt" ] || cmake -S "$racine" -B "$build" -DCMAKE_BUILD_TYPE=Release >/dev/null
@@ -28,8 +29,9 @@ preparer() {
     mkdir -p "$travail/home/meteo"
     cp -r "$demo/cahier" "$travail/home/cahier"
     mkdir -p "$travail/home/.config"
-    cp -r "$demo/opencode" "$travail/home/.config/opencode"
-    mv "$travail/home/.config/opencode/bin" "$travail/home/opencode"
+    # Les exemples de la page ; plus bas, ceux du projet, pour la seule scène qui les montre.
+    cp -r "$exemples/partout" "$travail/home/.config/opencode"
+    cp "$demo/faux-opencode" "$travail/home/faux-opencode"
     printf '%s\n' "PS1='\[\e[34m\]\W\[\e[0m\] \\$ '" > "$travail/home/.bashrc"
     local git=(env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null git -C "$travail/home/meteo")
     "${git[@]}" init -q -b main
@@ -37,6 +39,7 @@ preparer() {
     "${git[@]}" reset -q --hard main
     # Une modification en cours, à montrer dans la marge et dans l'arborescence.
     sed -i 's/echelle=2/echelle=1/' "$travail/home/meteo/meteo/rapport.py"
+    if [ "${1:-}" = agents ]; then cp -r "$exemples/meteo/." "$travail/home/meteo/"; fi
 }
 
 isoler() {
@@ -54,7 +57,7 @@ if [ $# -gt 0 ]; then scenes=("$@"); else mapfile -t scenes < <(isoler --liste);
 [ ${#scenes[@]} -gt 0 ] || { echo "captures : aucune scène." >&2; exit 1; }
 changees=0 echecs=0
 for scene in "${scenes[@]}"; do
-    preparer
+    preparer "$scene"
     code=0
     isoler "$scene" "/mnt/images/$scene.png" 2>"$travail/erreurs" || code=$?
     case $code in

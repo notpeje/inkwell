@@ -77,8 +77,8 @@ bool Scene::writeConfig() const
         {QStringLiteral("notebook"), QJsonObject{{QStringLiteral("path"), QString(m_home + QStringLiteral("/cahier"))}}}};
     if (m_name == QLatin1String("agents")) {
         config.insert(QStringLiteral("opencode"),
-                      QJsonObject{{QStringLiteral("program"), QString(m_home + QStringLiteral("/opencode/faux-opencode"))},
-                                  {QStringLiteral("folders"), QJsonObject{{QStringLiteral("audit-puis-correction"),
+                      QJsonObject{{QStringLiteral("program"), QString(m_home + QStringLiteral("/faux-opencode"))},
+                                  {QStringLiteral("folders"), QJsonObject{{QStringLiteral("revue-puis-correction"),
                                                                            QJsonArray{QStringLiteral("~/meteo"), QStringLiteral("~/cahier")}}}}});
     }
     QFile file(m_home + QStringLiteral("/config.json"));
@@ -156,7 +156,7 @@ bool Scene::openAgents(MainWindow &window)
         return false;
     AgentSpace *space = window.agentSpace();
     for (const AgentCatalog::Entry &entry : space->entries()) {
-        if (entry.name == QLatin1String("audit-puis-correction"))
+        if (entry.name == QLatin1String("revue-puis-correction"))
             Q_EMIT space->tree()->opened(QString(entry.path));
     }
     if (!space->panel()->agent())
