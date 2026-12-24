@@ -26,9 +26,9 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
+            build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools qt6-l10n-tools \
             libqscintilla2-qt6-dev libqtermwidget-dev libgl-dev \
-            desktop-file-utils dpkg-dev file git ca-certificates
+            desktop-file-utils dpkg-dev file git ca-certificates python3-minimal
 
       - name: Versions des dépendances
         run: |
@@ -44,7 +44,7 @@ jobs:
       # QT_WARN_DEPRECATED_UP_TO : signale aussi ce que Qt ne dépréciera que plus tard.
       - name: Compilation
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DIK_REQUIRE_TRANSLATIONS=ON \
             -DCMAKE_CXX_FLAGS=-DQT_WARN_DEPRECATED_UP_TO=0x070000
           # -k 0 : va au bout malgré les erreurs, pour les voir toutes en une fois.
           cmake --build build --parallel -- -k 0 2>&1 | tee compilation.log

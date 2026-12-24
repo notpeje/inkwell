@@ -55,37 +55,37 @@ QList<HealthCheck::Item> HealthCheck::run(const QString &configPath, const QStri
         config(configPath),
         stateDir(stateDirPath),
         tool(QStringLiteral("git"), GitRepository::gitProgram(),
-             QStringLiteral("branche, graphe et changements"), QStringLiteral("sudo apt install git")),
+             tr("branche, graphe et changements"), QStringLiteral("sudo apt install git")),
         tool(QStringLiteral("opencode"), AgentRuns::findProgram(settings.agents().program),
-             QStringLiteral("agents"), QStringLiteral("voir https://opencode.ai")),
+             tr("agents"), tr("voir https://opencode.ai")),
         tool(QStringLiteral("shellcheck"), LintTool::executable(LintTool::Id::ShellCheck),
-             QStringLiteral("erreurs soulignées en Bash"), QStringLiteral("sudo apt install shellcheck")),
+             tr("erreurs soulignées en Bash"), QStringLiteral("sudo apt install shellcheck")),
         tool(QStringLiteral("ruff"), LintTool::executable(LintTool::Id::Ruff),
-             QStringLiteral("erreurs soulignées en Python"),
+             tr("erreurs soulignées en Python"),
              ruffInstall(isInstalled(QStringLiteral("uv")), isInstalled(QStringLiteral("pipx")))),
         tool(QStringLiteral("gpg"), QStandardPaths::findExecutable(QStringLiteral("gpg")),
-             QStringLiteral("export chiffré du cahier"), QStringLiteral("sudo apt install gnupg")),
-        Item{QStringLiteral("icônes SVG"), svg,
-             svg ? QStringLiteral("prises en charge") : QStringLiteral("absentes (icône d'Inkwell)"),
+             tr("export chiffré du cahier"), QStringLiteral("sudo apt install gnupg")),
+        Item{tr("icônes SVG"), svg,
+             svg ? tr("prises en charge") : tr("absentes (icône d'Inkwell)"),
              svg ? QStringList() : QStringList{svgInstall}},
     };
 }
 
 HealthCheck::Item HealthCheck::config(const QString &path)
 {
-    Item item{QStringLiteral("configuration"), true, path, {}};
+    Item item{tr("configuration"), true, path, {}};
     if (!QFileInfo::exists(path)) {
-        item.detail = QStringLiteral("pas encore créée, valeurs par défaut");
+        item.detail = tr("pas encore créée, valeurs par défaut");
         return item;
     }
     Config config(path);
     if (!config.load()) {
         item.ok = false;
         item.detail = config.lastError();
-        item.fixes = {QStringLiteral("corriger ") + path};
+        item.fixes = {tr("corriger %1").arg(path)};
     } else if (!config.warnings().isEmpty()) {
         item.ok = false;
-        item.detail = QStringLiteral("réglages ignorés dans ") + path;
+        item.detail = tr("réglages ignorés dans %1").arg(path);
         item.fixes = config.warnings();
     }
     return item;
@@ -98,20 +98,20 @@ HealthCheck::Item HealthCheck::stateDir(const QString &dir)
     while (!info.exists() && !info.isRoot())
         info.setFile(info.absolutePath());
     const bool ok = info.isDir() && info.isWritable() && info.isExecutable();
-    return {QStringLiteral("session et secours"), ok,
-            ok ? dir : QStringLiteral("écriture impossible dans ") + info.absoluteFilePath(),
-            ok ? QStringList() : QStringList{QStringLiteral("rendre ce dossier inscriptible")}};
+    return {tr("session et secours"), ok,
+            ok ? dir : tr("écriture impossible dans %1").arg(info.absoluteFilePath()),
+            ok ? QStringList() : QStringList{tr("rendre ce dossier inscriptible")}};
 }
 
 HealthCheck::Item HealthCheck::tool(const QString &name, const QString &executable, const QString &purpose,
                                     const QString &install)
 {
     if (executable.isEmpty())
-        return {name, false, QStringLiteral("absent (%1)").arg(purpose), {install}};
+        return {name, false, tr("absent (%1)").arg(purpose), {install}};
     const QString version = versionOf(executable);
     if (version.isEmpty())
-        return {name, false, QStringLiteral("%1 ne répond pas (%2)").arg(executable, purpose),
-                {QStringLiteral("le réinstaller : ") + install}};
+        return {name, false, tr("%1 ne répond pas (%2)").arg(executable, purpose),
+                {tr("le réinstaller : %1").arg(install)}};
     return {name, true, QStringLiteral("%1 (%2)").arg(version, executable), {}};
 }
 
@@ -144,8 +144,8 @@ QString HealthCheck::report(const QList<Item> &items)
     const auto problems = std::count_if(items.begin(), items.end(), [](const Item &item) { return !item.ok; });
     text += QLatin1Char('\n');
     if (problems == 0)
-        text += QStringLiteral("Tout va bien.\n");
+        text += tr("Tout va bien.") + QLatin1Char('\n');
     else
-        text += QStringLiteral("À régler : %1.\n").arg(problems);
+        text += tr("À régler : %1.").arg(problems) + QLatin1Char('\n');
     return text;
 }

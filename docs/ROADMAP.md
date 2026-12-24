@@ -380,6 +380,17 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Fermeture de la fenêtre : prévenir si un agent tourne ; aucun agent ne survit à son arrêt
 - [x] Tests
 
+## Étape 53 — Plusieurs langues
+- [x] `Language` : langue du système ou `"language"`, installée avant la première fenêtre ; dates et dialogues de Qt suivis
+- [x] Textes restés en dur rendus traduisibles : config.json commenté, `ik --doctor`, aide de la ligne de commande, snippets, modèles
+- [x] Cahier commencé dans une langue, ouvert dans une autre
+- [x] Page de présentation, exemples d'agents et captures par langue ; site en ligne dans chacune
+- [ ] Anglais
+- [ ] Espagnol
+- [ ] Allemand
+- [ ] Italien
+- [x] Tests
+
 ## Plus tard (hors MVP, architecture prévue)
 - Dessins : retouches de l'utilisateur après usage, flèches accrochées aux formes (reste de l'étape 36)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas

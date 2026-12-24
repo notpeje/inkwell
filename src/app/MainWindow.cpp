@@ -17,6 +17,7 @@
 #include "app/TerminalPage.h"
 
 #include "config/Config.h"
+#include "config/Language.h"
 #include "editor/Autocomplete.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
@@ -72,6 +73,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLocale>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPaintEvent>
@@ -528,7 +530,7 @@ void MainWindow::goToProblem(int step)
     if (!editor)
         return;
     if (const LintProblem *p = editor->goToProblem(step)) {
-        flash(p->code.isEmpty() ? p->message : p->code + QStringLiteral(" : ") + p->message, MessageTime::Long);
+        flash(p->code.isEmpty() ? p->message : QObject::tr("%1 : %2").arg(p->code, p->message), MessageTime::Long);
         editor->setFocus(Qt::ShortcutFocusReason);
     } else {
         flash(tr("Aucun problème signalé"), MessageTime::Short);
@@ -1137,10 +1139,17 @@ void MainWindow::reloadConfig()
         flash(tr("Configuration ignorée : %1").arg(m_config->lastError()), MessageTime::Long);
         return;
     }
+    // Les textes déjà affichés gardent leur langue.
+    if (const QString wanted = Language::pick(m_config->language(), QLocale::system().uiLanguages());
+        m_languageSetting != m_config->language()) {
+        if (wanted != Language::current())
+            flash(tr("Langue : %1 au prochain lancement d'Inkwell").arg(Language::nativeName(wanted)), MessageTime::Long);
+    }
+    m_languageSetting = m_config->language();
     // applyConfig (signal changed) a déjà posé les raccourcis : leurs avertissements suivent.
     const QStringList warnings = m_config->warnings() + m_keymapWarnings;
     if (!warnings.isEmpty())
-        flash(tr("Configuration : %1").arg(warnings.join(QStringLiteral(" ; "))), MessageTime::Long);
+        flash(tr("Configuration : %1").arg(warnings.join(QObject::tr(" ; "))), MessageTime::Long);
 }
 
 void MainWindow::chooseTheme(const QString &id)
@@ -1236,7 +1245,7 @@ void MainWindow::reloadSnippets()
     if (!m_snippets->loadUser())
         flash(tr("Snippets ignorés : %1").arg(m_snippets->lastError()), MessageTime::Long);
     else if (!m_snippets->warnings().isEmpty())
-        flash(tr("Snippets : %1").arg(m_snippets->warnings().join(QStringLiteral(" ; "))), MessageTime::Long);
+        flash(tr("Snippets : %1").arg(m_snippets->warnings().join(QObject::tr(" ; "))), MessageTime::Long);
 }
 
 void MainWindow::openUserSnippets()

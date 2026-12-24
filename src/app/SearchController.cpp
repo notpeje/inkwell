@@ -17,7 +17,7 @@ using Sci = QsciScintillaBase;
 
 QString quoted(const QString &pattern)
 {
-    return QStringLiteral("« %1 »").arg(pattern);
+    return SearchController::tr("« %1 »").arg(pattern);
 }
 
 } // namespace

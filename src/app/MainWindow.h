@@ -284,6 +284,7 @@ private:
     CommandRegistry *m_commands;
     KeymapManager *m_keymap;
     QStringList m_keymapWarnings;   // dernier KeymapManager::apply
+    QString m_languageSetting;   // « language » de config.json à la dernière lecture
     AppBar *m_appBar;
     QStackedWidget *m_spaces;       // code | cahier | applis
     AgentSpace *m_agentSpace = nullptr;   // créé au premier affichage

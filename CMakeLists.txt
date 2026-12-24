@@ -69,6 +69,7 @@ add_library(inkwell_core STATIC
     src/config/Config.cpp       src/config/Config.h
     src/config/ConfigTemplate.cpp src/config/ConfigTemplate.h
     src/config/JsonText.cpp src/config/JsonText.h
+    src/config/Language.cpp src/config/Language.h
     src/config/EditorSettings.h
     src/config/NotebookSettings.h
     src/config/TerminalSettings.h
@@ -138,6 +139,7 @@ add_library(inkwell_core STATIC
     src/notebook/NotebookArchive.cpp src/notebook/NotebookArchive.h
     src/notebook/NotebookClaim.cpp src/notebook/NotebookClaim.h
     src/notebook/NotebookLocator.cpp src/notebook/NotebookLocator.h
+    src/notebook/NotebookNames.cpp src/notebook/NotebookNames.h
     src/notebook/NotebookSpace.cpp src/notebook/NotebookSpace.h
     src/notebook/NotebookTransfer.cpp src/notebook/NotebookTransfer.h
     src/notebook/NewNoteDialog.cpp src/notebook/NewNoteDialog.h
@@ -221,6 +223,31 @@ target_compile_definitions(inkwell_core PUBLIC
     QT_USE_QSTRINGBUILDER)
 target_compile_options(inkwell_core PUBLIC -Wall -Wextra -Wpedantic)
 
+# --- Traductions ---------------------------------------------------------------
+# Le code est en français ; chaque translations/ik_*.ts est compilé dans le programme (:/i18n).
+# Ajouter une langue : son fichier ici, sa ligne dans src/config/Language.cpp.
+set(IK_TRANSLATIONS
+)
+option(IK_REQUIRE_TRANSLATIONS "Échouer si lrelease est absent (paquets publiés)" OFF)
+find_program(IK_LRELEASE NAMES lrelease lrelease6 PATHS /usr/lib/qt6/bin NO_DEFAULT_PATH)
+find_program(IK_LRELEASE NAMES lrelease6 lrelease-qt6 lrelease)
+if(IK_LRELEASE AND IK_TRANSLATIONS)
+    set(_ik_qm)
+    foreach(_ts IN LISTS IK_TRANSLATIONS)
+        get_filename_component(_name "${_ts}" NAME_WE)
+        set(_qm "${CMAKE_CURRENT_BINARY_DIR}/${_name}.qm")
+        add_custom_command(OUTPUT "${_qm}"
+            COMMAND "${IK_LRELEASE}" -silent "${CMAKE_CURRENT_SOURCE_DIR}/${_ts}" -qm "${_qm}"
+            DEPENDS "${_ts}" VERBATIM)
+        list(APPEND _ik_qm "${_qm}")
+    endforeach()
+    qt_add_resources(inkwell_core i18n PREFIX "/i18n" BASE "${CMAKE_CURRENT_BINARY_DIR}" FILES ${_ik_qm})
+elseif(IK_REQUIRE_TRANSLATIONS)
+    message(FATAL_ERROR "lrelease est introuvable : installer qt6-l10n-tools")
+elseif(IK_TRANSLATIONS)
+    message(WARNING "lrelease est introuvable : Inkwell sera en français seulement (installer qt6-l10n-tools)")
+endif()
+
 # --- Exécutable ik ------------------------------------------------------------
 add_executable(ik src/main.cpp resources/inkwell.qrc)
 target_link_libraries(ik PRIVATE inkwell_core)
@@ -264,7 +291,8 @@ set(CPACK_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS         # dossiers en 755 quel q
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "notpeje")
 set(CPACK_DEBIAN_PACKAGE_SECTION editors)
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)          # dépendances calculées par dpkg-shlibdeps
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-svg-plugins, shellcheck")
+# qt6-translations-l10n : boutons des dialogues de Qt dans la langue choisie.
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-svg-plugins, qt6-translations-l10n, shellcheck")
 # ruff : absent de Debian 13, un Recommends ne servirait à rien (voir ik --doctor).
 # gnupg : export chiffré du cahier (le cahier lui-même vit sur un disque chiffré, LUKS).
 set(CPACK_DEBIAN_PACKAGE_SUGGESTS "ruff, gnupg")

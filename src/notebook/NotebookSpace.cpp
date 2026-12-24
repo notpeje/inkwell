@@ -18,6 +18,7 @@
 #include "notebook/NewNoteDialog.h"
 #include "notebook/NoteAiPage.h"
 #include "notebook/NoteLinks.h"
+#include "notebook/NotebookNames.h"
 #include "notebook/NoteRewriter.h"
 #include "notebook/NoteSaver.h"
 #include "notebook/NoteTableView.h"
@@ -532,8 +533,7 @@ void NotebookSpace::newDrawing()
 
 QString NotebookSpace::todoPath() const
 {
-    // Nom fixe, pas traduit : la même liste quelle que soit la langue.
-    return QDir(m_dir).filePath(QStringLiteral("Tâches") + TodoTab::suffix());
+    return NotebookNames::todoFile(m_dir);   // la même liste quelle que soit la langue
 }
 
 bool NotebookSpace::ensureTodo()

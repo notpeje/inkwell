@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Assemble docs/presentation.html, un seul fichier lisible sans réseau.
+"""Assemble docs/presentation.html, un seul fichier lisible sans réseau, et le site en toutes les langues.
+
+  scripts/presentation.py                  docs/presentation.html (français)
+  scripts/presentation.py --site DOSSIER   le site : français à la racine, les autres dans DOSSIER/<langue>/
+  scripts/presentation.py --verifier       n'écrit rien ; échoue s'il manque une traduction
+  scripts/presentation.py --manquants LANGUE   textes français encore sans traduction, en JSON
 
 Écrits à la main : docs/presentation/modele.html (textes, style),
 docs/presentation/opencode/ (exemples, vérifiés par tst_agents) et docs/presentation/captures/*.png. Repris du dépôt : commandes et raccourcis
@@ -7,10 +12,16 @@ docs/presentation/opencode/ (exemples, vérifiés par tst_agents) et docs/presen
 est une partie générée, @@EX-dossier-chemin@@ un exemple,
 @@TREE-dossier@@ son arborescence et @@nom@@ la capture nom.png.
 
+Autres langues : docs/presentation/<langue>/, avec textes.json (chaque phrase du modèle et chaque effet de
+commande, français -> traduction), opencode/ (les mêmes exemples traduits) et captures/. Le modèle reste
+unique : une phrase changée en français demande sa nouvelle traduction.
+
 S'arrête sans rien écrire si une commande du code manque dans docs/CONFIG.md.
 """
+import argparse
 import base64
 import html
+import json
 import re
 import sys
 from pathlib import Path
@@ -23,6 +34,8 @@ TREE_NOTES = {   # commentaires des arborescences d'exemple
     "opencode.json": "réglages", "AGENTS.md": "consignes", "agents/": "un fichier par agent",
     "commands/": "tapées avec / dans opencode", "skills/": "un dossier par skill", ".opencode/": "propre au projet",
     "revue.md": "agent", "correction.md": "agent", "revue-puis-correction.md": "chef", "tests-au-vert.md": "chef"}
+SITE = "https://notpeje.github.io/inkwell/"
+LOCALES = {"fr": "fr_FR", "en": "en_GB", "es": "es_ES", "de": "de_DE", "it": "it_IT"}
 BANDS = ["encre", "cahier", "agents", "papier"]       # couleurs des bandes de la page
 MENUS = ["Fichier", "Édition", "Sélection", "Rechercher", "Affichage", "—"]
 
@@ -87,15 +100,96 @@ def version():
     return re.search(r"project\(.*?VERSION ([\d.]+)", read("CMakeLists.txt"), re.S)[1]
 
 
-def capture(name):
-    data = (SOURCE / "captures" / f"{name}.png").read_bytes()
+class Language:
+    """Textes d'une langue ; le français se traduit par lui-même."""
+
+    def __init__(self, code):
+        self.code = code
+        self.folder = SOURCE if code == "fr" else SOURCE / code
+        data = {} if code == "fr" else json.loads((self.folder / "textes.json").read_text(encoding="utf-8"))
+        self.texts = data.get("textes", {})
+        self.names = data.get("noms", {})       # fichiers d'exemple : nom français -> nom traduit
+        self.keys = data.get("touches", {})     # nom français d'une touche -> traduit
+        self.others = data.get("autres", [])    # remplacements bruts : code, script de la page
+        self.missing = []
+        self.used = set()
+
+    def text(self, french):
+        if self.code == "fr":
+            return french
+        key = " ".join(french.split())
+        if key not in self.texts:
+            if key not in self.missing:
+                self.missing.append(key)
+            return french
+        self.used.add(key)
+        return self.texts[key]
+
+    def url(self):
+        return SITE if self.code == "fr" else f"{SITE}{self.code}/"
+
+
+def languages():
+    return ["fr"] + [c for c in LOCALES if (SOURCE / c / "textes.json").exists()]
+
+
+def has_words(fragment):
+    """Reste-t-il des mots une fois ôtés les touches, le code et les balises ?"""
+    fragment = re.sub(r"<(kbd|code)\b.*?</\1>|<[^>]*>|@@[\w-]+@@|&\w+;", " ", fragment, flags=re.S)
+    return re.search(r"[^\W\d_]{2,}", fragment) is not None
+
+
+def translate_template(template, language):
+    """Traduit le modèle phrase par phrase : contenu des éléments de texte, attributs, commentaires du code."""
+    if language.code == "fr":
+        return template
+    head, style, rest = re.split(r"(<style>.*?</style>)", template, flags=re.S)
+
+    def attribute(m):
+        return m[1] + html.escape(language.text(html.unescape(m[2])), quote=True) + '"' if has_words(m[2]) else m[0]
+
+    def element(m):
+        opening, tag, inner = m[1], m[2], m[3]
+        return opening + language.text(inner) + f"</{tag}>" if has_words(inner) else m[0]
+
+    def translate(part):
+        part = re.sub(r"<!--.*?-->\n?", "", part, flags=re.S)
+        part = re.sub(r'((?:alt|aria-label|placeholder)=")([^"]*)"', attribute, part)
+        part = re.sub(r'(<meta (?:name="description"|property="og:(?:title|description|image:alt)") content=")([^"]*)"',
+                      attribute, part)
+        part = re.sub(r'(<nav\b[^>]*>)(.*?)(</nav>)', lambda m: m[1] + re.sub(
+            r"(<(a)\b[^>]*>)(.*?)</\2>", element, m[2]) + m[3], part, flags=re.S)
+        part = re.sub(r"(<(title|h[1-4]|p|li|th|td|dd|figcaption|legend)\b[^>]*>)"
+                      r"((?:(?!<(?:p|li|td|ul|ol|table|div|pre)\b).)*?)</\2>", element, part, flags=re.S)
+        part = re.sub(r'(<p class="file"><code>)(.*?)(</code>)', lambda m: m[1] + "/".join(
+            language.names.get(piece, piece) for piece in m[2].split("/")) + m[3], part)
+        part = re.sub(r'(<(label) for="f">)(.*?)</label>', element, part)
+        part = re.sub(r'(<(span) class="c">)(.*?)</span>', element, part)
+        return part
+
+    page = translate(head) + style + translate(rest)
+    page = re.sub(r"<kbd>(.*?)</kbd>", lambda m: "<kbd>" + translate_keys(m[1], language) + "</kbd>", page)
+    for old, new in language.others:
+        if old not in page:
+            sys.exit(f"presentation : {language.code}, « {old} » (autres) n'est plus dans le modèle")
+        page = page.replace(old, new)
+    return page
+
+
+def translate_keys(keys, language):
+    return re.sub(r"[^\W\d_]+", lambda m: language.keys.get(m[0], m[0]), keys)
+
+
+def capture(name, language):
+    data = (language.folder / "captures" / f"{name}.png").read_bytes()
     return "data:image/png;base64," + base64.b64encode(data).decode()
 
 
-def hero(themes):
+def hero(themes, language):
+    alt = language.text("Inkwell en thème %s : arborescence, script Python et terminal")
     return "".join(
-        f'<img class="{i}" alt="Inkwell en thème {themes[i][0]} : arborescence, script Python '
-        f'et terminal" width="1800" height="1110" src="{capture("code-" + i)}">'
+        f'<img class="{i}" alt="{html.escape(alt % themes[i][0])}" width="1800" height="1110" '
+        f'src="{capture("code-" + i, language)}">'
         for i in HERO_THEMES)
 
 
@@ -127,18 +221,18 @@ def group_of(menu, command_id):
     return menu
 
 
-def command_rows(commands):
+def command_rows(commands, language):
     groups = {}
     for menu in MENUS:
         for command in commands.get(menu, []):
             groups.setdefault(group_of(menu, command[0]), []).append(command)
     rows = ""
     for group, items in groups.items():
-        rows += f'<tr class="h"><td colspan="3">{group}</td></tr>\n'
+        rows += f'<tr class="h"><td colspan="3">{language.text(group)}</td></tr>\n'
         for command_id, keys, effect in items:
             shown = "".join(f"<kbd>{html.escape(k.replace(chr(92) + '`', '`'))}</kbd>"
-                            for k in keys) or "palette"
-            rows += (f'<tr><td><div class="keyset">{shown}</div></td><td>{effect_html(effect)}</td>'
+                            for k in keys) or language.text("palette")
+            rows += (f'<tr><td><div class="keyset">{shown}</div></td><td>{effect_html(language.text(effect))}</td>'
                      f'<td><code>{command_id.replace(":", ":<wbr>")}</code></td></tr>\n')
     return rows
 
@@ -162,8 +256,10 @@ def example(path):
     return f'<div class="copy"><pre tabindex="0"><code>{shown}</code></pre></div>'
 
 
-def tree(folder, title):
+def tree(folder, title, language):
     """Arborescence d'un dossier d'exemple, telle qu'elle est dans le dépôt."""
+    notes = {language.names.get(name.strip("/"), name.strip("/")) + ("/" if name.endswith("/") else ""): note
+             for name, note in TREE_NOTES.items()}
     lines = [(f'<span class="k">{title}</span>', len(title), "")]
 
     def walk(directory, indent):
@@ -174,7 +270,7 @@ def tree(folder, title):
             branch = indent + ("└── " if last else "├── ")
             name = entry.name + ("/" if entry.is_dir() else "")
             shown = f'<span class="k">{name}</span>' if entry.is_dir() else name
-            lines.append((branch + shown, len(branch + name), TREE_NOTES.get(name, "")))
+            lines.append((branch + shown, len(branch + name), language.text(notes[name]) if name in notes else ""))
             if entry.is_dir():
                 walk(entry, indent + ("    " if last else "│   "))
 
@@ -200,16 +296,43 @@ def french_spaces(page):
     return "".join(parts)
 
 
-def main():
-    themes = load_themes()
-    commands = load_commands()
+def language_links(current):
+    links = "".join(f'<a href="{Language(c).url()}" hreflang="{c}" lang="{c}"'
+                    + (' aria-current="page"' if c == current.code else "") + f">{c.upper()}</a>"
+                    for c in languages())
+    return f'<div class="langs">{links}</div>' if len(languages()) > 1 else ""
+
+
+def examples(language):
+    """Exemples d'agents : la clé vient du nom français, le contenu de la langue."""
+    parts = {}
+    french = {new: old for old, new in language.names.items()}
+    for folder in ("partout", "meteo"):
+        title = "~/.config/opencode/" if folder == "partout" else f"~/{language.names.get('meteo', 'meteo')}/"
+        root = language.folder / "opencode" / folder
+        parts["TREE-" + folder] = tree(root, title, language)
+        for path in root.rglob("*"):
+            if path.is_file():
+                name = "/".join(french.get(p, p) for p in path.relative_to(root).parts)
+                parts["EX-" + folder + "-" + re.sub(r"\W+", "-", name)] = example(path)
+    return parts
+
+
+def build(language, themes, commands, with_images=True):
     icon = read("resources/icons/inkwell.svg")
     parts = {
+        "LANG": language.code,
+        "LOCALE": LOCALES[language.code],
+        "URL": language.url(),
+        "ALTERNATES": "\n".join(f'<link rel="alternate" hreflang="{c}" href="{Language(c).url()}">'
+                                for c in languages()),
+        "LANGS": language_links(language),
         "VARS": page_css(themes),
         "HEROCSS": hero_css(),
-        "HERO": hero(themes),
+        "HERO": hero(themes, language) if with_images else language.text(
+            "Inkwell en thème %s : arborescence, script Python et terminal"),
         "SWATCHES": swatches(themes),
-        "KEYS": command_rows(commands),
+        "KEYS": command_rows(commands, language),
         "VERSION": version(),
         "NTHEMES": str(len(themes)),
         "NCOMMANDS": str(sum(map(len, commands.values()))),
@@ -218,15 +341,60 @@ def main():
         "SVG": re.sub(r"<!--.*?-->", "", icon, flags=re.S).replace(
             "<svg ", '<svg aria-hidden="true" '),
     }
-    for folder, title in (("partout", "~/.config/opencode/"), ("meteo", "~/meteo/")):
-        root = SOURCE / "opencode" / folder
-        parts["TREE-" + folder] = tree(root, title)
-        for path in root.rglob("*"):
-            if path.is_file():
-                parts["EX-" + folder + "-" + re.sub(r"\W+", "-", str(path.relative_to(root)))] = example(path)
-    template = (SOURCE / "modele.html").read_text(encoding="utf-8")
-    page = re.sub(r"@@([\w-]+)@@",
-                  lambda m: parts[m[1]] if m[1] in parts else capture(m[1]), french_spaces(template))
+    parts |= examples(language)
+    template = translate_template((SOURCE / "modele.html").read_text(encoding="utf-8"), language)
+    if language.code == "fr":
+        template = french_spaces(template)
+
+    def part(m):
+        if m[1] in parts:
+            return parts[m[1]]
+        if m[1].startswith(("EX-", "TREE-")):
+            sys.exit(f"presentation : {language.code}, exemple absent : {m[1]}")
+        return capture(m[1], language) if with_images else ""
+
+    return re.sub(r"@@([\w-]+)@@", part, template)
+
+
+def check(language):
+    """Arrête tout s'il manque une traduction, ou s'il en reste une qui ne sert plus."""
+    if language.missing:
+        sys.exit(f"presentation : {language.code}, {len(language.missing)} textes sans traduction :\n  "
+                 + "\n  ".join(language.missing[:20]))
+    if unused := [t for t in language.texts if t not in language.used]:
+        sys.exit(f"presentation : {language.code}, traductions qui ne servent plus :\n  " + "\n  ".join(unused[:20]))
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Assemble la page de présentation.")
+    parser.add_argument("--site", type=Path, metavar="DOSSIER")
+    parser.add_argument("--verifier", action="store_true")
+    parser.add_argument("--manquants", metavar="LANGUE")
+    args = parser.parse_args()
+    themes = load_themes()
+    commands = load_commands()
+
+    if args.manquants:
+        language = Language(args.manquants)
+        build(language, themes, commands, with_images=False)
+        print(json.dumps(language.missing, ensure_ascii=False, indent=1))
+        return
+    if args.verifier or args.site:
+        pages = {}
+        for code in languages():
+            language = Language(code)
+            pages[code] = build(language, themes, commands, with_images=not args.verifier)
+            check(language)
+        if args.verifier:
+            print("Page complète : " + ", ".join(pages))
+            return
+        for code, page in pages.items():
+            folder = args.site if code == "fr" else args.site / code
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "index.html").write_text(page, encoding="utf-8")
+            print(f"{folder / 'index.html'} : {len(page) // 1000} Ko")
+        return
+    page = build(Language("fr"), themes, commands)
     TARGET.write_text(page, encoding="utf-8")
     print(f"{TARGET.relative_to(ROOT)} : {sum(map(len, commands.values()))} commandes, "
           f"{len(themes)} thèmes, {len(page) // 1000} Ko")

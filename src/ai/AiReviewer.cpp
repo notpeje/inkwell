@@ -1,5 +1,6 @@
 #include "ai/AiReviewer.h"
 
+#include "config/Language.h"
 #include "ai/AiClient.h"
 #include "editor/EditorTab.h"
 
@@ -19,12 +20,12 @@ QString systemPrompt(AiReviewer::Task task)
 {
     if (task == AiReviewer::Task::Explain)
         return QStringLiteral(
-            "Tu expliques du code source à un développeur, en français.\n"
+            "Tu expliques du code source à un développeur, %1.\n"
             "Réponds en Markdown : d'abord une phrase qui résume ce que fait le code, puis les "
             "points importants (déroulé, entrées et sorties, effets de bord, subtilités).\n"
-            "Sois concis. Cite les noms du code entre `backticks`. Ne réécris pas le code.");
+            "Sois concis. Cite les noms du code entre `backticks`. Ne réécris pas le code.").arg(Language::forAi());
     return QStringLiteral(
-        "Tu relis du code source pour y trouver des bugs et des risques, en français.\n"
+        "Tu relis du code source pour y trouver des bugs et des risques, %1.\n"
         "Cherche : erreurs de logique, cas limites non gérés, erreurs à l'exécution (valeur "
         "nulle, bornes, division par zéro, ressources non libérées, concurrence), failles de "
         "sécurité (injection, chemins, données non validées).\n"
@@ -33,7 +34,7 @@ QString systemPrompt(AiReviewer::Task task)
         "Réponds en Markdown, un point par problème, du plus grave au moins grave : "
         "**ligne N — gravité (élevée, moyenne ou faible)** : le problème, puis la correction "
         "proposée (avec un court extrait de code si utile).\n"
-        "Si tu ne trouves rien de sérieux, dis-le en une phrase. N'invente pas de problème.");
+        "Si tu ne trouves rien de sérieux, dis-le en une phrase. N'invente pas de problème.").arg(Language::forAi());
 }
 
 } // namespace

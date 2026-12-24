@@ -4,6 +4,7 @@
 // une vraie fenêtre, la met dans l'état à montrer, et rend l'image.
 
 #include <QImage>
+#include <QJsonObject>
 #include <QString>
 #include <QStringList>
 
@@ -30,5 +31,9 @@ private:
     QImage grab(MainWindow &window) const;
 
     QString m_name;
+    // Nom d'un fichier ou mot de la démonstration, dans la langue de la capture.
+    QString word(const char *french) const;
+
     QString m_home;
+    QJsonObject m_words;
 };

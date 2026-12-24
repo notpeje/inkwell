@@ -32,6 +32,7 @@
 | | `KeymapManager` | notation Atom → QKeySequence, défauts + surcharges de la config | ✓ |
 | `src/config` | `Config` | `~/.config/inkwell/config.json`, défauts, JSON invalide toléré, signal `changed()` ; relu aussi quand il change hors d'Inkwell (`MainWindow`) | ✓ |
 | | `ConfigTemplate` | texte commenté de config.json à sa création, et sections ajoutées à un ancien fichier | ✓ |
+| | `Language` | langue de l'interface : choix (config, système, sinon anglais), traductions et dates, avant la première fenêtre | ✓ |
 | | `JsonText` | JSON commenté sans le reformater : commentaires ôtés, place d'une valeur | ✓ |
 | | `EditorSettings` | struct des réglages de la section `editor` (valeurs par défaut) | ✓ |
 | `src/editor` | `EditorTab` | hérite de QsciScintilla, un par fichier : chargement, QSaveFile, état modifié | ✓ |
@@ -624,6 +625,20 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   `notebook:ai-draft` (étape 44) passe par le même chemin (`rewriteWithAi(…, draft)`, `AiNoteWriter::Mode::Draft`) ;
   seul change le choix du modèle : `type:`, sinon `NoteTemplates::forFolder` du dossier de la note, et sans modèle
   rien n'est envoyé. Les deux commandes sont grisées ensemble.
+
+## Langues
+- Le code reste en français : chaque texte montré passe par `tr()`. Les autres langues sont `translations/ik_*.ts`, compilées dans
+  le programme (`:/i18n`) par `lrelease` ; sans lui, `cmake` prévient et Inkwell est en français seulement.
+- `scripts/traductions.sh` met les fichiers à jour ; `tst_language` échoue s'il manque une traduction ou un paramètre.
+- Ajouter une langue : `scripts/traductions.sh <code>`, sa ligne dans `IK_TRANSLATIONS` (`CMakeLists.txt`), dans
+  `Language.cpp`, `presentation.py` (`LOCALES`) et, pour ses mots du cahier, dans `NotebookNames`.
+- `NotebookNames` : noms et mots-clés du cahier dans toutes les langues. Ce qui existe est reconnu, la langue ne sert qu'à créer.
+- Langue changée pendant l'exécution : au prochain lancement. Retraduire les fenêtres ouvertes coûterait un `changeEvent`
+  dans chaque classe pour un geste rare.
+- Page de présentation : un seul modèle, en français, traduit phrase par phrase par `docs/presentation/<langue>/textes.json`.
+  `presentation.py --verifier` (dans `ctest`) refuse une phrase sans traduction. Seule la page française est dans le dépôt ;
+  les autres sont assemblées par `pages.yml`. Captures : `scripts/captures.sh --langue <code>`.
+- En français seulement : le reste de `docs/`, les commentaires, le nom des thèmes.
 
 ## Dépôt et publication
 - Dépôt : `git@github.com:notpeje/inkwell.git` (SSH), branche `main`. Public depuis le 2026-12-24.

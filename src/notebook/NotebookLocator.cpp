@@ -11,9 +11,9 @@
 
 namespace {
 
-QString tr(const char *text)
+QString tr(const char *text, const char *comment = nullptr)
 {
-    return QCoreApplication::translate("NotebookLocator", text);
+    return QCoreApplication::translate("NotebookLocator", text, comment);
 }
 
 // Chemin réel s'il existe (liens suivis), sinon chemin absolu nettoyé.
@@ -30,12 +30,12 @@ NotebookLocator::NotebookLocator(Config *config, QWidget *window)
 {
     m_askFolder = [this, window]() -> QString {
         // Première bascule : expliquer, et proposer un dossier tout prêt.
-        const QString proposed = QDir::home().filePath(QStringLiteral("cahier"));
+        const QString proposed = QDir::home().filePath(tr("cahier", "nom de dossier"));
         QMessageBox box(QMessageBox::Question, tr("Premier cahier"),
                         tr("Où ranger les notes du cahier ?\n\nLa question n'est posée qu'une fois."),
                         QMessageBox::Cancel, window);
         box.setTextFormat(Qt::PlainText);
-        QPushButton *use = box.addButton(tr("Utiliser ~/cahier"), QMessageBox::AcceptRole);
+        QPushButton *use = box.addButton(tr("Utiliser %1").arg(QLatin1String("~/") + QFileInfo(proposed).fileName()), QMessageBox::AcceptRole);
         QPushButton *other = box.addButton(tr("Autre dossier…"), QMessageBox::ActionRole);
         box.setDefaultButton(use);
         box.exec();
