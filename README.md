@@ -1,5 +1,7 @@
 # Inkwell
 
+**Français** · [English](README.en.md)
+
 Éditeur de code graphique léger inspiré de Pulsar/Atom, en C++20, Qt 6 Widgets et
 QScintilla. Exécutable : `ik`. Licence GPL-3.0.
 

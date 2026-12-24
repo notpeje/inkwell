@@ -385,7 +385,7 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Textes restés en dur rendus traduisibles : config.json commenté, `ik --doctor`, aide de la ligne de commande, snippets, modèles
 - [x] Cahier commencé dans une langue, ouvert dans une autre
 - [x] Page de présentation, exemples d'agents et captures par langue ; site en ligne dans chacune
-- [ ] Anglais
+- [x] Anglais
 - [ ] Espagnol
 - [ ] Allemand
 - [ ] Italien
