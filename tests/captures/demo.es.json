@@ -1,0 +1,43 @@
+{
+ "mots": {
+  "meteo": "tiempo", "station.py": "estacion.py", "rapport.py": "informe.py", "echelle": "escala", "rap": "inf",
+  "releve": "lectura", "mesure": "muestra", "revue-puis-correction": "revision-y-correccion",
+  "/cahier": "/cuaderno", "Contacts": "Contactos", "Jardin": "Jardín",
+  "/Contacts/Amina Diallo.md": "/Contactos/Amina Diallo.md", "/Jardin/Potager.md": "/Jardín/Huerto.md",
+  "/Jardin/plan.excalidraw": "/Jardín/plano.excalidraw"
+ },
+ "textes": {
+  "Tâches.todo": "Tareas.todo", "Contacts": "Contactos", "type: contact": "type: contacto", "tags: station": "tags: estación", "scp station:": "scp estacion:",
+  "Commander les graines de tomates et de basilic": "Pedir las semillas de tomate y albahaca",
+  "Rappeler Amina pour le devis de la serre": "Llamar a Amina por el presupuesto del invernadero",
+  "Ajouter l'humidité au rapport de la station météo": "Añadir la humedad al informe de la estación",
+  "Retourner le compost avant les gelées": "Voltear el compost antes de las heladas",
+  "Dessiner le plan des carrés du potager": "Dibujar el plano de los bancales del huerto",
+  "Corriger le cumul de pluie de la semaine": "Corregir la lluvia acumulada de la semana",
+  "Jardin": "Jardín", "jardin": "jardín", "musique": "música",
+  "téléphone": "teléfono", "mail": "correo", "ville": "ciudad", "rencontré": "conocido",
+  "Potager": "Huerto", "plan.excalidraw": "plano.excalidraw",
+  "Plan de l'année, à revoir avec": "Plan del año, para revisar con",
+  "À faire": "Por hacer", "Commander les graines": "Pedir las semillas", "Pailler le carré **nord**": "Acolchar el bancal **norte**",
+  "Demander à": "Preguntar a", "où poser la station": "dónde poner la estación",
+  "Pas de tomates au même endroit deux ans de suite.": "Nada de tomates en el mismo sitio dos años seguidos.",
+  "tomates": "tomates", "haricots": "judías", "courges": "calabazas", "salades": "lechugas", "cuve": "pozo",
+  "station m\\u00e9t\\u00e9o ?": "¿estación?",
+  "revue-puis-correction": "revision-y-correccion", "revue        1 problème trouvé": "revision     1 problema encontrado",
+  "meteo/rapport.py:12 : échelle": "tiempo/informe.py:12: escala", "correction   en cours": "correccion   en curso",
+  "# Météo": "# Tiempo", "Relevés de la station du jardin, en ligne de commande.": "Lecturas de la estación del jardín, en la línea de comandos.",
+  "Utilisation": "Uso", "températures minimale et maximale": "temperaturas mínima y máxima", "moyenne de la semaine": "media de la semana",
+  "meteo": "tiempo", "rapport.py": "informe.py", "meteo.rapport": "tiempo.informe", "test_rapport.py": "test_informe.py", "test_moyenne": "test_media",
+  "station.py": "estacion.py", "from station": "from estacion",
+  "Rapport de la semaine.": "Informe de la semana.", "SEMAINE": "SEMANA", "Releve": "Lectura", "releve": "lectura",
+  "moyenne": "media", "valeurs": "valores", "Moyenne arithmétique.": "Media aritmética.",
+  "barre": "barra", "echelle": "escala", "Trait entre le minimum et le maximum du jour.": "Trazo entre el mínimo y el máximo del día.",
+  "debut": "inicio", "longueur": "largo", "haut": "alto", "\\nMaximum moyen :": "\\nMáxima media:",
+  "jour": "dia", "Lecture des relevés de la station.": "Lee los datos de la estación.",
+  "\"lundi\"": "\"lunes\"", "\"mardi\"": "\"martes\"", "\"mercredi\"": "\"miércoles\"", "\"jeudi\"": "\"jueves\"", "\"vendredi\"": "\"viernes\"", "\"samedi\"": "\"sábado\"",
+  "releve.jour:<9": "lectura.dia:<10",
+  "Premiers relevés": "Primeras lecturas", "Test de la moyenne": "Test de la media", "Script de récupération": "Script de descarga",
+  "Rapport en barres": "Informe en barras", "Fusion de graphique": "Fusión de grafico", "Relevé de samedi": "Lectura del sábado",
+  "refs/heads/graphique": "refs/heads/grafico", "recuperer.sh": "descargar.sh", "releves.csv": "lecturas.csv", "donnees": "datos"
+ }
+}

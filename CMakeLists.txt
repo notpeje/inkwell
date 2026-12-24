@@ -228,6 +228,7 @@ target_compile_options(inkwell_core PUBLIC -Wall -Wextra -Wpedantic)
 # Ajouter une langue : son fichier ici, sa ligne dans src/config/Language.cpp.
 set(IK_TRANSLATIONS
     translations/ik_en.ts
+    translations/ik_es.ts
 )
 option(IK_REQUIRE_TRANSLATIONS "Échouer si lrelease est absent (paquets publiés)" OFF)
 find_program(IK_LRELEASE NAMES lrelease lrelease6 PATHS /usr/lib/qt6/bin NO_DEFAULT_PATH)

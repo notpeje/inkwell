@@ -386,7 +386,7 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Cahier commencé dans une langue, ouvert dans une autre
 - [x] Page de présentation, exemples d'agents et captures par langue ; site en ligne dans chacune
 - [x] Anglais
-- [ ] Espagnol
+- [x] Espagnol
 - [ ] Allemand
 - [ ] Italien
 - [x] Tests
