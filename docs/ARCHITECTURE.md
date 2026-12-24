@@ -645,7 +645,7 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - Identité des commits fixée dans la config git **locale** du dépôt :
   `notpeje <3115145+notpeje@users.noreply.github.com>` (adresse masquée de GitHub).
 - Site : <https://notpeje.github.io/inkwell/> (GitHub Pages). `.github/workflows/pages.yml` y met seulement
-  `docs/presentation.html` et son image d'aperçu, quand ils changent sur `main` ; le reste de `docs/` n'y est pas.
+  la page de présentation, une par langue, et son image d'aperçu, quand elles changent sur `main` ; le reste de `docs/` n'y est pas.
 - Failles : signalement privé sur GitHub (`SECURITY.md`). `main` protégée contre le push forcé et la suppression.
 - Règles, puisque tout l'historique est public :
   - aucun secret, jeton, mot de passe, adresse e-mail ou chemin personnel dans les fichiers

@@ -388,7 +388,7 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Anglais
 - [x] Espagnol
 - [x] Allemand
-- [ ] Italien
+- [x] Italien
 - [x] Tests
 
 ## Plus tard (hors MVP, architecture prévue)

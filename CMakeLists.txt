@@ -230,6 +230,7 @@ set(IK_TRANSLATIONS
     translations/ik_en.ts
     translations/ik_es.ts
     translations/ik_de.ts
+    translations/ik_it.ts
 )
 option(IK_REQUIRE_TRANSLATIONS "Échouer si lrelease est absent (paquets publiés)" OFF)
 find_program(IK_LRELEASE NAMES lrelease lrelease6 PATHS /usr/lib/qt6/bin NO_DEFAULT_PATH)
