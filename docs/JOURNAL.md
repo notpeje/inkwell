@@ -1816,3 +1816,13 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
   dialogue. `TerminalPanel` suit maintenant lui-même la fin des programmes (`setAutoClose(false)`).
 - Vérifié contre la 2.1 (Debian 13) et la 2.5, compilée à part avec le Qt de Debian 13.
 - Workflows : `actions/checkout@v7` et `softprops/action-gh-release@v3` (Node.js 24).
+
+## 2026-12-24 — Publication de la version 0.9.2
+
+**Fait**
+- Réponse d'un agent gardée à l'écran, et compatibilité avec QTermWidget 2.5.
+
+**Reste à faire**
+- Consigne d'un agent : QTermWidget y remplace les variables connues (`$HOME`…) par leur valeur ; lu dans son code, à
+  confirmer par un test.
+- Essai à la main d'un chef et de ses sous-agents avec un vrai modèle.

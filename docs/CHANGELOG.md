@@ -4,6 +4,15 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.9.2 — 2026-12-24
+
+Mise à jour conseillée à qui lance des agents avec la 0.9.1.
+
+**Correctifs**
+- Agents : la réponse d'un agent disparaissait dès qu'il avait fini. Elle reste maintenant à l'écran, qu'il réussisse,
+  échoue ou soit arrêté.
+- Debian testing : arrêter un agent, ou perdre brutalement le shell du terminal, n'ouvre plus de boîte de dialogue.
+
 ## v0.9.1 — 2026-12-24
 
 Le mail et les transferts de fichiers, arrivés en 0.8, sont retirés : ils sortaient du rôle d'un éditeur. Une appli pour
