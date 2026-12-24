@@ -1,0 +1,43 @@
+{
+ "mots": {
+  "meteo": "wetter", "station.py": "station.py", "rapport.py": "bericht.py", "echelle": "skala", "rap": "ber",
+  "releve": "messung", "mesure": "wert", "revue-puis-correction": "pruefen-und-korrigieren",
+  "/cahier": "/notizbuch", "Contacts": "Kontakte", "Jardin": "Garten",
+  "/Contacts/Amina Diallo.md": "/Kontakte/Amina Diallo.md", "/Jardin/Potager.md": "/Garten/Gemüsebeet.md",
+  "/Jardin/plan.excalidraw": "/Garten/plan.excalidraw"
+ },
+ "textes": {
+  "Tâches.todo": "Aufgaben.todo", "Contacts": "Kontakte", "type: contact": "type: kontakt",
+  "Commander les graines de tomates et de basilic": "Tomaten- und Basilikumsamen bestellen",
+  "Rappeler Amina pour le devis de la serre": "Amina wegen des Angebots fürs Gewächshaus zurückrufen",
+  "Ajouter l'humidité au rapport de la station météo": "Luftfeuchte in den Bericht der Wetterstation aufnehmen",
+  "Retourner le compost avant les gelées": "Kompost vor dem Frost umsetzen",
+  "Dessiner le plan des carrés du potager": "Plan der Gemüsebeete zeichnen",
+  "Corriger le cumul de pluie de la semaine": "Regenmenge der Woche korrigieren",
+  "contac": "leute",
+  "Jardin": "Garten", "jardin": "garten", "musique": "musik",
+  "téléphone": "telefon", "ville": "ort", "rencontré": "getroffen",
+  "Potager": "Gemüsebeet",
+  "Plan de l'année, à revoir avec": "Plan für dieses Jahr, zu besprechen mit",
+  "À faire": "Zu tun", "Commander les graines": "Samen bestellen", "Pailler le carré **nord**": "Beet im **Norden** mulchen",
+  "Demander à": "Klären mit", "]] où poser la station": "]], wohin die Station soll",
+  "Pas de tomates au même endroit deux ans de suite.": "Keine Tomaten zwei Jahre lang am selben Platz.",
+  "tomates": "Tomaten", "haricots": "Bohnen", "courges": "Kürbisse", "salades": "Salat", "cuve": "Tank",
+  "station m\\u00e9t\\u00e9o ?": "Wetterstation?",
+  "revue-puis-correction": "pruefen-und-korrigieren", "revue        1 problème trouvé": "pruefung    1 Problem gefunden",
+  "meteo/rapport.py:12 : échelle": "wetter/bericht.py:12: skala", "correction   en cours": "korrektur   läuft",
+  "# Météo": "# Wetter", "Relevés de la station du jardin, en ligne de commande.": "Messungen der Gartenstation, auf der Kommandozeile.",
+  "Utilisation": "Verwendung", "températures minimale et maximale": "tiefste und höchste Temperatur", "moyenne de la semaine": "Wochenmittel",
+  "meteo": "wetter", "rapport.py": "bericht.py", "meteo.rapport": "wetter.bericht", "test_rapport.py": "test_bericht.py", "test_moyenne": "test_mittel",
+  "Rapport de la semaine.": "Bericht der Woche.", "SEMAINE": "WOCHE", "Releve": "Messung", "releve": "messung",
+  "moyenne": "mittel", "valeurs": "werte", "Moyenne arithmétique.": "Arithmetisches Mittel.",
+  "barre": "balken", "echelle": "skala", "Trait entre le minimum et le maximum du jour.": "Strich vom Tiefst- zum Höchstwert.",
+  "debut": "beginn", "longueur": "breite", "haut": "hoch", "\\nMaximum moyen :": "\\nMittlerer Höchstwert:",
+  "jour": "tag", "Lecture des relevés de la station.": "Liest die Daten der Station.",
+  "\"lundi\"": "\"Montag\"", "\"mardi\"": "\"Dienstag\"", "\"mercredi\"": "\"Mittwoch\"", "\"jeudi\"": "\"Donnerstag\"", "\"vendredi\"": "\"Freitag\"", "\"samedi\"": "\"Samstag\"",
+  "releve.jour:<9": "messung.tag:<11",
+  "Premiers relevés": "Erste Messungen", "Test de la moyenne": "Test des Mittelwerts", "Script de récupération": "Skript zum Abholen",
+  "Rapport en barres": "Bericht mit Balken", "Fusion de graphique": "Merge von grafik", "Relevé de samedi": "Messung vom Samstag",
+  "refs/heads/graphique": "refs/heads/grafik", "recuperer.sh": "abholen.sh", "releves.csv": "messungen.csv", "donnees": "daten"
+ }
+}

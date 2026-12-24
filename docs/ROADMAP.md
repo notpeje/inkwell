@@ -387,7 +387,7 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Page de présentation, exemples d'agents et captures par langue ; site en ligne dans chacune
 - [x] Anglais
 - [x] Espagnol
-- [ ] Allemand
+- [x] Allemand
 - [ ] Italien
 - [x] Tests
 
