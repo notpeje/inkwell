@@ -648,6 +648,10 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   compilation, tests hors écran, démarrage à blanc, `cpack` → `inkwell_X.Y.Z_amd64.deb`
   (dépendances par `dpkg-shlibdeps`), Release GitHub avec le `.deb` et la section du CHANGELOG.
   Un tag poussé n'est jamais déplacé : un échec se corrige par une version suivante.
+- `.github/workflows/verification.yml` : compilation, tests et démarrage à blanc dans `debian:trixie` à
+  chaque push d'une branche qui touche au code. La publication garde ses propres contrôles.
+- Validation locale : le hook `Stop` de Claude Code (`.claude/hooks/validation.sh`) compare l'empreinte des
+  sources à `tests/local.valide`. L'empreinte trie en `LC_ALL=C` pour être la même sur toute machine.
 - Anticipation de la prochaine Debian : le même tag (ou un lancement à la main) lance aussi
   `.github/workflows/debian-testing.yml` (conteneur `debian:testing`) : compilation avec les
   avertissements de dépréciation de Qt listés dans le résumé, tests, `.deb` construit,

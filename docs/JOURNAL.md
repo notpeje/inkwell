@@ -1859,3 +1859,16 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 **Décisions**
 - Seule la page est publiée, pas tout `docs/` : le journal et la feuille de route n'ont rien à faire sur le site.
 - « Télécharger » mène à la dernière Release et non au fichier `.deb`, absent le temps que GitHub le construise.
+
+## 2026-12-25 — Méthode de travail
+
+**Fait**
+- Skill `/methode` : cadrer (spec d'une page), coder, relire, une branche par étape ; agent `relecteur`.
+- `docs/IDEES.md` et `docs/specs/`. Étape 53 : gel des fonctions jusqu'à la 1.0, essais réels regroupés.
+- Hook `Stop` : une relance par tour si les sources ne sont pas validées.
+- `scripts/empreinte.sh` : tri indépendant de la langue ; l'empreinte changeait hors de `fr_FR`.
+- `/audit-securite` : modèle de menace complété (IA, agents, import du cahier).
+- CI à chaque push d'une branche (`verification.yml`).
+
+**Reste à faire**
+- Relancer `scripts/valider.sh` : l'ordre de tri a changé, l'ancienne trace ne vaut plus.

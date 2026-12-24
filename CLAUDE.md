@@ -6,7 +6,12 @@ QScintilla (Qt 6), CMake. Linux (Debian 13 / Xubuntu). GPL-3.0.
 ## Avant de commencer une session
 1. Lire `docs/ROADMAP.md` : l'étape en cours est la première avec une case vide.
 2. Lire la dernière entrée de `docs/JOURNAL.md` (ce qui a été fait, ce qui reste).
-3. `docs/ARCHITECTURE.md` pour le rôle des classes et les décisions déjà prises.
+3. `docs/ARCHITECTURE.md` est long : y chercher la classe ou la décision concernée, ne pas le lire en entier.
+
+## Méthode
+Le skill `/methode` guide le travail : cadrer, coder, relire, une branche par étape.
+- Fonction nouvelle demandée sans spec validée dans `docs/specs/` : proposer `/methode cadrer` avant de coder.
+- Idée qui sort du sujet en cours : la noter dans `docs/IDEES.md`, ne pas la coder.
 
 ## Fin de chaque étape (obligatoire)
 - Tests de l'étape ajoutés dans `tests/` (Qt Test, `tst_*.cpp`, déclarés dans `tests/CMakeLists.txt`).
@@ -14,6 +19,8 @@ QScintilla (Qt 6), CMake. Linux (Debian 13 / Xubuntu). GPL-3.0.
 - Cases cochées dans `docs/ROADMAP.md`, entrée datée dans `docs/JOURNAL.md`,
   `docs/ARCHITECTURE.md` et `docs/CONFIG.md` mis à jour si besoin.
 - Pas de commit sans demande de l'utilisateur.
+
+Le hook `Stop` (`.claude/hooks/validation.sh`) relance Claude une fois par tour si les sources ne sont pas validées.
 
 ## Règles de code
 - Une classe par responsabilité, un couple `.h/.cpp` par classe, rangé par domaine

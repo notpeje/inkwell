@@ -303,8 +303,7 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Export et import en un seul fichier `.tar.gpg` (gpg symétrique, AES-256), phrase de passe jamais gardée
 - [x] `.deb` et `ik --doctor` : gnupg suggéré, gocryptfs et libsecret-tools retirés
 - [x] Tests
-- [ ] Audit de sécurité de l'export et de l'import (`/audit-securite`)
-- [ ] Essai réel : sortir le cahier gocryptfs actuel en clair sur le disque LUKS, puis export et import
+- Audit et essai réel : reportés à l'étape 53
 
 ## Étape 43 — IA dans le cahier : réécrire la note
 - [x] ctrl-alt-r (`notebook:ai-rewrite`) : note entière réécrite par l'IA du code (orthographe, clarté, mise en forme)
@@ -319,7 +318,7 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Garde-fou : celui de l'étape 43 sans la règle de longueur ; aucun mail ni téléphone du texte perdu
 - [x] Même validation que la réécriture (proposition à droite, ctrl-entrée / échap)
 - [x] Tests
-- [ ] Essai à la main avec le vrai modèle (mail réel dans une fiche Contact, puis Projet)
+- Essai avec le vrai modèle : reporté à l'étape 53
 
 ## Étape 45 — Listes de tâches
 - [x] Une liste par cahier : `Tâches.todo` à la racine (JSON, champs inconnus gardés), créée si elle manque, montrée comme une page ; texte en mode code
@@ -348,15 +347,14 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Deux volets et file de transferts, dossiers compris ; renommer, supprimer, créer un dossier
 - [x] Fichier distant ouvert dans l'éditeur, renvoyé à chaque enregistrement
 - [x] Tests avec un vrai curl et un petit serveur FTP ; essai contre OpenSSH et pyftpdlib
-- [ ] Essai à la main avec les vrais serveurs
+- Essai avec les vrais serveurs : sans objet, retiré à l'étape 51
 
 ## Étape 49 — Mail
 - [x] `ImapClient`, `ImapParser`, `MimeMessage`, écrits à neuf : TLS vérifié, texte brut, contenu borné
 - [x] Dossiers, liste, filtre, lecture, pièces jointes, lu / non lu, corbeille
 - [x] Écrire, répondre, répondre à tous, joindre (`MailBuilder`, `MailSender` par curl), copie dans les envoyés
 - [x] Tests avec faux serveurs IMAP et SMTP ; essai contre Dovecot (ssl et starttls)
-- [ ] Essai à la main avec la vraie boîte
-- [ ] Audit de sécurité des transferts et du mail (`/audit-securite`)
+- Essai avec la vraie boîte et audit : sans objet, retiré à l'étape 51
 
 ## Étape 50 — Couleur des applis
 - [x] Nom de la couleur dans la barre d'état du cahier, des transferts et du mail, menu au clic (ou `app:color`), comme le thème du code : couleurs proposées, couleur libre, origine
@@ -379,6 +377,16 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] « Ouvrir » : le dossier dans le code, page des changements s'il y en a
 - [x] Fermeture de la fenêtre : prévenir si un agent tourne ; aucun agent ne survit à son arrêt
 - [x] Tests
+
+## Étape 53 — Vers la 1.0
+Aucune fonction nouvelle tant que cette étape est ouverte : on se sert d'Inkwell, on corrige ce qui gêne.
+- [ ] Deux semaines avec Inkwell comme éditeur principal, agacements notés dans `docs/IDEES.md`
+- [ ] Agacements notés : corrigés ou écartés
+- [ ] Essai réel : sortir le cahier gocryptfs actuel en clair sur le disque LUKS, puis export et import
+- [ ] Essai de la rédaction de fiche avec le vrai modèle (mail réel dans une fiche Contact, puis Projet)
+- [ ] Essai d'un chef et de ses sous-agents avec opencode et un vrai modèle
+- [ ] `/audit-securite` : export et import du cahier, IA, agents opencode
+- [ ] `/chasse-bugs` et `/torture complet`
 
 ## Plus tard (hors MVP, architecture prévue)
 - Dessins : retouches de l'utilisateur après usage, flèches accrochées aux formes (reste de l'étape 36)
