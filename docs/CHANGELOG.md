@@ -4,7 +4,7 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
-## v0.9.0 — 2026-12-24
+## v0.9.1 — 2026-12-24
 
 Le mail et les transferts de fichiers, arrivés en 0.8, sont retirés : ils sortaient du rôle d'un éditeur. Une appli pour
 les agents [opencode](https://opencode.ai) prend leur place. Elle est neuve : l'essayer d'abord sur un petit dépôt Git.

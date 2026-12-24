@@ -478,12 +478,17 @@ private Q_SLOTS:
         QVERIFY(QFile::exists(target));
         const QString renamed = path(QStringLiteral("xdg/opencode/agents/neuf.md"));
         QVERIFY(QFileInfo(renamed).isSymLink() && QFile::exists(renamed));
-        // Ouvert, il est reconnu comme agent, et c'est le lien qui part à la corbeille.
+        // Ouvert, il est reconnu comme agent, et c'est le lien qui irait à la corbeille. Rien n'y est
+        // mis : absente d'un conteneur, elle ouvrirait un message que personne ne fermerait.
         Q_EMIT space->tree()->opened(renamed);
         QCOMPARE(space->panel()->agent()->name, QStringLiteral("neuf"));
-        space->fileActions()->setConfirmer([](const QString &) { return true; });
-        Q_EMIT space->tree()->trashRequested(renamed);
-        QVERIFY(QFile::exists(target));
+        QString question;
+        space->fileActions()->setConfirmer([&question](const QString &text) {
+            question = text;
+            return false;
+        });
+        Q_EMIT space->tree()->trashRequested(space->panel()->agent()->path);
+        QVERIFY2(question.contains(QStringLiteral("neuf.md")), qPrintable(question));
     }
 
     // Fichier changé en place par un autre programme : les règles montrées suivent.

@@ -1797,3 +1797,12 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Reste à faire**
 - Essai à la main avec opencode et un vrai modèle, chef et sous-agents compris.
+
+## 2026-12-24 — Publication de la version 0.9.1
+
+**Fait**
+- La 0.9.0 n'a jamais été publiée : sur GitHub, un test mettait un fichier à la corbeille, absente du conteneur, et attendait
+  la fermeture du message d'erreur. Le test ne touche plus à la corbeille. Même contenu que la 0.9.0.
+
+**Décisions**
+- Un test qui passe par `MainWindow` ne doit rien faire qui puisse échouer selon la machine : ses erreurs sont modales.
