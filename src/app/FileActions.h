@@ -35,6 +35,8 @@ public:
     bool create(const QString &title, const QString &dir, const QString &name, const QByteArray &content);
     void newFolder(const QString &dir);
     void rename(const QString &path);
+    // Idem, extension remise si elle n'est pas tapée.
+    void renameKeeping(const QString &path, const QString &suffix);
     void trash(const QString &path);
 
     // Message si name ne peut pas nommer un élément de dir (vide, « / », déjà pris…).

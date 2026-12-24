@@ -242,7 +242,7 @@ aucune clé d'API.
 - À droite : les règles écrites dans le fichier, une consigne facultative et les dossiers. « Lancer » enregistre le fichier,
   puis exécute `opencode run --standalone --agent=<nom> -- <consigne>` dans un terminal, dans ce dossier.
 - Un agent valable partout a sa liste de dossiers ; un agent de projet ne se lance que dans son projet. Le dossier personnel et
-  `/` sont refusés. Un seul agent à la fois par dossier, quatre en tout.
+  `/` sont refusés, comme un dossier qui a son propre agent du même nom (opencode lancerait celui-là). Un seul agent à la fois par dossier, quatre en tout.
 - **Sans règle contraire, opencode permet tout**, y compris d'agir hors du dossier : Inkwell le signale en orange. Un agent
   créé par « Nouvel agent… » interdit d'emblée les autres dossiers et l'appel d'autres agents. Une règle `ask` est refusée,
   personne n'étant là pour répondre. `opencode.json` peut ajouter des règles, non montrées.

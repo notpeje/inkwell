@@ -10,6 +10,8 @@
 #include <QSplitter>
 
 #include <algorithm>
+#include <QDir>
+#include <utility>
 
 GitPages::GitPages(const Config *config, SidePages *pages, QObject *parent)
     : QObject(parent)
@@ -109,18 +111,19 @@ void GitPages::toggleChanges()
     page->focusList();
 }
 
-void GitPages::showChangesWhenKnown()
+void GitPages::showChangesWhenKnown(const QString &dir)
 {
-    m_changesWanted = true;
-    if (m_repository)
+    m_changesWanted = QDir(dir).absolutePath();
+    if (m_repository && m_repository->root() == m_changesWanted)
         m_repository->refresh();
 }
 
 void GitPages::showPendingChanges()
 {
-    if (!m_changesWanted || !m_repository->hasStatus())
+    if (m_changesWanted.isEmpty() || !m_repository->hasStatus())
         return;
-    m_changesWanted = false;
+    if (std::exchange(m_changesWanted, {}) != m_repository->root())
+        return;
     const auto &files = m_repository->status().files;
     const bool present = std::any_of(files.cbegin(), files.cend(), [](const GitRepository::FileStatus &f) { return f.index != '!'; });
     if (present && !(m_changes && m_changes->isVisible()))

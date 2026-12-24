@@ -51,6 +51,7 @@ QList<Entry> readDirs(const QString &base, const QStringList &names, Kind kind, 
             entry.kind = kind;
             entry.path = it.next();
             entry.project = project;
+            entry.file = QFileInfo(entry.path).canonicalFilePath();
             entry.name = dir.relativeFilePath(entry.path);
             entry.name.chop(kind == Kind::Skill ? int(sizeof("/SKILL.md")) - 1 : 3);
             if (kind == Kind::Agent) {
@@ -95,7 +96,7 @@ QList<Entry> AgentCatalog::scan(const QString &project, const QString &globalDir
     }
     for (const QString &path : std::as_const(settings)) {
         if (QFileInfo(path).isFile())
-            entries << Entry{Kind::Setting, QFileInfo(path).fileName(), path, project, {}};
+            entries << Entry{Kind::Setting, QFileInfo(path).fileName(), path, project, {}, QFileInfo(path).canonicalFilePath()};
     }
     return entries;
 }

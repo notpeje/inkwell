@@ -1,11 +1,15 @@
 // Agents opencode : lecture des fichiers, liste, lancement et arrêt (faux programme), appli.
 
+#include "app/BackupStore.h"
+#include "app/CommandRegistry.h"
 #include "app/FileActions.h"
 #include "app/MainWindow.h"
 #include "config/Config.h"
 #include "editor/AppColor.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
+#include "ui/GitChangesView.h"
+#include "notebook/NotebookSpace.h"
 #include "opencode/AgentCatalog.h"
 #include "opencode/AgentFile.h"
 #include "opencode/AgentPanel.h"
@@ -18,10 +22,13 @@
 #include "ui/AppButton.h"
 
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QLabel>
 #include <QLineEdit>
+#include <QProcess>
 #include <QPushButton>
+#include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTemporaryDir>
 #include <QTest>
@@ -374,6 +381,165 @@ private Q_SLOTS:
         QCOMPARE(window.projectDir(), work);
         QCOMPARE(names(space->entries()), (QStringList{"chef", "securite", "AGENTS.md"}));
         QVERIFY(window.close());
+    }
+
+    // Fenêtre avec un agent global « audit » lançable dans « travail », et l'appli ouverte.
+    std::unique_ptr<MainWindow> openWindow(const QByteArray &agent = "---\nmode: all\n---\nAudit\n")
+    {
+        write(QStringLiteral("xdg/opencode/agents/audit.md"), agent);
+        write(QStringLiteral("cahier/a.md"), "a");
+        folder(QStringLiteral("travail"));
+        folder(QStringLiteral("projet"));
+        const QString config = write(QStringLiteral("config.json"),
+                                     "{ \"notebook\": { \"path\": \"" + path(QStringLiteral("cahier")).toUtf8()
+                                         + "\" }, \"opencode\": { \"program\": \"" + fakeProgram().toUtf8()
+                                         + "\", \"folders\": { \"audit\": [\"" + path(QStringLiteral("travail")).toUtf8() + "\"] } } }");
+        auto window = std::make_unique<MainWindow>(config);
+        window->show();
+        window->openProject(path(QStringLiteral("projet")));
+        QTest::mouseClick(window->appBar()->button(AppBar::App::Agents), Qt::LeftButton);
+        Q_EMIT window->agentSpace()->tree()->opened(path(QStringLiteral("xdg/opencode/agents/audit.md")));
+        return window;
+    }
+    void git(const QString &dir, const QStringList &args)
+    {
+        QProcess process;
+        process.start(QStringLiteral("git"), QStringList{QStringLiteral("-C"), dir} + args);
+        QVERIFY(process.waitForFinished());
+        QCOMPARE(process.exitCode(), 0);
+    }
+
+private Q_SLOTS:
+    // Fermeture annulée à cause d'un agent : le cahier garde ses copies de secours.
+    void fermetureAnnulee()
+    {
+        auto window = openWindow();
+        QVERIFY(window->commands()->run(QStringLiteral("notebook:toggle")));
+        QVERIFY(window->inNotebook());
+        QVERIFY(window->commands()->run(QStringLiteral("app:agents")));
+        AgentSpace *space = window->agentSpace();
+        QTest::mouseClick(space->panel()->runButton(0), Qt::LeftButton);
+        QTRY_COMPARE(space->runs()->runningCount(), 1);
+        space->setConfirm([](const QString &) { return false; });
+        QVERIFY(!window->close());
+        EditorTab *note = window->notebook()->tabs()->openFile(path(QStringLiteral("cahier/a.md")));
+        QVERIFY(note);
+        note->setText(QStringLiteral("SECOURS"));
+        auto *backups = window->notebook()->findChild<BackupStore *>();
+        QVERIFY(backups);
+        backups->flush();
+        bool saved = false;
+        QDirIterator it(m_tmp->path(), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            QFile file(it.next());
+            saved = saved || (file.fileName() != path(QStringLiteral("cahier/a.md")) && file.open(QIODevice::ReadOnly)
+                              && file.readAll().contains("SECOURS"));
+        }
+        QVERIFY(saved);
+        write(QStringLiteral("travail/fin"), "x");
+        QTRY_COMPARE(space->runs()->runningCount(), 0);
+    }
+
+    // « Ouvrir » un dossier sans Git ne doit rien faire surgir dans un projet ouvert plus tard.
+    void ouvrirSansGit()
+    {
+        const QString repo = folder(QStringLiteral("depot"));
+        git(repo, {"init", "-q"});
+        write(QStringLiteral("depot/nouveau.txt"), "x");
+        auto window = openWindow();
+        Q_EMIT window->agentSpace()->panel()->openRequested(path(QStringLiteral("travail")));
+        QTest::qWait(500);
+        window->openProject(repo);
+        QTest::qWait(1000);
+        const auto *page = window->findChild<GitChangesView *>();
+        QVERIFY(!page || !page->isVisible());
+        // Le même geste sur un dépôt modifié la montre.
+        Q_EMIT window->agentSpace()->panel()->openRequested(repo);
+        QTRY_VERIFY(window->findChild<GitChangesView *>() && window->findChild<GitChangesView *>()->isVisible());
+    }
+
+    // Agent en lien symbolique (dotfiles) : renommer agit sur le lien, pas sur sa cible.
+    void agentEnLien()
+    {
+        auto window = openWindow();
+        const QString target = write(QStringLiteral("dotfiles/lie.md"), "lié");
+        const QString link = path(QStringLiteral("xdg/opencode/agents/lie.md"));
+        QVERIFY(QFile::link(target, link));
+        AgentSpace *space = window->agentSpace();
+        space->reload();
+        QString shown;
+        for (const AgentCatalog::Entry &entry : space->entries()) {
+            if (entry.name == QLatin1String("lie"))
+                shown = entry.path;
+        }
+        QVERIFY(!shown.isEmpty());
+        space->fileActions()->setNameAsker([](const QString &, const QString &) { return QStringLiteral("neuf.md"); });
+        Q_EMIT space->tree()->renameRequested(shown);
+        QVERIFY(QFile::exists(target));
+        const QString renamed = path(QStringLiteral("xdg/opencode/agents/neuf.md"));
+        QVERIFY(QFileInfo(renamed).isSymLink() && QFile::exists(renamed));
+        // Ouvert, il est reconnu comme agent, et c'est le lien qui part à la corbeille.
+        Q_EMIT space->tree()->opened(renamed);
+        QCOMPARE(space->panel()->agent()->name, QStringLiteral("neuf"));
+        space->fileActions()->setConfirmer([](const QString &) { return true; });
+        Q_EMIT space->tree()->trashRequested(renamed);
+        QVERIFY(QFile::exists(target));
+    }
+
+    // Fichier changé en place par un autre programme : les règles montrées suivent.
+    void reglesRelues()
+    {
+        auto window = openWindow("---\npermissions:\n  - {action: external_directory, effect: deny}\n---\n");
+        QLabel *summary = window->agentSpace()->panel()->summary();
+        QVERIFY(!summary->text().contains(QStringLiteral("hors du dossier")));
+        QTest::qWait(300);
+        write(QStringLiteral("xdg/opencode/agents/audit.md"), "---\nmode: all\n---\nouvert\n");
+        QTRY_VERIFY_WITH_TIMEOUT(summary->text().contains(QStringLiteral("hors du dossier")), 3000);
+    }
+
+    // Renommé sans « .md » : il reste un agent, avec ses dossiers.
+    void renommeSansExtension()
+    {
+        auto window = openWindow();
+        AgentSpace *space = window->agentSpace();
+        space->fileActions()->setNameAsker([](const QString &, const QString &) { return QStringLiteral("securite"); });
+        Q_EMIT space->tree()->renameRequested(path(QStringLiteral("xdg/opencode/agents/audit.md")));
+        QCOMPARE(names(space->entries()), QStringList{QStringLiteral("securite")});
+        QVERIFY(window->config()->agents().folders.contains(QStringLiteral("securite")));
+    }
+
+    void descriptionSurPlusieursLignes()
+    {
+        QCOMPARE(AgentFile::parse(QStringLiteral("---\ndescription: >\n  Relit\n  tout\nmode: all\n---\n")).description,
+                 QStringLiteral("Relit tout"));
+        QCOMPARE(AgentFile::parse(QStringLiteral("---\ndescription: >-\n  Relit\n---\n")).description, QStringLiteral("Relit"));
+    }
+
+    // Le dossier a un agent du même nom : opencode prendrait celui-là, pas celui affiché.
+    void agentMasqueParLeDossier()
+    {
+        write(QStringLiteral("travail/.opencode/agents/audit.md"), "---\nmode: all\n---\nautre\n");
+        auto window = openWindow();
+        AgentSpace *space = window->agentSpace();
+        QSignalSpy messages(space, &AppSpace::message);
+        QTest::mouseClick(space->panel()->runButton(0), Qt::LeftButton);
+        QTRY_VERIFY(space->runs()->runningCount() == 1 || !messages.isEmpty());
+        QVERIFY(!messages.isEmpty());
+        QCOMPARE(space->runs()->runningCount(), 0);
+    }
+
+    // Fenêtre détruite pendant qu'un agent tourne.
+    void fermeturePendantLeTravail()
+    {
+        auto window = openWindow();
+        AgentSpace *space = window->agentSpace();
+        QTest::mouseClick(space->panel()->runButton(0), Qt::LeftButton);
+        QTRY_VERIFY(QFile::exists(path(QStringLiteral("travail/trace"))));
+        const int pid = read(QStringLiteral("travail/pid")).trimmed().toInt();
+        space->setConfirm([](const QString &) { return true; });
+        QVERIFY(window->close());
+        window.reset();
+        QTRY_VERIFY(::kill(pid, 0) != 0);
     }
 };
 

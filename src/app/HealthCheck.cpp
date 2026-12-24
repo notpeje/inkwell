@@ -46,6 +46,9 @@ QString versionOf(const QString &executable)
 
 QList<HealthCheck::Item> HealthCheck::run(const QString &configPath, const QString &stateDirPath)
 {
+    Config settings(configPath);
+    if (QFileInfo::exists(configPath))   // load() la créerait
+        settings.load();
     const bool svg = QImageReader::supportedImageFormats().contains("svg");
     const QString svgInstall = QStringLiteral("sudo apt install qt6-svg-plugins");
     return {
@@ -53,7 +56,7 @@ QList<HealthCheck::Item> HealthCheck::run(const QString &configPath, const QStri
         stateDir(stateDirPath),
         tool(QStringLiteral("git"), GitRepository::gitProgram(),
              QStringLiteral("branche, graphe et changements"), QStringLiteral("sudo apt install git")),
-        tool(QStringLiteral("opencode"), AgentRuns::findProgram({}),
+        tool(QStringLiteral("opencode"), AgentRuns::findProgram(settings.agents().program),
              QStringLiteral("agents"), QStringLiteral("voir https://opencode.ai")),
         tool(QStringLiteral("shellcheck"), LintTool::executable(LintTool::Id::ShellCheck),
              QStringLiteral("erreurs soulignées en Bash"), QStringLiteral("sudo apt install shellcheck")),

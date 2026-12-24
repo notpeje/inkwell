@@ -1776,3 +1776,16 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Reste à faire**
 - Essai à la main avec un vrai modèle, chef et sous-agents compris.
+
+## 2026-12-24 — Chasse aux bugs dans l'appli « Agents »
+
+**Fait**
+- Correctif : annuler la fermeture à cause d'un agent en cours coupait les copies de secours du cahier.
+- Correctif : renommer ou jeter un agent en lien symbolique touchait sa cible.
+- Correctif : un agent valable partout n'est plus lancé dans un dossier qui a le sien du même nom, qu'opencode préfère.
+- Correctif : règles relues avant chaque lancement et quand le fichier ouvert change sur le disque.
+- Correctif : « Ouvrir » un dossier sans Git ne fait plus surgir la page des changements d'un projet ouvert ensuite.
+- Correctif : renommer un agent sans taper « .md » le faisait disparaître de la liste.
+- Correctif : description sur plusieurs lignes (« > », « | ») ; `ik --doctor` suit `opencode.program`.
+- Vérifié avec le vrai opencode : arrêter un agent arrête aussi la commande shell qu'il a lancée.
+- ASan et UBSan sur les tests des agents, du terminal et de la barre : aucune alerte.

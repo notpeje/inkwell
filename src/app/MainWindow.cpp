@@ -761,15 +761,17 @@ void MainWindow::closeEvent(QCloseEvent *event)
         event->ignore();
         return;
     }
-    if (notebook() && !notebook()->prepareClose()) {
-        event->ignore();
-        return;
-    }
-    // En dernier : les agents en cours sont arrêtés, plus rien ne doit annuler la fermeture.
     if (m_agentSpace && !m_agentSpace->prepareClose()) {
         event->ignore();
         return;
     }
+    // En dernier : prêt à fermer, le cahier ne tient plus ses copies de secours.
+    if (notebook() && !notebook()->prepareClose()) {
+        event->ignore();
+        return;
+    }
+    if (m_agentSpace)
+        m_agentSpace->finishClose();
     saveSession();
     m_sessionActive = false;
     m_backups->finish();   // tout est enregistré, ou abandonné exprès
@@ -1453,7 +1455,7 @@ void MainWindow::openAgentFolder(const QString &dir)
     showCode();
     if (QDir(dir) != QDir(m_projectDir))
         switchProject(dir);
-    m_gitPages->showChangesWhenKnown();
+    m_gitPages->showChangesWhenKnown(dir);
 }
 
 void MainWindow::updateCommandStates()

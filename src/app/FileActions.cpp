@@ -125,9 +125,14 @@ void FileActions::newFolder(const QString &dir)
 
 void FileActions::rename(const QString &path)
 {
+    renameKeeping(path, {});
+}
+
+void FileActions::renameKeeping(const QString &path, const QString &suffix)
+{
     const QString title = tr("Renommer");
     const QFileInfo info(path);
-    const QString target = askPath(title, info.absolutePath(), info.fileName());
+    const QString target = askPath(title, info.absolutePath(), info.fileName(), suffix);
     if (target.isEmpty())
         return;
     // Un lien renommé ne déplace pas sa cible : les onglets, ouverts sur elle, ne bougent pas.

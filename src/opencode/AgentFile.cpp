@@ -43,6 +43,20 @@ qsizetype indentOf(QStringView line)
     return n;
 }
 
+// « > » ou « | » : le texte est dans les lignes en retrait qui suivent.
+bool isBlockScalar(const QString &value)
+{
+    return value.startsWith(u'>') || value.startsWith(u'|');
+}
+
+QString joined(const QList<QStringView> &lines)
+{
+    QStringList words;
+    for (const QStringView line : lines)
+        words << line.trimmed().toString();
+    return words.join(u' ');
+}
+
 bool isEffect(const QString &text)
 {
     return text == QLatin1String("allow") || text == QLatin1String("ask") || text == QLatin1String("deny");
@@ -204,7 +218,7 @@ AgentFile AgentFile::parse(const QString &text)
         if (key == QLatin1String("name"))
             file.name = value;
         else if (key == QLatin1String("description"))
-            file.description = value;
+            file.description = isBlockScalar(value) ? joined(block) : value;
         else if (key == QLatin1String("mode"))
             file.mode = value;
         else if (key == QLatin1String("model"))

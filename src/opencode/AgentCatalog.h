@@ -19,9 +19,10 @@ public:
     {
         Kind kind = Kind::Agent;
         QString name;      // nom pour opencode (« equipe/relecteur »), ou nom du fichier
-        QString path;
+        QString path;      // tel que rangé : un lien reste un lien
         QString project;   // racine du projet ; vide : partout
         AgentFile agent;   // Kind::Agent
+        QString file;      // chemin réel, celui des onglets
     };
 
     static constexpr int MaxFiles = 500;                 // par emplacement

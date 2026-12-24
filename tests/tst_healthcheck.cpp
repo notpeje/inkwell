@@ -23,6 +23,22 @@ class TestHealthCheck : public QObject
     }
 
 private Q_SLOTS:
+    void opencodeRegle()
+    {
+        QTemporaryDir tmp;
+        const QString program = write(tmp.filePath(QStringLiteral("oc")), "#!/bin/sh\necho 2.6.7\n", true);
+        const QString config = write(tmp.filePath(QStringLiteral("config.json")),
+                                     "{ \"opencode\": { \"program\": \"" + program.toUtf8() + "\" } }");
+        bool found = false;
+        for (const HealthCheck::Item &item : HealthCheck::run(config, tmp.path()))
+            found = found || (item.name == QLatin1String("opencode") && item.ok && item.detail.contains(program));
+        QVERIFY(found);
+        // Rien n'est écrit.
+        const QString absent = tmp.filePath(QStringLiteral("absent.json"));
+        HealthCheck::run(absent, tmp.path());
+        QVERIFY(!QFile::exists(absent));
+    }
+
     void outils()
     {
         QTemporaryDir tmp;

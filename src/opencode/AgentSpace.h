@@ -46,6 +46,7 @@ public:
     QString title() const override;
     void applySettings(const Config &config, const Theme &theme) override;
     bool prepareClose() override;
+    void finishClose() override;
     void focusMain() override;
     EditorTabs *tabs() const override { return m_tabs; }
     FindBar *findBar() const override { return m_findBar; }
@@ -76,6 +77,8 @@ private:
     QStringList foldersOf(const AgentCatalog::Entry &agent) const;
     void setFolders(const QString &agent, const QStringList &folders);
     void run(const QStringList &folders);
+    // Agents que opencode trouverait dans ce dossier, avant ceux qui valent partout.
+    static QStringList localAgents(const QString &folder);
     void updateRunning();
     void watch();
     // Agent en cours : ni renommé, ni jeté.

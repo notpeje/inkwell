@@ -26,8 +26,9 @@ public:
     // Montre la page, ou la cache si elle est visible.
     void toggleGraph();
     void toggleChanges();
-    // Montre les changements du projet s'il y en a, dès que son dépôt est lu ; sinon rien.
-    void showChangesWhenKnown();
+    // Montre les changements de ce projet, tout juste ouvert, dès que son dépôt est lu ; rien
+    // s'il n'y en a pas, ou si un autre projet a pris sa place.
+    void showChangesWhenKnown(const QString &dir);
 
     GitGraphView *graph() const { return m_graph; }         // nullptr avant le premier usage
     GitChangesView *changes() const { return m_changes; }   // idem
@@ -51,5 +52,5 @@ private:
     GitRepository *m_repository = nullptr;
     GitGraphView *m_graph = nullptr;
     GitChangesView *m_changes = nullptr;
-    bool m_changesWanted = false;   // showChangesWhenKnown en attente
+    QString m_changesWanted;   // projet de showChangesWhenKnown, en attente
 };

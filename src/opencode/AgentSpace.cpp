@@ -128,7 +128,7 @@ void AgentSpace::connectParts()
     connect(m_tree, &AgentTree::opened, m_tabs, &EditorTabs::openFile);
     connect(m_tree, &AgentTree::renameRequested, this, [this](const QString &path) {
         if (isFree(path))
-            m_fileActions->rename(path);
+            m_fileActions->renameKeeping(path, QStringLiteral(".md"));
     });
     connect(m_tree, &AgentTree::trashRequested, this, [this](const QString &path) {
         if (isFree(path))
@@ -154,6 +154,7 @@ void AgentSpace::connectParts()
     connect(m_fileActions, &FileActions::errorOccurred, this, &AgentSpace::errorOccurred);
     connect(m_tabs, &EditorTabs::errorOccurred, this, &AgentSpace::errorOccurred);
     connect(m_fileSync, &FileSyncController::errorOccurred, this, &AgentSpace::errorOccurred);
+    connect(m_fileSync, &FileSyncController::diskChanged, m_reloadTimer, qOverload<>(&QTimer::start));
     connect(m_fileSync, &FileSyncController::message, this, &AgentSpace::message);
     connect(m_findBar, &FindBar::message, this, &AgentSpace::message);
 
@@ -271,10 +272,14 @@ bool AgentSpace::prepareClose()
         if (!m_confirm(count == 1 ? tr("Un agent travaille encore. L'arrêter et fermer Inkwell ?")
                                   : tr("%1 agents travaillent encore. Les arrêter et fermer Inkwell ?").arg(count)))
             return false;
-        runs()->stopAll();
     }
-    m_backups->finish();
     return true;
+}
+
+void AgentSpace::finishClose()
+{
+    runs()->stopAll();
+    m_backups->finish();
 }
 
 void AgentSpace::setProject(const QString &dir)
@@ -288,7 +293,7 @@ void AgentSpace::setProject(const QString &dir)
 const AgentCatalog::Entry *AgentSpace::entryOf(const QString &path) const
 {
     const auto it = std::find_if(m_entries.cbegin(), m_entries.cend(),
-                                 [&](const AgentCatalog::Entry &entry) { return entry.path == path; });
+                                 [&](const AgentCatalog::Entry &entry) { return entry.path == path || entry.file == path; });
     return it == m_entries.cend() ? nullptr : &*it;
 }
 
@@ -306,9 +311,6 @@ void AgentSpace::reload()
     QList<AgentCatalog::Entry> entries = AgentCatalog::scan({}, m_globalDir);
     for (const QString &project : std::as_const(projects))
         entries << AgentCatalog::scan(project, m_globalDir);
-    // Chemins comme ceux des onglets, pour les reconnaître.
-    for (AgentCatalog::Entry &entry : entries)
-        entry.path = EditorTab::normalizedPath(entry.path);
     m_entries = entries;
     m_tree->setEntries(m_entries);
     updateRunning();
@@ -351,8 +353,8 @@ void AgentSpace::showEditor(EditorTab *editor)
 {
     const QString path = editor ? editor->filePath() : QString();
     m_findBar->setEditor(editor);
-    m_tree->setCurrentPath(path);
     const AgentCatalog::Entry *entry = path.isEmpty() ? nullptr : entryOf(path);
+    m_tree->setCurrentPath(entry ? entry->path : path);
     if (entry && entry->kind == AgentCatalog::Kind::Agent)
         m_panel->setAgent(*entry, foldersOf(*entry));
     else
@@ -386,10 +388,10 @@ void AgentSpace::run(const QStringList &folders)
     if (EditorTab *editor = m_tabs->findEditor(path); editor && editor->isModified()) {
         if (!m_tabs->save(editor))
             return;
-        reload();
-        if (!m_panel->agent())
-            return;
     }
+    reload();
+    if (!m_panel->agent())
+        return;
     const AgentCatalog::Entry agent = *m_panel->agent();
     if (agent.agent.isSubagent() || agent.agent.disabled)
         return;
@@ -403,11 +405,39 @@ void AgentSpace::run(const QStringList &folders)
     }
     const QString task = m_panel->task();
     for (const QString &folder : folders) {
+        if (agent.project.isEmpty()) {
+            // Agent du même nom dans le dossier : opencode le préfère, ses règles ne sont pas celles d'ici.
+            const QStringList local = localAgents(folder);
+            if (local.contains(agent.name)) {
+                notes << tr("%1 a son propre agent %2 : pas lancé, car c'est lui qui partirait").arg(folder, agent.name);
+                continue;
+            }
+            for (const QString &name : agent.agent.calls()) {
+                if (local.contains(name))
+                    notes << tr("%1 a son propre agent %2 : c'est lui qui sera appelé").arg(folder, name);
+            }
+        }
         if (const QString error = runs()->start(agent.path, agent.name, folder, task); !error.isEmpty())
             notes << error;
     }
     if (!notes.isEmpty())
         Q_EMIT message(notes.join(QStringLiteral(" ; ")));
+}
+
+QStringList AgentSpace::localAgents(const QString &folder)
+{
+    // Cherchés comme opencode, du dossier jusqu'à la racine du dépôt.
+    QStringList names;
+    QDir dir(QFileInfo(AgentRuns::expanded(folder)).canonicalFilePath());
+    if (!AgentRuns::folderError(folder).isEmpty())
+        return names;
+    do {
+        for (const AgentCatalog::Entry &entry : AgentCatalog::scan(dir.path(), {})) {
+            if (entry.kind == AgentCatalog::Kind::Agent)
+                names << entry.name;
+        }
+    } while (!QFileInfo::exists(dir.filePath(QStringLiteral(".git"))) && dir.cdUp());
+    return names;
 }
 
 void AgentSpace::newAgent()

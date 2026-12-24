@@ -31,8 +31,11 @@ public:
     virtual QString title() const = 0;
     // Réglages relus et thème de la fenêtre ; aussi appelé une fois à la création.
     virtual void applySettings(const Config &config, const Theme &theme) = 0;
-    // Avant de fermer la fenêtre ; faux : l'utilisateur a annulé.
+    // Avant de fermer la fenêtre ; faux : l'utilisateur a annulé. Ne fait que demander : la
+    // suite de la fermeture peut encore être annulée.
     virtual bool prepareClose() { return true; }
+    // Fermeture certaine.
+    virtual void finishClose() {}
     virtual void focusMain() = 0;
     // Onglets et barre de recherche de l'appli, si elle en a : les commandes d'édition qu'elle
     // accepte (supports) s'y appliquent.
