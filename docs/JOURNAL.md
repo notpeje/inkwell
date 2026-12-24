@@ -1789,3 +1789,11 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - Correctif : description sur plusieurs lignes (« > », « | ») ; `ik --doctor` suit `opencode.program`.
 - Vérifié avec le vrai opencode : arrêter un agent arrête aussi la commande shell qu'il a lancée.
 - ASan et UBSan sur les tests des agents, du terminal et de la barre : aucune alerte.
+
+## 2026-12-24 — Publication de la version 0.9.0
+
+**Fait**
+- Appli « Agents » à la place du mail et des transferts, et corrections de la chasse aux bugs.
+
+**Reste à faire**
+- Essai à la main avec opencode et un vrai modèle, chef et sous-agents compris.
