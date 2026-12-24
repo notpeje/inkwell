@@ -1840,3 +1840,9 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Reste à faire**
 - Lancer les quatre exemples avec opencode et un vrai modèle : seule leur lecture par Inkwell est testée.
+
+## 2026-12-24 — Encre, thème par défaut du code
+
+**Fait**
+- `ThemeCatalog::defaultId()` = `encre`, au lieu de `dracula` : config neuve, clé absente ou nom inconnu. Une config qui
+  nomme déjà son thème ne change pas.

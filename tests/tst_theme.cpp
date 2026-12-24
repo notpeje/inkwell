@@ -57,12 +57,12 @@ private Q_SLOTS:
             // Sans lien : thème propre à Inkwell.
             QVERIFY(t.url.isEmpty() || t.url.startsWith(QLatin1String("https://")));
         }
-        // Inconnu : thème par défaut, Dracula.
-        QCOMPARE(ThemeCatalog::defaultId(), QStringLiteral("dracula"));
+        // Inconnu : thème par défaut, Encre.
+        QCOMPARE(ThemeCatalog::defaultId(), QStringLiteral("encre"));
         QVERIFY(ThemeCatalog::contains(ThemeCatalog::defaultId()));
         QVERIFY(!ThemeCatalog::contains(QStringLiteral("violet")));
         QVERIFY(!ThemeCatalog::contains(QString()));
-        QCOMPARE(ThemeCatalog::byId(QStringLiteral("violet")).name, QStringLiteral("dracula"));
+        QCOMPARE(ThemeCatalog::byId(QStringLiteral("violet")).name, QStringLiteral("encre"));
         QCOMPARE(Theme::byName(QStringLiteral("nord")).displayName, QStringLiteral("Nord"));
         QCOMPARE(Theme::light().name, QStringLiteral("light"));
     }

@@ -42,7 +42,7 @@ public:
     static bool isInGit(const QString &dir);
     static QStringList arguments(const QString &agent, const QString &task);
 
-    // Thème des terminaux : fond un peu plus sombre que le texte, comme celui du code (Dracula).
+    // Thème des terminaux : fond un peu plus sombre que le texte, comme celui du code.
     static Theme terminalTheme(const Theme &theme);
 
     void setProgram(const QString &setting) { m_program = setting; }

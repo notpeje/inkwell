@@ -344,7 +344,7 @@ bool ThemeCatalog::contains(const QString &id)
 
 QString ThemeCatalog::defaultId()
 {
-    return QStringLiteral("dracula");   // choix de l'utilisateur
+    return QStringLiteral("encre");   // choix de l'utilisateur
 }
 
 Theme ThemeCatalog::byId(const QString &id)

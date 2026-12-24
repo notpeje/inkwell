@@ -23,7 +23,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 
 ```json
 {
-  "theme": "dracula",
+  "theme": "encre",
   "editor": {
     "fontFamily": "",
     "fontSize": 10,
@@ -62,7 +62,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 
 | Clé | Type | Défaut | Effet |
 |---|---|---|---|
-| `theme` | identifiant (voir « Thèmes ») | `"dracula"` | thème de l'éditeur, de la fenêtre et du terminal |
+| `theme` | identifiant (voir « Thèmes ») | `"encre"` | thème de l'éditeur, de la fenêtre et du terminal |
 | `editor.fontFamily` | texte | `""` | police ; vide = JetBrains Mono si elle est installée, sinon police à chasse fixe du système |
 | `editor.fontSize` | entier 6–72 | `10` | taille en points |
 | `editor.tabWidth` | entier 1–16 | `4` | largeur d'une tabulation et d'un niveau d'indentation |
@@ -253,7 +253,7 @@ aucune clé d'API.
 ## Thèmes
 
 Le fichier généré liste ces thèmes en commentaire au-dessus de `"theme"` (texte produit par
-`ThemeCatalog::configHelp`). Défaut, et repli d'un nom inconnu : `dracula`. Enregistrer `config.json` (dans Inkwell ou ailleurs) applique le thème aussitôt.
+`ThemeCatalog::configHelp`). Défaut, et repli d'un nom inconnu : `encre`. Enregistrer `config.json` (dans Inkwell ou ailleurs) applique le thème aussitôt.
 
 Plus rapide : cliquer sur le nom du thème dans la barre d'état (ou « Choisir le thème… »). Le choix
 est écrit dans `config.json` : seule la valeur de `theme` change, les commentaires restent.

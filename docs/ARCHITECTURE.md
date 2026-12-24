@@ -354,7 +354,7 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   lire au démarrage, pas de thème perso : choix de l'utilisateur). Réglé par
   la clé `theme` de config.json, dont le commentaire liste les thèmes avec un lien d'exemple,
   généré depuis la table (`configHelp`) pour ne jamais diverger. Thème par défaut (et repli
-  d'un nom inconnu) : `ThemeCatalog::defaultId()` = `dracula`, choix de l'utilisateur.
+  d'un nom inconnu) : `ThemeCatalog::defaultId()` = `encre`, choix de l'utilisateur.
   Le menu de la barre d'état écrit cette clé (`Config::writeTheme`) en ne remplaçant que sa
   valeur dans le texte : réécrire le JSON perdrait les commentaires.
   Ajouter un thème = une entrée de `specs` ; `tst_theme` vérifie contrastes et cohérence sombre/clair.

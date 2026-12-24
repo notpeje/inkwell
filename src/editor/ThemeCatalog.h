@@ -21,7 +21,7 @@ public:
     // Identifiants, dans l'ordre de la liste : « dark », « light », sombres, clairs.
     static QStringList ids();
     static bool contains(const QString &id);
-    // Thème par défaut (clé « theme » absente ou inconnue) : Dracula.
+    // Thème par défaut (clé « theme » absente ou inconnue) : Encre.
     static QString defaultId();
     // Thème de cet identifiant ; inconnu : le thème par défaut.
     static Theme byId(const QString &id);
