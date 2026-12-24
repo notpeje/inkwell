@@ -134,8 +134,8 @@ const Spec specs[] = {
                  0x6f8ab3, 0xffa8a8, 0xc3e9bc, 0xffe2a3, 0xaed3ff, 0xe3cffb, 0xa8e8ec, 0xffffff},
     },
     {
-        // Vert sapin, texte crème : celui des transferts.
-        .id = "transferts", .name = "Transferts", .url = "",
+        // Vert sapin, texte crème : celui des agents.
+        .id = "agents", .name = "Agents", .url = "",
         .dark = true,
         .background = 0x14382f, .foreground = 0xf1ecdd, .caret = 0xffd479,
         .selection = 0x2b6353, .currentLine = 0x194238, .marginForeground = 0x6fa594,
@@ -147,21 +147,6 @@ const Spec specs[] = {
         .operatorColor = 0xd8d8d8, .preprocessor = 0xd3b5f7, .definition = 0xffd479, .error = 0xff8a8a,
         .ansi = {0x215044, 0xff8a8a, 0xa8dca0, 0xffd479, 0x7fe0c0, 0xd3b5f7, 0x86dbe0, 0xf1ecdd,
                  0x6fa594, 0xffa8a8, 0xc3e9bc, 0xffe2a3, 0xaed3ff, 0xe3cffb, 0xa8e8ec, 0xffffff},
-    },
-    {
-        // Bordeaux, texte crème : celui du mail.
-        .id = "mail", .name = "Mail", .url = "",
-        .dark = true,
-        .background = 0x431a24, .foreground = 0xf1ecdd, .caret = 0xffd479,
-        .selection = 0x763442, .currentLine = 0x4e202b, .marginForeground = 0xbd808b,
-        .braceMatch = 0x8c4352, .braceBad = 0xff8a8a, .guides = 0x5c2833,
-        .whitespace = 0x773c48, .findMatch = 0xffd479,
-        .windowBackground = 0x290e15, .panelBackground = 0x4b1e29, .highlight = 0x98394e,
-        .gitAdded = 0xa8dca0, .gitModified = 0xffc08a, .gitConflict = 0xff8a8a, .gitIgnored = 0xbd808b,
-        .comment = 0xd9a5ae, .keyword = 0xffa3b1, .string = 0xb4dfa8, .number = 0xffc08a,
-        .operatorColor = 0xd8d8d8, .preprocessor = 0xd3b5f7, .definition = 0xffd479, .error = 0xff8a8a,
-        .ansi = {0x5c2833, 0xff8a8a, 0xa8dca0, 0xffd479, 0xffa3b1, 0xd3b5f7, 0x86dbe0, 0xf1ecdd,
-                 0xbd808b, 0xffa8a8, 0xc3e9bc, 0xffe2a3, 0xaed3ff, 0xe3cffb, 0xa8e8ec, 0xffffff},
     },
     {
         .id = "dracula", .name = "Dracula", .url = "https://draculatheme.com",

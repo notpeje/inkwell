@@ -7,9 +7,13 @@
 #include <QApplication>
 #include <QKeyEvent>
 #include <QScrollBar>
+#include <QSocketNotifier>
 #include <QTimer>
 
 #include <algorithm>
+#include <csignal>
+#include <sys/syscall.h>
+#include <unistd.h>
 
 TerminalPanel::TerminalPanel(QWidget *parent)
     : QWidget(parent)
@@ -21,7 +25,12 @@ TerminalPanel::TerminalPanel(QWidget *parent)
     setFocusPolicy(Qt::NoFocus);
 }
 
-TerminalPanel::~TerminalPanel() = default;
+TerminalPanel::~TerminalPanel()
+{
+    // Un programme lancé ici ne survit pas à sa fenêtre, même s'il ignore la fin de son terminal.
+    if (const int pid = m_keepsOutput && isRunning() ? m_term->getShellPID() : 0; pid > 0)
+        ::kill(pid, SIGKILL);
+}
 
 QString TerminalPanel::shellProgram(const TerminalSettings &settings)
 {
@@ -59,10 +68,42 @@ bool TerminalPanel::keyGoesToShell(const QKeyEvent *event, const QList<QKeySeque
 
 void TerminalPanel::start(const QString &dir)
 {
-    if (m_term)
+    if (isRunning())
         return;
-    m_term = new QTermWidget(0, this);   // 0 : shell lancé plus bas, une fois réglé
+    create(dir);
+    m_keepsOutput = false;
     m_term->setShellProgram(shellProgram(m_settings));
+    launch();
+}
+
+void TerminalPanel::startProgram(const QString &dir, const QString &program, const QStringList &args)
+{
+    if (isRunning())
+        return;
+    create(dir);
+    m_keepsOutput = true;
+    m_term->setShellProgram(program);
+    m_term->setArgs(args);
+    launch();
+}
+
+void TerminalPanel::stop()
+{
+    const int pid = isRunning() ? m_term->getShellPID() : 0;
+    if (pid <= 0)
+        return;
+    ::kill(pid, SIGTERM);
+    QTimer::singleShot(StopDelay, m_term, [this, pid] {   // terminal remplacé entre-temps : plus rien
+        if (isRunning() && m_term->getShellPID() == pid)
+            ::kill(pid, SIGKILL);
+    });
+}
+
+void TerminalPanel::create(const QString &dir)
+{
+    delete m_term;   // programme terminé
+    m_ended = false;
+    m_term = new QTermWidget(0, this);   // 0 : lancé par launch(), une fois réglé
     m_term->setWorkingDirectory(dir);
     // Ajouté à l'environnement du processus : couleurs 256 pour vim, ls, git…
     m_term->setEnvironment({QStringLiteral("TERM=xterm-256color"), QStringLiteral("COLORTERM=truecolor")});
@@ -71,6 +112,10 @@ void TerminalPanel::start(const QString &dir)
     m_term->setBlinkingCursor(false);
     m_term->setMargin(12);
     applyLook();
+}
+
+void TerminalPanel::launch()
+{
     // Taille définitive avant le lancement : le shell part avec la bonne largeur.
     m_term->setGeometry(rect());
     m_term->lower();   // sous les coins arrondis du panneau (RoundedPanel), déjà en place
@@ -86,6 +131,23 @@ void TerminalPanel::start(const QString &dir)
         Q_EMIT outputReceived();
     });
     m_term->startShellProgram();
+    watchExit();
+}
+
+void TerminalPanel::watchExit()
+{
+    // QTermWidget se tait quand le programme est tué par un signal : on surveille aussi le processus.
+    const int pid = m_term->getShellPID();
+    const int fd = pid > 0 ? static_cast<int>(::syscall(SYS_pidfd_open, pid, 0)) : -1;
+    if (fd < 0)
+        return;
+    auto *notifier = new QSocketNotifier(fd, QSocketNotifier::Read, m_term);
+    connect(notifier, &QObject::destroyed, [fd] { ::close(fd); });
+    connect(notifier, &QSocketNotifier::activated, this, [this, notifier] {
+        notifier->setEnabled(false);
+        // Le temps de lire ses dernières lignes et de recevoir finished(), s'il vient.
+        QTimer::singleShot(ExitDelay, notifier, [this] { onFinished(); });
+    });
 }
 
 void TerminalPanel::fitTerminal()
@@ -113,6 +175,13 @@ void TerminalPanel::showEvent(QShowEvent *event)
 
 void TerminalPanel::onFinished()
 {
+    if (!isRunning())   // déjà vu par l'autre voie (watchExit)
+        return;
+    if (m_keepsOutput) {
+        m_ended = true;
+        Q_EMIT shellFinished();
+        return;
+    }
     // Émis depuis la session du terminal : destruction différée.
     if (m_display)
         m_display->removeEventFilter(this);

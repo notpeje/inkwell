@@ -26,6 +26,8 @@ public:
     // Montre la page, ou la cache si elle est visible.
     void toggleGraph();
     void toggleChanges();
+    // Montre les changements du projet s'il y en a, dès que son dépôt est lu ; sinon rien.
+    void showChangesWhenKnown();
 
     GitGraphView *graph() const { return m_graph; }         // nullptr avant le premier usage
     GitChangesView *changes() const { return m_changes; }   // idem
@@ -38,6 +40,7 @@ private:
     bool checkRepository();   // faux (et message) sans dépôt
     GitGraphView *ensureGraph();
     GitChangesView *ensureChanges();
+    void showPendingChanges();
     // Dépôt changé : graphe visible relu (ou fermé si le dossier n'est plus un dépôt).
     void onRepositoryChanged();
     // Ligne « Modifications en cours » du graphe.
@@ -48,4 +51,5 @@ private:
     GitRepository *m_repository = nullptr;
     GitGraphView *m_graph = nullptr;
     GitChangesView *m_changes = nullptr;
+    bool m_changesWanted = false;   // showChangesWhenKnown en attente
 };

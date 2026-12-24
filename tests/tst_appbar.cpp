@@ -1,13 +1,13 @@
-// Barre des applis : passage d'un espace à l'autre, commandes de l'éditeur mises en veille,
-// réglages ouverts au bon endroit.
+// Barre des applis : passage d'un espace à l'autre, commandes selon l'appli affichée.
 
-#include "app/AppSpace.h"
 #include "app/CommandRegistry.h"
 #include "app/MainWindow.h"
 #include "config/Config.h"
 #include "editor/EditorTab.h"
 #include "editor/EditorTabs.h"
 #include "editor/Theme.h"
+#include "opencode/AgentSpace.h"
+#include "opencode/AgentTree.h"
 #include "ui/AppBar.h"
 #include "ui/AppColorIndicator.h"
 #include "ui/AppColorMenu.h"
@@ -19,6 +19,7 @@
 #include <QColorDialog>
 #include <QFile>
 #include <QLineEdit>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -38,6 +39,7 @@ private Q_SLOTS:
     void init()
     {
         m_tmp = std::make_unique<QTemporaryDir>();
+        qputenv("XDG_CONFIG_HOME", QFile::encodeName(m_tmp->filePath(QStringLiteral("xdg"))));
         QVERIFY(QDir().mkpath(m_tmp->filePath(QStringLiteral("cahier"))));
         QFile f(m_tmp->filePath(QStringLiteral("config.json")));
         QVERIFY(f.open(QIODevice::WriteOnly));
@@ -56,12 +58,11 @@ private Q_SLOTS:
     {
         AppBar *bar = m_window->appBar();
         QCOMPARE(bar->current(), AppBar::App::Code);
-        QVERIFY(!m_window->transferSpace());
-        QVERIFY(!m_window->mailSpace());
-        click(AppBar::App::Transfer);
-        QCOMPARE(m_window->activeApp(), m_window->transferSpace());
-        QCOMPARE(bar->current(), AppBar::App::Transfer);
-        QVERIFY(bar->button(AppBar::App::Transfer)->isChecked());
+        QVERIFY(!m_window->agentSpace());
+        click(AppBar::App::Agents);
+        QCOMPARE(m_window->activeApp(), m_window->agentSpace());
+        QCOMPARE(bar->current(), AppBar::App::Agents);
+        QVERIFY(bar->button(AppBar::App::Agents)->isChecked());
         QVERIFY(!bar->button(AppBar::App::Code)->isChecked());
         QVERIFY(m_window->menuButton()->isVisible());
         click(AppBar::App::Notebook);
@@ -69,14 +70,23 @@ private Q_SLOTS:
         QCOMPARE(bar->current(), AppBar::App::Notebook);
         click(AppBar::App::Notebook);   // déjà là : ne bascule pas
         QVERIFY(m_window->inNotebook());
-        click(AppBar::App::Mail);
-        QCOMPARE(m_window->activeApp(), m_window->mailSpace());
         click(AppBar::App::Code);
         QVERIFY(m_window->inCode());
         // Même appli gardée d'une fois à l'autre.
-        AppSpace *mail = m_window->mailSpace();
-        click(AppBar::App::Mail);
-        QCOMPARE(m_window->mailSpace(), mail);
+        AgentSpace *agents = m_window->agentSpace();
+        click(AppBar::App::Agents);
+        QCOMPARE(m_window->agentSpace(), agents);
+    }
+
+    void raccourcis()
+    {
+        m_window->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(m_window.get()));
+        QTest::keyClick(m_window.get(), Qt::Key_A, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(m_window->agentSpace());
+        QCOMPARE(m_window->activeApp(), m_window->agentSpace());
+        QTest::keyClick(m_window.get(), Qt::Key_I, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(m_window->inCode());
     }
 
     void couleurDeChaqueAppli()
@@ -84,12 +94,10 @@ private Q_SLOTS:
         const auto window = [] { return QApplication::palette().color(QPalette::Window); };
         const auto of = [](const QString &id) { return Theme::byName(id).applicationPalette().color(QPalette::Window); };
         const QColor code = window();
-        click(AppBar::App::Transfer);
-        QCOMPARE(window(), of(QStringLiteral("transferts")));
+        click(AppBar::App::Agents);
+        QCOMPARE(window(), of(QStringLiteral("agents")));
         QVERIFY(m_window->config()->load());   // config relue : la couleur reste
-        QCOMPARE(window(), of(QStringLiteral("transferts")));
-        click(AppBar::App::Mail);
-        QCOMPARE(window(), of(QStringLiteral("mail")));
+        QCOMPARE(window(), of(QStringLiteral("agents")));
         click(AppBar::App::Notebook);
         QCOMPARE(window(), of(QStringLiteral("cahier")));
         click(AppBar::App::Code);
@@ -120,8 +128,7 @@ private Q_SLOTS:
         QVERIFY(!enabled("app:color"));
 
         const QString plum = QStringLiteral("#3d1c3f");
-        for (const auto &[app, target] : {std::pair{AppBar::App::Transfer, AppColor::App::Transfer},
-                                          std::pair{AppBar::App::Mail, AppColor::App::Mail},
+        for (const auto &[app, target] : {std::pair{AppBar::App::Agents, AppColor::App::Agents},
                                           std::pair{AppBar::App::Notebook, AppColor::App::Notebook}}) {
             click(app);
             QVERIFY(indicator->isVisible() && !theme->isVisible());
@@ -145,17 +152,16 @@ private Q_SLOTS:
         click(AppBar::App::Code);
         QCOMPARE(window(), code);
         QVERIFY(indicator->isHidden() && theme->isVisible());
-        // La section du mail a gardé tous ses champs, et les commentaires du fichier aussi.
+        // Les commentaires du fichier sont gardés.
         QFile f(m_window->config()->path());
         QVERIFY(f.open(QIODevice::ReadOnly));
         const QByteArray json = f.readAll();
-        QVERIFY(json.contains("\"imapHost\""));
         QVERIFY(json.contains("// mes réglages"));
     }
 
     void couleurLibre()
     {
-        click(AppBar::App::Mail);
+        click(AppBar::App::Agents);
         QVERIFY(m_window->commands()->run(QStringLiteral("app:color")));
         auto *menu = m_window->findChild<AppColorMenu *>();
         QVERIFY(menu);
@@ -165,7 +171,7 @@ private Q_SLOTS:
         Q_EMIT dialog->colorSelected(QColor(0x10, 0x50, 0x20));
         dialog->close();
         menu->close();
-        QCOMPARE(m_window->config()->appColor(AppColor::App::Mail), QStringLiteral("#105020"));
+        QCOMPARE(m_window->config()->appColor(AppColor::App::Agents), QStringLiteral("#105020"));
     }
 
     void commandesEnVeille()
@@ -173,21 +179,15 @@ private Q_SLOTS:
         QVERIFY(m_window->commands()->run(QStringLiteral("application:new-file")));
         EditorTab *editor = m_window->editorTabs()->currentEditor();
         editor->setText(QStringLiteral("intact"));
-        click(AppBar::App::Transfer);
-        for (const char *id : {"core:save", "core:undo", "core:close", "editor:delete-line", "terminal:toggle", "ai:check-selection"})
+        click(AppBar::App::Agents);
+        for (const char *id : {"terminal:toggle", "ai:check-selection", "tree-view:toggle", "git:changes", "notebook:table"})
             QVERIFY2(!enabled(id), id);
-        for (const char *id : {"application:quit", "app:code", "notebook:toggle", "command-palette:toggle"})
+        for (const char *id : {"application:quit", "app:code", "notebook:toggle", "command-palette:toggle", "core:save", "core:close"})
             QVERIFY2(enabled(id), id);
-        // Les touches vont au champ, pas à l'onglet caché.
-        auto *field = m_window->transferSpace()->findChild<QLineEdit *>();
-        QVERIFY(field);
-        field->setText(QStringLiteral("abc"));
-        field->setFocus();
-        QTest::keyClick(field, Qt::Key_A, Qt::ControlModifier);
-        QCOMPARE(field->selectedText(), QStringLiteral("abc"));
-        QTest::keyClick(field, Qt::Key_X, Qt::ControlModifier);
-        QCOMPARE(field->text(), QString());
-        QTest::keyClick(field, Qt::Key_W, Qt::ControlModifier);
+        // Les commandes d'édition vont aux onglets de l'appli, jamais à l'onglet caché.
+        QVERIFY(m_window->commands()->run(QStringLiteral("core:close")));
+        QVERIFY(m_window->commands()->run(QStringLiteral("core:select-all")));
+        QVERIFY(m_window->commands()->run(QStringLiteral("core:cut")));
         QCOMPARE(m_window->editorTabs()->count(), 1);
         QCOMPARE(editor->text(), QStringLiteral("intact"));
 
@@ -198,33 +198,11 @@ private Q_SLOTS:
         editor->setModified(false);
     }
 
-    void reglages()
-    {
-        const QString path = m_window->config()->path();
-        click(AppBar::App::Mail);
-        Q_EMIT m_window->mailSpace()->settingsRequested(QStringLiteral("mail"));
-        QVERIFY(m_window->inCode());
-        EditorTab *editor = m_window->editorTabs()->currentEditor();
-        QVERIFY(editor);
-        QCOMPARE(editor->filePath(), EditorTab::normalizedPath(path));
-        int line = 0, column = 0;
-        editor->getCursorPosition(&line, &column);
-        QVERIFY(editor->text(line).contains(QStringLiteral("\"mail\"")));
-        QVERIFY(editor->text().contains(QStringLiteral("// mes réglages")));   // le reste est gardé
-        QVERIFY(!(QFile::permissions(path) & (QFile::ReadGroup | QFile::ReadOther)));
-        // Déjà là : pas ajoutée deux fois.
-        QVERIFY(m_window->config()->ensureSection(QStringLiteral("mail")));
-        QCOMPARE(editor->text().count(QStringLiteral("\"mail\": {")), 1);
-        QVERIFY(m_window->config()->ensureSection(QStringLiteral("servers")));
-        QVERIFY(m_window->config()->load());
-        QVERIFY2(m_window->config()->warnings().isEmpty(), qPrintable(m_window->config()->warnings().join(QLatin1Char(';'))));
-    }
-
     void barreMasquee()
     {
         QVERIFY(m_window->commands()->run(QStringLiteral("app-bar:toggle")));
         QVERIFY(m_window->appBar()->isHidden());
-        QVERIFY(m_window->commands()->run(QStringLiteral("app:transfer")));
+        QVERIFY(m_window->commands()->run(QStringLiteral("app:agents")));
         QVERIFY(m_window->activeApp());
     }
 };

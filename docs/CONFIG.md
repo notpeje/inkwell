@@ -87,6 +87,9 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `ai.apiKey` | texte | `""` | clé d'API (en-tête `Authorization: Bearer`) ; vide = aucune (serveur local) |
 | `notebook.path` | texte | `""` | dossier du cahier, `~/` accepté ; vide = demandé à la première bascule (`~/cahier` proposé) puis écrit ici (voir « Cahier ») |
 | `notebook.theme` | couleur `"#rrggbb"` ou identifiant | `"cahier"` | couleur de la fenêtre en mode cahier (voir « Applis ») |
+| `opencode.program` | texte | `""` | programme `opencode`, `~/` accepté ; vide = celui du `PATH`, sinon `~/.opencode/bin/opencode` (voir « Agents ») |
+| `opencode.folders` | objet | `{}` | dossiers où lancer chaque agent, écrits par Inkwell : `{ "audit": ["~/git/site"] }` |
+| `opencode.theme` | couleur `"#rrggbb"` ou identifiant | `"agents"` | couleur de l'appli « Agents » (voir « Applis ») |
 | `keymap` | objet | `{}` | surcharges de raccourcis (voir plus bas) |
 
 ## IA
@@ -220,47 +223,32 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
 - `ctrl-shift-n` marche aussi depuis le terminal intégré.
 
 ## Applis
-- Barre à gauche : code, cahier, transferts, mail. `"appBar": false` la cache ; les raccourcis et le menu restent.
+- Barre à gauche : code, cahier, agents. `"appBar": false` la cache ; les raccourcis et le menu restent.
 - Chaque appli a sa couleur, à part du thème du code : clic sur son nom dans la barre d'état (ou « Couleur de l'appli… ») pour une
   couleur proposée, une couleur libre ou celle d'origine. Le choix est écrit dans `config.json` : `notebook.theme`
-  (`"cahier"`), `transferTheme` (`"transferts"`) et `mail.theme` (`"mail"`), une couleur `"#rrggbb"` ou un thème de la liste.
+  (`"cahier"`), `opencode.theme` (`"agents"`), une couleur `"#rrggbb"` ou un thème de la liste.
 - Toutes les nuances sont tirées de la couleur ; trop proche du texte, elle est foncée ou éclaircie pour rester lisible.
   Une couleur claire donne une appli claire.
-- Les boutons « Mes serveurs… » et « Mon compte… » ouvrent `config.json` à la bonne section, ajoutée si elle manque.
-- **Les mots de passe y sont en clair** : ne pas partager ni versionner ce fichier. Il doit rester lisible par soi seul
-  (`chmod 600`), sinon Inkwell avertit.
+- Les sections `servers` et `mail` et la clé `transferTheme` des versions 0.8 ne servent plus : elles sont ignorées et peuvent
+  être effacées (elles contenaient des mots de passe en clair).
 
-### Transferts (`servers`)
-Il faut `curl`. Un bloc par serveur :
-```json
-"servers": [
-  { "name": "Mon site", "protocol": "sftp", "host": "exemple.fr", "port": 0, "user": "moi",
-    "password": "", "keyFile": "~/.ssh/id_ed25519", "path": "/var/www" }
-]
-```
-- `protocol` : `sftp` (défaut), `ftps` (chiffré ; port 990 : chiffré dès la connexion) ou `ftp` (tout passe en clair,
-  mot de passe compris). `port` 0 : celui du protocole. `path` vide : dossier d'accueil.
-- SFTP : avec `keyFile`, `password` est la phrase de passe de la clé ; sans l'un ni l'autre, la clé habituelle de
-  `~/.ssh` est essayée. Un serveur jamais vu est refusé : s'y connecter une fois avec `ssh` pour l'enregistrer.
-- Double clic : ouvrir un dossier, ou un fichier dans l'éditeur ; un fichier distant est renvoyé à chaque
-  enregistrement. Retour arrière : dossier parent ; F2 renommer ; Suppr ; F5 relire.
-- Sur le serveur, la suppression est définitive, un élément à la fois, dossiers vides seulement.
-
-### Mail (`mail`)
-```json
-"mail": {
-  "name": "Mon nom", "address": "moi@exemple.fr", "user": "", "password": "",
-  "imapHost": "imap.exemple.fr", "imapPort": 993, "imapSecurity": "ssl",
-  "smtpHost": "smtp.exemple.fr", "smtpPort": 465, "smtpSecurity": "ssl"
-}
-```
-- `ssl` (993 et 465) ou `starttls` (143 et 587). L'envoi demande `curl`.
-- Gmail : `imap.gmail.com`, `smtp.gmail.com` et un mot de passe d'application. Outlook.com et Microsoft 365 exigent
-  OAuth : non gérés.
-- La connexion ne s'ouvre qu'avec l'appli ; la boîte de réception est ensuite relue toutes les 5 minutes (point orangé
-  sur l'icône : messages non lus).
-- Messages en texte brut, sans image distante ; l'adresse réelle d'un lien est écrite à côté de son texte.
-- `ctrl-n` écrire, `ctrl-r` répondre, `ctrl-maj-r` à tous, `ctrl-entrée` envoyer, `Suppr` corbeille, `F5` relever.
+### Agents (`opencode`)
+Il faut [opencode](https://opencode.ai) 2. L'appli montre ses fichiers et lance ses agents ; elle ne lit ni n'écrit
+aucune clé d'API.
+- À gauche : les agents valables partout (`~/.config/opencode/agents`), ceux du projet ouvert dans le code
+  (`.opencode/agents`), puis les réglages (`opencode.json`, `AGENTS.md`, commandes, skills). Un chef, avec son icône
+  d'organigramme, a au moins une règle qui l'autorise à appeler un agent par son nom.
+- Au milieu : le fichier, sans enregistrement automatique (`ctrl-s`). F2 renomme, Suppr met à la corbeille.
+- À droite : les règles écrites dans le fichier, une consigne facultative et les dossiers. « Lancer » enregistre le fichier,
+  puis exécute `opencode run --standalone --agent=<nom> -- <consigne>` dans un terminal, dans ce dossier.
+- Un agent valable partout a sa liste de dossiers ; un agent de projet ne se lance que dans son projet. Le dossier personnel et
+  `/` sont refusés. Un seul agent à la fois par dossier, quatre en tout.
+- **Sans règle contraire, opencode permet tout**, y compris d'agir hors du dossier : Inkwell le signale en orange. Un agent
+  créé par « Nouvel agent… » interdit d'emblée les autres dossiers et l'appel d'autres agents. Une règle `ask` est refusée,
+  personne n'étant là pour répondre. `opencode.json` peut ajouter des règles, non montrées.
+- « Ouvrir » remplace le projet du code par ce dossier et montre ses changements Git.
+- Le terminal suit la section `terminal`, comme celui du code, dans la couleur de l'appli.
+- Fermer la fenêtre arrête les agents, après confirmation.
 
 ## Thèmes
 
@@ -279,8 +267,7 @@ est écrit dans `config.json` : seule la valeur de `theme` change, les commentai
 | `braise` | Braise | sombre | propre à Inkwell |
 | `vice` | Vice | sombre | propre à Inkwell |
 | `cahier` | Cahier | sombre | propre à Inkwell, celui du mode cahier |
-| `transferts` | Transferts | sombre | propre à Inkwell, celui des transferts (vert sapin) |
-| `mail` | Mail | sombre | propre à Inkwell, celui du mail (bordeaux) |
+| `agents` | Agents | sombre | propre à Inkwell, celui des agents (vert sapin) |
 | `dracula` | Dracula | sombre | https://draculatheme.com |
 | `monokai` | Monokai | sombre | https://github.com/ku1ik/vim-monokai |
 | `nord` | Nord | sombre | https://www.nordtheme.com |
@@ -461,10 +448,9 @@ Linux). La section `keymap` change ses raccourcis :
 | `tree-view:toggle` | `ctrl-\`, `ctrl-k ctrl-b` | Affichage | afficher/masquer l'arborescence |
 | `terminal:toggle` | `ctrl-shift-t`, `ctrl-\``, `ctrl-²` | Affichage | montrer le terminal à droite des éditeurs (à la place de la page ouverte) et y aller ; s'il est visible, le cacher |
 | `terminal:focus` | `alt-\``, `alt-²` | Affichage | passer de l'éditeur au terminal (montré au besoin) et retour |
-| `app:code` | `alt-shift-c` | Affichage | revenir au code |
-| `app:transfer` | `alt-shift-t` | Affichage | transferts de fichiers |
-| `app:mail` | `alt-shift-m` | Affichage | mail |
-| `app:color` | | Affichage | couleur de l'appli affichée (cahier, transferts, mail) |
+| `app:code` | `ctrl-shift-i`, `alt-shift-c` | Affichage | revenir au code |
+| `app:agents` | `ctrl-shift-a` | Affichage | agents opencode |
+| `app:color` | | Affichage | couleur de l'appli affichée (cahier, agents) |
 | `app-bar:toggle` | | Affichage | afficher ou cacher la barre des applis |
 | `notebook:toggle` | `ctrl-shift-n` | Affichage | passer du code au cahier et inversement |
 | `notebook:new-drawing` | `ctrl-alt-n` | Affichage | nouveau dessin (mode cahier) |

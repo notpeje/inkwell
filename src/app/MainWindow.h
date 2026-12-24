@@ -19,6 +19,7 @@ class AiCommenter;
 class AiIndicator;
 class AiResultView;
 class AiReviewer;
+class AgentSpace;
 class AppBar;
 class AppSpace;
 class CommandPalette;
@@ -142,10 +143,9 @@ public:
     // Snippets fournis et snippets.json de l'utilisateur (à côté de config.json).
     SnippetLibrary *snippets() const { return m_snippets.get(); }
 
-    // Barre des applis ; transferts et mail : nullptr avant leur premier affichage.
+    // Barre des applis ; agents : nullptr avant leur premier affichage.
     AppBar *appBar() const { return m_appBar; }
-    AppSpace *transferSpace() const { return m_transferSpace; }
-    AppSpace *mailSpace() const { return m_mailSpace; }
+    AgentSpace *agentSpace() const { return m_agentSpace; }
     // Appli affichée ; nullptr dans le code et le cahier.
     AppSpace *activeApp() const;
     bool inCode() const;
@@ -196,14 +196,16 @@ private:
     // Appli affichée dont la couleur se règle ; sans objet dans le code.
     AppColor::App colorApp() const;
     void showCode();
-    // Affiche une appli, créée au besoin.
-    void showTransfers();
-    void showMail();
-    void showApp(AppSpace *app);
-    // Branche une appli tout juste créée sur la fenêtre.
-    void addApp(AppSpace *app);
-    // Ouvre config.json à la section demandée par une appli.
-    void openSettings(const QString &section);
+    // Affiche les agents, créés au besoin.
+    void showAgents();
+    void setUpAgents();
+    void setAppKeys();
+    // Terminal où l'on tape, du code ou d'un agent ; nullptr : aucun.
+    TerminalPanel *focusedTerminal() const;
+    // Dossier d'un agent, dans le code : ses changements s'il y en a.
+    void openAgentFolder(const QString &dir);
+    // Quitte le projet ouvert pour dir, avec les onglets de sa dernière session.
+    void switchProject(const QString &dir);
     // Commandes grisées : celles du code dans le cahier, l'IA pendant une requête.
     void updateCommandStates();
     void connectNotebook();
@@ -284,8 +286,7 @@ private:
     QStringList m_keymapWarnings;   // dernier KeymapManager::apply
     AppBar *m_appBar;
     QStackedWidget *m_spaces;       // code | cahier | applis
-    AppSpace *m_transferSpace = nullptr;   // créés au premier affichage
-    AppSpace *m_mailSpace = nullptr;
+    AgentSpace *m_agentSpace = nullptr;   // créé au premier affichage
     QSplitter *m_splitter;          // espace du code
     void setTreeVisible(bool visible);
 

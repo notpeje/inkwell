@@ -1,15 +1,21 @@
 #pragma once
 
-// Une appli de la fenêtre (transferts, mail), affichée à la place du code ou du cahier et
+// Une appli de la fenêtre (agents), affichée à la place du code ou du cahier et
 // choisie dans la barre de gauche (AppBar). Créée au premier affichage.
 //
-// Les commandes de l'éditeur sont désactivées tant qu'une appli est affichée (MainWindow) :
-// ses champs reçoivent donc toutes leurs touches, et elle pose elle-même ses raccourcis.
+// Les commandes de l'éditeur sont désactivées tant qu'une appli est affichée (MainWindow),
+// sauf celles qu'elle accepte pour ses propres onglets.
 
+#include <QKeySequence>
+#include <QList>
+#include <QMap>
 #include <QString>
+#include <QStringList>
 #include <QWidget>
 
 class Config;
+class EditorTabs;
+class FindBar;
 class MenuButton;
 class QMenu;
 class Theme;
@@ -28,17 +34,29 @@ public:
     // Avant de fermer la fenêtre ; faux : l'utilisateur a annulé.
     virtual bool prepareClose() { return true; }
     virtual void focusMain() = 0;
-    // Fichier enregistré dans un onglet du code.
-    virtual void onFileSaved(const QString &path) { Q_UNUSED(path) }
+    // Onglets et barre de recherche de l'appli, si elle en a : les commandes d'édition qu'elle
+    // accepte (supports) s'y appliquent.
+    virtual EditorTabs *tabs() const { return nullptr; }
+    virtual FindBar *findBar() const { return nullptr; }
+    virtual bool supports(const QString &command) const { Q_UNUSED(command) return false; }
+    // Touches de la fenêtre : retirées des éditeurs ; à laisser passer depuis un terminal.
+    virtual void setReservedKeys(const QList<QKeySequence> &editor, const QList<QKeySequence> &terminal)
+    {
+        Q_UNUSED(editor)
+        Q_UNUSED(terminal)
+    }
 
     MenuButton *menuButton() const { return m_menuButton; }
 
 Q_SIGNALS:
     void message(const QString &text);
     void errorOccurred(const QString &title, const QString &message);
-    void openFileRequested(const QString &path);
-    // Section de config.json à remplir.
-    void settingsRequested(const QString &section);
+    // Dossier à ouvrir comme projet dans le code.
+    void openFolderRequested(const QString &dir);
+    // Dossiers de chaque agent, à écrire dans config.json.
+    void foldersChanged(const QMap<QString, QStringList> &folders);
+    // Onglet courant, son nom ou son état.
+    void currentEditorChanged();
     // Pastille sur l'icône de l'appli ; 0 : aucune.
     void badgeChanged(int count);
 

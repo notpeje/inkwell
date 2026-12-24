@@ -62,15 +62,13 @@ void AppButton::drawIcon(QPainter &painter, const QPointF &c) const
         painter.drawLine(at(0, -4), at(4, -4));
         painter.drawLine(at(0, 0), at(4, 0));
         break;
-    case Icon::Transfer:   // une flèche monte, l'autre descend
-        painter.drawLine(at(-4.5, 8), at(-4.5, -8));
-        painter.drawPolyline(QPolygonF{at(-8.5, -4), at(-4.5, -8), at(-0.5, -4)});
-        painter.drawLine(at(4.5, -8), at(4.5, 8));
-        painter.drawPolyline(QPolygonF{at(0.5, 4), at(4.5, 8), at(8.5, 4)});
-        break;
-    case Icon::Mail:   // enveloppe
-        painter.drawRoundedRect(QRectF(at(-9.5, -7), at(9.5, 7)), 2.5, 2.5);
-        painter.drawPolyline(QPolygonF{at(-8.5, -5.5), at(0, 1.5), at(8.5, -5.5)});
+    case Icon::Agents:   // robot : tête, antenne, yeux, oreilles
+        painter.drawRoundedRect(QRectF(at(-8.5, -5), at(8.5, 8)), 3.5, 3.5);
+        painter.drawLine(at(0, -5), at(0, -9));
+        painter.drawLine(at(-3.5, 0), at(-3.5, 2));
+        painter.drawLine(at(3.5, 0), at(3.5, 2));
+        painter.drawLine(at(-11, 0), at(-11, 3));
+        painter.drawLine(at(11, 0), at(11, 3));
         break;
     }
 }

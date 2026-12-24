@@ -9,7 +9,7 @@ class PanelButton : public QAbstractButton
     Q_OBJECT
 
 public:
-    enum class Glyph { Close, Refresh, Up };
+    enum class Glyph { Close, Refresh };
 
     PanelButton(Glyph glyph, const QString &toolTip, QWidget *parent = nullptr);
 

@@ -10,6 +10,10 @@
 #include "notebook/TodoPage.h"
 #include "notebook/TodoTab.h"
 #include "project/FileTree.h"
+#include "opencode/AgentPanel.h"
+#include "opencode/AgentRuns.h"
+#include "opencode/AgentSpace.h"
+#include "opencode/AgentTree.h"
 #include "ui/FindBar.h"
 #include "ui/MemoryIndicator.h"
 
@@ -17,8 +21,10 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QLineEdit>
 #include <QPainter>
+#include <QPushButton>
 #include <QTest>
 #include <QToolButton>
 
@@ -47,7 +53,8 @@ QStringList Scene::names()
     return {QStringLiteral("code-encre"), QStringLiteral("code-papier"), QStringLiteral("code-braise"),
             QStringLiteral("code-vice"),  QStringLiteral("fichier"),     QStringLiteral("multi"),
             QStringLiteral("recherche"),  QStringLiteral("graphe"),      QStringLiteral("ncahier"),
-            QStringLiteral("ndessin"),    QStringLiteral("ntableau"),    QStringLiteral("ntaches")};
+            QStringLiteral("ndessin"),    QStringLiteral("ntableau"),    QStringLiteral("ntaches"),
+            QStringLiteral("agents")};
 }
 
 QImage Scene::play()
@@ -64,10 +71,16 @@ QImage Scene::play()
 bool Scene::writeConfig() const
 {
     const QString theme = m_name.startsWith(QLatin1String("code-")) ? m_name.mid(5) : QStringLiteral("encre");
-    const QJsonObject config{
+    QJsonObject config{
         {QStringLiteral("theme"), theme},
         {QStringLiteral("editor"), QJsonObject{{QStringLiteral("fontSize"), 11}}},
         {QStringLiteral("notebook"), QJsonObject{{QStringLiteral("path"), QString(m_home + QStringLiteral("/cahier"))}}}};
+    if (m_name == QLatin1String("agents")) {
+        config.insert(QStringLiteral("opencode"),
+                      QJsonObject{{QStringLiteral("program"), QString(m_home + QStringLiteral("/opencode/faux-opencode"))},
+                                  {QStringLiteral("folders"), QJsonObject{{QStringLiteral("audit-puis-correction"),
+                                                                           QJsonArray{QStringLiteral("~/meteo"), QStringLiteral("~/cahier")}}}}});
+    }
     QFile file(m_home + QStringLiteral("/config.json"));
     return file.open(QIODevice::WriteOnly) && file.write(QJsonDocument(config).toJson()) > 0;
 }
@@ -95,6 +108,8 @@ bool Scene::openProject(MainWindow &window)
         editor->goTo(12, 0);
         return true;
     }
+    if (m_name == QLatin1String("agents"))
+        return openAgents(window);
     if (m_name == QLatin1String("fichier")) {
         if (!run(window, "fuzzy-finder:toggle-file-finder"))
             return false;
@@ -133,6 +148,23 @@ bool Scene::openProject(MainWindow &window)
         return true;
     }
     return false;
+}
+
+bool Scene::openAgents(MainWindow &window)
+{
+    if (!run(window, "app:agents"))
+        return false;
+    AgentSpace *space = window.agentSpace();
+    for (const AgentCatalog::Entry &entry : space->entries()) {
+        if (entry.name == QLatin1String("audit-puis-correction"))
+            Q_EMIT space->tree()->opened(QString(entry.path));
+    }
+    if (!space->panel()->agent())
+        return false;
+    QTest::qWait(kShort);
+    space->panel()->runButton(0)->click();
+    QTest::qWait(kLong);
+    return space->runs()->runningCount() == 1;
 }
 
 bool Scene::openNotebook(MainWindow &window)

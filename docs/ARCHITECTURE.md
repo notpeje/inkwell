@@ -3,7 +3,7 @@
 ## Objectifs qui guident les choix
 - Léger : < 50 Mo de RAM avec quelques fichiers, démarrage quasi instantané.
 - Rendu logiciel Qt Widgets : fonctionne en xrdp / X forwarding.
-- Dépendances : Qt 6 (Widgets, Network pour l'IA et le mail ; Test pour les tests), QScintilla et
+- Dépendances : Qt 6 (Widgets, Network pour l'IA ; Test pour les tests), QScintilla et
   QTermWidget (terminal), rien d'autre.
   Qt fournit le JSON, les processus (QProcess) et la surveillance de fichiers.
 
@@ -22,7 +22,7 @@
 | | `CommandLine` | chemins de la ligne de commande → projet + fichiers | ✓ |
 | | `HealthCheck` | `ik --doctor` : outils, configuration, dossier d'état ; rapport avec les commandes à lancer, sans fenêtre ni écriture | ✓ |
 | | `MemoryTrimmer` | onglets fermés : mémoire rendue au système (`malloc_trim`) 2 s après le dernier | ✓ |
-| | `AppSpace` | base d'une appli de la fenêtre (transferts, mail) : titre, réglages, fermeture, message ; créée au premier affichage | ✓ |
+| | `AppSpace` | base d'une appli de la fenêtre (agents) : titre, réglages, fermeture, message ; créée au premier affichage | ✓ |
 | | `MainWindow` | assemble arbre + onglets, enregistre les commandes, menus, barre d'état | ✓ |
 | | `GitPages` | graphe et changements Git à droite des éditeurs, tenus à jour avec le dépôt | ✓ |
 | | `TerminalPage` | terminal à droite des éditeurs : montrer, focus, `script:run` | ✓ |
@@ -42,7 +42,7 @@
 | | `CodeFont` | police du code par défaut (JetBrains Mono si installée, sinon système), variante sans ligatures, interligne égal | ✓ |
 | | `Theme` | couleurs d'un thème appliquées aux lexers, aux marges et à la palette de l'application | ✓ |
 | | `AppColor` | couleur d'une appli, à part des thèmes de code : `#rrggbb` ou thème, nuances tirées de la couleur avec contraste garanti | ✓ |
-| | `ThemeCatalog` | les 18 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
+| | `ThemeCatalog` | les 17 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
 | | `MultiCursor` | un par éditeur : ctrl-d, alt-f3, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
 | | `LineOps` | commenter, supprimer, déplacer, dupliquer, joindre, sélectionner des lignes (toutes les sélections) | ✓ |
 | | `Reindenter` | calcul de l'indentation d'un texte selon le langage ; règles par famille dans `ReindentBlocks`, `ReindentScripts`, `ReindentMarkup`, `ReindentLevels` (interface interne `ReindentRules.h`) | ✓ |
@@ -89,18 +89,13 @@
 | | `NoteTemplates`, `NewNoteDialog` | modèles (notes du dossier `Modèles`) et dialogue de création ; `templateText` : modèle brut montré à l'IA ; `forFolder` : modèle d'un dossier (ligne `dossier:`) | ✓ |
 | | `NotebookClaim` | une seule fenêtre tient le cahier : `flock` sur `<cahier>/.inkwell/lock`, demande par socket locale, reprise forcée d'un tenant figé | ✓ |
 | | `NotebookLocator` | dossier du cahier : réglé, demandé, créé ou refusé (racine, dossier personnel) | ✓ |
-| `src/net` | `CurlCommand` | une commande curl sans bloquer : configuration par l'entrée standard, progression, erreurs en français ; sert aussi au SMTP | ✓ |
-| `src/transfer` | `RemoteSite` | opération sur un serveur → configuration curl (SFTP, FTP, FTPS) ; pur | ✓ |
-| | `RemoteListing` | listes « ls -l » et Windows, noms dangereux écartés, tailles ; pur | ✓ |
-| | `RemoteModel`, `FilePane` | dossier distant affiché ; volet (chemin, liste, touches) commun aux deux côtés | ✓ |
-| | `TransferQueue` | file des transferts, un à la fois, dossiers développés au fil de l'eau ; réception dans `.ik-part` puis renommage | ✓ |
-| | `TransferSpace` | l'appli : connexion, volets, file, fichiers distants ouverts dans l'éditeur, suivis jusqu'à leur arrivée au serveur | ✓ |
-| `src/mail` | `ImapParser` | réponses IMAP (littéraux, listes), noms de dossiers ; tailles et imbrication bornées ; pur | ✓ |
-| | `ImapClient` | connexion IMAP (QSslSocket) : une commande à la fois, dossiers, liste, contenu, drapeaux, corbeille, copie des envoyés | ✓ |
-| | `MimeMessage` | message reçu : en-têtes, texte (HTML converti, rien de chargé), pièces jointes, adresses ; pur | ✓ |
-| | `HtmlCleaner` | HTML d'un mail réécrit avec une imbrication bornée avant `QTextDocument`, qui se figerait ; pur | ✓ |
-| | `MailBuilder`, `MailSender` | message à envoyer et réponse ; envoi SMTP par `CurlCommand` | ✓ |
-| | `MailListModel`, `MailDelegate`, `MailReader`, `MailComposer`, `MailSpace` | liste, ligne, lecture, rédaction, et l'appli qui les relie | ✓ |
+| `src/opencode` | `AgentFile` | en-tête d'un agent (nom, mode, modèle, règles V2 et V1), agents appelés, accès hors du dossier ; ce qui n'est pas compris est signalé ; pur | ✓ |
+| | `AgentCatalog` | agents, commandes, skills et réglages d'un emplacement ; liste fermée de noms, bornée | ✓ |
+| | `AgentTree` | liste groupée, chefs d'abord, exécutions en cours ; demande seulement | ✓ |
+| | `AgentRuns` | agents lancés : un `TerminalPanel` par agent et dossier, limites, dossiers refusés, programme | ✓ |
+| | `AgentPanel` | colonne de droite : règles, consigne, dossiers, terminal ; demande seulement | ✓ |
+| | `NewAgentDialog` | nom et emplacement d'un nouvel agent, fichier de départ | ✓ |
+| | `AgentSpace` | l'appli : onglets, liste et exécution reliés | ✓ |
 | `src/project` | `FileTree` | QTreeView + QFileSystemModel, une colonne | ✓ |
 | | `GitStatusProxy` | QIdentityProxyModel entre le modèle de fichiers et FileTree : noms colorés d'après l'état Git (modifié, nouveau, conflit, ignoré), dossiers parents compris | ✓ |
 | | `FileIconProvider` | icônes de l'arbre dessinées à la volée : dossier, image, page ; grises, accent sur la ligne choisie | ✓ |
@@ -114,7 +109,7 @@
 | | `TerminalPanel` | page à droite des éditeurs : un QTermWidget, shell lancé au premier ctrl-`, touches laissées au shell | ✓ |
 | `src/config` | `AiSettings` | struct de la section `ai` (url, model, apiKey) ; `model` vide = IA désactivée | ✓ |
 | `src/config` | `TerminalSettings` | struct de la section `terminal` (shell, police, taille, couleurs) | ✓ |
-| `src/config` | `ServerSettings`, `MailSettings` | un serveur de la liste `servers` ; la section `mail` | ✓ |
+| `src/config` | `AgentSettings` | struct de la section `opencode` (programme, dossiers de chaque agent) | ✓ |
 | `src/ui` | `AppColorIndicator`, `AppColorMenu` | couleur de l'appli affichée dans la barre d'état, menu pour en changer (`app:color`) ; demande seulement, `MainWindow` écrit | ✓ |
 | | `SidePages` | pages à droite des éditeurs (code et cahier) : une visible à la fois, largeur, focus rendu | ✓ |
 | | `AppBar`, `AppButton` | barre des applis à gauche, icônes dessinées, pastille ; demande seulement, `MainWindow` affiche | ✓ |
@@ -661,22 +656,21 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
 - **Autres actions IA** (`src/ai/`) : corriger, compléter… sur le modèle d'`AiCommenter`
   (remplacement) ou d'`AiReviewer` (page de réponse), même `AiClient`.
 
-## Applis : transferts et mail
-- Une appli hérite d'`AppSpace` et s'ajoute à la pile `m_spaces` ; `MainWindow` ne connaît que cette base.
-  `activeApp()` est nul dans le code et le cahier, `inCode()` vrai dans le code seulement.
-- Appli affichée : toutes les commandes sont désactivées sauf les globales (`updateCommandStates`) ; elle pose ses
-  raccourcis en `WidgetWithChildrenShortcut`.
-- **curl** plutôt qu'une bibliothèque : un seul outil pour SFTP, FTP, FTPS et SMTP. Configuration par `-K -`, jamais
-  de mot de passe dans les arguments ; `~/.curlrc` ignoré ; `proto` limité ; `ssl-reqd`, aucun repli en clair.
-  SFTP : serveur absent de `~/.ssh/known_hosts` refusé, l'utilisateur l'accepte lui-même avec `ssh`.
-- Contenu non fiable : noms distants filtrés par `isSafeName` (sortie du dossier, commande FTP coupée), liens non
-  suivis dans un dossier reçu ; mails en texte brut, vraie adresse des liens montrée, noms de pièces jointes nettoyés.
-- `none` (sans chiffrement) n'est accepté que vers cette machine, pour IMAP comme pour SMTP.
-- Tout ce qui vient d'un serveur ou d'un expéditeur est borné avant d'être analysé ou affiché : en-têtes, objet, noms,
-  texte, imbrication du HTML, longueur des lignes, nombre de dossiers et de messages, octets par commande IMAP. Une
-  réception s'arrête bien au-delà de la taille annoncée (`max-filesize`), sauf pour un lien, dont la taille n'est pas
-  celle du fichier. Une nouvelle analyse doit garder un temps proportionnel à son entrée. Tests : `messageDemesure`,
-  `imapDemesure`, `reponsesSansFin`, `fichierSansFin`, `tst_remotelisting`.
+## Applis : agents opencode
+- Une appli hérite d'`AppSpace` et s'ajoute à la pile `m_spaces`. `activeApp()` est nul dans le code et le cahier,
+  `inCode()` vrai dans le code seulement.
+- Appli affichée : seules les commandes globales et celles qu'elle accepte (`AppSpace::supports`) restent actives ; ces
+  dernières vont à ses propres onglets (`tabs`, `findBar`).
+- Pas de pilotage d'opencode : `opencode run` tourne dans un terminal ordinaire, lancé sans shell. Consigne après `--` et
+  nom collé à `--agent=` : ni l'un ni l'autre ne peut passer pour une option.
+- `--standalone` : sans lui, l'agent travaille dans un serveur partagé qui survit au terminal. Ne pas appeler
+  `opencode debug` ni `service`, qui laissent ce serveur derrière eux.
+- Arrêt : SIGTERM, puis SIGKILL ; `TerminalPanel` surveille le processus (pidfd), QTermWidget se taisant quand un signal le
+  tue. Le même `TerminalPanel` sert au code et aux agents : mêmes réglages, mêmes touches, couleur de l'appli.
+- Fichiers non fiables (`.opencode` d'un dépôt cloné) : rien ne part à l'ouverture, règles montrées avant de lancer, noms avec
+  caractères de contrôle écartés, lecture et parcours bornés, textes échappés.
+- Les règles montrées sont celles du fichier : le résultat final dépend aussi d'`opencode.json`, Inkwell ne le calcule pas.
+- Les dossiers vont dans config.json, pas dans l'agent : son fichier reste celui d'opencode. Tests : `tst_agents`.
 
 ## Deux espaces : code et cahier
 - `MainWindow` empile deux espaces (`QStackedWidget`) : le sien (code) et `NotebookSpace`. Le code

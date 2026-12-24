@@ -1,6 +1,6 @@
 #pragma once
 
-// Couleur de l'appli affichée (cahier, transferts, mail) dans la barre d'état, à la place du
+// Couleur de l'appli affichée (cahier, agents) dans la barre d'état, à la place du
 // thème du code ; clic (ou app:color) : menu des couleurs, comme ThemeIndicator.
 // Ne change rien lui-même : la fenêtre écrit le choix dans config.json.
 

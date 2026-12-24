@@ -45,7 +45,7 @@ private Q_SLOTS:
     void catalogue()
     {
         const QStringList ids = ThemeCatalog::ids();
-        QCOMPARE(ids.size(), 18);
+        QCOMPARE(ids.size(), 17);
         QCOMPARE(ids.first(), QStringLiteral("dark"));
         QCOMPARE(ids.at(1), QStringLiteral("light"));
         QCOMPARE(QSet<QString>(ids.begin(), ids.end()).size(), ids.size());   // pas de doublon
@@ -115,10 +115,10 @@ private Q_SLOTS:
     {
         for (const char *bad : {"", "violet", "#12345", "#1234567", "123456", "#12345g", "#123456\n"})
             QVERIFY2(!AppColor::isValid(QLatin1String(bad)), bad);
-        for (const auto app : {AppColor::App::Notebook, AppColor::App::Transfer, AppColor::App::Mail})
+        for (const auto app : {AppColor::App::Notebook, AppColor::App::Agents})
             QVERIFY(ThemeCatalog::contains(AppColor::original(app)));
         QCOMPARE(AppColor::theme(QStringLiteral("nord")).background, ThemeCatalog::byId(QStringLiteral("nord")).background);
-        QCOMPARE(AppColor::displayName(QStringLiteral("mail")), QStringLiteral("Bordeaux"));
+        QCOMPARE(AppColor::displayName(QStringLiteral("agents")), QStringLiteral("Vert sapin"));
         QCOMPARE(AppColor::displayName(QStringLiteral("#3d1c3f")), QStringLiteral("Prune"));
         QCOMPARE(AppColor::displayName(QStringLiteral("nord")), QStringLiteral("Nord"));
         QCOMPARE(AppColor::displayName(QStringLiteral("#ABCDEF")), QStringLiteral("#abcdef"));

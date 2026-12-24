@@ -2,6 +2,7 @@
 
 #include "config/Config.h"
 #include "git/GitRepository.h"
+#include "opencode/AgentRuns.h"
 #include "lint/LintTool.h"
 
 #include <QDir>
@@ -52,6 +53,8 @@ QList<HealthCheck::Item> HealthCheck::run(const QString &configPath, const QStri
         stateDir(stateDirPath),
         tool(QStringLiteral("git"), GitRepository::gitProgram(),
              QStringLiteral("branche, graphe et changements"), QStringLiteral("sudo apt install git")),
+        tool(QStringLiteral("opencode"), AgentRuns::findProgram({}),
+             QStringLiteral("agents"), QStringLiteral("voir https://opencode.ai")),
         tool(QStringLiteral("shellcheck"), LintTool::executable(LintTool::Id::ShellCheck),
              QStringLiteral("erreurs soulignées en Bash"), QStringLiteral("sudo apt install shellcheck")),
         tool(QStringLiteral("ruff"), LintTool::executable(LintTool::Id::Ruff),
@@ -59,8 +62,6 @@ QList<HealthCheck::Item> HealthCheck::run(const QString &configPath, const QStri
              ruffInstall(isInstalled(QStringLiteral("uv")), isInstalled(QStringLiteral("pipx")))),
         tool(QStringLiteral("gpg"), QStandardPaths::findExecutable(QStringLiteral("gpg")),
              QStringLiteral("export chiffré du cahier"), QStringLiteral("sudo apt install gnupg")),
-        tool(QStringLiteral("curl"), QStandardPaths::findExecutable(QStringLiteral("curl")),
-             QStringLiteral("transferts de fichiers et envoi des mails"), QStringLiteral("sudo apt install curl")),
         Item{QStringLiteral("icônes SVG"), svg,
              svg ? QStringLiteral("prises en charge") : QStringLiteral("absentes (icône d'Inkwell)"),
              svg ? QStringList() : QStringList{svgInstall}},

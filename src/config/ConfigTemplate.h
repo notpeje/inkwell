@@ -10,8 +10,5 @@ namespace ConfigTemplate {
 // keymapHelp : lignes de commentaire placées avant la section « keymap »
 // (KeymapManager::configHelp) ; vide : renvoi à la doc.
 QByteArray full(const QByteArray &keymapHelp = {});
-// Sections commentées, écrites dans un fichier neuf ou ajoutées à un ancien (ensureSection).
-QByteArray servers();
-QByteArray mail();
 
 } // namespace ConfigTemplate

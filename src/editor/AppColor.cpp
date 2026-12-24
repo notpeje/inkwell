@@ -103,10 +103,9 @@ QString AppColor::original(App app)
 {
     switch (app) {
     case App::Notebook: return QStringLiteral("cahier");
-    case App::Transfer: return QStringLiteral("transferts");
-    case App::Mail: break;
+    case App::Agents: break;
     }
-    return QStringLiteral("mail");
+    return QStringLiteral("agents");
 }
 
 bool AppColor::isValid(const QString &value)
@@ -121,7 +120,7 @@ QColor AppColor::color(const QString &value)
 
 QString AppColor::displayName(const QString &value)
 {
-    // Les couleurs d'origine y sont aussi, sous leur nom (« Bordeaux » pour le mail).
+    // Les couleurs d'origine y sont aussi, sous leur nom (« Vert sapin » pour les agents).
     const QString hex = color(value).name();
     for (const Preset &preset : presets()) {
         if (preset.value == hex)

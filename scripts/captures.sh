@@ -27,6 +27,9 @@ preparer() {
     rm -rf "$travail/home"
     mkdir -p "$travail/home/meteo"
     cp -r "$demo/cahier" "$travail/home/cahier"
+    mkdir -p "$travail/home/.config"
+    cp -r "$demo/opencode" "$travail/home/.config/opencode"
+    mv "$travail/home/.config/opencode/bin" "$travail/home/opencode"
     printf '%s\n' "PS1='\[\e[34m\]\W\[\e[0m\] \\$ '" > "$travail/home/.bashrc"
     local git=(env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null git -C "$travail/home/meteo")
     "${git[@]}" init -q -b main

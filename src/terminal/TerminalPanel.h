@@ -42,8 +42,14 @@ public:
 
     // Lance le shell dans dir s'il ne tourne pas déjà (sinon ne fait rien).
     void start(const QString &dir);
-    bool isRunning() const { return m_term != nullptr; }
-    // nullptr quand aucun shell ne tourne.
+    // Lance ce programme à la place d'un shell, sans passer par un shell. À sa fin, ce qu'il a
+    // affiché reste lisible, jusqu'au lancement suivant.
+    void startProgram(const QString &dir, const QString &program, const QStringList &args);
+    // Demande au programme de s'arrêter, puis l'y oblige après StopDelay ms.
+    void stop();
+    static constexpr int StopDelay = 3000;
+    bool isRunning() const { return m_term != nullptr && !m_ended; }
+    // nullptr avant le premier lancement, et après la fin d'un shell.
     QTermWidget *terminal() const { return m_term; }
 
     // Police, couleurs et shell (le shell vaut pour le prochain lancement).
@@ -94,6 +100,11 @@ protected:
     void showEvent(QShowEvent *event) override;
 
 private:
+    // Terminal prêt à lancer, à la place d'un éventuel programme terminé.
+    void create(const QString &dir);
+    void launch();
+    void watchExit();
+    static constexpr int ExitDelay = 200;
     void applyLook();
     void fitTerminal();
     void onFinished();
@@ -103,6 +114,8 @@ private:
     QTermWidget *m_term = nullptr;   // enfant Qt du panneau
     QTimer *m_fitTimer;              // taille du panneau stable
     QWidget *m_display = nullptr;    // affichage du terminal (focus, filtre des touches)
+    bool m_keepsOutput = false;      // startProgram : reste affiché après la fin
+    bool m_ended = false;            // programme terminé, encore affiché
     bool m_hasOutput = false;        // le shell lancé a déjà affiché quelque chose
     QList<QKeySequence> m_reserved;
     TerminalSettings m_settings;

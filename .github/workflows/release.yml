@@ -28,7 +28,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
             libqscintilla2-qt6-dev libqtermwidget-dev libgl-dev \
-            desktop-file-utils dpkg-dev file git ca-certificates curl openssl
+            desktop-file-utils dpkg-dev file git ca-certificates
 
       - uses: actions/checkout@v4
         with:

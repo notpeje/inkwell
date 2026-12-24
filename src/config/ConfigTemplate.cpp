@@ -4,46 +4,6 @@
 
 namespace ConfigTemplate {
 
-QByteArray servers()
-{
-    return QByteArrayLiteral(
-        "  // Transferts de fichiers : un bloc { … } par serveur, séparés par des virgules.\n"
-        "  // Mots de passe en clair : ne partage pas ce fichier.\n"
-        "  //   protocol : \"sftp\" (SSH, conseillé), \"ftps\" (FTP chiffré), \"ftp\" (tout passe en clair).\n"
-        "  //   port : 0 = celui du protocole. path : dossier ouvert à la connexion, \"\" = l'accueil.\n"
-        "  //   keyFile (sftp) : clé SSH, ex. \"~/.ssh/id_ed25519\" ; password est alors sa phrase de passe.\n"
-        "  // Modèle à recopier entre les crochets, sans les // :\n"
-        "  //   { \"name\": \"Mon site\", \"protocol\": \"sftp\", \"host\": \"exemple.fr\", \"port\": 0,\n"
-        "  //     \"user\": \"moi\", \"password\": \"\", \"keyFile\": \"\", \"path\": \"\" }\n"
-        "  \"servers\": [\n"
-        "  ],\n");
-}
-
-QByteArray mail()
-{
-    return QByteArrayLiteral(
-        "  // Mail : une boîte, lue en IMAP, envoi en SMTP. Rien ne se connecte avant d'ouvrir l'appli.\n"
-        "  // Gmail : imap.gmail.com et smtp.gmail.com, avec un « mot de passe d'application ».\n"
-        "  \"mail\": {\n"
-        "    // Couleur de l'appli (menu de la barre d'état) : \"#rrggbb\", ou un thème (voir CONFIG.md).\n"
-        "    \"theme\": \"mail\",\n"
-        "    // Ton nom et ton adresse, vus par les destinataires.\n"
-        "    \"name\": \"\",\n"
-        "    \"address\": \"\",\n"
-        "    // Identifiant ; \"\" = l'adresse.\n"
-        "    \"user\": \"\",\n"
-        "    // Mot de passe, en clair : ne partage pas ce fichier.\n"
-        "    \"password\": \"\",\n"
-        "    // Sécurité : \"ssl\" (ports 993 et 465) ou \"starttls\" (ports 143 et 587).\n"
-        "    \"imapHost\": \"\",\n"
-        "    \"imapPort\": 993,\n"
-        "    \"imapSecurity\": \"ssl\",\n"
-        "    \"smtpHost\": \"\",\n"
-        "    \"smtpPort\": 465,\n"
-        "    \"smtpSecurity\": \"ssl\"\n"
-        "  },\n");
-}
-
 QByteArray full(const QByteArray &keymapHelp)
 {
     // Écrit à la main pour l'ordre et les commentaires ; un test vérifie qu'il redonne
@@ -60,10 +20,8 @@ QByteArray full(const QByteArray &keymapHelp)
         + "  \"theme\": \"" + ThemeCatalog::defaultId().toLatin1() + "\",\n"
         + QByteArrayLiteral(
         "\n"
-        "  // Barre des applis à gauche : code, cahier, transferts, mail (true / false).\n"
+        "  // Barre des applis à gauche : code, cahier, agents (true / false).\n"
         "  \"appBar\": true,\n"
-        "  // Couleur des transferts (menu de la barre d'état) : \"#rrggbb\", ou un thème listé plus haut.\n"
-        "  \"transferTheme\": \"transferts\",\n"
         "\n"
         "  \"editor\": {\n"
         "    // Police ; \"\" = police à chasse fixe du système. Ex. : \"DejaVu Sans Mono\".\n"
@@ -136,8 +94,17 @@ QByteArray full(const QByteArray &keymapHelp)
         "    // Couleur du cahier (menu de la barre d'état) : \"#rrggbb\", ou un thème listé plus haut.\n"
         "    \"theme\": \"cahier\"\n"
         "  },\n"
+        "\n"
+        "  // Agents opencode (ctrl-shift-a) : leurs fichiers restent dans ~/.config/opencode et dans .opencode.\n"
+        "  \"opencode\": {\n"
+        "    // Programme ; \"\" = « opencode » du PATH, sinon ~/.opencode/bin/opencode.\n"
+        "    \"program\": \"\",\n"
+        "    // Couleur de l'appli (menu de la barre d'état) : \"#rrggbb\", ou un thème listé plus haut.\n"
+        "    \"theme\": \"agents\",\n"
+        "    // Dossiers où lancer chaque agent, remplis par Inkwell : \"relecteur\": [\"~/git/meteo\"].\n"
+        "    \"folders\": {}\n"
+        "  },\n"
         "\n")
-        + servers() + '\n' + mail() + '\n'
         + (keymapHelp.isEmpty()
                ? QByteArrayLiteral("  // Raccourcis clavier : \"identifiant-de-commande\": \"ctrl-shift-x\" (voir CONFIG.md).\n")
                : keymapHelp)

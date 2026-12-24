@@ -24,6 +24,7 @@ void GitPages::setRepository(GitRepository *repository)
     connect(repository, &GitRepository::refreshed, this, [this] {
         if (m_changes && !m_changes->isHidden())
             m_changes->reload();
+        showPendingChanges();
     });
     connect(repository, &GitRepository::changed, this, &GitPages::onRepositoryChanged);
 }
@@ -106,6 +107,24 @@ void GitPages::toggleChanges()
     page->reload();
     m_pages->open(page);
     page->focusList();
+}
+
+void GitPages::showChangesWhenKnown()
+{
+    m_changesWanted = true;
+    if (m_repository)
+        m_repository->refresh();
+}
+
+void GitPages::showPendingChanges()
+{
+    if (!m_changesWanted || !m_repository->hasStatus())
+        return;
+    m_changesWanted = false;
+    const auto &files = m_repository->status().files;
+    const bool present = std::any_of(files.cbegin(), files.cend(), [](const GitRepository::FileStatus &f) { return f.index != '!'; });
+    if (present && !(m_changes && m_changes->isVisible()))
+        toggleChanges();
 }
 
 void GitPages::onRepositoryChanged()

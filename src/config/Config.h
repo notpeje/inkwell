@@ -9,11 +9,10 @@
 // une faute de frappe pendant l'édition du fichier ne casse donc pas l'éditeur.
 // Clé de mauvais type ou hors bornes : défaut pour cette clé, avertissement dans warnings().
 
+#include "config/AgentSettings.h"
 #include "config/AiSettings.h"
 #include "config/EditorSettings.h"
-#include "config/MailSettings.h"
 #include "config/NotebookSettings.h"
-#include "config/ServerSettings.h"
 #include "config/TerminalSettings.h"
 #include "editor/AppColor.h"
 #include "editor/ThemeCatalog.h"
@@ -47,12 +46,8 @@ public:
     bool writeAppColor(AppColor::App app, const QString &value, QString *error = nullptr);
     // Idem pour « notebook.path » (section ajoutée si elle manque).
     bool writeNotebookPath(const QString &path, QString *error = nullptr);
-    // Ajoute au fichier la section « servers » ou « mail », commentée, si elle manque (fichier
-    // créé par une version plus ancienne), et le réserve à l'utilisateur : elle recevra un mot
-    // de passe. Même prudence que writeTheme.
-    bool ensureSection(const QString &section, QString *error = nullptr);
-    // Ligne (depuis 1) de cette section dans le fichier ; 0 : absente.
-    int sectionLine(const QString &section) const;
+    // Idem pour les dossiers où lancer chaque agent (« opencode.folders »).
+    bool writeAgentFolders(const QMap<QString, QStringList> &folders, QString *error = nullptr);
     // Commentaires de la section keymap du fichier créé par ensureFileExists.
     void setKeymapHelp(const QByteArray &help) { m_keymapHelp = help; }
 
@@ -63,8 +58,7 @@ public:
     const TerminalSettings &terminal() const { return m_terminal; }
     const AiSettings &ai() const { return m_ai; }
     const NotebookSettings &notebook() const { return m_notebook; }
-    const QList<ServerSettings> &servers() const { return m_servers; }
-    const MailSettings &mail() const { return m_mail; }
+    const AgentSettings &agents() const { return m_agents; }
     // Couleur d'une appli (valeur d'AppColor).
     QString appColor(AppColor::App app) const;
     // Barre des applis affichée à gauche.
@@ -80,12 +74,9 @@ private:
     void apply(const QJsonObject &root);
     // Couleur d'une appli ; inconnue : fallback, avec un avertissement.
     QString readAppColor(const QJsonObject &obj, const QString &section, const char *key, AppColor::App app);
-    void applyServers(const QJsonValue &value);
-    void applyMail(const QJsonValue &value);
-    // Mot de passe lisible par d'autres utilisateurs : avertissement.
-    void checkPermissions();
-    // Écrit un texte dans la clé donnée, de premier niveau (section vide) ou d'une section.
-    bool writeString(const QByteArray &section, const QByteArray &key, const QString &value, QString *error);
+    void applyAgents(const QJsonValue &value);
+    // Écrit un texte ou un objet dans la clé donnée, de premier niveau (section vide) ou d'une section.
+    bool writeValue(const QByteArray &section, const QByteArray &key, const QJsonValue &value, QString *error);
 
     QString m_path;
     QString m_lastError;
@@ -94,10 +85,8 @@ private:
     TerminalSettings m_terminal;
     AiSettings m_ai;
     NotebookSettings m_notebook;
-    QList<ServerSettings> m_servers;
-    MailSettings m_mail;
-    QString m_transferTheme = AppColor::original(AppColor::App::Transfer);
-    QString m_mailTheme = AppColor::original(AppColor::App::Mail);
+    AgentSettings m_agents;
+    QString m_agentsTheme = AppColor::original(AppColor::App::Agents);
     bool m_appBar = true;
     QString m_themeName = ThemeCatalog::defaultId();
     QJsonObject m_keymap;

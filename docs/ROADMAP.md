@@ -364,9 +364,23 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Choix écrit dans config.json (`"#rrggbb"` accepté par `notebook.theme`, `transferTheme`, `mail.theme`)
 - [x] Tests
 
+## Étape 51 — Retrait du mail et des transferts
+- [x] `src/mail`, `src/transfer`, `src/net` retirés avec leurs réglages, commandes, thèmes et tests (hors du rôle d'un éditeur) ; anciennes sections de config.json ignorées
+- [x] Barre de gauche gardée (code, cahier, puis agents) ; couleur du cahier toujours réglable
+- [x] Doc, présentation, paquet et `ik --doctor` sans `curl`
+
+## Étape 52 — Agents opencode
+- [x] Appli « Agents » dans la barre : fichiers, texte, exécution ; colonne de droite vide hors d'un agent
+- [x] Groupes « Partout » (`~/.config/opencode`), « Seulement dans <projet> » (`.opencode`), « Réglages » ; chefs (règle `subagent` autorisée) d'abord, avec leur icône ; `auth.json` jamais lu
+- [x] Éditeur ordinaire, sans enregistrement automatique ; nouvel agent (partout ou dans le projet), renommer, supprimer
+- [x] Règles écrites dans le fichier montrées avant de lancer : modèle, permissions, agents appelés, accès hors du dossier
+- [x] Dossiers de chaque agent global gardés dans config.json (`opencode.folders`) ; agent de projet : son projet seulement ; `~` et `/` refusés
+- [x] Lancer, arrêter, tout lancer : `opencode run --agent` dans un terminal par dossier, consigne facultative, fichier enregistré avant ; un agent par dossier, quatre en tout ; sous-agent non lancé seul
+- [x] « Ouvrir » : le dossier dans le code, page des changements s'il y en a
+- [x] Fermeture de la fenêtre : prévenir si un agent tourne ; aucun agent ne survit à son arrêt
+- [x] Tests
+
 ## Plus tard (hors MVP, architecture prévue)
-- [ ] Transferts : glisser-déposer, suppression d'un dossier plein, connexion gardée d'un fichier à l'autre
-- [ ] Mail : brouillon gardé après un plantage, recherche sur le serveur, transférer un message, plusieurs boîtes
 - Dessins : retouches de l'utilisateur après usage, flèches accrochées aux formes (reste de l'étape 36)
 - [ ] Client LSP maison (JSON-RPC via QProcess), Python seulement, si l'étape 27 ne suffit pas
 - [ ] Autres encodages (UTF-16…) : choix au clic dans la barre d'état

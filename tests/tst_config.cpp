@@ -371,75 +371,54 @@ private Q_SLOTS:
         QCOMPARE(config.themeName(), QStringLiteral("encre"));
     }
 
-    void serveursEtMail()
+    void agentsOpencode()
     {
         QTemporaryDir tmp;
         const QString path = tmp.filePath("config.json");
-        writeFile(path, R"({ "appBar": false,
-            "servers": [
-                { "host": "a.fr", "user": "moi", "password": " espace " },
-                { "name": "sans hôte" },
-                { "name": "B", "host": "b.fr", "protocol": "FTPS", "port": 990, "keyFile": "~/k", "path": "/www" },
-                { "host": "c.fr", "protocol": "gopher" } ],
-            "mail": { "address": "moi@m.fr", "password": "x", "imapHost": "i.fr", "imapSecurity": "starttls", "imapPort": 0 } })");
-        QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner);
+        writeFile(path, "{ // à moi\n \"opencode\": { \"program\": \"/x/opencode\", \"folders\": {"
+                        "\"audit\": [\"~/a\", \"~/a\", \"/b\", 3], \"vide\": [] } } }");
         Config config(path);
         QVERIFY(config.load());
-        QVERIFY(!config.appBar());
-        QCOMPARE(config.servers().size(), 3);
-        QCOMPARE(config.servers().at(0).name, QStringLiteral("a.fr"));
-        QCOMPARE(config.servers().at(0).password, QStringLiteral(" espace "));
-        QCOMPARE(config.servers().at(0).protocol, ServerSettings::Protocol::Sftp);
-        QCOMPARE(config.servers().at(1).protocol, ServerSettings::Protocol::Ftps);
-        QCOMPARE(config.servers().at(1).port, 990);
-        QCOMPARE(config.mail().login(), QStringLiteral("moi@m.fr"));
-        QCOMPARE(config.mail().imapSecurity, MailSettings::Security::StartTls);
-        QCOMPARE(config.mail().imapPort, 993);
-        QVERIFY(config.mail().canRead());
-        QVERIFY(!config.mail().canSend());
-        QCOMPARE(config.warnings().size(), 3);   // hôte, protocole, port
-        // Mot de passe lisible par d'autres : signalé.
-        QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadOther);
+        QCOMPARE(config.agents().program, QStringLiteral("/x/opencode"));
+        QCOMPARE(config.agents().folders.value(QStringLiteral("audit")), (QStringList{"~/a", "/b"}));
+        QCOMPARE(config.warnings().size(), 1);
+
+        const QMap<QString, QStringList> folders = {{QStringLiteral("équipe/\"relecteur\""), {QStringLiteral("~/é \\ b")}}};
+        QString error;
+        QVERIFY2(config.writeAgentFolders(folders, &error), qPrintable(error));
         QVERIFY(config.load());
-        QCOMPARE(config.warnings().size(), 4);
+        QCOMPARE(config.agents().folders, folders);
+        QCOMPARE(config.agents().program, QStringLiteral("/x/opencode"));
+        QVERIFY(config.warnings().isEmpty());
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QVERIFY(f.readAll().contains("// à moi"));
+
+        // Section absente, puis valeur d'un autre genre : jamais écrasée.
+        writeFile(path, "{}");
+        QVERIFY(config.writeAgentFolders(folders));
+        QVERIFY(config.load());
+        QCOMPARE(config.agents().folders, folders);
+        QVERIFY(config.writeAgentFolders({}));
+        QVERIFY(config.load());
+        QVERIFY(config.agents().folders.isEmpty());
+        writeFile(path, "{ \"opencode\": { \"folders\": \"~/a\" } }");
+        QVERIFY(!config.writeAgentFolders(folders));
     }
 
     void couleurDesApplis()
     {
         QTemporaryDir tmp;
         const QString path = tmp.filePath("config.json");
-        writeFile(path, "{ \"theme\": \"#123456\", \"transferTheme\": \"#14382F\", \"notebook\": { \"theme\": \"bleu\" } }");
+        writeFile(path, "{ \"theme\": \"#123456\", \"opencode\": { \"theme\": \"#14382F\" }, \"notebook\": { \"theme\": \"bleu\" } }");
         Config config(path);
         QVERIFY(config.load());
         QCOMPARE(config.themeName(), QStringLiteral("dracula"));   // le code veut un vrai thème
-        QCOMPARE(config.appColor(AppColor::App::Transfer), QStringLiteral("#14382F"));
+        QCOMPARE(config.appColor(AppColor::App::Agents), QStringLiteral("#14382F"));
         QCOMPARE(config.appColor(AppColor::App::Notebook), QStringLiteral("cahier"));
         QCOMPARE(config.warnings().size(), 2);
-        QVERIFY(!config.writeAppColor(AppColor::App::Mail, QStringLiteral("bleu")));
+        QVERIFY(!config.writeAppColor(AppColor::App::Agents, QStringLiteral("bleu")));
         QVERIFY(!config.writeTheme(QStringLiteral("#123456")));
-    }
-
-    void sectionAjoutee()
-    {
-        QTemporaryDir tmp;
-        const QString path = tmp.filePath("config.json");
-        for (const QByteArray &before : {QByteArray("{}"), QByteArray("// tête {\n{\n  \"theme\": \"encre\"\n}\n")}) {
-            writeFile(path, before);
-            Config config(path);
-            for (const QString &section : {QStringLiteral("mail"), QStringLiteral("servers")}) {
-                QCOMPARE(config.sectionLine(section), 0);
-                QString error;
-                QVERIFY2(config.ensureSection(section, &error), qPrintable(error));
-                QVERIFY(config.sectionLine(section) > 0);
-            }
-            QVERIFY(config.load());
-            QVERIFY(config.warnings().isEmpty());
-        }
-        writeFile(path, "{ cassé");
-        QVERIFY(!Config(path).ensureSection(QStringLiteral("mail")));
-        QFile f(path);
-        QVERIFY(f.open(QIODevice::ReadOnly));
-        QCOMPARE(f.readAll(), QByteArray("{ cassé"));   // intact
     }
 
     void fichierParDefautCompletEtCommente()
@@ -468,10 +447,7 @@ private Q_SLOTS:
         QCOMPARE(aiKeys, (QStringList{"apiKey", "model", "url"}));
         QStringList notebookKeys = doc.object().value("notebook").toObject().keys();
         QCOMPARE(notebookKeys, (QStringList{QStringLiteral("path"), QStringLiteral("theme")}));
-        QCOMPARE(doc.object().value("mail").toObject().keys(),
-                 (QStringList{"address", "imapHost", "imapPort", "imapSecurity", "name", "password", "smtpHost",
-                              "smtpPort", "smtpSecurity", "theme", "user"}));
-        QVERIFY(doc.object().value("servers").isArray());
+        QCOMPARE(doc.object().value("opencode").toObject().keys(), (QStringList{"folders", "program", "theme"}));
         QCOMPARE(doc.object().value("appBar").toBool(false), true);
         QVERIFY(doc.object().contains("theme"));
         QVERIFY(doc.object().contains("keymap"));

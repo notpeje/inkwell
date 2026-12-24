@@ -138,9 +138,8 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("notebook:ai-draft"), {QStringLiteral("ctrl-alt-d")}},
         {QStringLiteral("script:run"), {QStringLiteral("ctrl-shift-r")}},
         {QStringLiteral("notebook:toggle"), {QStringLiteral("ctrl-shift-n")}},   // propre à Inkwell
-        {QStringLiteral("app:code"), {QStringLiteral("alt-shift-c")}},
-        {QStringLiteral("app:transfer"), {QStringLiteral("alt-shift-t")}},
-        {QStringLiteral("app:mail"), {QStringLiteral("alt-shift-m")}},
+        {QStringLiteral("app:code"), {QStringLiteral("ctrl-shift-i"), QStringLiteral("alt-shift-c")}},
+        {QStringLiteral("app:agents"), {QStringLiteral("ctrl-shift-a")}},
         {QStringLiteral("symbols-view:toggle-file-symbols"), {QStringLiteral("ctrl-r")}},
         {QStringLiteral("go-to-line:toggle"), {QStringLiteral("ctrl-g")}},
         {QStringLiteral("markdown-preview:toggle"), {QStringLiteral("ctrl-shift-m")}},

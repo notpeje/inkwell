@@ -1760,3 +1760,19 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Fait**
 - Correctifs de l'audit de sécurité des transferts et du mail.
+
+## 2026-12-24 — Mail et transferts retirés, agents opencode (étapes 51 et 52)
+
+**Fait**
+- `src/mail`, `src/transfer`, `src/net` retirés, avec leurs réglages, thèmes, commandes et tests ; `curl` n'est plus demandé.
+- Appli « Agents » (`src/opencode`, ctrl-shift-a) : fichiers d'opencode, texte, exécution dans un ou plusieurs dossiers.
+- `TerminalPanel` commun au code et aux agents : même panneau, mêmes réglages, couleur de l'appli.
+- Correctif : un shell tué par un signal laissait son terminal affiché comme vivant (QTermWidget ne dit rien dans ce cas).
+
+**Décisions**
+- Mail et transferts sortaient du rôle d'un éditeur. Les anciennes sections de config.json sont ignorées, pas effacées.
+- Pas d'aperçu, de formulaire ni de discussion maison : le fichier, et opencode dans un terminal.
+- `--standalone` pour chaque agent : le serveur partagé d'opencode continue après la fermeture du terminal.
+
+**Reste à faire**
+- Essai à la main avec un vrai modèle, chef et sous-agents compris.

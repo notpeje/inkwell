@@ -12,8 +12,7 @@ AppBar::AppBar(QWidget *parent)
     layout->setSpacing(6);
     const QList<std::pair<App, QString>> apps = {{App::Code, tr("Code")},
                                                  {App::Notebook, tr("Cahier")},
-                                                 {App::Transfer, tr("Transferts")},
-                                                 {App::Mail, tr("Mail")}};
+                                                 {App::Agents, tr("Agents")}};
     for (const auto &[app, name] : apps) {
         auto *button = new AppButton(app, name, this);
         layout->addWidget(button);

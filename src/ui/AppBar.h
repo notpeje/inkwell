@@ -1,6 +1,6 @@
 #pragma once
 
-// Barre des applis, à gauche de la fenêtre : code, cahier, transferts, mail. Elle ne fait
+// Barre des applis, à gauche de la fenêtre : code, cahier, agents. Elle ne fait
 // que demander ; MainWindow affiche l'appli puis appelle setCurrent.
 
 #include "ui/AppButton.h"

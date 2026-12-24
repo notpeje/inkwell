@@ -54,35 +54,6 @@ void readString(const QJsonObject &obj, const QString &section, const char *key,
         warnings << QObject::tr("%1.%2 : texte attendu").arg(section, QLatin1String(key));
 }
 
-// Comme readString, espaces de bord gardés (mot de passe).
-void readSecret(const QJsonObject &obj, const QString &section, const char *key, QString &out, QStringList &warnings)
-{
-    const QJsonValue v = obj.value(QLatin1String(key));
-    if (v.isString())
-        out = v.toString();
-    else if (!v.isUndefined())
-        warnings << QObject::tr("%1.%2 : texte attendu").arg(section, QLatin1String(key));
-}
-
-// Une valeur parmi quelques noms ; un nom inconnu garde le défaut.
-template<typename T>
-void readChoice(const QJsonObject &obj, const QString &section, const char *key,
-                const QList<std::pair<QString, T>> &choices, T &out, QStringList &warnings)
-{
-    if (!obj.contains(QLatin1String(key)))
-        return;
-    const QString text = obj.value(QLatin1String(key)).toString().trimmed().toLower();
-    QStringList names;
-    for (const auto &[name, value] : choices) {
-        if (name == text) {
-            out = value;
-            return;
-        }
-        names << name;
-    }
-    warnings << QObject::tr("%1.%2 : %3 attendu").arg(section, QLatin1String(key), names.join(QStringLiteral(", ")));
-}
-
 } // namespace
 
 Config::Config(const QString &path, QObject *parent)
@@ -139,9 +110,8 @@ void Config::apply(const QJsonObject &root)
         themeName = ThemeCatalog::defaultId();
     }
 
-    m_transferTheme = readAppColor(root, QStringLiteral("(racine)"), "transferTheme", AppColor::App::Transfer);
-    m_mailTheme = readAppColor(root.value(QLatin1String("mail")).toObject(), QStringLiteral("mail"), "theme",
-                               AppColor::App::Mail);
+    m_agentsTheme = readAppColor(root.value(QLatin1String("opencode")).toObject(), QStringLiteral("opencode"), "theme",
+                                 AppColor::App::Agents);
     m_appBar = true;
     readBool(root, QStringLiteral("(racine)"), "appBar", m_appBar, m_warnings);
 
@@ -222,11 +192,9 @@ void Config::apply(const QJsonObject &root)
     m_terminal = terminal;
     m_ai = ai;
     m_notebook = notebook;
+    applyAgents(root.value(QLatin1String("opencode")));
     m_themeName = themeName;
     m_keymap = keymap;
-    applyServers(root.value(QLatin1String("servers")));
-    applyMail(root.value(QLatin1String("mail")));
-    checkPermissions();
 }
 
 QString Config::readAppColor(const QJsonObject &obj, const QString &section, const char *key, AppColor::App app)
@@ -239,128 +207,40 @@ QString Config::readAppColor(const QJsonObject &obj, const QString &section, con
     return AppColor::original(app);
 }
 
+void Config::applyAgents(const QJsonValue &value)
+{
+    m_agents = AgentSettings();
+    if (!value.isObject()) {
+        if (!value.isUndefined())
+            m_warnings << tr("opencode : objet { … } attendu");
+        return;
+    }
+    const QJsonObject o = value.toObject();
+    readString(o, QStringLiteral("opencode"), "program", m_agents.program, m_warnings);
+    const QJsonValue folders = o.value(QLatin1String("folders"));
+    if (!folders.isObject() && !folders.isUndefined())
+        m_warnings << tr("opencode.folders : objet { … } attendu");
+    const QJsonObject byAgent = folders.toObject();
+    for (auto it = byAgent.begin(); it != byAgent.end(); ++it) {
+        QStringList dirs;
+        for (const QJsonValue dir : it.value().toArray()) {
+            if (const QString path = dir.toString().trimmed(); !path.isEmpty() && !dirs.contains(path))
+                dirs << path;
+        }
+        if (dirs.isEmpty())
+            m_warnings << tr("opencode.folders.%1 : liste de dossiers attendue").arg(it.key());
+        else
+            m_agents.folders.insert(it.key(), dirs);
+    }
+}
+
 QString Config::appColor(AppColor::App app) const
 {
     switch (app) {
     case AppColor::App::Notebook: return m_notebook.theme;
-    case AppColor::App::Transfer: return m_transferTheme;
-    case AppColor::App::Mail: break;
+    case AppColor::App::Agents: break;
     }
-    return m_mailTheme;
-}
-
-void Config::applyServers(const QJsonValue &value)
-{
-    m_servers.clear();
-    if (!value.isArray()) {
-        if (!value.isUndefined())
-            m_warnings << tr("servers : liste [ … ] attendue");
-        return;
-    }
-    const QJsonArray list = value.toArray();
-    for (qsizetype i = 0; i < list.size(); ++i) {
-        const QString section = QStringLiteral("servers[%1]").arg(i + 1);
-        const QJsonObject o = list.at(i).toObject();
-        ServerSettings server;
-        readString(o, section, "host", server.host, m_warnings);
-        if (server.host.isEmpty()) {
-            m_warnings << tr("%1 : « host » manquant").arg(section);
-            continue;
-        }
-        using Protocol = ServerSettings::Protocol;
-        readChoice<Protocol>(o, section, "protocol",
-                             {{QStringLiteral("sftp"), Protocol::Sftp},
-                              {QStringLiteral("ftps"), Protocol::Ftps},
-                              {QStringLiteral("ftp"), Protocol::Ftp}},
-                             server.protocol, m_warnings);
-        readInt(o, section, "port", 0, 65535, server.port, m_warnings);
-        readString(o, section, "name", server.name, m_warnings);
-        if (server.name.isEmpty())
-            server.name = server.host;
-        readString(o, section, "user", server.user, m_warnings);
-        readSecret(o, section, "password", server.password, m_warnings);
-        readString(o, section, "keyFile", server.keyFile, m_warnings);
-        readString(o, section, "path", server.path, m_warnings);
-        m_servers << server;
-    }
-}
-
-void Config::applyMail(const QJsonValue &value)
-{
-    m_mail = MailSettings();
-    if (!value.isObject()) {
-        if (!value.isUndefined())
-            m_warnings << tr("mail : objet { … } attendu");
-        return;
-    }
-    const QJsonObject o = value.toObject();
-    const QString s = QStringLiteral("mail");
-    using Security = MailSettings::Security;
-    const QList<std::pair<QString, Security>> securities = {{QStringLiteral("ssl"), Security::Ssl},
-                                                            {QStringLiteral("starttls"), Security::StartTls},
-                                                            {QStringLiteral("none"), Security::None}};
-    readString(o, s, "name", m_mail.name, m_warnings);
-    readString(o, s, "address", m_mail.address, m_warnings);
-    readString(o, s, "user", m_mail.user, m_warnings);
-    readSecret(o, s, "password", m_mail.password, m_warnings);
-    readString(o, s, "imapHost", m_mail.imapHost, m_warnings);
-    readInt(o, s, "imapPort", 1, 65535, m_mail.imapPort, m_warnings);
-    readChoice(o, s, "imapSecurity", securities, m_mail.imapSecurity, m_warnings);
-    readString(o, s, "smtpHost", m_mail.smtpHost, m_warnings);
-    readInt(o, s, "smtpPort", 1, 65535, m_mail.smtpPort, m_warnings);
-    readChoice(o, s, "smtpSecurity", securities, m_mail.smtpSecurity, m_warnings);
-}
-
-void Config::checkPermissions()
-{
-    bool secret = !m_mail.password.isEmpty();
-    for (const ServerSettings &server : std::as_const(m_servers))
-        secret = secret || !server.password.isEmpty();
-    if (secret && (QFileInfo(m_path).permissions() & (QFile::ReadGroup | QFile::ReadOther)))
-        m_warnings << tr("mots de passe lisibles par d'autres utilisateurs : chmod 600 %1").arg(m_path);
-}
-
-bool Config::ensureSection(const QString &section, QString *error)
-{
-    auto fail = [error](const QString &message) {
-        if (error)
-            *error = message;
-        return false;
-    };
-    if (!ensureFileExists(error))
-        return false;
-    QFile current(m_path);
-    if (!current.open(QIODevice::ReadOnly))
-        return fail(current.errorString());
-    QByteArray data = current.readAll();
-    current.close();
-    const QByteArray json = JsonText::stripComments(data);   // mêmes positions que data
-    const QJsonDocument doc = QJsonDocument::fromJson(json);
-    if (!doc.isObject())
-        return fail(tr("config.json contient une erreur, à corriger d'abord"));
-    if (!doc.object().contains(section)) {
-        QByteArray block = section == QLatin1String("mail") ? ConfigTemplate::mail() : ConfigTemplate::servers();
-        if (doc.object().isEmpty())
-            block.remove(block.lastIndexOf(','), 1);
-        data.insert(json.indexOf('{') + 1, '\n' + block);
-        if (!QJsonDocument::fromJson(JsonText::stripComments(data)).object().contains(section))
-            return fail(tr("section « %1 » à ajouter à la main dans config.json").arg(section));
-        QSaveFile file(m_path);   // lien symbolique (dotfiles) gardé
-        if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit())
-            return fail(file.errorString());
-    }
-    QFile::setPermissions(m_path, QFile::ReadOwner | QFile::WriteOwner);
-    return true;
-}
-
-int Config::sectionLine(const QString &section) const
-{
-    QFile file(m_path);
-    if (!file.open(QIODevice::ReadOnly))
-        return 0;
-    const QByteArray json = JsonText::stripComments(file.readAll());
-    const JsonText::Span value = JsonText::rootValue(json, section.toUtf8());
-    return value.start < 0 ? 0 : static_cast<int>(json.first(value.start).count('\n')) + 1;
+    return m_agentsTheme;
 }
 
 bool Config::ensureFileExists(QString *error)
@@ -390,7 +270,7 @@ bool Config::writeTheme(const QString &id, QString *error)
             *error = tr("thème « %1 » inconnu").arg(id);
         return false;
     }
-    return writeString({}, "theme", id, error);
+    return writeValue({}, "theme", id, error);
 }
 
 bool Config::writeAppColor(AppColor::App app, const QString &value, QString *error)
@@ -401,20 +281,28 @@ bool Config::writeAppColor(AppColor::App app, const QString &value, QString *err
         return false;
     }
     switch (app) {
-    case AppColor::App::Notebook: return writeString("notebook", "theme", value, error);
-    case AppColor::App::Transfer: return writeString({}, "transferTheme", value, error);
-    case AppColor::App::Mail: break;
+    case AppColor::App::Notebook: return writeValue("notebook", "theme", value, error);
+    case AppColor::App::Agents: break;
     }
-    // Section entière d'abord : créée avec sa seule couleur, elle n'aurait plus les champs du compte.
-    return ensureSection(QStringLiteral("mail"), error) && writeString("mail", "theme", value, error);
+    return writeValue("opencode", "theme", value, error);
+}
+
+bool Config::writeAgentFolders(const QMap<QString, QStringList> &folders, QString *error)
+{
+    QJsonObject object;
+    for (auto it = folders.cbegin(); it != folders.cend(); ++it) {
+        if (!it.value().isEmpty())
+            object.insert(it.key(), QJsonArray::fromStringList(it.value()));
+    }
+    return writeValue("opencode", "folders", object, error);
 }
 
 bool Config::writeNotebookPath(const QString &path, QString *error)
 {
-    return writeString("notebook", "path", path, error);
+    return writeValue("notebook", "path", path, error);
 }
 
-bool Config::writeString(const QByteArray &section, const QByteArray &key, const QString &text, QString *error)
+bool Config::writeValue(const QByteArray &section, const QByteArray &key, const QJsonValue &content, QString *error)
 {
     auto fail = [error](const QString &message) {
         if (error)
@@ -433,8 +321,8 @@ bool Config::writeString(const QByteArray &section, const QByteArray &key, const
     if (!doc.isObject())
         return fail(tr("config.json contient une erreur, à corriger d'abord"));
 
-    // Texte JSON, guillemets et échappements compris : celui d'une liste d'un élément.
-    QByteArray value = QJsonDocument(QJsonArray{text}).toJson(QJsonDocument::Compact);
+    // Valeur JSON, guillemets et échappements compris : celle d'une liste d'un élément.
+    QByteArray value = QJsonDocument(QJsonArray{content}).toJson(QJsonDocument::Compact);
     value = value.mid(1, value.size() - 2);
 
     // Objet qui contient la clé : la racine, ou la section.
@@ -456,8 +344,9 @@ bool Config::writeString(const QByteArray &section, const QByteArray &key, const
     }
     const JsonText::Span old = indent.size() == 4 || section.isEmpty()
         ? JsonText::rootValue(json.mid(object.start, object.length), key) : JsonText::Span{};
-    // Un objet ou une liste à la place du texte : à l'utilisateur de voir.
-    if (old.start >= 0 && QByteArrayView("{[").contains(json[object.start + old.start]))
+    // Un objet ou une liste à la place du texte (ou l'inverse) : à l'utilisateur de voir.
+    if (old.start >= 0 && (content.isObject() ? json[object.start + old.start] != '{'
+                                              : QByteArrayView("{[").contains(json[object.start + old.start])))
         return fail(tr("clé « %1 » à changer à la main dans config.json").arg(QString::fromUtf8(key)));
     if (old.start >= 0)
         data.replace(object.start + old.start, old.length, value);
@@ -467,7 +356,7 @@ bool Config::writeString(const QByteArray &section, const QByteArray &key, const
     // Dernière sécurité : on n'écrit que ce qui se relit avec la bonne valeur.
     const QJsonObject root = QJsonDocument::fromJson(JsonText::stripComments(data)).object();
     const QJsonObject holder = section.isEmpty() ? root : root.value(QString::fromUtf8(section)).toObject();
-    if (holder.value(QString::fromUtf8(key)).toString() != text)
+    if (holder.value(QString::fromUtf8(key)) != content)
         return fail(tr("clé « %1 » à changer à la main dans config.json").arg(QString::fromUtf8(key)));
 
     // Droits et lien symbolique (dotfiles) gardés par QSaveFile.

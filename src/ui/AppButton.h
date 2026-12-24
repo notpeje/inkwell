@@ -10,7 +10,7 @@ class AppButton : public QAbstractButton
     Q_OBJECT
 
 public:
-    enum class Icon { Code, Notebook, Transfer, Mail };
+    enum class Icon { Code, Notebook, Agents };
 
     AppButton(Icon icon, const QString &name, QWidget *parent = nullptr);
 

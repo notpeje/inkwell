@@ -1,6 +1,6 @@
 #pragma once
 
-// Couleur d'une appli (cahier, transferts, mail), à part des thèmes de code : une couleur
+// Couleur d'une appli (cahier, agents), à part des thèmes de code : une couleur
 // « #rrggbb » dont on tire toutes les nuances de la fenêtre, ou l'identifiant d'un thème de
 // ThemeCatalog (les couleurs d'origine en sont). Le thème du code n'accepte pas de couleur.
 
@@ -13,7 +13,7 @@ class AppColor
 {
 public:
     // Applis dont la couleur se règle.
-    enum class App { Notebook, Transfer, Mail };
+    enum class App { Notebook, Agents };
 
     struct Preset
     {
