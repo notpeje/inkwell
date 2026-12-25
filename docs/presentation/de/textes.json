@@ -418,6 +418,7 @@
   "liste de complétion pendant la frappe": "Vervollständigungsliste beim Tippen",
   "rouvrir le dernier projet au lancement": "beim Start das letzte Projekt wieder öffnen",
   "dossier du cahier": "Ordner des Notizbuchs",
+  "langue de l'interface, au prochain lancement ; vide : celle du système": "Sprache der Oberfläche, ab dem nächsten Start; leer: die des Systems",
   "Changer un raccourci": "Ein Kürzel ändern",
   "Dans la section <code>keymap</code>, avec l'identifiant de la commande (liste ci-dessous) :": "Im Abschnitt <code>keymap</code>, mit der Kennung des Befehls (Liste weiter unten):",
   "Tous les raccourcis": "Alle Tastenkürzel",

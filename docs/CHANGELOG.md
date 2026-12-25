@@ -4,6 +4,27 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.10.0 — 2026-12-25
+
+Inkwell parle maintenant cinq langues.
+
+**Nouveau**
+- Interface en français, anglais, espagnol, allemand et italien : menus, messages, `config.json` commenté, modèles du
+  cahier et `ik --doctor`. Les traductions n'ont pas encore été relues par des personnes dont c'est la langue maternelle :
+  signaler ce qui sonne faux.
+- La langue est celle du système, ou l'anglais si Inkwell ne la connaît pas. Pour en choisir une autre : `"language"` dans
+  `config.json` (`"fr"`, `"en"`, `"es"`, `"de"`, `"it"`), prise en compte au prochain lancement.
+- Un cahier commencé dans une langue s'ouvre dans une autre. Les fichiers déjà créés ne sont jamais retraduits.
+- Site : <https://notpeje.github.io/inkwell/>, la présentation et le guide d'utilisation, dans les cinq langues, avec des
+  exemples d'agents opencode à copier.
+
+**Changé**
+- Encre est le thème du code au départ, à la place de Dracula. Un thème déjà choisi dans `config.json` ne change pas.
+- Le paquet recommande `qt6-translations-l10n`, pour les boutons des dialogues de Qt dans la langue choisie.
+
+**Sécurité**
+- Le code source est public. Une faille se signale en privé, comme l'explique `SECURITY.md`.
+
 ## v0.9.2 — 2026-12-24
 
 Mise à jour conseillée à qui lance des agents avec la 0.9.1.

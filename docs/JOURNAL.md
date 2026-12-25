@@ -1890,3 +1890,14 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Reste à faire**
 - Essayer un cycle complet de `/methode` (cadrer, coder, relire).
+
+## 2026-12-25 — Publication de la version 0.10.0
+
+**Fait**
+- Cinq langues, thème Encre par défaut, dépôt public et site.
+- Page de présentation : option `language` ajoutée aux réglages. Les 65 captures sont refaites : seul le numéro de version,
+  plus large, change dans la barre d'état.
+
+**Reste à faire**
+- Faire relire chaque langue par une personne dont c'est la langue maternelle.
+- Étape 54.

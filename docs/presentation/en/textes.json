@@ -414,6 +414,7 @@
   "liste de complétion pendant la frappe": "completion list while typing",
   "rouvrir le dernier projet au lancement": "reopen the last project at startup",
   "dossier du cahier": "notebook folder",
+  "langue de l'interface, au prochain lancement ; vide : celle du système": "interface language, from the next start; empty: the system's",
   "Changer un raccourci": "Change a shortcut",
   "Dans la section <code>keymap</code>, avec l'identifiant de la commande (liste ci-dessous) :": "In the <code>keymap</code> section, with the command's identifier (list below):",
   "Tous les raccourcis": "All the shortcuts",

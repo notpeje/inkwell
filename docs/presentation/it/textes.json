@@ -412,6 +412,7 @@
   "liste de complétion pendant la frappe": "elenco di completamento mentre scrivi",
   "rouvrir le dernier projet au lancement": "riaprire l'ultimo progetto all'avvio",
   "dossier du cahier": "cartella del quaderno",
+  "langue de l'interface, au prochain lancement ; vide : celle du système": "lingua dell'interfaccia, dal prossimo avvio; vuoto: quella del sistema",
   "Changer un raccourci": "Cambiare una scorciatoia",
   "Dans la section <code>keymap</code>, avec l'identifiant de la commande (liste ci-dessous) :": "Nella sezione <code>keymap</code>, con l'identificatore del comando (elenco più sotto):",
   "Tous les raccourcis": "Tutte le scorciatoie",

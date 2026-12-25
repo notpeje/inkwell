@@ -417,6 +417,7 @@
   "liste de complétion pendant la frappe": "lista de autocompletado al escribir",
   "rouvrir le dernier projet au lancement": "reabrir el último proyecto al iniciar",
   "dossier du cahier": "carpeta del cuaderno",
+  "langue de l'interface, au prochain lancement ; vide : celle du système": "idioma de la interfaz, a partir del próximo inicio; vacío: el del sistema",
   "Changer un raccourci": "Cambiar un atajo",
   "Dans la section <code>keymap</code>, avec l'identifiant de la commande (liste ci-dessous) :": "En la sección <code>keymap</code>, con el identificador del comando (lista más abajo):",
   "Tous les raccourcis": "Todos los atajos",
