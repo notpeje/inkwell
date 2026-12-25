@@ -1,6 +1,6 @@
 # Feuille de route d'Inkwell
 
-Source de vérité de l'avancement : le panneau « État d'Inkwell » lit ce fichier.
+Source de vérité de l'avancement, lue par le skill `/methode`.
 Format à respecter : un titre `## Étape N — titre` par étape, puis des cases
 `- [ ]` / `- [x]`. L'étape en cours est la première qui a une case vide.
 
@@ -12,7 +12,7 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Tests Qt Test + `scripts/valider.sh`
 - [x] Documentation : CLAUDE.md, docs/
 - [x] Compilation réussie et validation locale verte
-- [x] Mod Claude Code `etat-inkwell`
+- [x] Mod Claude Code `etat-inkwell` (retiré le 2026-12-25)
 
 ## Étape 2 — Onglets et fichiers
 - [x] EditorTab : un QsciScintilla par fichier, chargement, enregistrement (QSaveFile)

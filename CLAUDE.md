@@ -50,8 +50,3 @@ cpack --config build/CPackConfig.cmake -B build/paquet   # paquet .deb
 ```
 Publier une version : `/release [X.Y.Z|patch|minor|major]` (skill `.claude/skills/release`) ;
 le tag `vX.Y.Z` poussé déclenche `.github/workflows/release.yml` (build, tests, `.deb`, Release).
-
-## Panneau d'état
-Le mod `.claude/skills/etat-inkwell` affiche l'avancement à côté de la conversation
-(`/etat`). Ses mesures reposent sur le format de `docs/ROADMAP.md` (titres
-`## Étape N — …`, cases `- [ ]`) : ne pas changer ce format sans adapter le mod.

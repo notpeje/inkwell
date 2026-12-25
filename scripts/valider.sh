@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Validation locale d'Inkwell : configure, compile, lance les tests et un démarrage
 # à blanc hors écran. Si tout réussit, écrit tests/local.valide avec l'empreinte
-# des sources validées (lue par le panneau d'état « État d'Inkwell »).
+# des sources validées (lue par le hook `.claude/hooks/validation.sh`).
 set -euo pipefail
 
 racine="$(cd "$(dirname "$0")/.." && pwd)"

@@ -1885,7 +1885,8 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - Hook `Stop` : une relance par tour si les sources ne sont pas validées.
 - `scripts/empreinte.sh` : tri indépendant de la langue ; l'empreinte changeait hors de `fr_FR`. Elle couvre aussi `translations/`.
 - `/audit-securite` : modèle de menace complété (IA, agents, import du cahier).
-- CI à chaque push d'une branche (`verification.yml`).
+- CI à chaque push d'une branche (`verification.yml`), premier passage vert.
+- Mod `etat-inkwell` (panneau d'état) retiré : plus utilisé, `/methode` fait le point.
 
 **Reste à faire**
-- Essayer `/methode` et le hook dans une vraie session ; vérifier le premier passage de la CI.
+- Essayer un cycle complet de `/methode` (cadrer, coder, relire).
