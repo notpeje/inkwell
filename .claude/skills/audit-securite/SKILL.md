@@ -7,12 +7,16 @@ description: Audit de sécurité d'Inkwell (ik) — cherche les failles qu'un pr
 
 ## Modèle de menace
 
-Inkwell est une application locale, mono-utilisateur, sans réseau. L'attaquant n'a pas
-la main sur la machine : il fournit **du contenu** que l'utilisateur ouvre —
-un dossier cloné, une archive, un fichier joint, un `.git/` piégé.
+Inkwell est une application locale, mono-utilisateur. L'attaquant n'a pas la main sur la
+machine : il fournit **du contenu** que l'utilisateur ouvre — un dossier cloné, une archive,
+un fichier joint, un `.git/` piégé, un cahier importé, un agent `.opencode/` livré avec un projet.
+
+Deux sorties existent, seulement sur action de l'utilisateur : l'IA (`src/ai`, HTTP vers l'URL
+de la config) et les agents (`src/opencode`, `opencode run` dans un terminal). La réponse du
+modèle est elle aussi un contenu non fiable.
 La question à chaque ligne : **« un contenu hostile peut-il faire exécuter quelque
-chose, écrire hors de ce qu'on a choisi, lire ce qu'il ne devrait pas, ou bloquer
-l'éditeur ? »**
+chose, écrire hors de ce qu'on a choisi, lire ou envoyer ce qu'il ne devrait pas, ou
+bloquer l'éditeur ? »**
 
 Hors sujet : un attaquant qui a déjà le compte de l'utilisateur, la config
 personnelle (`~/.config/…`) qu'il a écrite lui-même.
@@ -20,7 +24,8 @@ personnelle (`~/.config/…`) qu'il a écrite lui-même.
 ## 1. Cible
 
 `$ARGUMENTS` : fichier, dossier, étape, ou rien → tout `src/`, en commençant par
-`src/git`, `src/project`, `src/terminal`, `src/config`, puis `src/editor`.
+`src/git`, `src/opencode`, `src/project`, `src/terminal`, `src/ai`, `src/config`, puis
+`src/notebook` et `src/editor`.
 Lire `docs/ARCHITECTURE.md` et `docs/CONFIG.md` (d'où vient chaque config).
 
 ## 2. Points de contrôle propres au projet
@@ -69,6 +74,20 @@ qui peut déclencher l'exécution de commandes :
 - Séquences d'échappement d'un `cat fichier-piège` : titre de fenêtre réinjecté,
   OSC 52 (presse-papiers), liens OSC 8 cliquables vers `file://` ou commandes.
 - Répertoire de départ, variables d'environnement transmises au shell.
+
+**IA (`src/ai`)**
+- Clé d'API : jamais dans un message, un journal ou une redirection suivie ; URL en `http` hors machine locale.
+- Texte envoyé : seulement la sélection ou la note demandée. Réponse énorme ou piégée (HTML,
+  liens, images distantes dans l'aperçu Markdown) ; jamais appliquée sans l'action de l'utilisateur prévue.
+
+**Agents (`src/opencode`)**
+- Un agent venu du projet ouvert ne se lance jamais seul ; ses permissions, son modèle et ses accès hors
+  du dossier sont montrés avant. Peut-il en cacher (YAML ambigu, clé en double, caractères invisibles) ?
+- Nom d'agent, dossier et consigne passés comme arguments, jamais interprétés par un shell ; `auth.json` jamais lu.
+
+**Export et import du cahier (`NotebookArchive`, `NotebookTransfer`)**
+- Archive piégée : `..`, chemin absolu, lien symbolique, fichier spécial, bombe de décompression.
+- Phrase de passe : ni en argument de commande, ni dans un fichier, ni dans un journal.
 
 **Affichage**
 - Texte du dépôt (messages de commit, noms de branche) affiché dans un widget qui

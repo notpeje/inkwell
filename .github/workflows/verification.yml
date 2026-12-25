@@ -1,0 +1,56 @@
+# Vérification à chaque push d'une branche : compile, teste et démarre à blanc dans
+# Debian 13. Les tags ont leur propre contrôle (release.yml).
+name: Vérification
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'cmake/**'
+      - 'resources/**'
+      - 'translations/**'
+      - 'docs/presentation*'
+      - 'docs/presentation/**'
+      - 'scripts/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/verification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 30
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Paquets
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools qt6-l10n-tools \
+            libqscintilla2-qt6-dev libqtermwidget-dev libgl-dev \
+            desktop-file-utils dpkg-dev file git ca-certificates python3-minimal
+
+      - uses: actions/checkout@v7
+
+      - name: Compilation
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DIK_REQUIRE_TRANSLATIONS=ON
+          cmake --build build --parallel
+
+      - name: Tests et démarrage à blanc
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ctest --test-dir build --output-on-failure
+          timeout 20 build/ik --quit-after-start . >/dev/null

@@ -1876,3 +1876,16 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 **Reste à faire**
 - Faire relire chaque langue par une personne dont c'est la langue maternelle.
 - `sudo apt install qt6-l10n-tools qt6-translations-l10n` sur la machine de développement.
+
+## 2026-12-25 — Méthode de travail
+
+**Fait**
+- Skill `/methode` : cadrer (spec d'une page), coder, relire, une branche par étape ; agent `relecteur`.
+- `docs/IDEES.md` et `docs/specs/`. Étape 54 : gel des fonctions jusqu'à la 1.0, essais réels regroupés.
+- Hook `Stop` : une relance par tour si les sources ne sont pas validées.
+- `scripts/empreinte.sh` : tri indépendant de la langue ; l'empreinte changeait hors de `fr_FR`. Elle couvre aussi `translations/`.
+- `/audit-securite` : modèle de menace complété (IA, agents, import du cahier).
+- CI à chaque push d'une branche (`verification.yml`).
+
+**Reste à faire**
+- Essayer `/methode` et le hook dans une vraie session ; vérifier le premier passage de la CI.
