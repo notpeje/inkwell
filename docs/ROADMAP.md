@@ -303,7 +303,7 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Export et import en un seul fichier `.tar.gpg` (gpg symétrique, AES-256), phrase de passe jamais gardée
 - [x] `.deb` et `ik --doctor` : gnupg suggéré, gocryptfs et libsecret-tools retirés
 - [x] Tests
-- Audit et essai réel : reportés à l'étape 53
+- Audit et essai réel : reportés à l'étape 54
 
 ## Étape 43 — IA dans le cahier : réécrire la note
 - [x] ctrl-alt-r (`notebook:ai-rewrite`) : note entière réécrite par l'IA du code (orthographe, clarté, mise en forme)
@@ -318,7 +318,7 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Garde-fou : celui de l'étape 43 sans la règle de longueur ; aucun mail ni téléphone du texte perdu
 - [x] Même validation que la réécriture (proposition à droite, ctrl-entrée / échap)
 - [x] Tests
-- Essai avec le vrai modèle : reporté à l'étape 53
+- Essai avec le vrai modèle : reporté à l'étape 54
 
 ## Étape 45 — Listes de tâches
 - [x] Une liste par cahier : `Tâches.todo` à la racine (JSON, champs inconnus gardés), créée si elle manque, montrée comme une page ; texte en mode code
@@ -378,7 +378,18 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Fermeture de la fenêtre : prévenir si un agent tourne ; aucun agent ne survit à son arrêt
 - [x] Tests
 
-## Étape 53 — Vers la 1.0
+## Étape 53 — Plusieurs langues
+- [x] `Language` : langue du système ou `"language"`, installée avant la première fenêtre ; dates et dialogues de Qt suivis
+- [x] Textes restés en dur rendus traduisibles : config.json commenté, `ik --doctor`, aide de la ligne de commande, snippets, modèles
+- [x] Cahier commencé dans une langue, ouvert dans une autre
+- [x] Page de présentation, exemples d'agents et captures par langue ; site en ligne dans chacune
+- [x] Anglais
+- [x] Espagnol
+- [x] Allemand
+- [x] Italien
+- [x] Tests
+
+## Étape 54 — Vers la 1.0
 Aucune fonction nouvelle tant que cette étape est ouverte : on se sert d'Inkwell, on corrige ce qui gêne.
 - [ ] Deux semaines avec Inkwell comme éditeur principal, agacements notés dans `docs/IDEES.md`
 - [ ] Agacements notés : corrigés ou écartés

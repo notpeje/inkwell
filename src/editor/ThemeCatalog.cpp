@@ -1,5 +1,6 @@
 #include "editor/ThemeCatalog.h"
 
+#include <QObject>
 #include <QColor>
 
 #include <algorithm>
@@ -360,7 +361,7 @@ QByteArray ThemeCatalog::configHelp()
     QStringList names;
     for (const Spec &s : specs) {
         names << QStringLiteral("%1 (%2)").arg(QLatin1String(s.name),
-                                               s.dark ? QStringLiteral("sombre") : QStringLiteral("clair"));
+                                               s.dark ? QObject::tr("sombre", "thème") : QObject::tr("clair", "thème"));
         idWidth = std::max(idWidth, qsizetype(std::strlen(s.id) + 2));
         nameWidth = std::max(nameWidth, names.last().size());
     }
@@ -370,7 +371,7 @@ QByteArray ThemeCatalog::configHelp()
         const QString id = QLatin1Char('"') + QLatin1String(s.id) + QLatin1Char('"');
         help += QStringLiteral("  //   %1  %2  %3\n")
                     .arg(id.leftJustified(idWidth), names.at(i++).leftJustified(nameWidth),
-                         *s.url ? QString(QLatin1String(s.url)) : QStringLiteral("propre à Inkwell"));
+                         *s.url ? QString(QLatin1String(s.url)) : QObject::tr("propre à Inkwell"));
     }
     return help.toUtf8();
 }

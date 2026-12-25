@@ -299,7 +299,7 @@ QString EditorTab::problemTextAt(long position) const
         // Le souligné fait foi : il suit le texte depuis l'analyse.
         const auto indicator = static_cast<unsigned long>(ProblemIndicator + static_cast<int>(p.problem.severity));
         if (position >= p.start && position < p.end && SendScintilla(SCI_INDICATORVALUEAT, indicator, position))
-            lines << (p.problem.code.isEmpty() ? p.problem.message : p.problem.code + QStringLiteral(" : ") + p.problem.message);
+            lines << (p.problem.code.isEmpty() ? p.problem.message : QObject::tr("%1 : %2").arg(p.problem.code, p.problem.message));
     }
     return lines.join(QLatin1Char('\n'));
 }

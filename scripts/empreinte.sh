@@ -4,5 +4,5 @@
 # langue du système (tri en LC_ALL=C).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-find src tests cmake resources CMakeLists.txt -type f ! -name '*.valide' -print0 \
+find src tests cmake resources translations CMakeLists.txt -type f ! -name '*.valide' -print0 \
     | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16

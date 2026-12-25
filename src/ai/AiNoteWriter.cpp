@@ -161,7 +161,7 @@ QJsonArray AiNoteWriter::buildMessages(const QString &note, const QString &templ
             "numéro de téléphone du texte doit rester, dans l'en-tête ou dans le corps.\n"
             "- Recopie tels quels : les liens [[…]] et ![[…]], les #tags, les adresses web, les blocs "
             "de code, et les cases à cocher « - [ ] » / « - [x] » avec leur état.\n"
-            "- Les « {{titre}} », « {{date}} », « {{heure}} » et « {{curseur}} » du modèle sont des "
+            "- Les « {{titre}} », « {{date}} », « {{heure}} » et « {{curseur}} » du modèle (ou « {{title}} »… dans une autre langue) sont des "
             "emplacements : ne les recopie jamais.\n"
             "- Réponds uniquement avec la fiche complète : aucune phrase avant ou après, pas de bloc "
             "``` autour.");
@@ -190,7 +190,7 @@ QJsonArray AiNoteWriter::buildMessages(const QString &note, const QString &templ
             "celles qui manquent ajoutées vides, celles qui n'y sont pas gardées à la fin de "
             "l'en-tête ; sections « ## » du modèle dans son ordre, chaque passage de la note rangé "
             "dans la section qui lui convient ; ce qui n'entre dans aucune va à la fin. Les "
-            "« {{titre}} », « {{date}} », « {{heure}} » et « {{curseur}} » du modèle sont des "
+            "« {{titre}} », « {{date}} », « {{heure}} » et « {{curseur}} » du modèle (ou « {{title}} »… dans une autre langue) sont des "
             "emplacements : ne les recopie jamais.\n"
             "- Garde le titre « # » de la note.\n");
     } else {

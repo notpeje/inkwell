@@ -1,5 +1,6 @@
 #include "notebook/NoteTableView.h"
 
+#include "notebook/NotebookNames.h"
 #include "notebook/FrontMatter.h"
 #include "notebook/NoteIndex.h"
 #include "notebook/NoteTableFilter.h"
@@ -190,7 +191,7 @@ void NoteTableView::fill()
     // Colonnes : d'abord dans l'ordre du modèle de note, puis les autres, les plus remplies avant.
     QStringList keys;
     QHash<QString, QString> canonical;   // nom en minuscules → nom montré
-    static const QStringList hidden = {TypeKey, QStringLiteral("dossier")};
+    static const QStringList hidden = QStringList{TypeKey} + NotebookNames::folderKeys();
     const auto add = [&](const QString &key) {
         if (!hidden.contains(key.toLower()) && !canonical.contains(key.toLower())) {
             canonical.insert(key.toLower(), key);

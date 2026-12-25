@@ -1,4 +1,4 @@
-# Site d'Inkwell (GitHub Pages) : met en ligne la page de présentation et son image d'aperçu.
+# Site d'Inkwell (GitHub Pages) : met en ligne la page de présentation, dans chaque langue, et son image d'aperçu.
 # Seulement elles : le reste de docs/ se lit sur GitHub.
 name: Site
 
@@ -7,7 +7,9 @@ on:
     branches: [main]
     paths:
       - docs/presentation.html
-      - docs/presentation/captures/code-encre.png
+      - docs/presentation/**
+      - docs/CONFIG.md
+      - scripts/presentation.py
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -29,10 +31,9 @@ jobs:
       url: ${{ steps.deploiement.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - name: Page et image d'aperçu
+      - name: Page dans chaque langue et image d'aperçu
         run: |
-          mkdir site
-          cp docs/presentation.html site/index.html
+          scripts/presentation.py --site site
           cp docs/presentation/captures/code-encre.png site/apercu.png
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

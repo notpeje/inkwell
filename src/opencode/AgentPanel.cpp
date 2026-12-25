@@ -181,8 +181,8 @@ QString AgentPanel::summaryText() const
             what += QLatin1Char(' ') + rule.resource;
         const bool ask = rule.effect == QLatin1String("ask");
         const QColor color = ask ? m_theme.gitModified : rule.effect == QLatin1String("deny") ? m_theme.error : m_theme.gitAdded;
-        rules << what.toHtmlEscaped() + QStringLiteral(" : ")
-                     + colored(ask ? tr("ask (refusé en autonome)") : rule.effect, color);
+        rules << QObject::tr("%1 : %2").arg(what.toHtmlEscaped(),
+                                            colored(ask ? tr("ask (refusé en autonome)") : rule.effect, color));
     }
     if (!rules.isEmpty())
         lines << rules.join(QStringLiteral(" · "));

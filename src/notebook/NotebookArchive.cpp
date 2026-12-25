@@ -23,11 +23,6 @@ namespace {
 
 const QString StateName = QStringLiteral(".inkwell");   // NotebookSpace::stateDir
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("NotebookArchive", text);
-}
-
 QString gpgProgram()
 {
     return QStandardPaths::findExecutable(QStringLiteral("gpg"));
@@ -61,7 +56,7 @@ Run run(const QString &program, const QStringList &arguments, const QByteArray &
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
     process.setProcessEnvironment(env);
-    QProgressDialog progress(label, tr("Annuler"), 0, 0, parent);
+    QProgressDialog progress(label, QCoreApplication::translate("NotebookArchive", "Annuler"), 0, 0, parent);
     progress.setWindowModality(Qt::ApplicationModal);
     progress.setMinimumDuration(400);
     progress.setValue(0);
@@ -98,14 +93,14 @@ bool runTar(const QStringList &arguments, const QString &label, QWidget *parent,
 {
     const QString tar = QStandardPaths::findExecutable(QStringLiteral("tar"));
     if (tar.isEmpty()) {
-        *error = tr("tar n'est pas installé");
+        *error = QCoreApplication::translate("NotebookArchive", "tar n'est pas installé");
         return false;
     }
     const Run r = run(tar, arguments, {}, label, parent);
     if (r.canceled)
         error->clear();   // voulu : rien à dire
     else if (!r.ok)
-        *error = r.stderrText.isEmpty() ? tr("tar a échoué") : r.stderrText;
+        *error = r.stderrText.isEmpty() ? QCoreApplication::translate("NotebookArchive", "tar a échoué") : r.stderrText;
     return r.ok;
 }
 
@@ -185,16 +180,16 @@ bool NotebookArchive::write(const QString &dir, const QString &file, const QStri
     error->clear();
     const QString gpg = gpgProgram();
     if (gpg.isEmpty()) {
-        *error = tr("gpg n'est pas installé (sudo apt install gnupg)");
+        *error = QCoreApplication::translate("NotebookArchive", "gpg n'est pas installé (sudo apt install gnupg)");
         return false;
     }
     const QString folder = QFileInfo(QFileInfo(file).absolutePath()).canonicalFilePath();
     if (folder == dir || folder.startsWith(dir + QLatin1Char('/'))) {
-        *error = tr("L'export ne peut pas être dans le cahier lui-même");
+        *error = QCoreApplication::translate("NotebookArchive", "L'export ne peut pas être dans le cahier lui-même");
         return false;
     }
     if (const QString odd = firstOddEntry(dir); !odd.isEmpty()) {
-        *error = tr("Le cahier contient « %1 », qui n'est ni un fichier ni un dossier (lien symbolique ?). "
+        *error = QCoreApplication::translate("NotebookArchive", "Le cahier contient « %1 », qui n'est ni un fichier ni un dossier (lien symbolique ?). "
                     "Le retirer ou le remplacer par une copie avant d'exporter : l'import le refuserait.")
                      .arg(odd);
         return false;
@@ -203,7 +198,7 @@ bool NotebookArchive::write(const QString &dir, const QString &file, const QStri
     // va souvent sur une clé USB, où une copie effacée reste lisible. Effacé en sortant.
     const QString work = workDir(dir);
     if (QFileInfo(work).isSymLink() || !QDir().mkpath(work)) {
-        *error = tr("Impossible d'écrire dans %1").arg(work);
+        *error = QCoreApplication::translate("NotebookArchive", "Impossible d'écrire dans %1").arg(work);
         return false;
     }
     QTemporaryFile plain;
@@ -212,7 +207,7 @@ bool NotebookArchive::write(const QString &dir, const QString &file, const QStri
         return false;
     if (!runTar({QStringLiteral("--create"), QStringLiteral("--force-local"), QStringLiteral("--file=") + tarFile,
                  QStringLiteral("--exclude=./") + StateName, QStringLiteral("--directory=") + dir, QStringLiteral(".")},
-                tr("Copie du cahier…"), parent, error))
+                QCoreApplication::translate("NotebookArchive", "Copie du cahier…"), parent, error))
         return false;
 
     const QString part = file + QStringLiteral(".partiel");
@@ -220,10 +215,10 @@ bool NotebookArchive::write(const QString &dir, const QString &file, const QStri
     const Run r = run(gpg,
                       gpgOptions() + QStringList{QStringLiteral("--symmetric"), QStringLiteral("--cipher-algo"),
                                                  QStringLiteral("AES256"), QStringLiteral("--output"), part, tarFile},
-                      passphraseInput(passphrase), tr("Chiffrement du cahier…"), parent);
+                      passphraseInput(passphrase), QCoreApplication::translate("NotebookArchive", "Chiffrement du cahier…"), parent);
     bool ok = r.ok;
     if (!ok && !r.canceled)
-        *error = r.stderrText.isEmpty() ? tr("gpg a échoué") : r.stderrText;
+        *error = r.stderrText.isEmpty() ? QCoreApplication::translate("NotebookArchive", "gpg a échoué") : r.stderrText;
     if (ok) {
         QFile archive(part);
         ok = archive.open(QIODevice::ReadWrite);
@@ -236,7 +231,7 @@ bool NotebookArchive::write(const QString &dir, const QString &file, const QStri
             ok = ok && std::rename(QFile::encodeName(part).constData(), QFile::encodeName(file).constData()) == 0;
         }
         if (!ok)
-            *error = tr("Impossible d'écrire %1").arg(file);
+            *error = QCoreApplication::translate("NotebookArchive", "Impossible d'écrire %1").arg(file);
     }
     if (!ok)
         QFile::remove(part);
@@ -252,14 +247,14 @@ QString NotebookArchive::extract(const QString &file, const QString &passphrase,
     why = Failure::Other;
     const QString gpg = gpgProgram();
     if (gpg.isEmpty()) {
-        *error = tr("gpg n'est pas installé (sudo apt install gnupg)");
+        *error = QCoreApplication::translate("NotebookArchive", "gpg n'est pas installé (sudo apt install gnupg)");
         return {};
     }
     // gpg décompresse : quelques Mo peuvent donner des centaines de Go. Plafonné à la place libre.
     if (limit < 0)
         limit = importLimit(dir);
     if (limit <= 0) {
-        *error = tr("Pas assez de place libre sur le disque du cahier");
+        *error = QCoreApplication::translate("NotebookArchive", "Pas assez de place libre sur le disque du cahier");
         return {};
     }
     QTemporaryFile plain;
@@ -269,7 +264,7 @@ QString NotebookArchive::extract(const QString &file, const QString &passphrase,
     const Run r = run(gpg,
                       gpgOptions() + QStringList{QStringLiteral("--max-output"), QString::number(limit),
                                                  QStringLiteral("--decrypt"), QStringLiteral("--output"), tarFile, file},
-                      passphraseInput(passphrase), tr("Déchiffrement…"), parent);
+                      passphraseInput(passphrase), QCoreApplication::translate("NotebookArchive", "Déchiffrement…"), parent);
     if (r.canceled) {
         why = Failure::Canceled;
         return {};
@@ -277,14 +272,14 @@ QString NotebookArchive::extract(const QString &file, const QString &passphrase,
     if (!r.ok) {
         if (r.stderrText.contains(QLatin1String("Bad session key"), Qt::CaseInsensitive)) {
             why = Failure::BadPassphrase;
-            *error = tr("Phrase de passe incorrecte");
+            *error = QCoreApplication::translate("NotebookArchive", "Phrase de passe incorrecte");
         } else if (r.stderrText.contains(QLatin1String("max-output"), Qt::CaseInsensitive)) {
-            *error = tr("Archive trop grande pour la place libre (plus de %1 une fois déchiffrée)")
+            *error = QCoreApplication::translate("NotebookArchive", "Archive trop grande pour la place libre (plus de %1 une fois déchiffrée)")
                          .arg(QLocale().formattedDataSize(limit));
         } else if (r.stderrText.contains(QLatin1String("no valid OpenPGP data"), Qt::CaseInsensitive)) {
-            *error = tr("Ce fichier n'est pas un cahier exporté");
+            *error = QCoreApplication::translate("NotebookArchive", "Ce fichier n'est pas un cahier exporté");
         } else {
-            *error = r.stderrText.isEmpty() ? tr("gpg a échoué") : r.stderrText;
+            *error = r.stderrText.isEmpty() ? QCoreApplication::translate("NotebookArchive", "gpg a échoué") : r.stderrText;
         }
         return {};
     }
@@ -298,15 +293,15 @@ QString NotebookArchive::extract(const QString &file, const QString &passphrase,
     if (!runTar({QStringLiteral("--extract"), QStringLiteral("--force-local"), QStringLiteral("--file=") + tarFile,
                  QStringLiteral("--no-same-owner"), QStringLiteral("--no-overwrite-dir"),
                  QStringLiteral("--directory=") + stage.path()},
-                tr("Lecture de l'archive…"), parent, error)) {
+                QCoreApplication::translate("NotebookArchive", "Lecture de l'archive…"), parent, error)) {
         why = error->isEmpty() ? Failure::Canceled : Failure::Other;
         if (!error->isEmpty())
-            *error = tr("Ce fichier n'est pas un cahier exporté (%1)").arg(*error);
+            *error = QCoreApplication::translate("NotebookArchive", "Ce fichier n'est pas un cahier exporté (%1)").arg(*error);
         return {};
     }
     // Un cahier ne contient que des fichiers et des dossiers : un lien viendrait d'ailleurs.
     if (!oddEntry(stage.path(), false).isEmpty()) {
-        *error = tr("Archive refusée : elle contient autre chose que des fichiers et des dossiers");
+        *error = QCoreApplication::translate("NotebookArchive", "Archive refusée : elle contient autre chose que des fichiers et des dossiers");
         return {};
     }
     stage.setAutoRemove(false);

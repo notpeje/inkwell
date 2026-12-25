@@ -1,0 +1,43 @@
+{
+ "mots": {
+  "meteo": "weather", "station.py": "station.py", "rapport.py": "report.py", "echelle": "scale", "rap": "rep",
+  "releve": "reading", "mesure": "sample", "revue-puis-correction": "review-then-fix",
+  "/cahier": "/notebook", "Contacts": "Contacts", "Jardin": "Garden",
+  "/Contacts/Amina Diallo.md": "/Contacts/Amina Diallo.md", "/Jardin/Potager.md": "/Garden/Vegetables.md",
+  "/Jardin/plan.excalidraw": "/Garden/plan.excalidraw"
+ },
+ "textes": {
+  "Tâches.todo": "Tasks.todo",
+  "Commander les graines de tomates et de basilic": "Order the tomato and basil seeds",
+  "Rappeler Amina pour le devis de la serre": "Call Amina back about the greenhouse quote",
+  "Ajouter l'humidité au rapport de la station météo": "Add humidity to the weather station report",
+  "Retourner le compost avant les gelées": "Turn the compost before the frost",
+  "Dessiner le plan des carrés du potager": "Draw the plan of the vegetable beds",
+  "Corriger le cumul de pluie de la semaine": "Fix the weekly rainfall total",
+  "contac": "people",
+  "Jardin": "Garden", "jardin": "garden", "musique": "music",
+  "téléphone": "phone", "mail": "email", "ville": "city", "rencontré": "met",
+  "Potager": "Vegetables",
+  "Plan de l'année, à revoir avec": "This year's plan, to go over with",
+  "À faire": "To do", "Commander les graines": "Order the seeds", "Pailler le carré **nord**": "Mulch the **north** bed",
+  "Demander à": "Ask", "où poser la station": "where to put the station",
+  "Pas de tomates au même endroit deux ans de suite.": "No tomatoes in the same place two years running.",
+  "tomates": "tomatoes", "haricots": "beans", "courges": "squash", "salades": "lettuce", "cuve": "tank",
+  "station m\\u00e9t\\u00e9o ?": "weather station?",
+  "revue-puis-correction": "review-then-fix", "revue        1 problème trouvé": "review   1 problem found",
+  "meteo/rapport.py:12 : échelle": "weather/report.py:12: scale", "correction   en cours": "fix      in progress",
+  "# Météo": "# Weather", "Relevés de la station du jardin, en ligne de commande.": "Readings from the garden station, on the command line.",
+  "Utilisation": "Usage", "températures minimale et maximale": "lowest and highest temperatures", "moyenne de la semaine": "average over the week",
+  "meteo": "weather", "rapport.py": "report.py", "meteo.rapport": "weather.report", "test_rapport.py": "test_report.py", "test_moyenne": "test_mean",
+  "Rapport de la semaine.": "Report for the week.", "SEMAINE": "WEEK", "Releve": "Reading", "releve": "reading",
+  "moyenne": "mean", "valeurs": "values", "Moyenne arithmétique.": "Arithmetic mean.",
+  "barre": "bar", "echelle": "scale", "Trait entre le minimum et le maximum du jour.": "Line from the day's lowest to its highest.",
+  "debut": "start", "longueur": "length", "haut": "high", "\\nMaximum moyen :": "\\nAverage high:",
+  "jour": "day", "Lecture des relevés de la station.": "Reads the station's data.",
+  "releve.jour:<9": "reading.day:<9",
+  "\"lundi\"": "\"Monday\"", "\"mardi\"": "\"Tuesday\"", "\"mercredi\"": "\"Wednesday\"", "\"jeudi\"": "\"Thursday\"", "\"vendredi\"": "\"Friday\"", "\"samedi\"": "\"Saturday\"",
+  "Premiers relevés": "First readings", "Test de la moyenne": "Test the mean", "Script de récupération": "Download script",
+  "Rapport en barres": "Report as bars", "Fusion de graphique": "Merge chart", "Relevé de samedi": "Saturday's reading",
+  "refs/heads/graphique": "refs/heads/chart", "recuperer.sh": "fetch.sh", "releves.csv": "readings.csv", "donnees": "data"
+ }
+}

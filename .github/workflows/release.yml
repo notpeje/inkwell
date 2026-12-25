@@ -26,9 +26,9 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
+            build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools qt6-l10n-tools \
             libqscintilla2-qt6-dev libqtermwidget-dev libgl-dev \
-            desktop-file-utils dpkg-dev file git ca-certificates
+            desktop-file-utils dpkg-dev file git ca-certificates python3-minimal
 
       - uses: actions/checkout@v7
         with:
@@ -42,7 +42,7 @@ jobs:
 
       - name: Compilation
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DIK_REQUIRE_TRANSLATIONS=ON
           cmake --build build --parallel
 
       - name: Tests et démarrage à blanc

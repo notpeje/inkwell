@@ -1,5 +1,6 @@
 #include "ai/AiCommenter.h"
 
+#include "config/Language.h"
 #include "ai/AiClient.h"
 #include "editor/EditorTab.h"
 
@@ -43,12 +44,12 @@ QJsonArray AiCommenter::buildMessages(const QString &language, const LineOps::Co
         "Règles :\n"
         "- Renvoie exactement le même code, sans rien y changer : ni noms, ni logique, ni "
         "indentation, ni mise en forme, ni lignes vides.\n"
-        "- Ajoute seulement des commentaires utiles, en français, concis, dans la syntaxe "
+        "- Ajoute seulement des commentaires utiles, %1, concis, dans la syntaxe "
         "de commentaire du langage, alignés sur l'indentation du code.\n"
         "- N'explique pas l'évidence ; dis à quoi sert le code et pourquoi.\n"
         "- Garde les commentaires déjà présents.\n"
         "- Réponds uniquement avec le code commenté : aucune phrase avant ou après, pas de "
-        "bloc ```.");
+        "bloc ```.").arg(Language::forAi());
     QString header = QStringLiteral("Langage : %1\n")
                          .arg(language.isEmpty() ? QStringLiteral("à déduire du code") : language);
     if (!syntax.line.isEmpty())

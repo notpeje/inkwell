@@ -259,7 +259,7 @@ bool DrawScene::fromJson(const QByteArray &data, QString *error)
     const QJsonDocument document = QJsonDocument::fromJson(data, &parse);
     QJsonObject root = document.object();
     if (parse.error != QJsonParseError::NoError || !root[QLatin1StringView("elements")].isArray()) {
-        *error = QStringLiteral("ce n'est pas un dessin Excalidraw");
+        *error = QObject::tr("ce n'est pas un dessin Excalidraw");
         return false;
     }
     Elements elements;

@@ -9,9 +9,9 @@ const TITRE = 'État d\'Inkwell'
 // Changer le shape dès que le type Etat change : l'état gardé d'une version précédente est alors ignoré
 const etat = atom({ plugin: 'etat-inkwell', key: 'etat' } as const, null, { shape: 'etat-1' })
 // Sources suivies par DOCS (la trace de validation n'en fait pas partie)
-const SOURCES = ['src', 'tests', 'cmake', 'resources', 'CMakeLists.txt']
+const SOURCES = ['src', 'tests', 'cmake', 'resources', 'translations', 'CMakeLists.txt']
 // Sources de build/ik ; tests/ est suivi à part (TESTS_PERIMES)
-const SOURCES_BINAIRE = ['src', 'cmake', 'resources', 'CMakeLists.txt']
+const SOURCES_BINAIRE = ['src', 'cmake', 'resources', 'translations', 'CMakeLists.txt']
 // Chaque tests/tst_X.cpp face à son binaire build/tests/tst_X (absent : à compiler), et
 // tests/CMakeLists.txt face à build/build.ninja (régénéré par cmake quand il change)
 const TESTS_PERIMES = [

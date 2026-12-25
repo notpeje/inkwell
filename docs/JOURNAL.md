@@ -1860,15 +1860,32 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - Seule la page est publiée, pas tout `docs/` : le journal et la feuille de route n'ont rien à faire sur le site.
 - « Télécharger » mène à la dernière Release et non au fichier `.deb`, absent le temps que GitHub le construise.
 
+## 2026-12-25 — Étape 53, plusieurs langues
+
+**Fait**
+- Anglais, espagnol, allemand et italien, en plus du français : interface, config.json commenté, modèles du cahier,
+  `ik --doctor`, entrée du menu, page de présentation avec ses 13 captures et ses exemples d'agents, README.
+- Langue du système, ou `"language"` dans `config.json`, prise au lancement.
+- Un cahier commencé dans une langue s'ouvre dans une autre (`NotebookNames`).
+- `tst_language` et `presentation.py --verifier` (dans `ctest`) refusent un texte sans traduction.
+
+**Décisions**
+- Le français reste la langue du code et la source des traductions ; le reste de `docs/` n'est pas traduit.
+- Sans `qt6-l10n-tools`, la compilation réussit en français seulement ; la CI et le paquet l'exigent.
+
+**Reste à faire**
+- Faire relire chaque langue par une personne dont c'est la langue maternelle.
+- `sudo apt install qt6-l10n-tools qt6-translations-l10n` sur la machine de développement.
+
 ## 2026-12-25 — Méthode de travail
 
 **Fait**
 - Skill `/methode` : cadrer (spec d'une page), coder, relire, une branche par étape ; agent `relecteur`.
-- `docs/IDEES.md` et `docs/specs/`. Étape 53 : gel des fonctions jusqu'à la 1.0, essais réels regroupés.
+- `docs/IDEES.md` et `docs/specs/`. Étape 54 : gel des fonctions jusqu'à la 1.0, essais réels regroupés.
 - Hook `Stop` : une relance par tour si les sources ne sont pas validées.
-- `scripts/empreinte.sh` : tri indépendant de la langue ; l'empreinte changeait hors de `fr_FR`.
+- `scripts/empreinte.sh` : tri indépendant de la langue ; l'empreinte changeait hors de `fr_FR`. Elle couvre aussi `translations/`.
 - `/audit-securite` : modèle de menace complété (IA, agents, import du cahier).
 - CI à chaque push d'une branche (`verification.yml`).
 
 **Reste à faire**
-- Relancer `scripts/valider.sh` : l'ordre de tri a changé, l'ancienne trace ne vaut plus.
+- Essayer `/methode` et le hook dans une vraie session ; vérifier le premier passage de la CI.

@@ -4,12 +4,15 @@
 // dossier d'état, icônes. Chaque problème vient avec ce qu'il faut faire. Rien n'est écrit
 // ni installé, et aucune fenêtre n'est nécessaire (marche par SSH).
 
+#include <QCoreApplication>
 #include <QList>
 #include <QString>
 #include <QStringList>
 
 class HealthCheck
 {
+    Q_DECLARE_TR_FUNCTIONS(HealthCheck)
+
 public:
     struct Item
     {

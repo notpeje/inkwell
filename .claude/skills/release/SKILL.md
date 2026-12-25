@@ -56,6 +56,13 @@ Si `origin/main` a des commits absents en local : demander de tirer d'abord, ne 
    - nouvelle fonction à montrer : ajouter une scène dans `tests/captures/Scene.cpp` ;
    - puis `scripts/presentation.py` réassemble `docs/presentation.html` (raccourcis, thèmes). S'il
      signale une commande absente de `docs/CONFIG.md`, l'y ajouter puis le relancer.
+5. Traductions (anglais, espagnol, allemand, italien) :
+   - `scripts/traductions.sh` dit combien de textes de l'appli restent à traduire par langue : les traduire
+     dans `translations/ik_*.ts`. `tst_language` échoue s'il en manque un ;
+   - `scripts/presentation.py --manquants <langue>` donne les phrases de la page à ajouter à
+     `docs/presentation/<langue>/textes.json` ;
+   - captures changées en français : les refaire avec `scripts/captures.sh --langue <langue> <scène…>` ;
+   - reporter dans les `README.<langue>.md` ce qui a changé dans `README.md`.
 
    Sans `bubblewrap`, les captures ne se refont pas : le signaler, la publication continue.
 
@@ -87,7 +94,8 @@ modifiés restent, rien n'est commité).
 
 ```
 git add CMakeLists.txt docs/CHANGELOG.md docs/JOURNAL.md tests/local.valide \
-        docs/CONFIG.md docs/presentation docs/presentation.html tests/captures
+        docs/CONFIG.md docs/presentation docs/presentation.html tests/captures \
+        translations README*.md
 git commit -m "Version X.Y.Z" -m "<ligne Co-Authored-By de la session>"
 git tag -a vX.Y.Z -m "Inkwell X.Y.Z"
 git push origin main

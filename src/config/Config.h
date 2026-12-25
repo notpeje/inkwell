@@ -63,6 +63,8 @@ public:
     QString appColor(AppColor::App app) const;
     // Barre des applis affichée à gauche.
     bool appBar() const { return m_appBar; }
+    // Langue de l'interface (Language) ; vide : celle du système. Lue au lancement.
+    QString language() const { return m_language; }
     QString themeName() const { return m_themeName; }
     // Surcharges de raccourcis, appliquées par KeymapManager.
     QJsonObject keymap() const { return m_keymap; }
@@ -88,6 +90,7 @@ private:
     AgentSettings m_agents;
     QString m_agentsTheme = AppColor::original(AppColor::App::Agents);
     bool m_appBar = true;
+    QString m_language;
     QString m_themeName = ThemeCatalog::defaultId();
     QJsonObject m_keymap;
     QByteArray m_keymapHelp;

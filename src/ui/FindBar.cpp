@@ -46,7 +46,7 @@ FindBar::FindBar(QWidget *parent)
     m_replace->setClearButtonEnabled(true);
     m_find->installEventFilter(this);
     m_replace->installEventFilter(this);
-    m_status->setMinimumWidth(m_status->fontMetrics().horizontalAdvance(QStringLiteral("10000+ résultats")));
+    m_status->setMinimumWidth(m_status->fontMetrics().horizontalAdvance(tr("%1 résultats").arg(QStringLiteral("10000+"))));
     m_status->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
     QToolButton *previous = makeButton(QStringLiteral("\u2191"), tr("Précédent (maj-entrée, maj-F3)"), false);

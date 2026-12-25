@@ -1,6 +1,7 @@
 #include "notebook/NoteTemplates.h"
 
 #include "notebook/FrontMatter.h"
+#include "notebook/NotebookNames.h"
 
 #include <QDir>
 #include <QFile>
@@ -8,47 +9,6 @@
 #include <QRegularExpression>
 
 namespace {
-
-const char *const Contact = R"(---
-type: contact
-dossier: Contacts
-téléphone:
-mail:
-adresse:
-ville:
-anniversaire:
-rencontré:
-tags:
----
-
-# {{titre}}
-
-{{curseur}}
-)";
-
-const char *const Project = R"(---
-type: projet
-dossier: Projets
-statut: en cours
-début: {{date}}
-échéance:
-lien:
-tags:
----
-
-# {{titre}}
-
-## Objectif
-
-{{curseur}}
-
-## À faire
-
-- [ ]
-
-## Notes
-
-)";
 
 bool writeNew(const QString &path, const QByteArray &data)
 {
@@ -59,7 +19,8 @@ bool writeNew(const QString &path, const QByteArray &data)
 // Retire la ligne « dossier: » de l'en-tête et renvoie sa valeur.
 QString takeFolder(QStringList *lines)
 {
-    static const QRegularExpression folder(QStringLiteral("\\Adossier[ \\t]*:(.*)\\z"));
+    static const QRegularExpression folder(QStringLiteral("\\A(?:%1)[ \\t]*:(.*)\\z")
+                                               .arg(NotebookNames::folderKeys().join(QLatin1Char('|'))));
     if (lines->value(0).trimmed() != QLatin1String("---"))
         return {};
     for (qsizetype i = 1; i < lines->size() && lines->at(i).trimmed() != QLatin1String("---"); ++i) {
@@ -80,7 +41,7 @@ QString takeFolder(QStringList *lines)
 
 QString NoteTemplates::dir() const
 {
-    return QDir(m_notebook).filePath(QStringLiteral("Modèles"));
+    return NotebookNames::templatesDir(m_notebook);
 }
 
 void NoteTemplates::installDefaults(const QString &marker) const
@@ -91,8 +52,44 @@ void NoteTemplates::installDefaults(const QString &marker) const
     if (!QDir().mkpath(folder.path()))
         return;
     // Jamais par-dessus une note du même nom.
-    writeNew(folder.filePath(QStringLiteral("Contact.md")), Contact);
-    writeNew(folder.filePath(QStringLiteral("Projet.md")), Project);
+    // Mots-clés à garder parmi ceux de NotebookNames, dans la langue voulue.
+    writeNew(folder.filePath(tr("Contact.md")), tr("---\n"
+                                       "type: contact\n"
+                                       "dossier: Contacts\n"
+                                       "téléphone:\n"
+                                       "mail:\n"
+                                       "adresse:\n"
+                                       "ville:\n"
+                                       "anniversaire:\n"
+                                       "rencontré:\n"
+                                       "tags:\n"
+                                       "---\n"
+                                       "\n"
+                                       "# {{titre}}\n"
+                                       "\n"
+                                       "{{curseur}}\n").toUtf8());
+    writeNew(folder.filePath(tr("Projet.md")), tr("---\n"
+                                       "type: projet\n"
+                                       "dossier: Projets\n"
+                                       "statut: en cours\n"
+                                       "début: {{date}}\n"
+                                       "échéance:\n"
+                                       "lien:\n"
+                                       "tags:\n"
+                                       "---\n"
+                                       "\n"
+                                       "# {{titre}}\n"
+                                       "\n"
+                                       "## Objectif\n"
+                                       "\n"
+                                       "{{curseur}}\n"
+                                       "\n"
+                                       "## À faire\n"
+                                       "\n"
+                                       "- [ ]\n"
+                                       "\n"
+                                       "## Notes\n"
+                                       "\n").toUtf8());
     QDir().mkpath(QFileInfo(marker).path());
     writeNew(marker, {});
 }
@@ -124,7 +121,8 @@ NoteTemplates::Note NoteTemplates::fill(const QString &text, const QString &titl
     note.folder = takeFolder(&lines);
 
     // Un seul passage : un titre qui contient « {{date}} » reste tel quel.
-    static const QRegularExpression field(QStringLiteral("\\{\\{[ \\t]*(titre|date|heure|curseur)[ \\t]*\\}\\}"));
+    static const QRegularExpression field(QStringLiteral("\\{\\{[ \\t]*(\\p{L}+)[ \\t]*\\}\\}"),
+                                         QRegularExpression::UseUnicodePropertiesOption);
     for (qsizetype l = 0; l < lines.size(); ++l) {
         const QString &line = lines.at(l);
         QString out;
@@ -134,16 +132,17 @@ NoteTemplates::Note NoteTemplates::fill(const QString &text, const QString &titl
             const auto match = it.next();
             out += line.mid(from, match.capturedStart() - from);
             from = match.capturedEnd();
-            const QString name = match.captured(1);
-            if (name == QLatin1String("titre")) {
-                out += title;
-            } else if (name == QLatin1String("date")) {
-                out += now.toString(QStringLiteral("yyyy-MM-dd"));
-            } else if (name == QLatin1String("heure")) {
-                out += now.toString(QStringLiteral("HH:mm"));
-            } else if (note.line < 0) {   // le premier compte
-                note.line = static_cast<int>(l);
-                note.column = static_cast<int>(out.toUcs4().size());
+            switch (NotebookNames::field(match.captured(1))) {
+            case NotebookNames::Field::Title: out += title; break;
+            case NotebookNames::Field::Date: out += now.toString(QStringLiteral("yyyy-MM-dd")); break;
+            case NotebookNames::Field::Time: out += now.toString(QStringLiteral("HH:mm")); break;
+            case NotebookNames::Field::Cursor:
+                if (note.line < 0) {   // le premier compte
+                    note.line = static_cast<int>(l);
+                    note.column = static_cast<int>(out.toUcs4().size());
+                }
+                break;
+            case NotebookNames::Field::Unknown: out += match.captured(); break;
             }
         }
         lines[l] = out + line.mid(from);

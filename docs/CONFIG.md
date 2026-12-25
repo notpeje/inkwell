@@ -222,6 +222,14 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
 - Sans disque chiffré, le contenu est **en clair** sur le disque.
 - `ctrl-shift-n` marche aussi depuis le terminal intégré.
 
+## Langue
+- `"language"` : `""` (celle du système, l'anglais si Inkwell ne la connaît pas), ou un code (`"fr"`…) ; la liste est dans le
+  commentaire de l'option. Prise en compte au prochain lancement ; une valeur inconnue est signalée et ignorée.
+- Les fichiers créés (`config.json`, `snippets.json`, modèles du cahier, liste de tâches) le sont dans cette langue et ne sont
+  jamais retraduits. Un cahier commencé dans une langue s'ouvre dans une autre : son dossier de modèles, sa liste de tâches,
+  la propriété `dossier:` et les champs `{{titre}}`, `{{date}}`, `{{heure}}`, `{{curseur}}` sont reconnus dans toutes.
+- L'IA répond dans la langue de l'interface ; une note garde la sienne.
+
 ## Applis
 - Barre à gauche : code, cahier, agents. `"appBar": false` la cache ; les raccourcis et le menu restent.
 - Chaque appli a sa couleur, à part du thème du code : clic sur son nom dans la barre d'état (ou « Couleur de l'appli… ») pour une

@@ -2,6 +2,7 @@
 
 #include "config/ConfigTemplate.h"
 #include "config/JsonText.h"
+#include "config/Language.h"
 #include "editor/ThemeCatalog.h"
 
 #include <QDir>
@@ -104,7 +105,7 @@ void Config::apply(const QJsonObject &root)
     EditorSettings editor;
     QString themeName = ThemeCatalog::defaultId();
 
-    readString(root, QStringLiteral("(racine)"), "theme", themeName, m_warnings);
+    readString(root, tr("(racine)"), "theme", themeName, m_warnings);
     if (!ThemeCatalog::contains(themeName)) {
         m_warnings << tr("theme : « %1 » inconnu, voir la liste en tête de config.json").arg(themeName);
         themeName = ThemeCatalog::defaultId();
@@ -113,7 +114,13 @@ void Config::apply(const QJsonObject &root)
     m_agentsTheme = readAppColor(root.value(QLatin1String("opencode")).toObject(), QStringLiteral("opencode"), "theme",
                                  AppColor::App::Agents);
     m_appBar = true;
-    readBool(root, QStringLiteral("(racine)"), "appBar", m_appBar, m_warnings);
+    readBool(root, tr("(racine)"), "appBar", m_appBar, m_warnings);
+    m_language.clear();
+    readString(root, tr("(racine)"), "language", m_language, m_warnings);
+    if (!m_language.isEmpty() && !Language::codes().contains(m_language)) {
+        m_warnings << tr("language : « %1 » inconnue (%2)").arg(m_language, Language::codes().join(QStringLiteral(", ")));
+        m_language.clear();
+    }
 
     const QJsonValue editorValue = root.value(QLatin1String("editor"));
     if (editorValue.isObject()) {

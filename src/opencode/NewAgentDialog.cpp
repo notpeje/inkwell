@@ -54,7 +54,7 @@ bool NewAgentDialog::isValidName(const QString &name)
 QByteArray NewAgentDialog::content(const QString &name)
 {
     return QStringLiteral("---\n"
-                          "description: À compléter\n"
+                          "description: %1\n"
                           "mode: all\n"
                           "permissions:\n"
                           "  - action: external_directory\n"
@@ -64,7 +64,7 @@ QByteArray NewAgentDialog::content(const QString &name)
                           "    resource: \"*\"\n"
                           "    effect: deny\n"
                           "---\n\n"
-                          "# %1\n\n")
-        .arg(name)
+                          "# %2\n\n")
+        .arg(tr("À compléter"), name)
         .toUtf8();
 }

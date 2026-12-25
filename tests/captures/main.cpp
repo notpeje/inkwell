@@ -7,6 +7,7 @@
 
 #include "Scene.h"
 
+#include "config/Language.h"
 #include "ui/AppStyle.h"
 
 #include <QApplication>
@@ -42,6 +43,7 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("inkwell"));
     QApplication::setStyle(new AppStyle);
+    Language::install(&app, qEnvironmentVariable("IK_LANGUE", QStringLiteral("fr")));
     QApplication::setCursorFlashTime(0);   // curseur fixe
     const QStringList args = QApplication::arguments();
     if (args.value(1) == QLatin1String("--liste")) {

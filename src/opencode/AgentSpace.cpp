@@ -421,7 +421,7 @@ void AgentSpace::run(const QStringList &folders)
             notes << error;
     }
     if (!notes.isEmpty())
-        Q_EMIT message(notes.join(QStringLiteral(" ; ")));
+        Q_EMIT message(notes.join(QObject::tr(" ; ")));
 }
 
 QStringList AgentSpace::localAgents(const QString &folder)

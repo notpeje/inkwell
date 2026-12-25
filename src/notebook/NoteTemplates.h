@@ -4,14 +4,18 @@
 //
 // Remplacés à la création : {{titre}}, {{date}} (2026-12-17), {{heure}} (17:30) ; {{curseur}}
 // disparaît et donne la place du curseur. La propriété « dossier: » de l'en-tête dit où ranger
-// la note ; elle n'est pas recopiée. Le reste est gardé tel quel.
+// la note ; elle n'est pas recopiée. Le reste est gardé tel quel. Ces mots valent dans toutes les
+// langues d'Inkwell (NotebookNames).
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QString>
 #include <QStringList>
 
 class NoteTemplates
 {
+    Q_DECLARE_TR_FUNCTIONS(NoteTemplates)
+
 public:
     struct Note
     {

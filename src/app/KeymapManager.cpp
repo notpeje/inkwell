@@ -314,17 +314,15 @@ QByteArray KeymapManager::configHelp() const
     for (const Binding &b : defaultBindings())
         defaults.insert(b.first, b.second);
 
-    QStringList lines = {
-        QStringLiteral("Raccourcis clavier : \"identifiant-de-commande\": \"ctrl-shift-x\"."),
-        QStringLiteral("Plusieurs touches : [\"ctrl-y\", \"ctrl-shift-z\"] ; \"\" ou [] retire le raccourci."),
-        QStringLiteral("Modificateurs ctrl, shift, alt ; touches : lettres, chiffres, ponctuation, f1 à f12,"),
-        QStringLiteral("up, down, left, right, home, end, pageup, pagedown, enter, escape, tab, space,"),
-        QStringLiteral("backspace, delete, insert. Touche moins : \"ctrl--\". Enchaînement : \"ctrl-k ctrl-u\"."),
-        QStringLiteral("Une touche donnée ici est retirée des autres commandes qui l'avaient par défaut."),
-        QStringLiteral("Exemple : \"keymap\": { \"core:save\": \"f2\", \"tree-view:toggle\": \"\" }"),
-        QString(),
-        QStringLiteral("Commandes et raccourcis par défaut :"),
-    };
+    QStringList lines = tr("Raccourcis clavier : \"identifiant-de-commande\": \"ctrl-shift-x\".\n"
+                           "Plusieurs touches : [\"ctrl-y\", \"ctrl-shift-z\"] ; \"\" ou [] retire le raccourci.\n"
+                           "Modificateurs ctrl, shift, alt ; touches : lettres, chiffres, ponctuation, f1 à f12,\n"
+                           "up, down, left, right, home, end, pageup, pagedown, enter, escape, tab, space,\n"
+                           "backspace, delete, insert. Touche moins : \"ctrl--\". Enchaînement : \"ctrl-k ctrl-u\".\n"
+                           "Une touche donnée ici est retirée des autres commandes qui l'avaient par défaut.\n"
+                           "Exemple : \"keymap\": { \"core:save\": \"f2\", \"tree-view:toggle\": \"\" }")
+                            .split(QLatin1Char('\n'));
+    lines << QString() << tr("Commandes et raccourcis par défaut :");
     for (const QString &id : m_registry->ids()) {
         const QStringList keys = defaults.value(id);
         lines << QStringLiteral("  ") + id.leftJustified(26) + QLatin1Char(' ')

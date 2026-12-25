@@ -1,5 +1,7 @@
 # Inkwell
 
+**Français** · [English](README.en.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Italiano](README.it.md)
+
 Éditeur de code graphique léger inspiré de Pulsar/Atom, en C++20, Qt 6 Widgets et
 QScintilla. Exécutable : `ik`. Licence GPL-3.0.
 
@@ -37,12 +39,13 @@ Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xr
   comprise. Désactivée par défaut.
 - Aperçu Markdown à droite du texte, mis à jour pendant la frappe, sans accès au réseau.
 - Mémoire utilisée affichée dans la barre d'état.
+- Interface dans la langue du système, ou celle de `"language"` dans `config.json`.
 
 ## Paquets à installer (Debian 13 / Ubuntu)
 
 ```
 sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-base-dev-tools \
-                 libqscintilla2-qt6-dev libqtermwidget-dev libgl-dev
+                 libqscintilla2-qt6-dev libqtermwidget-dev libgl-dev qt6-l10n-tools
 ```
 
 Facultatif :
@@ -51,6 +54,7 @@ Facultatif :
 - [`opencode`](https://opencode.ai) : lancer des agents ;
 - `gnupg` : export et import du cahier en un seul fichier chiffré ;
 - `qt6-svg-plugins` : icône d'Inkwell dans la barre de titre et la barre des tâches ;
+- `qt6-translations-l10n` : boutons des dialogues de Qt dans la langue choisie ;
 - `desktop-file-utils` : validation du fichier `.desktop` par les tests.
 
 ## Compilation
@@ -63,6 +67,7 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 
 Options CMake :
 - `-DIK_BUILD_TESTS=OFF` : sans les tests (compilation plus rapide) ;
+- `-DIK_REQUIRE_TRANSLATIONS=ON` : échouer sans `qt6-l10n-tools`, au lieu de se rabattre sur le français seul ;
 - `-DIK_LTO=ON` : optimisation à l'édition de liens ;
 - `-DQScintilla_ROOT=/chemin/prefixe` : QScintilla installé hors des chemins standard.
 

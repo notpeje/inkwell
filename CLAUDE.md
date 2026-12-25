@@ -26,6 +26,8 @@ Le hook `Stop` (`.claude/hooks/validation.sh`) relance Claude une fois par tour 
 - Une classe par responsabilité, un couple `.h/.cpp` par classe, rangé par domaine
   (`src/ai`, `src/app`, `src/config`, `src/draw`, `src/editor`, `src/git`, `src/lint`, `src/notebook`, `src/opencode`, `src/project`, `src/terminal`, `src/ui`).
 - Aucun pointeur brut propriétaire : parent Qt, sinon `std::unique_ptr`. Pas de `new` sans parent.
+- Textes montrés à l'utilisateur en français dans `tr()`, puis `scripts/traductions.sh` et les traductions dans
+  `translations/ik_*.ts` (`docs/ARCHITECTURE.md`, « Langues ») : `tst_language` échoue s'il en manque une.
 - Commentaires en français. Identifiants en anglais (style Qt : `camelCase`, membres `m_`).
 - `Q_SIGNALS` / `Q_SLOTS` / `Q_EMIT` plutôt que `signals` / `slots` / `emit`.
 - Aucune dépendance hors Qt 6 (Widgets, Network, Test), QScintilla et QTermWidget (terminal, `libqtermwidget-dev`). Pas de QML, WebEngine, ni rendu GPU obligatoire.

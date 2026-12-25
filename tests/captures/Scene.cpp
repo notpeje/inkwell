@@ -46,6 +46,14 @@ void type(const QString &text)
 Scene::Scene(QString name, QString home)
     : m_name(std::move(name)), m_home(std::move(home))
 {
+    QFile words(m_home + QStringLiteral("/mots.json"));   // absent en français
+    if (words.open(QIODevice::ReadOnly))
+        m_words = QJsonDocument::fromJson(words.readAll()).object();
+}
+
+QString Scene::word(const char *french) const
+{
+    return m_words.value(QLatin1String(french)).toString(QString::fromUtf8(french));
 }
 
 QStringList Scene::names()
@@ -74,12 +82,12 @@ bool Scene::writeConfig() const
     QJsonObject config{
         {QStringLiteral("theme"), theme},
         {QStringLiteral("editor"), QJsonObject{{QStringLiteral("fontSize"), 11}}},
-        {QStringLiteral("notebook"), QJsonObject{{QStringLiteral("path"), QString(m_home + QStringLiteral("/cahier"))}}}};
+        {QStringLiteral("notebook"), QJsonObject{{QStringLiteral("path"), QString(m_home + word("/cahier"))}}}};
     if (m_name == QLatin1String("agents")) {
         config.insert(QStringLiteral("opencode"),
                       QJsonObject{{QStringLiteral("program"), QString(m_home + QStringLiteral("/faux-opencode"))},
-                                  {QStringLiteral("folders"), QJsonObject{{QStringLiteral("revue-puis-correction"),
-                                                                           QJsonArray{QStringLiteral("~/meteo"), QStringLiteral("~/cahier")}}}}});
+                                  {QStringLiteral("folders"), QJsonObject{{word("revue-puis-correction"),
+                                                                           QJsonArray{QString(QStringLiteral("~/") + word("meteo")), QString(QStringLiteral("~") + word("/cahier"))}}}}});
     }
     QFile file(m_home + QStringLiteral("/config.json"));
     return file.open(QIODevice::WriteOnly) && file.write(QJsonDocument(config).toJson()) > 0;
@@ -87,12 +95,14 @@ bool Scene::writeConfig() const
 
 bool Scene::openProject(MainWindow &window)
 {
-    const QString project = m_home + QStringLiteral("/meteo");
+    const QString project = m_home + QLatin1Char('/') + word("meteo");
     window.openProject(project);
-    for (const char *file : {"/README.md", "/meteo/station.py", "/meteo/rapport.py"})
-        window.openFile(project + QLatin1String(file));
+    const QString sources = project + QLatin1Char('/') + word("meteo") + QLatin1Char('/');
+    window.openFile(project + QStringLiteral("/README.md"));
+    window.openFile(sources + word("station.py"));
+    window.openFile(sources + word("rapport.py"));
     QTest::qWait(kLong);
-    expand(window.fileTree(), {QStringLiteral("meteo")});
+    expand(window.fileTree(), {word("meteo")});
     EditorTab *editor = window.editorTabs()->currentEditor();
     if (!editor)
         return false;
@@ -114,7 +124,7 @@ bool Scene::openProject(MainWindow &window)
         if (!run(window, "fuzzy-finder:toggle-file-finder"))
             return false;
         QTest::qWait(kLong);
-        type(QStringLiteral("rap"));
+        type(word("rap"));
         return true;
     }
     if (m_name == QLatin1String("multi")) {
@@ -132,11 +142,11 @@ bool Scene::openProject(MainWindow &window)
         const auto fields = window.findBar()->findChildren<QLineEdit *>();
         if (fields.size() < 2)
             return false;
-        fields.at(0)->setText(QStringLiteral("releve"));
+        fields.at(0)->setText(word("releve"));
         QTest::keyClick(fields.at(0), Qt::Key_Return);
         QTest::qWait(kLong);
         fields.at(1)->setFocus();
-        type(QStringLiteral("mesure"));
+        type(word("mesure"));
         return true;
     }
     if (m_name == QLatin1String("graphe")) {
@@ -156,7 +166,7 @@ bool Scene::openAgents(MainWindow &window)
         return false;
     AgentSpace *space = window.agentSpace();
     for (const AgentCatalog::Entry &entry : space->entries()) {
-        if (entry.name == QLatin1String("revue-puis-correction"))
+        if (entry.name == word("revue-puis-correction"))
             Q_EMIT space->tree()->opened(QString(entry.path));
     }
     if (!space->panel()->agent())
@@ -175,13 +185,13 @@ bool Scene::openNotebook(MainWindow &window)
     NotebookSpace *notebook = window.notebook();
     if (!notebook)
         return false;
-    expand(notebook->fileTree(), {QStringLiteral("Contacts"), QStringLiteral("Jardin")});
-    const QString folder = m_home + QStringLiteral("/cahier");
+    expand(notebook->fileTree(), {word("Contacts"), word("Jardin")});
+    const QString folder = m_home + word("/cahier");
     const bool drawing = m_name == QLatin1String("ndessin");
-    notebook->tabs()->openFile(folder + QStringLiteral("/Contacts/Amina Diallo.md"));
-    notebook->tabs()->openFile(folder + QStringLiteral("/Jardin/Potager.md"));
+    notebook->tabs()->openFile(folder + word("/Contacts/Amina Diallo.md"));
+    notebook->tabs()->openFile(folder + word("/Jardin/Potager.md"));
     if (drawing)
-        notebook->tabs()->openFile(folder + QStringLiteral("/Jardin/plan.excalidraw"));
+        notebook->tabs()->openFile(folder + word("/Jardin/plan.excalidraw"));
     QTest::qWait(kLong);
     if (drawing)
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_1, Qt::ControlModifier);   // montrer tout

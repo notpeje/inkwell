@@ -184,7 +184,7 @@ std::optional<SnippetLibrary::Entry> SnippetLibrary::matchBefore(const QString &
 
 QByteArray SnippetLibrary::userTemplate()
 {
-    return QByteArrayLiteral(
+    return QObject::tr(
         "// Snippets personnels d'Inkwell. Enregistrer ce fichier dans Inkwell les recharge.\n"
         "// Même forme que les snippets de Pulsar (snippets.cson), en JSON avec commentaires.\n"
         "//\n"
@@ -195,10 +195,11 @@ QByteArray SnippetLibrary::userTemplate()
         "// Dans \"body\" : $1, $2… champs (Tab pour passer au suivant), ${1:défaut} champ avec\n"
         "// texte par défaut, $0 position finale, $1 répété = miroir ; \\n saut de ligne,\n"
         "// \\t un niveau d'indentation ; \\\\$ pour un $ littéral.\n"
-        "// Utilisation : taper le préfixe puis Tab, ou le choisir dans la liste de complétion.\n"
+        "// Utilisation : taper le préfixe puis Tab, ou le choisir dans la liste de complétion.\n").toUtf8()
+        + QByteArrayLiteral(
         "{\n"
         "  // \"python\": {\n"
-        "  //   \"Fonction principale\": {\n"
+        "  //   \"main\": {\n"
         "  //     \"prefix\": \"main\",\n"
         "  //     \"body\": \"def main():\\n\\t${1:pass}\\n\\n\\nif __name__ == \\\"__main__\\\":\\n\\tmain()\\n\"\n"
         "  //   }\n"
