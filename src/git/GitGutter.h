@@ -1,6 +1,6 @@
 #pragma once
 
-// Changements de l'onglet courant par rapport à l'index Git, montrés dans sa marge
+// Changements de l'onglet courant d'une colonne par rapport à l'index Git, montrés dans sa marge
 // (EditorTab::setChanges) : lignes ajoutées, modifiées, supprimées.
 //
 // La version de l'index est lue par `git cat-file blob :0:chemin` (objet brut : ni filtre ni

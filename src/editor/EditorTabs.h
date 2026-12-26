@@ -71,6 +71,16 @@ public:
     // Éditeurs du plus récemment utilisé au plus ancien.
     QList<EditorTab *> recentEditors() const;
 
+    // Un éditeur change de colonne (EditorColumns) : rendu tel quel, puis adopté et mis devant.
+    // Le texte, l'historique et le curseur le suivent ; editorOpened n'est pas émis.
+    void releaseEditor(EditorTab *editor);
+    void adoptEditor(EditorTab *editor);
+    // Tous les éditeurs de l'espace (mots proposés, fichier déjà ouvert à côté) ; ceux d'ici
+    // par défaut.
+    void setAllEditors(std::function<QList<EditorTab *>()> all) { m_allEditors = std::move(all); }
+    // Réglages, touches, snippets et actions d'une autre colonne.
+    void copySettings(const EditorTabs &other);
+
     // Réglages et thème des éditeurs ouverts et à venir.
     void applySettings(const EditorSettings &settings, const Theme &theme);
     // Touches des commandes de la fenêtre, retirées de Scintilla (EditorTab::setReservedKeys).
@@ -109,6 +119,8 @@ Q_SIGNALS:
 private:
     QPointer<QWidget> m_leading;
     EditorTab *addEditor(EditorTab *editor);
+    // Réglages, signaux et onglet d'un éditeur nouveau ou venu d'une autre colonne.
+    void attach(EditorTab *editor);
     void updateTabText(EditorTab *editor);
     // Confirmation pour un fichier modifié ; true si on peut le fermer.
     bool confirmClose(EditorTab *editor);
@@ -128,6 +140,7 @@ private:
     Theme m_theme = Theme::dark();
     QString m_defaultDir;
     bool m_autoSaved = false;
+    std::function<QList<EditorTab *>()> m_allEditors;
     CloseAsker m_askClose;
     PathAsker m_askPath;
 };

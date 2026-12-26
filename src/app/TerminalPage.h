@@ -9,7 +9,7 @@
 
 class Config;
 class EditorTab;
-class EditorTabs;
+class EditorColumns;
 class KeymapManager;
 class SidePages;
 class TerminalPanel;
@@ -19,7 +19,7 @@ class TerminalPage : public QObject
     Q_OBJECT
 
 public:
-    TerminalPage(const Config *config, const KeymapManager *keymap, EditorTabs *tabs, SidePages *pages,
+    TerminalPage(const Config *config, const KeymapManager *keymap, EditorColumns *columns, SidePages *pages,
                  QObject *parent = nullptr);
 
     TerminalPanel *panel() const { return m_panel; }   // nullptr avant le premier usage
@@ -48,7 +48,7 @@ private:
 
     const Config *m_config;
     const KeymapManager *m_keymap;
-    EditorTabs *m_tabs;
+    EditorColumns *m_columns;
     SidePages *m_pages;
     TerminalPanel *m_panel = nullptr;
 };

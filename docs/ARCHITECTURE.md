@@ -37,7 +37,8 @@
 | | `EditorSettings` | struct des réglages de la section `editor` (valeurs par défaut) | ✓ |
 | `src/editor` | `EditorTab` | hérite de QsciScintilla, un par fichier : chargement, QSaveFile, état modifié | ✓ |
 | | `EditorAccessibility` | accessibilité de QScintilla en veille tant qu'aucun lecteur d'écran n'est actif (elle recompte le document à chaque mouvement du curseur) | ✓ |
-| | `EditorTabs` | QTabWidget, ouverture sans doublon, `●`, confirmations, ordre d'utilisation (ctrl-tab) | ✓ |
+| | `EditorTabs` | QTabWidget, ouverture sans doublon, `●`, confirmations, ordre d'utilisation (ctrl-tab) ; une colonne | ✓ |
+| | `EditorColumns` | une ou deux colonnes d'`EditorTabs` : colonne active, tous les éditeurs ouverts, passage d'un côté à l'autre | ✓ |
 | | `CodeHighlighter` | couleurs d'un bloc de code hors de l'éditeur (aperçu Markdown, réponses de l'IA) : lexers et thème des onglets dans un éditeur caché, créé au premier besoin ; blocs inchangés gardés d'un rendu à l'autre | ✓ |
 | | `LexerFactory` | nom, extension ou `#!` → langage → QsciLexer, + syntaxe de commentaire | ✓ |
 | | `CodeFont` | police du code par défaut (JetBrains Mono si installée, sinon système), variante sans ligatures, interligne égal | ✓ |
@@ -148,14 +149,14 @@
 | | `DiskChangeBar` | bandeau au-dessus des éditeurs : fichier courant changé sur le disque (recharger / garder) ou supprimé (enregistrer / fermer) | ✓ |
 | | `FindBar` | barre rechercher/remplacer sous les onglets : options, compteur, surlignage, touches des champs | ✓ |
 | `src/app` | `BackupStore` | copies de secours des textes non enregistrés (`~/.local/state/inkwell/backups`), reprises après la mort d'une fenêtre (verrou) | ✓ |
-| | `SessionStore` | onglets, curseurs et dernier projet (`sessions.json`) | ✓ |
+| | `SessionStore` | onglets, colonnes, curseurs et dernier projet (`sessions.json`) | ✓ |
 | | `FileActions` | créer, renommer (les onglets suivent), corbeille, depuis l'arborescence | ✓ |
 | `src/editor` | `TextEncoding` | UTF-8, Latin-1, Windows-1252 : lecture, écriture, octets perdus signalés ; pur | ✓ |
 | | `SymbolList` | fonctions et classes d'un texte Python ou Bash ; pur | ✓ |
 | `src/lint` | `LintTool` | ruff et shellcheck : choix, arguments, lecture du JSON ; pur | ✓ |
-| | `LintController` | analyse de l'onglet courant en arrière-plan, processus borné | ✓ |
+| | `LintController` | analyse de l'onglet courant de chaque colonne en arrière-plan, processus borné | ✓ |
 | `src/git` | `LineDiff` | différences ligne à ligne (Myers) ; pur | ✓ |
-| | `GitGutter` | changements de l'onglet courant par rapport à l'index, dans la marge ; rétablir un bloc | ✓ |
+| | `GitGutter` | (un par colonne) changements de l'onglet courant par rapport à l'index, dans la marge ; rétablir un bloc | ✓ |
 | | `GitChanges` | fichiers changés, indexation, commit, différences d'un fichier | ✓ |
 | `src/ui` | `NoticeBar` | bandeau texte + deux boutons (base de `DiskChangeBar`, récupération) | ✓ |
 | | `LintIndicator` | erreurs et remarques dans la barre d'état ; clic : problème suivant | ✓ |
@@ -208,6 +209,14 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   `unwatch`. `FileWatcher::fileChanged` → rechargement si l'éditeur n'est pas modifié, sinon
   `DiskState::Changed` ; `fileRemoved` → `Removed` (onglet « (supprimé) ») ; `fileRestored`
   → `Synced`. `DiskChangeBar` suit l'onglet courant et se montre hors de `Synced`.
+- **Deux colonnes** : clic droit → `FileTree::openBesideRequested` → `EditorColumns::openBeside`. Déjà
+  ouvert : `releaseEditor` puis `adoptEditor`, le même `EditorTab` change de `EditorTabs` (texte, curseur et
+  historique intacts, `editorOpened` non émis : les suivis en place continuent). Les classes communes
+  (`SearchController`, `FileSyncController`, `BackupStore`, `FileActions`, `LintController`, `FileFinder`…)
+  reçoivent un `EditorColumns` ; le cahier et les agents en ont un à une seule colonne. La colonne active suit
+  `QApplication::focusChanged`, sauf quand le focus fuit un widget qui se cache : il revient à l'active.
+  `currentEditorChanged` ne parle que de la colonne active, `shownEditorsChanged` des deux. Gauche vidée :
+  les deux `EditorTabs` échangent leurs places, `left()` n'est jamais vide si l'autre ne l'est pas.
 - **Terminal** : page de droite comme les autres (`SidePages`). Premier
   ctrl-` → `TerminalPage` crée le `TerminalPanel` (deux cinquièmes de la largeur)
   puis `start` lance le shell dans le projet, sinon le dossier du fichier courant, sinon

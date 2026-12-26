@@ -16,7 +16,7 @@
 #include <utility>
 
 class EditorTab;
-class EditorTabs;
+class EditorColumns;
 class ProjectIndex;
 
 class FileFinder : public FuzzyPopup
@@ -26,7 +26,7 @@ class FileFinder : public FuzzyPopup
 public:
     enum class Source { Project, OpenFiles };
 
-    FileFinder(EditorTabs *tabs, ProjectIndex *index, QWidget *window);
+    FileFinder(EditorColumns *columns, ProjectIndex *index, QWidget *window);
 
     // Ouvre la popup sur cette source ; déjà ouverte sur la même source : la ferme.
     void toggle(Source source);
@@ -44,7 +44,7 @@ private:
     void reload();
     void updateStatus();
 
-    EditorTabs *m_tabs;        // non propriétaires (la fenêtre possède tout)
+    EditorColumns *m_columns;        // non propriétaires (la fenêtre possède tout)
     ProjectIndex *m_index;
     Source m_source = Source::Project;
     // Par élément : chemin absolu (vide : onglet sans titre) et onglet s'il est ouvert.

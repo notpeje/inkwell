@@ -19,6 +19,7 @@ Sin Electron ni motor web, con dibujado por software: funciona con la pantalla e
 - Snippets de Pulsar (prefijo y luego Tab: `env`, `class`, `def`…, Tab entre los campos) y lista de
   autocompletado al escribir (snippets y palabras de las pestañas abiertas); los tuyos, en
   `~/.config/inkwell/snippets.json`.
+- Dos archivos lado a lado: clic derecho en el árbol, «Abrir a la derecha».
 - Terminal integrado a la derecha de los editores (ctrl-shift-t), en la carpeta del proyecto.
 - Ejecución del script Python o Bash con un atajo (ctrl-shift-r), en el terminal.
 - Archivos vigilados: se recargan si cambian en el disco, con un aviso en caso de conflicto.
@@ -144,6 +145,7 @@ muestra.
 | ctrl-shift-r | guardar y ejecutar el script (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | pestaña usada justo antes / en sentido inverso |
 | ctrl-pagedown / ctrl-pageup | pestaña siguiente / anterior |
+| ctrl-k ctrl-left / ctrl-k ctrl-right | columna izquierda / derecha |
 
 | Editar | |
 |---|---|

@@ -1,7 +1,7 @@
 #include "ui/FileFinder.h"
 
 #include "editor/EditorTab.h"
-#include "editor/EditorTabs.h"
+#include "editor/EditorColumns.h"
 #include "project/ProjectIndex.h"
 #include "ui/FuzzyMatcher.h"
 
@@ -12,9 +12,9 @@
 #include <QRegularExpression>
 #include <QSet>
 
-FileFinder::FileFinder(EditorTabs *tabs, ProjectIndex *index, QWidget *window)
+FileFinder::FileFinder(EditorColumns *columns, ProjectIndex *index, QWidget *window)
     : FuzzyPopup(window)
-    , m_tabs(tabs)
+    , m_columns(columns)
     , m_index(index)
 {
     field()->setPlaceholderText(tr("Nom du fichier (nom:ligne pour aller à une ligne)"));
@@ -68,8 +68,8 @@ void FileFinder::reload()
 
     // Onglets, du plus récent au plus ancien ; l'onglet courant à la fin (entrée = l'onglet
     // d'avant, comme le buffer finder de Pulsar).
-    QList<EditorTab *> editors = m_tabs->recentEditors();
-    if (EditorTab *current = m_tabs->currentEditor(); current && editors.removeOne(current))
+    QList<EditorTab *> editors = m_columns->recentEditors();
+    if (EditorTab *current = m_columns->currentEditor(); current && editors.removeOne(current))
         editors << current;
     for (EditorTab *e : editors) {
         const QString path = e->isUntitled() ? QString() : e->filePath();
@@ -156,9 +156,9 @@ void FileFinder::accept(int item)
     const int line = splitLine(field()->text()).second;
     EditorTab *editor = m_editors.at(item);
     if (editor)
-        m_tabs->setCurrentWidget(editor);
+        m_columns->show(editor);
     else
-        editor = m_tabs->openFile(m_paths.at(item));
+        editor = m_columns->openFile(m_paths.at(item));
     if (!editor)
         return;
     if (line > 0)

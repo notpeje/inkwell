@@ -1348,6 +1348,14 @@ Salvare le modifiche?</translation>
         <source>Rechercher dans le dossier…</source>
         <translation>Cerca nella cartella…</translation>
     </message>
+    <message>
+        <source>Ouvrir à gauche</source>
+        <translation>Apri a sinistra</translation>
+    </message>
+    <message>
+        <source>Ouvrir à droite</source>
+        <translation>Apri a destra</translation>
+    </message>
 </context>
 <context>
     <name>FindBar</name>
@@ -2447,6 +2455,14 @@ Esempio: &quot;keymap&quot;: { &quot;core:save&quot;: &quot;f2&quot;, &quot;tree
     <message>
         <source>Ouvrir ici quand même</source>
         <translation>Apri qui comunque</translation>
+    </message>
+    <message>
+        <source>Aller à la colonne de gauche</source>
+        <translation>Vai alla colonna sinistra</translation>
+    </message>
+    <message>
+        <source>Aller à la colonne de droite</source>
+        <translation>Vai alla colonna destra</translation>
     </message>
 </context>
 <context>

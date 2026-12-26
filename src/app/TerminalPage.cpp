@@ -3,7 +3,7 @@
 #include "app/KeymapManager.h"
 #include "config/Config.h"
 #include "editor/EditorTab.h"
-#include "editor/EditorTabs.h"
+#include "editor/EditorColumns.h"
 #include "editor/Theme.h"
 #include "terminal/ScriptRunner.h"
 #include "terminal/TerminalPanel.h"
@@ -16,12 +16,12 @@
 
 #include <optional>
 
-TerminalPage::TerminalPage(const Config *config, const KeymapManager *keymap, EditorTabs *tabs, SidePages *pages,
+TerminalPage::TerminalPage(const Config *config, const KeymapManager *keymap, EditorColumns *columns, SidePages *pages,
                            QObject *parent)
     : QObject(parent)
     , m_config(config)
     , m_keymap(keymap)
-    , m_tabs(tabs)
+    , m_columns(columns)
     , m_pages(pages)
 {
 }
@@ -101,12 +101,12 @@ bool TerminalPage::checkScript(const EditorTab *editor)
 
 void TerminalPage::runScript(const QString &projectDir, const QString &dir)
 {
-    EditorTab *editor = m_tabs->currentEditor();
+    EditorTab *editor = m_columns->currentEditor();
     if (!checkScript(editor))
         return;
     if (editor->isModified() || editor->isUntitled() || !QFileInfo::exists(editor->filePath())) {
         // Enregistré sous un autre nom : le langage a pu changer.
-        if (!m_tabs->save(editor) || !checkScript(editor))
+        if (!m_columns->save(editor) || !checkScript(editor))
             return;
     }
     const std::optional<QString> command =

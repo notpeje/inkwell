@@ -32,6 +32,8 @@ EditorTab::EditorTab(QWidget *parent)
     : QsciScintilla(parent)
 {
     EditorAccessibility::install();
+    // Pas de curseur à la molette (WheelFocus de Scintilla) : on lit l'autre colonne sans quitter la sienne.
+    setFocusPolicy(Qt::StrongFocus);
     setUtf8(true);
     setEolMode(EolUnix);
     setAutoIndent(true);

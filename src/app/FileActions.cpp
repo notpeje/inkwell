@@ -1,7 +1,7 @@
 #include "app/FileActions.h"
 
 #include "editor/EditorTab.h"
-#include "editor/EditorTabs.h"
+#include "editor/EditorColumns.h"
 
 #include <QDir>
 #include <QFile>
@@ -26,9 +26,9 @@ QString realPath(const QString &path)
 
 } // namespace
 
-FileActions::FileActions(EditorTabs *tabs, QWidget *window)
+FileActions::FileActions(EditorColumns *columns, QWidget *window)
     : QObject(window)
-    , m_tabs(tabs)
+    , m_columns(columns)
 {
     m_askName = [window](const QString &title, const QString &initial) {
         bool ok = false;
@@ -138,7 +138,7 @@ void FileActions::renameKeeping(const QString &path, const QString &suffix)
     // Un lien renommé ne déplace pas sa cible : les onglets, ouverts sur elle, ne bougent pas.
     const QString from = info.isSymLink() ? QString() : realPath(path);
     const QString to = realPath(target);
-    if (EditorTab *other = m_tabs->findEditor(to)) {
+    if (EditorTab *other = m_columns->findEditor(to)) {
         Q_EMIT errorOccurred(title, tr("Un onglet est déjà ouvert sur %1.").arg(other->filePath()));
         return;
     }
@@ -148,7 +148,7 @@ void FileActions::renameKeeping(const QString &path, const QString &suffix)
         return;
     }
     if (!from.isEmpty()) {
-        for (EditorTab *editor : m_tabs->editors()) {
+        for (EditorTab *editor : m_columns->editors()) {
             const QString current = editor->filePath();
             if (current == from || current.startsWith(from + QLatin1Char('/')))
                 editor->relocate(to + current.mid(from.size()));

@@ -1,7 +1,7 @@
 #include "lint/LintController.h"
 
 #include "editor/EditorTab.h"
-#include "editor/EditorTabs.h"
+#include "editor/EditorColumns.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -28,9 +28,9 @@ std::optional<LintTool::Id> toolFor(const EditorTab *editor)
 
 } // namespace
 
-LintController::LintController(EditorTabs *tabs, QObject *parent)
+LintController::LintController(EditorColumns *columns, QObject *parent)
     : QObject(parent)
-    , m_tabs(tabs)
+    , m_columns(columns)
     , m_timer(new QTimer(this))
     , m_timeout(new QTimer(this))
 {
@@ -40,11 +40,13 @@ LintController::LintController(EditorTabs *tabs, QObject *parent)
     m_timeout->setInterval(Timeout);
     connect(m_timeout, &QTimer::timeout, this, [this] {
         stop();
-        m_error = tr("Analyse trop longue, abandonnée");
+        if (m_running)
+            m_errors.insert(m_running, tr("Analyse trop longue, abandonnée"));
         Q_EMIT updated();
+        runNext();
     });
-    connect(tabs, &EditorTabs::editorOpened, this, &LintController::track);
-    connect(tabs, &EditorTabs::currentEditorChanged, this, &LintController::onCurrentChanged);
+    connect(columns, &EditorColumns::editorOpened, this, &LintController::track);
+    connect(columns, &EditorColumns::shownEditorsChanged, this, &LintController::onShownChanged);
 }
 
 LintController::~LintController()
@@ -65,13 +67,12 @@ void LintController::setEnabled(bool enabled)
     m_enabled = enabled;
     stop();
     m_timer->stop();
-    m_error.clear();
-    for (EditorTab *e : m_tabs->editors()) {
+    m_errors.clear();
+    for (EditorTab *e : m_columns->editors()) {
         e->setProblems({});
         m_stale.insert(e);
     }
-    if (enabled)
-        schedule(m_current, 0);
+    runNext();
     Q_EMIT updated();
 }
 
@@ -81,37 +82,64 @@ QString LintController::toolName() const
     return tool && !LintTool::executable(*tool).isEmpty() ? LintTool::program(*tool) : QString();
 }
 
+QString LintController::error() const
+{
+    return m_errors.value(m_current.data());
+}
+
 void LintController::track(EditorTab *editor)
 {
     m_stale.insert(editor);
     connect(editor, &QsciScintilla::textChanged, this, [this, editor] { schedule(editor, TypingDelay); });
     connect(editor, &EditorTab::languageChanged, this, [this, editor] { schedule(editor, 0); });
     connect(editor, &EditorTab::saved, this, [this, editor] { schedule(editor, 0); });
-    connect(editor, &QObject::destroyed, this, [this](QObject *obj) { m_stale.remove(obj); });
+    connect(editor, &QObject::destroyed, this, [this](QObject *obj) {
+        m_stale.remove(obj);
+        m_errors.remove(obj);
+    });
     // Le premier onglet devient courant avant d'être annoncé (editorOpened).
     schedule(editor, 0);
 }
 
-void LintController::onCurrentChanged(EditorTab *editor)
+void LintController::onShownChanged()
 {
+    // Analyse d'un onglet qui n'est plus montré : à refaire quand il reviendra.
+    if (m_process && !m_columns->shownEditors().contains(m_running)) {
+        stop();
+        if (m_running)
+            m_stale.insert(m_running);
+    }
     // Aussi émis quand le nom ou l'état modifié change : rien à refaire alors.
-    if (editor == m_current)
-        return;
-    stop();
-    m_timer->stop();
-    m_current = editor;
-    m_error.clear();
-    if (editor && m_stale.contains(editor))
-        schedule(editor, 0);
-    Q_EMIT updated();
+    EditorTab *current = m_columns->currentEditor();
+    const bool changed = current != m_current;
+    m_current = current;
+    if (changed && current && m_stale.contains(current))
+        schedule(current, 0);
+    else
+        runNext();
+    if (changed)
+        Q_EMIT updated();
+}
+
+EditorTab *LintController::nextStale() const
+{
+    for (EditorTab *editor : m_columns->shownEditors()) {
+        if (m_stale.contains(editor))
+            return editor;
+    }
+    return nullptr;
+}
+
+void LintController::runNext()
+{
+    if (m_enabled && !m_process && !m_timer->isActive() && nextStale())
+        m_timer->start(0);
 }
 
 void LintController::schedule(EditorTab *editor, int delay)
 {
-    if (!editor)
-        return;
     m_stale.insert(editor);
-    if (m_enabled && editor == m_current)
+    if (m_enabled && m_columns->shownEditors().contains(editor))
         m_timer->start(delay);
 }
 
@@ -130,17 +158,21 @@ void LintController::stop()
 
 void LintController::run()
 {
-    stop();
-    EditorTab *editor = m_current;
+    EditorTab *editor = nextStale();
     if (!editor || !m_enabled)
         return;
+    if (m_process && m_running != editor)
+        return;   // l'autre colonne : onFinished enchaînera
+    stop();
+    m_running = editor;
     m_stale.remove(editor);
     const std::optional<LintTool::Id> tool = toolFor(editor);
     const QString program = tool ? LintTool::executable(*tool) : QString();
     if (program.isEmpty() || editor->length() > MaxTextSize) {
         editor->setProblems({});
-        m_error.clear();
+        m_errors.remove(editor);
         Q_EMIT updated();
+        runNext();
         return;
     }
     const QString path = editor->filePath();
@@ -177,18 +209,17 @@ void LintController::onFinished(QProcess *process, EditorTab *editor, LintTool::
     m_timeout->stop();
     m_process = nullptr;
     process->deleteLater();
-    // Texte changé entre-temps : une nouvelle analyse est déjà prévue.
+    runNext();   // l'autre colonne, ou le texte changé entre-temps
     if (!editor || m_stale.contains(editor))
         return;
     const std::optional<QList<LintProblem>> problems =
         process->error() == QProcess::FailedToStart ? std::nullopt : LintTool::parse(tool, process->readAllStandardOutput());
     // Échec (configuration illisible…) : les anciens repères ne valent plus rien.
     editor->setProblems(problems.value_or(QList<LintProblem>()));
-    m_error.clear();
+    m_errors.remove(editor);
     if (!problems) {
-        m_error = QString::fromUtf8(process->readAllStandardError()).trimmed().left(500);
-        if (m_error.isEmpty())
-            m_error = tr("%1 n'a pas donné de résultat").arg(LintTool::program(tool));
+        const QString error = QString::fromUtf8(process->readAllStandardError()).trimmed().left(500);
+        m_errors.insert(editor, error.isEmpty() ? tr("%1 n'a pas donné de résultat").arg(LintTool::program(tool)) : error);
     }
     Q_EMIT updated();
 }

@@ -22,6 +22,7 @@ Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xr
 - Snippets de Pulsar (préfixe puis Tab : `env`, `class`, `def`…, Tab entre les champs)
   et liste de complétion pendant la frappe (snippets et mots des onglets ouverts) ;
   snippets personnels dans `~/.config/inkwell/snippets.json`.
+- Deux fichiers côte à côte : clic droit dans l'arborescence, « Ouvrir à droite ».
 - Terminal intégré à droite des éditeurs (ctrl-shift-t), dans le dossier du projet.
 - Script Python ou Bash exécuté d'une touche (ctrl-shift-r), dans le terminal.
 - Fichiers surveillés : rechargés s'ils changent sur le disque, bandeau en cas de conflit.
@@ -152,6 +153,7 @@ palette de commandes (ctrl-shift-p) les montre aussi.
 | ctrl-shift-r | enregistrer et exécuter le script (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | onglet utilisé juste avant / parcours inverse |
 | ctrl-pagedown / ctrl-pageup | onglet suivant / précédent |
+| ctrl-k ctrl-left / ctrl-k ctrl-right | colonne de gauche / de droite |
 
 | Édition | |
 |---|---|

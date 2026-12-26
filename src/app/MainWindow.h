@@ -6,6 +6,7 @@
 #include "app/MessageTime.h"
 #include "editor/AppColor.h"
 
+#include <QHash>
 #include <QMainWindow>
 #include <QStringList>
 
@@ -26,6 +27,7 @@ class CommandPalette;
 class CommandRegistry;
 class Config;
 class EditorTab;
+class EditorColumns;
 class EditorTabs;
 class DiskChangeBar;
 class FileActions;
@@ -103,7 +105,9 @@ public:
     MemoryTrimmer *memoryTrimmer() const { return m_trimmer; }
     LintIndicator *lintIndicator() const { return m_lintIndicator; }
     NoticeBar *recoveryBar() const { return m_recoveryBar; }
-    EditorTabs *editorTabs() const { return m_tabs; }
+    // Onglets du code : colonne active, et les deux ensemble.
+    EditorTabs *editorTabs() const;
+    EditorColumns *editorColumns() const { return m_columns; }
     Config *config() const { return m_config; }
     CommandRegistry *commands() const { return m_commands; }
     KeymapManager *keymap() const { return m_keymap; }
@@ -266,6 +270,9 @@ private:
     void updateTitle();
     // linter:next-problem, linter:previous-problem : curseur et message.
     void goToProblem(int step);
+    // Colonne du code tout juste créée : aspect, mémoire, marge Git.
+    void setUpColumn(EditorTabs *tabs);
+    GitGutter *gitGutter() const;   // colonne active
     void saveSession();
     void openSessionFiles();
     // Crée config.json s'il manque, puis le relit (démarrage, enregistrement du fichier).
@@ -299,8 +306,9 @@ private:
     QWidget *m_treePanel;   // panneau de gauche : l'arbre et ses marges
     FileTree *m_fileTree;
     QWidget *m_editorArea;        // éditeurs et résultats, barre de recherche dessous
-    QSplitter *m_editorSplitter;  // onglets | pages de droite (une visible au plus)
-    EditorTabs *m_tabs;
+    QSplitter *m_editorSplitter;  // colonnes d'onglets | pages de droite (une visible au plus)
+    QSplitter *m_columnsSplitter; // une ou deux colonnes d'onglets
+    EditorColumns *m_columns;
     SearchResultsView *m_results;
     SidePages *m_sidePages;
     FindBar *m_findBar;
@@ -324,7 +332,7 @@ private:
     EditorStatus *m_editorStatus;
     MemoryTrimmer *m_trimmer;           // mémoire des onglets fermés rendue au système
     LintController *m_linter;
-    GitGutter *m_gitGutter;
+    QHash<EditorTabs *, GitGutter *> m_gitGutters;   // une par colonne
     QTimer *m_gitPulse;                 // relecture de l'état Git pendant une sortie du terminal
     QWidget *m_codeStatus;              // éléments de la barre d'état propres au code
     LintIndicator *m_lintIndicator;

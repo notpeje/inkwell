@@ -2,7 +2,7 @@
 
 #include "config/Config.h"
 #include "editor/EditorTab.h"
-#include "editor/EditorTabs.h"
+#include "editor/EditorColumns.h"
 #include "editor/Theme.h"
 #include "ui/MarkdownView.h"
 #include "ui/SidePages.h"
@@ -11,13 +11,15 @@
 #include <QSplitter>
 #include <QUrl>
 
-MarkdownPreview::MarkdownPreview(const Config *config, EditorTabs *tabs, SidePages *pages, QObject *parent)
+MarkdownPreview::MarkdownPreview(const Config *config, EditorColumns *columns, SidePages *pages, QObject *parent)
     : QObject(parent)
     , m_config(config)
-    , m_tabs(tabs)
+    , m_columns(columns)
     , m_pages(pages)
 {
-    connect(m_tabs, &EditorTabs::currentEditorChanged, this, &MarkdownPreview::follow);
+    connect(m_columns, &EditorColumns::currentEditorChanged, this, &MarkdownPreview::follow);
+    // Fichier montré fermé dans la colonne inactive : l'éditeur courant, lui, n'a pas changé.
+    connect(m_columns, &EditorColumns::shownEditorsChanged, this, [this] { follow(m_columns->currentEditor()); });
 }
 
 void MarkdownPreview::applyTheme(const Theme &theme)
@@ -36,7 +38,7 @@ MarkdownView *MarkdownPreview::ensureView()
     connect(m_view, &MarkdownView::closeRequested, this, &MarkdownPreview::close);
     connect(m_view, &MarkdownView::message, this,
             [this](const QString &text) { Q_EMIT message(text, MessageTime::Normal); });
-    connect(m_view, &MarkdownView::openRequested, this, [this](const QString &path) { m_tabs->openFile(path); });
+    connect(m_view, &MarkdownView::openRequested, this, [this](const QString &path) { m_columns->openFile(path); });
     connect(m_view, &MarkdownView::externalRequested, this, [](const QUrl &url) { QDesktopServices::openUrl(url); });
     return m_view;
 }
@@ -47,7 +49,7 @@ void MarkdownPreview::toggle()
         close();
         return;
     }
-    EditorTab *editor = m_tabs->currentEditor();
+    EditorTab *editor = m_columns->currentEditor();
     if (!MarkdownView::supports(editor)) {
         Q_EMIT message(tr("L'onglet courant n'est pas du Markdown"), MessageTime::Short);
         return;
@@ -71,6 +73,6 @@ void MarkdownPreview::follow(EditorTab *current)
         return;
     if (MarkdownView::supports(current))
         m_view->setEditor(current, m_projectDir);
-    else if (!m_tabs->editors().contains(m_view->editor()))
+    else if (!m_columns->editors().contains(m_view->editor()))
         close();
 }

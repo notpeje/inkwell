@@ -8,6 +8,7 @@
 #include "app/SessionStore.h"
 #include "config/Config.h"
 #include "editor/EditorTab.h"
+#include "editor/EditorColumns.h"
 #include "editor/EditorTabs.h"
 #include "ui/NoticeBar.h"
 
@@ -59,10 +60,64 @@ private Q_SLOTS:
         QCOMPARE(store.session(QStringLiteral("/p/a")), a);
         QVERIFY(store.session(QStringLiteral("/inconnu")).files.isEmpty());
         QVERIFY(!(QFile::permissions(store.path()) & (QFile::ReadGroup | QFile::ReadOther)));
+        SessionStore::Session two{QStringLiteral("/p/c"), {{QStringLiteral("/p/c/x.py"), 0, 0}, {QStringLiteral("/p/c/y.py"), 1, 2, true}}, 1, 0};
+        QVERIFY(store.save(two));
+        QCOMPARE(store.last(), two);
+        // Format d'avant les colonnes : tout à gauche.
+        writeFile(store.path(), R"({"sessions": [{"project": "/p/d", "current": 0, "files": [{"path": "/p/d/x", "line": 1, "column": 0}]}]})");
+        QCOMPARE(store.last(), (SessionStore::Session{QStringLiteral("/p/d"), {{QStringLiteral("/p/d/x"), 1, 0, false}}, 0, -1}));
         writeFile(store.path(), "{abîmé");
         QVERIFY(store.last().project.isEmpty());
         QVERIFY(store.save(a));
         QCOMPARE(store.last(), a);
+    }
+
+    void fenetreRouvreSesColonnes()
+    {
+        QTemporaryDir tmp;
+        const QString config = tmp.filePath(QStringLiteral("config.json"));
+        const QString project = tmp.filePath(QStringLiteral("projet"));
+        QVERIFY(QDir().mkpath(project));
+        QStringList files;
+        for (const char *name : {"a", "b", "c", "d"}) {
+            files << project + QLatin1Char('/') + QLatin1String(name);
+            writeFile(files.last(), "un\ndeux\n");
+        }
+        {
+            MainWindow window(config);
+            window.restoreSession(project);
+            window.openFile(files.at(0));
+            window.openFile(files.at(1));
+            EditorColumns *columns = window.editorColumns();
+            columns->openBeside(files.at(2));
+            columns->openBeside(files.at(3));
+            columns->show(columns->findEditor(files.at(2)));
+            columns->show(columns->findEditor(files.at(0)));   // active : la gauche
+            QVERIFY(window.close());
+        }
+        const auto names = [](const EditorTabs *tabs) {
+            QStringList list;
+            for (const EditorTab *e : tabs->editors())
+                list << e->displayName();
+            return list.join(QLatin1Char(' '));
+        };
+        {
+            MainWindow window(config);
+            window.restoreSession(project);
+            EditorColumns *columns = window.editorColumns();
+            QVERIFY(columns->right());
+            QCOMPARE(names(columns->left()), QStringLiteral("a b"));
+            QCOMPARE(names(columns->right()), QStringLiteral("c d"));
+            QCOMPARE(columns->active(), columns->left());
+            QCOMPARE(columns->left()->currentEditor()->displayName(), QStringLiteral("a"));
+            QCOMPARE(columns->right()->currentEditor()->displayName(), QStringLiteral("c"));
+        }
+        // Fichiers de gauche disparus : une seule colonne.
+        QVERIFY(QFile::remove(files.at(0)) && QFile::remove(files.at(1)));
+        MainWindow window(config);
+        window.restoreSession(project);
+        QVERIFY(!window.editorColumns()->right());
+        QCOMPARE(names(window.editorColumns()->left()), QStringLiteral("c d"));
     }
 
     void fenetreRouvreSesOnglets()
@@ -121,7 +176,8 @@ private Q_SLOTS:
         writeFile(path, "caf\xe9\n");
         {
             EditorTabs tabs;
-            BackupStore store(state, &tabs);
+            EditorColumns columns{&tabs};
+            BackupStore store(state, &columns);
             tabs.openFile(path)->insertAt(QStringLiteral("mon "), 0, 0);
             tabs.newFile()->setText(QStringLiteral("brouillon"));
             store.flush();
@@ -130,18 +186,21 @@ private Q_SLOTS:
 
             // Fenêtre vivante : une autre ne lui prend rien.
             EditorTabs others;
-            BackupStore other(state, &others);
+            EditorColumns otherColumns(&others);
+            BackupStore other(state, &otherColumns);
             QVERIFY(other.findOrphans().isEmpty());
         }   // détruite sans finish() : comme un plantage
         QCOMPARE(readFile(path), QByteArray("caf\xe9\n"));
         {
             // Vues puis laissées de côté : reproposées ensuite.
             EditorTabs tabs;
-            BackupStore store(state, &tabs);
+            EditorColumns columns{&tabs};
+            BackupStore store(state, &columns);
             QCOMPARE(store.findOrphans().size(), 2);
         }
         EditorTabs tabs;
-        BackupStore store(state, &tabs);
+        EditorColumns columns{&tabs};
+        BackupStore store(state, &columns);
         QCOMPARE(store.findOrphans().size(), 2);
         QCOMPARE(store.restoreOrphans(), 2);
         QCOMPARE(tabs.count(), 2);
@@ -166,13 +225,15 @@ private Q_SLOTS:
         writeFile(path, "un\n");
         {
             EditorTabs tabs;
-            BackupStore store(state, &tabs);
+            EditorColumns columns{&tabs};
+            BackupStore store(state, &columns);
             tabs.openFile(path)->setText(QStringLiteral("moi\n"));
             store.flush();
         }
         writeFile(path, "autre\n");
         EditorTabs tabs;
-        BackupStore store(state, &tabs);
+        EditorColumns columns{&tabs};
+        BackupStore store(state, &columns);
         store.findOrphans();
         store.restoreOrphans();
         QCOMPARE(tabs.currentEditor()->text(), QStringLiteral("moi\n"));
@@ -187,7 +248,8 @@ private Q_SLOTS:
         const QString path = tmp.filePath(QStringLiteral("a.txt"));
         writeFile(path, "un\n");
         EditorTabs tabs;
-        BackupStore store(state, &tabs);
+        EditorColumns columns{&tabs};
+        BackupStore store(state, &columns);
         EditorTab *e = tabs.openFile(path);
         store.flush();
         QVERIFY(store.dir().isEmpty());   // rien de modifié : rien sur le disque
@@ -211,7 +273,8 @@ private Q_SLOTS:
         }
         {
             EditorTabs tabs;
-            BackupStore store(state, &tabs);   // détruite sans finish() : fenêtre morte
+            EditorColumns columns{&tabs};
+            BackupStore store(state, &columns);   // détruite sans finish() : fenêtre morte
             tabs.newFile()->setText(QStringLiteral("perdu ?"));
             store.flush();
         }
@@ -231,7 +294,8 @@ private Q_SLOTS:
     {
         QTemporaryDir state;
         EditorTabs tabs;
-        BackupStore store(state.path(), &tabs);
+        EditorColumns columns{&tabs};
+        BackupStore store(state.path(), &columns);
         EditorTab *editor = tabs.newFile();
         editor->setText(QStringLiteral("travail"));
         store.flush();

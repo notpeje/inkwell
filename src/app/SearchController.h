@@ -22,7 +22,7 @@
 #include <functional>
 
 class EditorTab;
-class EditorTabs;
+class EditorColumns;
 class FindBar;
 class SearchResultsView;
 
@@ -35,7 +35,7 @@ public:
     // Confirmation avant de remplacer dans les fichiers ; remplaçable pour les tests.
     using ReplaceConfirm = std::function<bool(int hits, int files)>;
 
-    SearchController(FindBar *bar, SearchResultsView *view, EditorTabs *tabs, QObject *parent = nullptr);
+    SearchController(FindBar *bar, SearchResultsView *view, EditorColumns *columns, QObject *parent = nullptr);
 
     // Fins de nom où ne pas chercher ni remplacer (dessins du cahier).
     void setSkippedSuffixes(const QStringList &suffixes) { m_skippedSuffixes = suffixes; }
@@ -87,7 +87,7 @@ private:
 
     FindBar *m_bar;              // non propriétaire (enfants de la fenêtre)
     SearchResultsView *m_view;
-    EditorTabs *m_tabs;
+    EditorColumns *m_columns;
     FileSearch *m_search;        // enfant Qt
     Mode m_mode = Mode::None;
     QString m_folderTitle;       // nom du dossier de la dernière recherche

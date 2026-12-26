@@ -17,7 +17,7 @@
 
 class DiskChangeBar;
 class EditorTab;
-class EditorTabs;
+class EditorColumns;
 class FileWatcher;
 
 class FileSyncController : public QObject
@@ -25,7 +25,7 @@ class FileSyncController : public QObject
     Q_OBJECT
 
 public:
-    FileSyncController(EditorTabs *tabs, DiskChangeBar *bar, QObject *parent = nullptr);
+    FileSyncController(EditorColumns *columns, DiskChangeBar *bar, QObject *parent = nullptr);
 
     FileWatcher *watcher() const { return m_watcher; }
 
@@ -50,7 +50,7 @@ private:
     void onFileRemoved(const QString &path);
     void onFileRestored(const QString &path);
 
-    EditorTabs *m_tabs;
+    EditorColumns *m_columns;
     DiskChangeBar *m_bar;
     FileWatcher *m_watcher;   // enfant Qt
     QHash<QObject *, QString> m_paths;   // éditeur suivi → chemin surveillé

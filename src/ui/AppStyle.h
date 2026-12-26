@@ -23,6 +23,8 @@ public:
     static void setAiry(QWidget *view);
     // Place laissée à gauche des onglets d'un QTabWidget (px).
     static void setTabInset(QWidget *tabs, int inset);
+    // Onglet courant atténué : barre d'une colonne qui n'est pas active.
+    static void setTabsDimmed(QWidget *tabBar, bool dimmed);
     // Mélange de deux couleurs ; ratio : part de over.
     static QColor blend(const QColor &under, const QColor &over, qreal ratio);
 

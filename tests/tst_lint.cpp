@@ -2,6 +2,7 @@
 // LintController avec de faux linters (scripts) ; les vrais, s'ils sont installés.
 
 #include "editor/EditorTab.h"
+#include "editor/EditorColumns.h"
 #include "editor/EditorTabs.h"
 #include "lint/LintController.h"
 #include "lint/LintTool.h"
@@ -10,6 +11,7 @@
 #include <QDir>
 #include <QFile>
 #include <QSignalSpy>
+#include <QSplitter>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -123,7 +125,8 @@ private Q_SLOTS:
                                         "\"end_location\":{\"row\":1,\"column\":4},\"message\":\"x\"}]'; exit 1; else echo '[]'; fi\n", true);
         qputenv("PATH", tmp.path().toUtf8());
         EditorTabs tabs;
-        LintController linter(&tabs);
+        EditorColumns columns{&tabs};
+        LintController linter(&columns);
         LintIndicator indicator;
         connect(&linter, &LintController::updated, &indicator,
                 [&] { indicator.show(linter.toolName(), linter.error(), tabs.currentEditor()); });
@@ -149,6 +152,39 @@ private Q_SLOTS:
         QCOMPARE(e->problems().size(), 0);
     }
 
+    // Les deux colonnes sont analysées, chacune avec son échec éventuel.
+    void deuxColonnes()
+    {
+        QTemporaryDir tmp;
+        writeFile(tmp.filePath("ruff"), "#!/bin/sh\nt=$(/bin/cat)\ncase \"$t\" in *panne*) echo rate >&2; exit 2;; *nom*) "
+                                        "echo '[{\"code\":\"F821\",\"location\":{\"row\":1,\"column\":1},"
+                                        "\"end_location\":{\"row\":1,\"column\":4},\"message\":\"x\"}]'; exit 1;; *) echo '[]';; esac\n", true);
+        qputenv("PATH", tmp.path().toUtf8());
+        writeFile(tmp.filePath("a.py"), "nom\n");
+        writeFile(tmp.filePath("b.py"), "nom\n");
+        QSplitter splitter;
+        EditorColumns columns(&splitter);
+        LintController linter(&columns);
+        EditorTab *a = columns.openFile(tmp.filePath("a.py"));
+        EditorTab *b = columns.openBeside(tmp.filePath("b.py"));
+        QTRY_COMPARE(a->problems().size(), 1);
+        QTRY_COMPARE(b->problems().size(), 1);
+        // Colonne inactive modifiée (remplacement dans le projet, disque).
+        a->setText(QStringLiteral("x = 1\n"));
+        QTRY_COMPARE(a->problems().size(), 0);
+        a->setText(QStringLiteral("panne\n"));
+        QTest::qWait(LintController::TypingDelay + 300);
+        QVERIFY(linter.error().isEmpty());
+        columns.show(a);
+        QTRY_COMPARE(linter.error(), QStringLiteral("rate"));
+        // Déplacé : toujours suivi.
+        columns.openFile(tmp.filePath("a.py"));
+        columns.openBeside(tmp.filePath("b.py"));
+        QVERIFY(!columns.right());
+        b->setText(QStringLiteral("x = 1\n"));
+        QTRY_COMPARE(b->problems().size(), 0);
+    }
+
     void linterAbsentOuEnEchec()
     {
         QTemporaryDir tmp;
@@ -159,7 +195,8 @@ private Q_SLOTS:
         // Un programme du projet n'est jamais lancé.
         writeFile(tmp.filePath("temoin"), {});
         EditorTabs tabs;
-        LintController linter(&tabs);
+        EditorColumns columns{&tabs};
+        LintController linter(&columns);
         tabs.openFile(path);
         QTest::qWait(100);
         QVERIFY(linter.toolName().isEmpty());
@@ -174,7 +211,8 @@ private Q_SLOTS:
     {
         QTemporaryDir tmp;
         EditorTabs tabs;
-        LintController linter(&tabs);
+        EditorColumns columns{&tabs};
+        LintController linter(&columns);
         if (LintTool::executable(LintTool::Id::Ruff).isEmpty() || LintTool::executable(LintTool::Id::ShellCheck).isEmpty())
             QSKIP("ruff ou shellcheck absent");
         writeFile(tmp.filePath("a.py"), "import os\nx = \"é\" + nom\n");

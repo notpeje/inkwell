@@ -77,6 +77,7 @@ add_library(inkwell_core STATIC
     src/editor/Autocomplete.cpp src/editor/Autocomplete.h
     src/editor/EditorAccessibility.cpp  src/editor/EditorAccessibility.h
     src/editor/EditorTab.cpp    src/editor/EditorTab.h
+    src/editor/EditorColumns.cpp src/editor/EditorColumns.h
     src/editor/EditorTabs.cpp   src/editor/EditorTabs.h
     src/editor/CodeHighlighter.cpp src/editor/CodeHighlighter.h
     src/editor/LexerFactory.cpp src/editor/LexerFactory.h

@@ -5,6 +5,7 @@ Une idée attend 48 h et doit avoir manqué trois fois avant d'être cadrée (`/
 
 ## Agacements
 <!-- - AAAA-MM-JJ — ce qui gêne, et en faisant quoi -->
+- 2026-12-26 — Pas de « Split Right » comme dans Pulsar : impossible de voir deux fichiers côte à côte.
 
 ## Idées
 <!-- - AAAA-MM-JJ, AAAA-MM-JJ — l'idée, en une ligne -->

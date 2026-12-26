@@ -1,7 +1,7 @@
 #include "app/BackupStore.h"
 
 #include "editor/EditorTab.h"
-#include "editor/EditorTabs.h"
+#include "editor/EditorColumns.h"
 #include "project/FileWatcher.h"
 
 #include <QDir>
@@ -28,18 +28,18 @@ std::unique_ptr<QLockFile> lockFor(const QString &dir)
 
 } // namespace
 
-BackupStore::BackupStore(const QString &stateDir, EditorTabs *tabs, QObject *parent, const QString &onlyIn)
+BackupStore::BackupStore(const QString &stateDir, EditorColumns *columns, QObject *parent, const QString &onlyIn)
     : QObject(parent)
     , m_root(stateDir + QStringLiteral("/backups"))
     , m_onlyIn(onlyIn)
-    , m_tabs(tabs)
+    , m_columns(columns)
     , m_timer(new QTimer(this))
 {
     m_timer->setSingleShot(true);
     m_timer->setInterval(Delay);
     connect(m_timer, &QTimer::timeout, this, &BackupStore::flush);
-    connect(tabs, &EditorTabs::editorOpened, this, &BackupStore::track);
-    for (EditorTab *e : tabs->editors())
+    connect(columns, &EditorColumns::editorOpened, this, &BackupStore::track);
+    for (EditorTab *e : columns->editors())
         track(e);
 }
 
@@ -217,7 +217,7 @@ int BackupStore::restoreOrphans()
     const QList<Backup> backups = m_orphans;
     for (const Backup &b : backups) {
         const QByteArray disk = hashOf(b.path);
-        EditorTab *editor = m_tabs->openRecovered(b.path, b.text, b.encoding);
+        EditorTab *editor = m_columns->openRecovered(b.path, b.text, b.encoding);
         // Le fichier a changé depuis la copie : le bandeau habituel laisse choisir.
         if (!editor->isUntitled() && !disk.isEmpty() && disk != b.diskHash)
             editor->setDiskState(EditorTab::DiskState::Changed);

@@ -20,6 +20,7 @@
 #include "config/Language.h"
 #include "editor/Autocomplete.h"
 #include "editor/EditorTab.h"
+#include "editor/EditorColumns.h"
 #include "editor/EditorTabs.h"
 #include "editor/LineOps.h"
 #include "editor/MultiCursor.h"
@@ -112,24 +113,24 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_fileTree(new FileTree(m_treePanel))
     , m_editorArea(new QWidget(m_splitter))
     , m_editorSplitter(new QSplitter(Qt::Horizontal, m_editorArea))
-    , m_tabs(new EditorTabs(m_editorSplitter))
+    , m_columnsSplitter(new QSplitter(Qt::Horizontal, m_editorSplitter))
+    , m_columns(new EditorColumns(m_columnsSplitter, this))
     , m_results(new SearchResultsView(m_editorSplitter))
     , m_sidePages(new SidePages(m_editorSplitter, this))
     , m_findBar(new FindBar(m_editorArea))
-    , m_search(new SearchController(m_findBar, m_results, m_tabs, this))
+    , m_search(new SearchController(m_findBar, m_results, m_columns, this))
     , m_diskBar(new DiskChangeBar(m_editorArea))
-    , m_fileSync(new FileSyncController(m_tabs, m_diskBar, this))
+    , m_fileSync(new FileSyncController(m_columns, m_diskBar, this))
     , m_recoveryBar(new NoticeBar(m_editorArea))
     , m_notebookBar(new NoticeBar(m_editorArea))
-    , m_backups(new BackupStore(stateDir(configPath), m_tabs, this))
+    , m_backups(new BackupStore(stateDir(configPath), m_columns, this))
     , m_sessions(std::make_unique<SessionStore>(stateDir(configPath)))
     , m_sessionTimer(new QTimer(this))
     , m_index(new ProjectIndex(this))
-    , m_fileActions(new FileActions(m_tabs, this))
+    , m_fileActions(new FileActions(m_columns, this))
     , m_editorStatus(new EditorStatus(statusBar(), this))
     , m_trimmer(new MemoryTrimmer(this))
-    , m_linter(new LintController(m_tabs, this))
-    , m_gitGutter(new GitGutter(m_tabs, this))
+    , m_linter(new LintController(m_columns, this))
     , m_gitPulse(new QTimer(this))
     , m_codeStatus(new QWidget(statusBar()))
     , m_lintIndicator(new LintIndicator(m_codeStatus))
@@ -137,8 +138,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_themeIndicator(new ThemeIndicator(m_codeStatus))
     , m_colorIndicator(new AppColorIndicator(statusBar()))
     , m_gitPages(new GitPages(m_config, m_sidePages, this))
-    , m_terminalPage(new TerminalPage(m_config, m_keymap, m_tabs, m_sidePages, this))
-    , m_markdownPreview(new MarkdownPreview(m_config, m_tabs, m_sidePages, this))
+    , m_terminalPage(new TerminalPage(m_config, m_keymap, m_columns, m_sidePages, this))
+    , m_markdownPreview(new MarkdownPreview(m_config, m_columns, m_sidePages, this))
     , m_ai(new AiClient(this))
     , m_aiActions(new AiActions(m_config, m_ai, m_sidePages, this))
     , m_aiIndicator(new AiIndicator(m_ai, m_codeStatus))
@@ -146,11 +147,13 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_settingsWatcher(new FileWatcher(this))
     , m_notebookHost(new NotebookHost(m_config, m_mainMenu.get(), m_spaces, this))
 {
-    m_tabs->setSnippetLibrary(m_snippets.get());
-    m_trimmer->watch(m_tabs);
-    // Côté droit : les onglets et, à leur droite, la page de résultats (cachée tant
+    m_columns->setSnippetLibrary(m_snippets.get());
+    setUpColumn(m_columns->left());
+    connect(m_columns, &EditorColumns::columnAdded, this, &MainWindow::setUpColumn);
+    m_columnsSplitter->setChildrenCollapsible(false);
+    // Côté droit : les colonnes d'onglets et, à leur droite, la page de résultats (cachée tant
     // qu'il n'y a rien à montrer) ; la barre de recherche dessous.
-    m_editorSplitter->addWidget(m_tabs);
+    m_editorSplitter->addWidget(m_columnsSplitter);
     m_editorSplitter->setStretchFactor(0, 3);
     m_editorSplitter->setChildrenCollapsible(false);
     m_sidePages->add(m_results, QPalette::Base, [this] { m_search->closeResults(); });   // arrête aussi la recherche
@@ -186,11 +189,10 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     m_splitter->setSizes({250, 950});
     m_splitter->setChildrenCollapsible(false);
     // Panneaux flottants, séparés par le fond de la fenêtre.
-    for (QSplitter *splitter : {m_splitter, m_editorSplitter})
+    for (QSplitter *splitter : {m_splitter, m_editorSplitter, m_columnsSplitter})
         splitter->setHandleWidth(RoundedPanel::Gap);
     m_splitter->setContentsMargins(RoundedPanel::Gap, RoundedPanel::Gap, RoundedPanel::Gap, 0);
     RoundedPanel::install(m_treePanel);
-    RoundedPanel::install(m_tabs, QPalette::AlternateBase);   // fond de l'éditeur
     RoundedPanel::install(m_findBar);
     RoundedPanel::install(m_diskBar, QPalette::NoRole);
     RoundedPanel::install(m_recoveryBar, QPalette::NoRole);
@@ -221,12 +223,14 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     });
 
     // Arbre caché (aucun projet, ctrl-\\) : le bouton ☰ passe à gauche des onglets.
-    m_tabsMenuButton = new MenuButton(m_mainMenu.get(), m_tabs);
+    m_tabsMenuButton = new MenuButton(m_mainMenu.get(), m_columns->left());
     setTreeVisible(false);
     qApp->installEventFilter(this);
     connect(m_fileTree, &FileTree::fileActivated, this, &MainWindow::openFile);
-    connect(m_tabs, &EditorTabs::currentEditorChanged, this, &MainWindow::updateTitle);
-    connect(m_tabs, &EditorTabs::currentEditorChanged, m_findBar,
+    m_fileTree->setBesideOffered([this](const QString &path) { return m_columns->isOnRight(path); });
+    connect(m_fileTree, &FileTree::openBesideRequested, m_columns, &EditorColumns::openBeside);
+    connect(m_columns, &EditorColumns::currentEditorChanged, this, &MainWindow::updateTitle);
+    connect(m_columns, &EditorColumns::currentEditorChanged, m_findBar,
             [this](EditorTab *editor) { m_findBar->setEditor(editor); });
     connect(m_findBar, &FindBar::message, this, [this](const QString &text) { flash(text, MessageTime::Short); });
     connect(m_search, &SearchController::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
@@ -249,13 +253,13 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
         if (!m_gitPulse->isActive())
             m_gitPulse->start();
     });
-    connect(m_tabs, &EditorTabs::errorOccurred, this, &MainWindow::showError);
+    connect(m_columns, &EditorColumns::errorOccurred, this, &MainWindow::showError);
     connect(m_fileSync, &FileSyncController::errorOccurred, this, &MainWindow::showError);
     connect(m_fileSync, &FileSyncController::message, this, [this](const QString &text) { flash(text, MessageTime::Normal); });
-    connect(m_tabs, &EditorTabs::fileSaved, this, &MainWindow::onFileSaved);
+    connect(m_columns, &EditorColumns::fileSaved, this, &MainWindow::onFileSaved);
     connect(m_config, &Config::changed, this, &MainWindow::applyConfig);
     connect(m_keymap, &KeymapManager::shortcutsApplied, this, [this] {
-        m_tabs->setReservedKeys(m_keymap->allShortcuts());
+        m_columns->setReservedKeys(m_keymap->allShortcuts());
         if (notebook())
             notebook()->setReservedKeys(m_keymap->allShortcuts());
         if (m_agentSpace)
@@ -267,8 +271,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     m_sessionTimer->setSingleShot(true);
     m_sessionTimer->setInterval(1000);
     connect(m_sessionTimer, &QTimer::timeout, this, &MainWindow::saveSession);
-    connect(m_tabs, &EditorTabs::currentEditorChanged, m_sessionTimer, qOverload<>(&QTimer::start));
-    connect(m_tabs, &EditorTabs::editorOpened, m_sessionTimer, [this](EditorTab *editor) {
+    connect(m_columns, &EditorColumns::shownEditorsChanged, m_sessionTimer, qOverload<>(&QTimer::start));
+    connect(m_columns, &EditorColumns::editorOpened, m_sessionTimer, [this](EditorTab *editor) {
         connect(editor, &QObject::destroyed, m_sessionTimer, qOverload<>(&QTimer::start));
     });
 
@@ -283,7 +287,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     codeStatus->setContentsMargins(0, 0, 0, 0);
     codeStatus->addWidget(m_lintIndicator);
     connect(m_linter, &LintController::updated, this, [this] {
-        m_lintIndicator->show(m_linter->toolName(), m_linter->error(), m_tabs->currentEditor());
+        m_lintIndicator->show(m_linter->toolName(), m_linter->error(), m_columns->currentEditor());
     });
     connect(m_lintIndicator, &StatusItem::clicked, this, [this] { goToProblem(1); });
     codeStatus->addWidget(m_aiIndicator);
@@ -300,13 +304,13 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     version->setText(QStringLiteral("v" IK_VERSION));
     version->setToolTip(tr("Version d'Inkwell"));
     statusBar()->addPermanentWidget(version);
-    connect(m_tabs, &EditorTabs::currentEditorChanged, this, [this](EditorTab *editor) {
+    connect(m_columns, &EditorColumns::currentEditorChanged, this, [this](EditorTab *editor) {
         if (inCode())
             m_editorStatus->setEditor(editor);
     });
     connect(m_editorStatus, &EditorStatus::languageClicked, this, &MainWindow::toggleLanguageSelector);
     connect(m_gitIndicator, &StatusItem::clicked, this, &MainWindow::toggleBranchSelector);
-    connect(m_tabs, &EditorTabs::fileSaved, this, [this] {
+    connect(m_columns, &EditorColumns::fileSaved, this, [this] {
         if (m_git)
             m_git->refresh();
     });
@@ -328,9 +332,32 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
 MainWindow::~MainWindow()
 {
     // En se défaisant, les enfants émettent encore (requête à l'IA interrompue, onglets) : nos
-    // slots ne doivent plus servir.
-    for (const QObject *child : findChildren<QObject *>())
+    // slots ne doivent plus servir, ni les colonnes suivre des onglets à moitié détruits.
+    for (const QObject *child : findChildren<QObject *>()) {
         child->disconnect(this);
+        child->disconnect(m_columns);
+    }
+    qApp->disconnect(m_columns);
+}
+
+EditorTabs *MainWindow::editorTabs() const
+{
+    return m_columns->active();
+}
+
+GitGutter *MainWindow::gitGutter() const
+{
+    return m_gitGutters.value(m_columns->active());
+}
+
+void MainWindow::setUpColumn(EditorTabs *tabs)
+{
+    RoundedPanel::install(tabs, QPalette::AlternateBase);   // fond de l'éditeur
+    m_trimmer->watch(tabs);
+    auto *gutter = new GitGutter(tabs, this);
+    if (m_git)
+        gutter->setRepository(m_git);
+    m_gitGutters.insert(tabs, gutter);
 }
 
 const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
@@ -393,7 +420,8 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("git:graph"), QStringLiteral("git:switch-branch"),
           QStringLiteral("-"), QStringLiteral("pane:show-next-item"),
           QStringLiteral("pane:show-previous-item"), QStringLiteral("pane:show-next-recently-used-item"),
-          QStringLiteral("pane:show-previous-recently-used-item")}},
+          QStringLiteral("pane:show-previous-recently-used-item"), QStringLiteral("window:focus-pane-on-left"),
+          QStringLiteral("window:focus-pane-on-right")}},
     };
     return layout;
 }
@@ -402,7 +430,7 @@ QString MainWindow::currentFolder() const
 {
     if (!m_projectDir.isEmpty())
         return m_projectDir;
-    EditorTab *editor = m_tabs->currentEditor();
+    EditorTab *editor = m_columns->currentEditor();
     return editor && !editor->isUntitled() ? QFileInfo(editor->filePath()).absolutePath() : QString();
 }
 
@@ -450,7 +478,7 @@ void MainWindow::registerFileCommands()
             activeTabs()->save(activeTabs()->currentEditor());
     });
     c->add(QStringLiteral("core:save-as"), tr("Enregistrer sous…"),
-           [this] { m_tabs->saveAs(m_tabs->currentEditor()); });
+           [this] { m_columns->active()->saveAs(m_columns->currentEditor()); });
     c->add(QStringLiteral("core:close"), tr("Fermer l'onglet"), [this] {
         if (inNotebook() && notebook()->isTableShown())
             notebook()->closeTable();
@@ -526,7 +554,7 @@ void MainWindow::registerEditCommands()
 
 void MainWindow::goToProblem(int step)
 {
-    EditorTab *editor = m_tabs->currentEditor();
+    EditorTab *editor = m_columns->currentEditor();
     if (!editor)
         return;
     if (const LintProblem *p = editor->goToProblem(step)) {
@@ -648,11 +676,11 @@ void MainWindow::registerViewCommands()
     c->add(QStringLiteral("git:changes"), tr("Relire et commiter les changements"),
            [this] { m_gitPages->toggleChanges(); });
     c->add(QStringLiteral("git-diff:move-to-next-diff"), tr("Changement Git suivant"), [this] {
-        if (!m_gitGutter->goToChange(1))
+        if (!gitGutter()->goToChange(1))
             flash(tr("Aucun changement Git dans ce fichier"), MessageTime::Short);
     });
     c->add(QStringLiteral("git-diff:move-to-previous-diff"), tr("Changement Git précédent"), [this] {
-        if (!m_gitGutter->goToChange(-1))
+        if (!gitGutter()->goToChange(-1))
             flash(tr("Aucun changement Git dans ce fichier"), MessageTime::Short);
     });
     c->add(QStringLiteral("git-diff:revert-hunk"), tr("Annuler le bloc modifié"), [this] { revertHunk(); });
@@ -668,6 +696,8 @@ void MainWindow::registerViewCommands()
            [this] { activeTabs()->showNextRecentTab(); });
     c->add(QStringLiteral("pane:show-previous-recently-used-item"), tr("Onglet utilisé après"),
            [this] { activeTabs()->showPreviousRecentTab(); });
+    c->add(QStringLiteral("window:focus-pane-on-left"), tr("Aller à la colonne de gauche"), [this] { m_columns->focusLeft(); });
+    c->add(QStringLiteral("window:focus-pane-on-right"), tr("Aller à la colonne de droite"), [this] { m_columns->focusRight(); });
 }
 
 void MainWindow::registerAiCommands()
@@ -675,13 +705,13 @@ void MainWindow::registerAiCommands()
     CommandRegistry *c = m_commands;
     const QList<QAction *> actions = {
         c->add(QStringLiteral("ai:comment-selection"), tr("IA : commenter"),
-               [this] { m_aiActions->comment(m_tabs->currentEditor()); }),
+               [this] { m_aiActions->comment(m_columns->currentEditor()); }),
         c->add(QStringLiteral("ai:explain-selection"), tr("IA : expliquer"),
-               [this] { m_aiActions->review(m_tabs->currentEditor(), AiReviewer::Task::Explain); }),
+               [this] { m_aiActions->review(m_columns->currentEditor(), AiReviewer::Task::Explain); }),
         c->add(QStringLiteral("ai:check-selection"), tr("IA : vérifier"),
-               [this] { m_aiActions->review(m_tabs->currentEditor(), AiReviewer::Task::Check); }),
+               [this] { m_aiActions->review(m_columns->currentEditor(), AiReviewer::Task::Check); }),
     };
-    m_tabs->setContextActions(actions);
+    m_columns->setContextActions(actions);
     // Une requête à la fois : commandes IA grisées pendant qu'elle court.
     connect(m_ai, &AiClient::busyChanged, this, &MainWindow::updateCommandStates);
 }
@@ -706,7 +736,7 @@ void MainWindow::openProject(const QString &dir)
     setTreeVisible(true);
     m_projectName->setText(QFileInfo(m_projectDir).fileName());
     m_projectName->setToolTip(ToolTip::plain(m_projectDir));
-    m_tabs->setDefaultDir(m_projectDir);
+    m_columns->setDefaultDir(m_projectDir);
     m_index->setRoot(m_projectDir);   // parcouru au premier ctrl-p
     if (inCode())
         m_editorStatus->setProjectDir(m_projectDir);
@@ -715,7 +745,8 @@ void MainWindow::openProject(const QString &dir)
         m_git = new GitRepository(this);
         m_gitIndicator->setRepository(m_git);
         m_fileTree->setGitRepository(m_git);
-        m_gitGutter->setRepository(m_git);
+        for (GitGutter *gutter : std::as_const(m_gitGutters))
+            gutter->setRepository(m_git);
         m_gitPages->setRepository(m_git);
     }
     QTimer::singleShot(0, m_git, [git = m_git, dir = m_projectDir] { git->setRoot(dir); });
@@ -726,12 +757,12 @@ void MainWindow::openProject(const QString &dir)
 
 void MainWindow::openFile(const QString &path)
 {
-    m_tabs->openFile(path);
+    m_columns->openFile(path);
 }
 
 void MainWindow::openFileAt(const QString &path, const std::pair<int, int> &position)
 {
-    EditorTab *editor = m_tabs->openFile(path);
+    EditorTab *editor = m_columns->openFile(path);
     if (editor && position.first > 0)
         editor->goTo(position.first - 1, position.second - 1);
 }
@@ -759,7 +790,7 @@ void MainWindow::connectFileActions()
 void MainWindow::closeEvent(QCloseEvent *event)
 {
     m_notebookHost->checkHeld();
-    if (!m_tabs->confirmCloseAll()) {
+    if (!m_columns->confirmCloseAll()) {
         event->ignore();
         return;
     }
@@ -797,19 +828,26 @@ void MainWindow::openSessionFiles()
 {
     const SessionStore::Session session = m_sessions->session(m_projectDir);
     EditorTab *current = nullptr;
+    EditorTab *other = nullptr;
+    bool leftOpened = false;   // sinon (fichiers supprimés depuis), tout tient en une colonne
     for (qsizetype i = 0; i < session.files.size(); ++i) {
         const SessionStore::File &file = session.files.at(i);
         if (!QFileInfo(file.path).isFile())
             continue;   // supprimé depuis
-        EditorTab *editor = m_tabs->openFile(file.path);
+        EditorTab *editor = file.right && leftOpened ? m_columns->openBeside(file.path) : m_columns->openFile(file.path);
         if (!editor)
             continue;
+        leftOpened = leftOpened || !file.right;
         editor->goTo(file.line, file.column);
         if (i == session.current)
             current = editor;
+        else if (i == session.other)
+            other = editor;
     }
-    if (current)
-        m_tabs->setCurrentWidget(current);
+    for (EditorTab *editor : {other, current}) {
+        if (editor)
+            m_columns->show(editor);
+    }
 }
 
 void MainWindow::saveSession()
@@ -818,15 +856,16 @@ void MainWindow::saveSession()
         return;
     SessionStore::Session session;
     session.project = m_projectDir;
-    for (EditorTab *editor : m_tabs->editors()) {
+    for (EditorTab *editor : m_columns->editors()) {
         if (editor->isUntitled())
             continue;
         int line = 0;
         int column = 0;
         editor->getCursorPosition(&line, &column);
-        if (editor == m_tabs->currentEditor())
-            session.current = static_cast<int>(session.files.size());
-        session.files << SessionStore::File{editor->filePath(), line, column};
+        EditorTabs *tabs = m_columns->columnOf(editor);
+        if (editor == tabs->currentEditor())
+            (tabs == m_columns->active() ? session.current : session.other) = static_cast<int>(session.files.size());
+        session.files << SessionStore::File{editor->filePath(), line, column, tabs == m_columns->right()};
     }
     m_sessions->save(session);
 }
@@ -860,7 +899,7 @@ void MainWindow::toggleFileTree()
 void MainWindow::setTreeVisible(bool visible)
 {
     m_treePanel->setVisible(visible);
-    m_tabs->setLeadingWidget(visible ? nullptr : m_tabsMenuButton);
+    m_columns->setLeadingWidget(visible ? nullptr : m_tabsMenuButton);
 }
 
 MenuButton *MainWindow::menuButton() const
@@ -900,7 +939,7 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 
 void MainWindow::revertHunk()
 {
-    flash(m_gitGutter->revertHunk() ? tr("Bloc rétabli (ctrl-z pour revenir)") : tr("Aucun changement Git sous le curseur"),
+    flash(gitGutter()->revertHunk() ? tr("Bloc rétabli (ctrl-z pour revenir)") : tr("Aucun changement Git sous le curseur"),
           MessageTime::Short);
 }
 
@@ -965,10 +1004,10 @@ void MainWindow::focusEditor()
         notebook()->focusEditor();
         return;
     }
-    if (EditorTab *editor = m_tabs->currentEditor())
+    if (EditorTab *editor = m_columns->currentEditor())
         editor->setFocus(Qt::ShortcutFocusReason);
     else
-        m_tabs->setFocus(Qt::ShortcutFocusReason);
+        m_columns->active()->setFocus(Qt::ShortcutFocusReason);
 }
 
 void MainWindow::chooseProject()
@@ -986,7 +1025,7 @@ void MainWindow::switchProject(const QString &dir)
     if (!m_notebookBar->isHidden())
         return;
     m_sessionActive = true;
-    if (m_tabs->count() == 0 && m_config->editor().restoreSession)
+    if (m_columns->editors().isEmpty() && m_config->editor().restoreSession)
         openSessionFiles();
 }
 
@@ -1017,7 +1056,7 @@ void MainWindow::showFileFinder(bool openFilesOnly)
     if (!openFilesOnly)
         m_index->setRoot(currentFolder());
     if (!m_fileFinder)
-        m_fileFinder = new FileFinder(m_tabs, m_index, this);
+        m_fileFinder = new FileFinder(m_columns, m_index, this);
     dismissPopupsExcept(m_fileFinder);
     m_fileFinder->toggle(openFilesOnly ? FileFinder::Source::OpenFiles : FileFinder::Source::Project);
 }
@@ -1043,7 +1082,7 @@ void MainWindow::toggleLanguageSelector()
 
 void MainWindow::toggleSymbols()
 {
-    EditorTab *editor = m_tabs->currentEditor();
+    EditorTab *editor = m_columns->currentEditor();
     const bool open = m_symbolSelector && m_symbolSelector->isOpen();
     if (!open && (!editor || !SymbolList::supports(editor->language()))) {
         flash(tr("Liste des fonctions : fichiers Python et Bash seulement"), MessageTime::Short);
@@ -1106,7 +1145,7 @@ void MainWindow::showError(const QString &title, const QString &message)
 
 void MainWindow::updateTitle()
 {
-    EditorTab *code = m_tabs->currentEditor();
+    EditorTab *code = m_columns->currentEditor();
     m_fileTree->setCurrentFile(code && !code->isUntitled() ? code->filePath() : QString());
     EditorTab *editor = activeTabs()->currentEditor();
     if (AppSpace *app = activeApp()) {
@@ -1207,7 +1246,7 @@ void MainWindow::applyConfig()
     QApplication::setPalette(spaceTheme().applicationPalette());
     m_themeIndicator->setTheme(theme.name);
     updateColorIndicator();
-    m_tabs->applySettings(m_config->editor(), theme);
+    m_columns->applySettings(m_config->editor(), theme);
     m_linter->setEnabled(m_config->editor().lint);
     m_findBar->setTheme(theme);
     m_results->setTheme(theme);
@@ -1269,14 +1308,14 @@ EditorTabs *MainWindow::activeTabs() const
 {
     if (const AppSpace *app = activeApp(); app && app->tabs())
         return app->tabs();
-    return inNotebook() ? notebook()->tabs() : m_tabs;
+    return inNotebook() ? notebook()->tabs() : m_columns->active();
 }
 
 EditorTab *MainWindow::textEditor() const
 {
     if (const AppSpace *app = activeApp())
         return app->tabs() ? app->tabs()->currentEditor() : nullptr;
-    return inNotebook() ? notebook()->textEditor() : m_tabs->currentEditor();
+    return inNotebook() ? notebook()->textEditor() : m_columns->currentEditor();
 }
 
 bool MainWindow::runDrawingCommand(const QString &id)
@@ -1301,7 +1340,7 @@ void MainWindow::newFile()
     if (inNotebook())
         notebook()->newNote();   // nommée tout de suite, pour s'enregistrer seule
     else
-        m_tabs->newFile();
+        m_columns->active()->newFile();
 }
 
 void MainWindow::toggleNotebook()
@@ -1472,7 +1511,8 @@ void MainWindow::updateCommandStates()
     // Commandes sans objet dans le cahier : familles entières, puis cas isolés.
     static const QStringList families = {
         QStringLiteral("terminal:"), QStringLiteral("script:"), QStringLiteral("git:"),
-        QStringLiteral("git-diff:"), QStringLiteral("linter:"), QStringLiteral("ai:")};
+        QStringLiteral("git-diff:"), QStringLiteral("linter:"), QStringLiteral("ai:"),
+        QStringLiteral("window:")};
     static const QStringList single = {
         QStringLiteral("application:open-file"), QStringLiteral("application:open-folder"),
         QStringLiteral("application:open-your-snippets"), QStringLiteral("core:save-as"),

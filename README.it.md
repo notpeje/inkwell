@@ -18,6 +18,7 @@ Senza Electron né motore web, con disegno via software: funziona con lo schermo
 - Ricerca approssimata dei file (ctrl-p) e delle schede (ctrl-b), tavolozza dei comandi (ctrl-shift-p).
 - Snippet di Pulsar (prefisso e poi Tab: `env`, `class`, `def`…, Tab tra i campi) ed elenco di completamento mentre
   scrivi (snippet e parole delle schede aperte); i tuoi, in `~/.config/inkwell/snippets.json`.
+- Due file affiancati: clic destro nell'albero, «Apri a destra».
 - Terminale integrato a destra degli editor (ctrl-shift-t), nella cartella del progetto.
 - Esecuzione dello script Python o Bash con una scorciatoia (ctrl-shift-r), nel terminale.
 - File sorvegliati: ricaricati se cambiano sul disco, con un avviso in caso di conflitto.
@@ -143,6 +144,7 @@ mostra.
 | ctrl-shift-r | salvare ed eseguire lo script (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | scheda usata subito prima / percorso inverso |
 | ctrl-pagedown / ctrl-pageup | scheda successiva / precedente |
+| ctrl-k ctrl-left / ctrl-k ctrl-right | colonna sinistra / destra |
 
 | Modifica | |
 |---|---|

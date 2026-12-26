@@ -19,6 +19,7 @@ No Electron, no web engine, software rendering: works over a remote display (xrd
 - Pulsar's snippets (prefix then Tab: `env`, `class`, `def`…, Tab between fields) and a completion list
   while typing (snippets and words from the open tabs); your own snippets in
   `~/.config/inkwell/snippets.json`.
+- Two files side by side: right-click in the tree, “Open on the right”.
 - Built-in terminal to the right of the editors (ctrl-shift-t), in the project's folder.
 - Python or Bash script run with one shortcut (ctrl-shift-r), in the terminal.
 - Watched files: reloaded if they change on disk, banner in case of conflict.
@@ -145,6 +146,7 @@ them too.
 | ctrl-shift-r | save and run the script (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | tab used just before / the other way round |
 | ctrl-pagedown / ctrl-pageup | next / previous tab |
+| ctrl-k ctrl-left / ctrl-k ctrl-right | left / right column |
 
 | Editing | |
 |---|---|

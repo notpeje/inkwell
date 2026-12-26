@@ -13,6 +13,8 @@
 #include <QMessageBox>
 #include <QTabBar>
 
+#include <algorithm>
+
 EditorTabs::EditorTabs(QWidget *parent)
     : QTabWidget(parent)
 {
@@ -24,6 +26,7 @@ EditorTabs::EditorTabs(QWidget *parent)
     tabBar()->setElideMode(Qt::ElideMiddle);
     tabBar()->setUsesScrollButtons(true);
 
+    m_allEditors = [this] { return editors(); };
     m_askClose = [this](EditorTab *e) { return defaultAskClose(e); };
     m_askPath = [this](EditorTab *e) { return defaultAskPath(e); };
 
@@ -46,6 +49,10 @@ void EditorTabs::setLeadingWidget(QWidget *widget)
     constexpr int margin = 8;
     int inset = margin - 2;   // les pastilles ont 2 px de marge
     if (m_leading) {
+        if (m_leading->parentWidget() != this) {   // venu d'une autre colonne
+            m_leading->setParent(this);
+            m_leading->show();
+        }
         m_leading->move(margin, margin);
         m_leading->raise();
         inset = margin + m_leading->width() + 4;
@@ -149,16 +156,47 @@ void EditorTabs::setContextActions(const QList<QAction *> &actions)
 
 EditorTab *EditorTabs::addEditor(EditorTab *editor)
 {
+    attach(editor);
+    Q_EMIT editorOpened(editor);
+    setCurrentWidget(editor);
+    editor->setFocus();
+    return editor;
+}
+
+void EditorTabs::releaseEditor(EditorTab *editor)
+{
+    disconnect(editor, nullptr, this, nullptr);
+    removeTab(indexOf(editor));
+}
+
+void EditorTabs::adoptEditor(EditorTab *editor)
+{
+    attach(editor);
+    setCurrentWidget(editor);
+}
+
+void EditorTabs::copySettings(const EditorTabs &other)
+{
+    m_settings = other.m_settings;
+    m_theme = other.m_theme;
+    m_reservedKeys = other.m_reservedKeys;
+    m_library = other.m_library;
+    m_contextActions = other.m_contextActions;
+    m_defaultDir = other.m_defaultDir;
+}
+
+void EditorTabs::attach(EditorTab *editor)
+{
     editor->setReservedKeys(m_reservedKeys);
     editor->setContextActions(m_contextActions);
     editor->setSnippetLibrary(m_library);
     // Complétion : mots de tous les onglets ouverts.
     editor->autocomplete()->setPeers([this] {
-        QList<EditorTab *> peers = editors();
+        QList<EditorTab *> peers = m_allEditors();
         peers.removeIf([](const EditorTab *e) { return e->isTextHidden(); });
         return peers;
     });
-    const int index = addTab(editor, QString());
+    addTab(editor, QString());
     updateTabText(editor);
 
     // Nom ou état modifié changés : texte de l'onglet, et titre si c'est l'onglet courant.
@@ -171,11 +209,6 @@ EditorTab *EditorTabs::addEditor(EditorTab *editor)
     connect(editor, &EditorTab::filePathChanged, this, refresh);
     connect(editor, &EditorTab::saved, this, &EditorTabs::fileSaved);
     connect(editor, &EditorTab::diskStateChanged, this, refresh);
-
-    Q_EMIT editorOpened(editor);
-    setCurrentIndex(index);
-    editor->setFocus();
-    return editor;
 }
 
 void EditorTabs::updateTabText(EditorTab *editor)
@@ -218,8 +251,12 @@ bool EditorTabs::saveAs(EditorTab *editor)
         return false;
     // Le fichier est peut-être déjà ouvert dans un autre onglet : on refuse plutôt que
     // d'avoir deux onglets sur le même fichier.
-    EditorTab *other = findEditor(path);
-    if (other && other != editor) {
+    const QString wanted = EditorTab::normalizedPath(path);
+    const QList<EditorTab *> all = m_allEditors();
+    const bool taken = std::any_of(all.cbegin(), all.cend(), [&](const EditorTab *e) {
+        return e != editor && !e->isUntitled() && e->filePath() == wanted;
+    });
+    if (taken) {
         Q_EMIT errorOccurred(tr("Enregistrement impossible"),
                              tr("%1 est déjà ouvert dans un autre onglet.").arg(path));
         return false;
