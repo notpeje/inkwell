@@ -1901,3 +1901,32 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 **Reste à faire**
 - Faire relire chaque langue par une personne dont c'est la langue maternelle.
 - Étape 54.
+
+## 2026-12-26 — Étape 55, deux colonnes
+
+**Fait**
+- `EditorColumns` : une ou deux colonnes d'onglets, colonne active, « Ouvrir à droite » / « Ouvrir à gauche » dans
+  l'arborescence, `ctrl-k ctrl-left` / `ctrl-k ctrl-right`. Un onglet déplacé garde modifications, curseur et historique.
+- Recherche, linter, marge Git, sauvegardes, disque et renommages valent pour les deux colonnes ; session à deux colonnes,
+  ancien `sessions.json` relu.
+- `tst_editorcolumns` ; page de présentation et README à jour dans les cinq langues.
+
+**Décisions**
+- Les classes communes reçoivent un `EditorColumns` au lieu d'un `EditorTabs` ; cahier et agents gardent une seule colonne.
+- Seconde colonne créée au premier usage. Celle de gauche vidée, l'autre prend sa place : il y a toujours une gauche.
+- Terminal en bas, prévu par la spec : codé, puis retiré à la demande de l'utilisateur. Il reste une page de droite.
+
+**Problème trouvé**
+- Quitter un onglet pendant son analyse : le linter ne la refaisait pas au retour. Corrigé.
+
+**Relecture**
+- La molette sur l'autre colonne y déplaçait le curseur, donc la frappe et ctrl-s : les éditeurs ne prennent plus le
+  curseur à la molette. Corrigé, testé.
+- Fichier de l'aperçu Markdown fermé dans la colonne inactive : l'aperçu restait ouvert. Corrigé, testé.
+- `tst_editorcolumns` : une assertion ne pouvait pas échouer, `colonneVide` dépendait d'un test voisin. Corrigés.
+
+**Essais en main**
+- Validés par l'utilisateur.
+
+**Reste à faire**
+- Étape 54.

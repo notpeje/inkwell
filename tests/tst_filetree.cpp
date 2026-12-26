@@ -5,6 +5,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileSystemModel>
+#include <QMenu>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -35,6 +37,36 @@ private Q_SLOTS:
         QVERIFY(tree.isExpanded(src));
         QTest::mouseClick(tree.viewport(), Qt::LeftButton, {}, onName);
         QVERIFY(!tree.isExpanded(src));
+    }
+
+    void ouvrirACote()
+    {
+        QTemporaryDir tmp;
+        QVERIFY(QDir(tmp.path()).mkdir(QStringLiteral("src")));
+        for (const char *name : {"a.txt", "b.txt"}) {
+            QFile f(tmp.filePath(QString::fromLatin1(name)));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+        }
+        FileTree tree;
+        tree.setRootPath(tmp.path());
+        const QString a = tmp.filePath(QStringLiteral("a.txt"));
+        const QString b = tmp.filePath(QStringLiteral("b.txt"));
+        const QString src = tmp.filePath(QStringLiteral("src"));
+        QTRY_VERIFY(tree.indexOf(a).isValid() && tree.indexOf(b).isValid() && tree.indexOf(src).isValid());
+        const auto first = [&tree](const QString &path) {
+            return tree.contextMenuFor(tree.indexOf(path))->actions().constFirst()->text();
+        };
+        // Cahier : jamais proposé.
+        QVERIFY(!first(a).startsWith(QStringLiteral("Ouvrir")));
+        tree.setBesideOffered([&b](const QString &path) { return path == b; });
+        QCOMPARE(first(a), QStringLiteral("Ouvrir à droite"));
+        QCOMPARE(first(b), QStringLiteral("Ouvrir à gauche"));
+        QVERIFY(!first(src).startsWith(QStringLiteral("Ouvrir")));
+        QVERIFY(!tree.contextMenuFor({})->actions().constFirst()->text().startsWith(QStringLiteral("Ouvrir")));
+        QSignalSpy asked(&tree, &FileTree::openBesideRequested);
+        tree.contextMenuFor(tree.indexOf(a))->actions().constFirst()->trigger();
+        QCOMPARE(asked.size(), 1);
+        QCOMPARE(asked.first().first().toString(), a);
     }
 
     // Seul le fichier de l'onglet courant est en pleine couleur.

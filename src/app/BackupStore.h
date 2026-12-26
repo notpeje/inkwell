@@ -22,7 +22,7 @@
 #include <vector>
 
 class EditorTab;
-class EditorTabs;
+class EditorColumns;
 class QLockFile;
 class QTimer;
 
@@ -45,7 +45,7 @@ public:
     // Suit les onglets de tabs (non propriétaire), présents et à venir. onlyIn : l'état peut
     // venir d'ailleurs (cahier reçu) ; une copie d'un fichier hors de ce dossier est rendue
     // sans titre, elle ne doit pas pouvoir l'écraser.
-    BackupStore(const QString &stateDir, EditorTabs *tabs, QObject *parent = nullptr, const QString &onlyIn = {});
+    BackupStore(const QString &stateDir, EditorColumns *columns, QObject *parent = nullptr, const QString &onlyIn = {});
     ~BackupStore() override;
 
     // Copies laissées par des fenêtres mortes, réservées à cette fenêtre jusqu'à restore ou
@@ -74,7 +74,7 @@ private:
     QString m_root;   // <état>/backups
     QString m_onlyIn;   // vide : partout
     QString m_dir;
-    EditorTabs *m_tabs;
+    EditorColumns *m_columns;
     QTimer *m_timer;
     std::unique_ptr<QLockFile> m_lock;
     QHash<EditorTab *, QString> m_files;   // copie de chaque onglet (clé jamais déréférencée)

@@ -4,6 +4,7 @@
 
 #include "app/FileSyncController.h"
 #include "editor/EditorTab.h"
+#include "editor/EditorColumns.h"
 #include "editor/EditorTabs.h"
 #include "project/FileWatcher.h"
 #include "ui/DiskChangeBar.h"
@@ -46,8 +47,9 @@ QByteArray readFile(const QString &path)
 struct Fixture {
     QTemporaryDir tmp;
     EditorTabs tabs;
+    EditorColumns columns{&tabs};
     DiskChangeBar bar;
-    FileSyncController sync{&tabs, &bar};
+    FileSyncController sync{&columns, &bar};
 
     Fixture()
     {

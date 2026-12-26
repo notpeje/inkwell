@@ -11,7 +11,7 @@
 
 #include <functional>
 
-class EditorTabs;
+class EditorColumns;
 
 class FileActions : public QObject
 {
@@ -23,7 +23,7 @@ public:
     using Confirmer = std::function<bool(const QString &question)>;
 
     // window : parent des dialogues.
-    FileActions(EditorTabs *tabs, QWidget *window);
+    FileActions(EditorColumns *columns, QWidget *window);
 
     void setNameAsker(NameAsker asker) { m_askName = std::move(asker); }
     void setConfirmer(Confirmer confirmer) { m_confirm = std::move(confirmer); }
@@ -55,7 +55,7 @@ private:
     // Chemin choisi dans dir ; vide si annulé ou refusé (erreur signalée).
     QString askPath(const QString &title, const QString &dir, const QString &initial, const QString &suffix = {});
 
-    EditorTabs *m_tabs;
+    EditorColumns *m_columns;
     NameAsker m_askName;
     Confirmer m_confirm;
 };

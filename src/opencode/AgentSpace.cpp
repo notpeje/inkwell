@@ -7,6 +7,7 @@
 #include "config/Config.h"
 #include "editor/AppColor.h"
 #include "editor/EditorTab.h"
+#include "editor/EditorColumns.h"
 #include "editor/EditorTabs.h"
 #include "opencode/AgentPanel.h"
 #include "opencode/AgentRuns.h"
@@ -41,11 +42,12 @@ AgentSpace::AgentSpace(QMenu *menu, const QString &stateDir, const QString &glob
     , m_diskBar(new DiskChangeBar(m_editorArea))
     , m_recoveryBar(new NoticeBar(m_editorArea))
     , m_tabs(new EditorTabs(m_editorArea))
+    , m_columns(new EditorColumns(m_tabs, this))
     , m_findBar(new FindBar(m_editorArea))
     , m_panel(new AgentPanel(this))
-    , m_fileSync(new FileSyncController(m_tabs, m_diskBar, this))
-    , m_backups(new BackupStore(stateDir, m_tabs, this))
-    , m_fileActions(new FileActions(m_tabs, this))
+    , m_fileSync(new FileSyncController(m_columns, m_diskBar, this))
+    , m_backups(new BackupStore(stateDir, m_columns, this))
+    , m_fileActions(new FileActions(m_columns, this))
     , m_watcher(new QFileSystemWatcher(this))
     , m_reloadTimer(new QTimer(this))
 {

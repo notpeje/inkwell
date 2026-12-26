@@ -1,21 +1,22 @@
 #pragma once
 
-// Analyse l'onglet courant avec son linter (LintTool), en arrière-plan : à l'ouverture, après
-// une pause de frappe, à l'enregistrement. Le texte de l'éditeur est donné sur l'entrée
-// standard, rien n'est écrit ; les problèmes sont posés sur l'éditeur (EditorTab::setProblems).
+// Analyse l'onglet courant de chaque colonne avec son linter (LintTool), en arrière-plan : à
+// l'ouverture, après une pause de frappe, à l'enregistrement. Le texte de l'éditeur est donné
+// sur l'entrée standard, rien n'est écrit ; les problèmes sont posés sur l'éditeur (EditorTab::setProblems).
 //
-// Une analyse à la fois, la nouvelle remplace l'ancienne. Linter absent : rien ne se passe.
+// Une analyse à la fois, la colonne active d'abord. Linter absent : rien ne se passe.
 // Processus borné en mémoire, en calcul et en durée : la configuration d'un projet piégé
 // peut lui faire lire /dev/zero ou un tube.
 
 #include "lint/LintTool.h"
 
+#include <QHash>
 #include <QObject>
 #include <QPointer>
 #include <QSet>
 
 class EditorTab;
-class EditorTabs;
+class EditorColumns;
 class QProcess;
 class QTimer;
 
@@ -29,7 +30,7 @@ public:
     static constexpr int MaxTextSize = 1024 * 1024;       // au-delà : pas d'analyse
     static constexpr quint64 MaxMemory = 2ULL << 30;      // espace d'adressage du linter
 
-    explicit LintController(EditorTabs *tabs, QObject *parent = nullptr);
+    explicit LintController(EditorColumns *columns, QObject *parent = nullptr);
     ~LintController() override;
 
     void setEnabled(bool enabled);
@@ -38,7 +39,7 @@ public:
     // Linter de l'onglet courant ; vide : aucun pour ce langage, ou pas installé.
     QString toolName() const;
     // Dernier échec du linter sur l'onglet courant ; vide : aucun.
-    QString error() const { return m_error; }
+    QString error() const;
 
 Q_SIGNALS:
     // Onglet courant changé, analyse finie ou en échec.
@@ -46,18 +47,22 @@ Q_SIGNALS:
 
 private:
     void track(EditorTab *editor);
-    void onCurrentChanged(EditorTab *editor);
+    void onShownChanged();
+    // Premier onglet montré qui attend une analyse ; nullptr : aucun.
+    EditorTab *nextStale() const;
+    void runNext();
     void schedule(EditorTab *editor, int delay);
     void run();
     void onFinished(QProcess *process, EditorTab *editor, LintTool::Id tool);
     void stop();
 
-    EditorTabs *m_tabs;
+    EditorColumns *m_columns;
     QPointer<EditorTab> m_current;
     QTimer *m_timer;
     QTimer *m_timeout;
     QProcess *m_process = nullptr;   // enfant Qt ; analyse en cours
+    QPointer<EditorTab> m_running;   // onglet analysé
     QSet<QObject *> m_stale;         // onglets changés depuis leur dernière analyse
     bool m_enabled = true;
-    QString m_error;
+    QHash<const QObject *, QString> m_errors;   // dernier échec par onglet
 };

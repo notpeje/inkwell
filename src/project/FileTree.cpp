@@ -124,6 +124,12 @@ std::unique_ptr<QMenu> FileTree::contextMenuFor(const QModelIndex &index)
     auto menu = std::make_unique<QMenu>();
     if (dir.isEmpty())
         return menu;
+    if (m_onRight && index.isValid() && !isDir(index)) {
+        const QString path = filePath(index);
+        connect(menu->addAction(m_onRight(path) ? tr("Ouvrir à gauche") : tr("Ouvrir à droite")), &QAction::triggered, this,
+                [this, path] { Q_EMIT openBesideRequested(path); });
+        menu->addSeparator();
+    }
     connect(menu->addAction(tr("Nouveau fichier…")), &QAction::triggered, this,
             [this, dir] { Q_EMIT newFileRequested(dir); });
     if (m_drawingsOffered)

@@ -19,6 +19,7 @@ X-Forwarding).
 - Unscharfe Suche nach Dateien (ctrl-p) und Tabs (ctrl-b), Befehlspalette (ctrl-shift-p).
 - Snippets von Pulsar (Präfix, dann Tab: `env`, `class`, `def`…, Tab von Feld zu Feld) und Vervollständigungsliste
   beim Tippen (Snippets und Wörter der offenen Tabs); eigene Snippets in `~/.config/inkwell/snippets.json`.
+- Zwei Dateien nebeneinander: Rechtsklick im Dateibaum, „Rechts öffnen“.
 - Eingebautes Terminal rechts von den Editoren (ctrl-shift-t), im Ordner des Projekts.
 - Python- oder Bash-Skript mit einem Kürzel ausführen (ctrl-shift-r), im Terminal.
 - Überwachte Dateien: neu geladen, wenn sie sich auf der Festplatte ändern, mit Hinweis bei einem Konflikt.
@@ -144,6 +145,7 @@ Es sind die von Pulsar unter Linux. Die vollständige Liste mit der Kennung jede
 | ctrl-shift-r | das Skript speichern und ausführen (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | zuvor benutzter Tab / umgekehrte Richtung |
 | ctrl-pagedown / ctrl-pageup | nächster / vorheriger Tab |
+| ctrl-k ctrl-left / ctrl-k ctrl-right | linke / rechte Spalte |
 
 | Bearbeiten | |
 |---|---|

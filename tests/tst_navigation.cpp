@@ -5,6 +5,7 @@
 #include "app/FileActions.h"
 #include "app/MainWindow.h"
 #include "editor/EditorTab.h"
+#include "editor/EditorColumns.h"
 #include "editor/EditorTabs.h"
 #include "editor/SymbolList.h"
 #include "project/FileTree.h"
@@ -130,7 +131,8 @@ private Q_SLOTS:
         QTemporaryDir tmp;
         QWidget window;
         EditorTabs tabs(&window);
-        FileActions actions(&tabs, &window);
+        EditorColumns columns{&tabs};
+        FileActions actions(&columns, &window);
         QSignalSpy errors(&actions, &FileActions::errorOccurred);
         QString answer;
         actions.setNameAsker([&answer](const QString &, const QString &) { return answer; });
@@ -188,7 +190,8 @@ private Q_SLOTS:
         qputenv("XDG_DATA_HOME", tmp.filePath("data").toUtf8());
         QWidget window;
         EditorTabs tabs(&window);
-        FileActions actions(&tabs, &window);
+        EditorColumns columns{&tabs};
+        FileActions actions(&columns, &window);
         const QString path = tmp.filePath("a.txt");
         writeFile(path, "précieux");
         actions.setConfirmer([](const QString &) { return false; });

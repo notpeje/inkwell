@@ -1,31 +1,31 @@
 #include "app/FileSyncController.h"
 
 #include "editor/EditorTab.h"
-#include "editor/EditorTabs.h"
+#include "editor/EditorColumns.h"
 #include "project/FileWatcher.h"
 #include "ui/DiskChangeBar.h"
 
 #include <algorithm>
 
-FileSyncController::FileSyncController(EditorTabs *tabs, DiskChangeBar *bar, QObject *parent)
+FileSyncController::FileSyncController(EditorColumns *columns, DiskChangeBar *bar, QObject *parent)
     : QObject(parent)
-    , m_tabs(tabs)
+    , m_columns(columns)
     , m_bar(bar)
     , m_watcher(new FileWatcher(this))
 {
-    connect(m_tabs, &EditorTabs::editorOpened, this, &FileSyncController::track);
-    connect(m_tabs, &EditorTabs::currentEditorChanged, m_bar, &DiskChangeBar::setEditor);
+    connect(m_columns, &EditorColumns::editorOpened, this, &FileSyncController::track);
+    connect(m_columns, &EditorColumns::currentEditorChanged, m_bar, &DiskChangeBar::setEditor);
     connect(m_watcher, &FileWatcher::fileChanged, this, &FileSyncController::onFileChanged);
     connect(m_watcher, &FileWatcher::fileRemoved, this, &FileSyncController::onFileRemoved);
     connect(m_watcher, &FileWatcher::fileRestored, this, &FileSyncController::onFileRestored);
 
     connect(m_bar, &DiskChangeBar::reloadRequested, this, &FileSyncController::reload);
     connect(m_bar, &DiskChangeBar::keepRequested, this, &FileSyncController::keepMine);
-    connect(m_bar, &DiskChangeBar::saveRequested, m_tabs, [this](EditorTab *e) { m_tabs->save(e); });
-    connect(m_bar, &DiskChangeBar::closeRequested, m_tabs,
-            [this](EditorTab *e) { m_tabs->closeTab(m_tabs->indexOf(e)); });
+    connect(m_bar, &DiskChangeBar::saveRequested, m_columns, [this](EditorTab *e) { m_columns->save(e); });
+    connect(m_bar, &DiskChangeBar::closeRequested, m_columns,
+            [this](EditorTab *e) { m_columns->close(e); });
 
-    for (EditorTab *e : m_tabs->editors())
+    for (EditorTab *e : m_columns->editors())
         track(e);
 }
 
@@ -83,7 +83,7 @@ void FileSyncController::keepMine(EditorTab *editor)
 void FileSyncController::onFileChanged(const QString &path)
 {
     Q_EMIT diskChanged();
-    EditorTab *editor = m_tabs->findEditor(path);
+    EditorTab *editor = m_columns->findEditor(path);
     if (!editor)
         return;
     if (!editor->isModified()) {
@@ -105,14 +105,14 @@ void FileSyncController::onFileChanged(const QString &path)
 void FileSyncController::onFileRemoved(const QString &path)
 {
     Q_EMIT diskChanged();
-    if (EditorTab *editor = m_tabs->findEditor(path))
+    if (EditorTab *editor = m_columns->findEditor(path))
         editor->setDiskState(EditorTab::DiskState::Removed);
 }
 
 void FileSyncController::onFileRestored(const QString &path)
 {
     Q_EMIT diskChanged();
-    EditorTab *editor = m_tabs->findEditor(path);
+    EditorTab *editor = m_columns->findEditor(path);
     if (editor && editor->diskState() == EditorTab::DiskState::Removed)
         editor->setDiskState(EditorTab::DiskState::Synced);
 }

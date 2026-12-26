@@ -5,6 +5,7 @@
 
 #include <QTreeView>
 
+#include <functional>
 #include <memory>
 
 class FileIconProvider;
@@ -38,6 +39,9 @@ public:
     void setHiddenFilesShown(bool shown);
     // « Nouveau dessin… » au clic droit (cahier).
     void setDrawingsOffered(bool offered) { m_drawingsOffered = offered; }
+    // « Ouvrir à droite » au clic droit sur un fichier (code) ; « à gauche » si onRight dit
+    // qu'il est déjà à droite.
+    void setBesideOffered(std::function<bool(const QString &)> onRight) { m_onRight = std::move(onRight); }
     // Sélectionne un élément et le montre (dossiers parents ouverts).
     void reveal(const QString &path);
     // Fichier de l'onglet courant, mis en avant (vide : aucun).
@@ -52,6 +56,8 @@ Q_SIGNALS:
     // Émis quand l'utilisateur active (double-clic, Entrée) un fichier. Un dossier, lui,
     // s'ouvre et se ferme d'un simple clic.
     void fileActivated(const QString &path);
+    // « Ouvrir à droite » ou « Ouvrir à gauche ».
+    void openBesideRequested(const QString &path);
     // « Rechercher dans le dossier… » du clic droit.
     void searchInFolderRequested(const QString &dir);
     void newFileRequested(const QString &dir);
@@ -82,4 +88,5 @@ private:
     std::unique_ptr<GitStatusProxy> m_gitStatus;
     FileTreeDelegate *m_delegate;   // enfant Qt
     bool m_drawingsOffered = false;
+    std::function<bool(const QString &)> m_onRight;   // vide : une seule colonne
 };

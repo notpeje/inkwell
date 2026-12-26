@@ -33,10 +33,11 @@ QList<SessionStore::Session> SessionStore::load() const
         Session s;
         s.project = o.value(QLatin1String("project")).toString();
         s.current = o.value(QLatin1String("current")).toInt(-1);
+        s.other = o.value(QLatin1String("other")).toInt(-1);
         for (const QJsonValue &f : o.value(QLatin1String("files")).toArray()) {
             const QJsonObject fo = f.toObject();
             s.files << File{fo.value(QLatin1String("path")).toString(), fo.value(QLatin1String("line")).toInt(),
-                            fo.value(QLatin1String("column")).toInt()};
+                            fo.value(QLatin1String("column")).toInt(), fo.value(QLatin1String("right")).toBool()};
         }
         sessions << s;
     }
@@ -71,11 +72,18 @@ bool SessionStore::save(const Session &session) const
     QJsonArray array;
     for (const Session &s : std::as_const(sessions)) {
         QJsonArray files;
-        for (const File &f : s.files)
-            files << QJsonObject{{QStringLiteral("path"), f.path}, {QStringLiteral("line"), f.line},
-                                 {QStringLiteral("column"), f.column}};
-        array << QJsonObject{{QStringLiteral("project"), s.project}, {QStringLiteral("files"), files},
-                             {QStringLiteral("current"), s.current}};
+        for (const File &f : s.files) {
+            QJsonObject file{{QStringLiteral("path"), f.path}, {QStringLiteral("line"), f.line},
+                             {QStringLiteral("column"), f.column}};
+            if (f.right)
+                file.insert(QStringLiteral("right"), true);
+            files << file;
+        }
+        QJsonObject o{{QStringLiteral("project"), s.project}, {QStringLiteral("files"), files},
+                      {QStringLiteral("current"), s.current}};
+        if (s.other >= 0)
+            o.insert(QStringLiteral("other"), s.other);
+        array << o;
     }
     if (!QDir().mkpath(QFileInfo(m_path).absolutePath()))
         return false;

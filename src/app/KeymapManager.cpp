@@ -154,6 +154,8 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("pane:show-previous-item"), {QStringLiteral("ctrl-pageup")}},
         {QStringLiteral("pane:show-next-recently-used-item"), {QStringLiteral("ctrl-tab")}},
         {QStringLiteral("pane:show-previous-recently-used-item"), {QStringLiteral("ctrl-shift-tab")}},
+        {QStringLiteral("window:focus-pane-on-left"), {QStringLiteral("ctrl-k ctrl-left")}},
+        {QStringLiteral("window:focus-pane-on-right"), {QStringLiteral("ctrl-k ctrl-right")}},
         // Multi-curseur : find-and-replace et éditeur de Pulsar ; ctrl-alt-↑/↓ en plus
         // (Sublime, VS Code). ctrl-shift-l est au choix du langage, comme dans Pulsar.
         {QStringLiteral("find-and-replace:select-next"), {QStringLiteral("ctrl-d")}},

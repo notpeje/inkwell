@@ -18,6 +18,7 @@ class AgentTree;
 class BackupStore;
 class DiskChangeBar;
 class EditorTab;
+class EditorColumns;
 class EditorTabs;
 class FileActions;
 class FileSyncController;
@@ -95,6 +96,7 @@ private:
     DiskChangeBar *m_diskBar;
     NoticeBar *m_recoveryBar;
     EditorTabs *m_tabs;
+    EditorColumns *m_columns;       // m_tabs seule : ce qu'attendent les classes communes au code
     FindBar *m_findBar;
     AgentPanel *m_panel;
     FileSyncController *m_fileSync;

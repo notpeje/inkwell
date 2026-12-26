@@ -14,14 +14,16 @@ public:
         QString path;
         int line = 0;     // depuis 0
         int column = 0;
+        bool right = false;    // colonne de droite
         bool operator==(const File &) const = default;
     };
 
     struct Session
     {
         QString project;       // dossier ; vide : aucun projet
-        QList<File> files;     // dans l'ordre des onglets
-        int current = -1;      // onglet courant
+        QList<File> files;     // dans l'ordre des onglets, la colonne de gauche d'abord
+        int current = -1;      // onglet courant de la colonne active
+        int other = -1;        // onglet courant de l'autre colonne
         bool operator==(const Session &) const = default;
     };
 

@@ -9,7 +9,7 @@
 
 class Config;
 class EditorTab;
-class EditorTabs;
+class EditorColumns;
 class MarkdownView;
 class SidePages;
 class Theme;
@@ -19,7 +19,7 @@ class MarkdownPreview : public QObject
     Q_OBJECT
 
 public:
-    MarkdownPreview(const Config *config, EditorTabs *tabs, SidePages *pages, QObject *parent = nullptr);
+    MarkdownPreview(const Config *config, EditorColumns *columns, SidePages *pages, QObject *parent = nullptr);
 
     MarkdownView *view() const { return m_view; }   // nullptr avant le premier usage
     void setProjectDir(const QString &dir) { m_projectDir = dir; }
@@ -35,7 +35,7 @@ private:
     void follow(EditorTab *current);
 
     const Config *m_config;
-    EditorTabs *m_tabs;
+    EditorColumns *m_columns;
     SidePages *m_pages;
     MarkdownView *m_view = nullptr;
     QString m_projectDir;

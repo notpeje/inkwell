@@ -14,12 +14,18 @@ namespace {
 
 constexpr char AiryProperty[] = "inkwellAiry";
 constexpr char TabInsetProperty[] = "inkwellTabInset";
+constexpr char DimmedProperty[] = "inkwellDimmed";
 constexpr int ScrollBarExtent = 12;
 constexpr int ScrollBarMinimum = 32;   // longueur minimale de la poignée
 
 bool isAiry(const QWidget *widget)
 {
     return widget && widget->property(AiryProperty).toBool();
+}
+
+bool isDimmed(const QWidget *widget)
+{
+    return widget && widget->property(DimmedProperty).toBool();
 }
 
 void fillRounded(QPainter *painter, const QRectF &rect, qreal radius, const QColor &color)
@@ -69,6 +75,14 @@ void AppStyle::setTabInset(QWidget *tabs, int inset)
     tabs->setProperty(TabInsetProperty, inset);
     QEvent change(QEvent::StyleChange);   // QTabWidget refait alors sa mise en page
     QCoreApplication::sendEvent(tabs, &change);
+}
+
+void AppStyle::setTabsDimmed(QWidget *tabBar, bool dimmed)
+{
+    if (isDimmed(tabBar) == dimmed)
+        return;
+    tabBar->setProperty(DimmedProperty, dimmed);
+    tabBar->update();
 }
 
 QColor AppStyle::blend(const QColor &under, const QColor &over, qreal ratio)
@@ -240,7 +254,8 @@ void AppStyle::drawControl(ControlElement element, const QStyleOption *option, Q
             if (selected || tab->state & State_MouseOver) {
                 const QColor back = tab->palette.color(QPalette::AlternateBase);
                 const QColor tint = tab->palette.color(QPalette::Highlight);
-                fillRounded(painter, QRectF(tab->rect).adjusted(2, 8, -2, -8), 8, blend(back, tint, selected ? 0.5 : 0.2));
+                fillRounded(painter, QRectF(tab->rect).adjusted(2, 8, -2, -8), 8, 
+                            blend(back, tint, selected && !isDimmed(widget) ? 0.5 : 0.2));
             }
             return;
         }
@@ -249,7 +264,7 @@ void AppStyle::drawControl(ControlElement element, const QStyleOption *option, Q
         if (const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
             QStyleOptionTab label(*tab);
             label.state &= ~State_HasFocus;
-            if (!(tab->state & State_Selected)) {
+            if (!(tab->state & State_Selected) || isDimmed(widget)) {
                 const QColor text = tab->palette.color(QPalette::WindowText);
                 label.palette.setColor(QPalette::WindowText,
                                        blend(tab->palette.color(QPalette::AlternateBase), text, 0.6));

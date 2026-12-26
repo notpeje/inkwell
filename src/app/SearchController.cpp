@@ -1,7 +1,7 @@
 #include "app/SearchController.h"
 
 #include "editor/EditorTab.h"
-#include "editor/EditorTabs.h"
+#include "editor/EditorColumns.h"
 #include "editor/TextSearch.h"
 #include "ui/FindBar.h"
 #include "ui/SearchResultsView.h"
@@ -22,11 +22,11 @@ QString quoted(const QString &pattern)
 
 } // namespace
 
-SearchController::SearchController(FindBar *bar, SearchResultsView *view, EditorTabs *tabs, QObject *parent)
+SearchController::SearchController(FindBar *bar, SearchResultsView *view, EditorColumns *columns, QObject *parent)
     : QObject(parent)
     , m_bar(bar)
     , m_view(view)
-    , m_tabs(tabs)
+    , m_columns(columns)
     , m_search(new FileSearch(this))
     , m_confirm([this](int hits, int files) { return defaultConfirm(hits, files); })
 {
@@ -166,7 +166,7 @@ bool SearchController::runFolderSearch()
     m_searchedOptions = options;
     FileSearch::Request request{m_searchedFolder, options, {}, m_skippedSuffixes};
     // Fichiers ouverts : le texte de l'éditeur, modifications non enregistrées comprises.
-    for (EditorTab *e : m_tabs->editors()) {
+    for (EditorTab *e : m_columns->editors()) {
         if (!e->isUntitled())
             request.openTexts.insert(EditorTab::normalizedPath(e->filePath()), e->text());
     }
@@ -275,7 +275,7 @@ void SearchController::replaceListedFiles()
     for (const FileHits &f : files) {
         QString error;
         int n = 0;
-        if (EditorTab *editor = m_tabs->findEditor(f.path))
+        if (EditorTab *editor = m_columns->findEditor(f.path))
             n = replaceInEditor(editor, pattern, replacement);
         else
             n = FileSearch::replaceInFile(f.path, pattern, replacement, &error);
@@ -354,11 +354,11 @@ void SearchController::activateHit(int file, int hit)
         if (!m_previewEditor)
             return;
         if (auto *tab = qobject_cast<EditorTab *>(m_previewEditor.data()))
-            m_tabs->setCurrentWidget(tab);
+            m_columns->show(tab);
         selectRange(m_previewEditor, h.position, h.endPosition);
         return;
     }
-    EditorTab *editor = m_tabs->openFile(f.path);
+    EditorTab *editor = m_columns->openFile(f.path);
     if (!editor)
         return;
     selectRange(editor, positionOf(editor, h.line, h.lineText, h.column),

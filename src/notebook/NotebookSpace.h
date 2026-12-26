@@ -28,6 +28,7 @@ class BacklinkFinder;
 class BackupStore;
 class DiskChangeBar;
 class EditorTab;
+class EditorColumns;
 class EditorTabs;
 class FileActions;
 class FileFinder;
@@ -175,6 +176,7 @@ private:
     QWidget *m_editorArea;
     QSplitter *m_editorSplitter;
     EditorTabs *m_tabs;
+    EditorColumns *m_columns;       // m_tabs seule : ce qu'attendent les classes communes au code
     SearchResultsView *m_results;
     SidePages *m_sidePages;
     FindBar *m_findBar;

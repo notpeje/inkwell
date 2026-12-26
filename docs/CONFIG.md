@@ -486,6 +486,8 @@ Linux). La section `keymap` change ses raccourcis :
 | `pane:show-previous-item` | `ctrl-pageup` | Affichage | onglet précédent (ordre des onglets) |
 | `pane:show-next-recently-used-item` | `ctrl-tab` | Affichage | onglet utilisé juste avant ; ctrl tenu, chaque tab remonte plus loin |
 | `pane:show-previous-recently-used-item` | `ctrl-shift-tab` | Affichage | même parcours, en partant du plus ancien |
+| `window:focus-pane-on-left` | `ctrl-k ctrl-left` | Affichage | aller à la colonne de gauche (deux fichiers côte à côte : clic droit dans l'arborescence, « Ouvrir à droite ») |
+| `window:focus-pane-on-right` | `ctrl-k ctrl-right` | Affichage | aller à la colonne de droite |
 
 Les touches de la colonne « Défaut » sont celles de Pulsar sous Linux ; s'y ajoutent
 `ctrl-alt-up/down` (Sublime, VS Code), `alt-up/down` et `ctrl-h` (VS Code),
@@ -509,6 +511,12 @@ Dans la liste de complétion : haut / bas, tab ou entrée = choisir, échap = fe
 
 Dans l'arborescence : `f2` renomme, `suppr` met à la corbeille (touches fixes ; aussi au clic
 droit, avec nouveau fichier et nouveau dossier).
+
+Deux colonnes (code seulement) : clic droit sur un fichier, « Ouvrir à droite » l'ouvre dans la
+colonne de droite, ou l'y déplace avec ses modifications s'il est déjà ouvert ; « Ouvrir à gauche »
+le ramène. Un fichier n'est ouvert que d'un côté. Les commandes (enregistrer, chercher, exécuter,
+ctrl-tab, ouvrir un fichier…) agissent dans la colonne du dernier curseur ; l'onglet courant de
+l'autre est atténué. Une colonne vide disparaît. Les colonnes reviennent au lancement suivant.
 
 Dans les popups de recherche floue (ctrl-p, ctrl-b, ctrl-shift-p ; touches fixes) :
 haut / bas (en boucle), page haut / bas, entrée ou clic = choisir, échap = fermer. Le motif

@@ -389,6 +389,15 @@ Format à respecter : un titre `## Étape N — titre` par étape, puis des case
 - [x] Italien
 - [x] Tests
 
+## Étape 55 — Deux colonnes
+Spec : `docs/specs/55-deux-colonnes.md`. Agacement noté à l'usage, passé avant la fin de l'étape 54.
+- [x] Deux colonnes d'onglets au plus, colonne active, fermeture de la colonne vide
+- [x] Arborescence : « Ouvrir à droite » / « Ouvrir à gauche », déplacement sans perte
+- [x] `ctrl-k ctrl-left` / `ctrl-k ctrl-right`
+- [x] Recherche, Git, linter, sauvegardes, disque et fichiers renommés : les deux colonnes
+- [x] Session : colonnes gardées, ancien format relu
+- [x] Tests, `docs/CONFIG.md`, traductions, captures
+
 ## Étape 54 — Vers la 1.0
 Aucune fonction nouvelle tant que cette étape est ouverte : on se sert d'Inkwell, on corrige ce qui gêne.
 - [ ] Deux semaines avec Inkwell comme éditeur principal, agacements notés dans `docs/IDEES.md`

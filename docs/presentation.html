@@ -690,7 +690,7 @@ ik a.py:42          <span class="c"># un fichier, à la ligne 42</span></code></
 <ul>
 <li><strong>Tout à gauche</strong>, la barre des applis : code, cahier et agents. <code>"appBar": false</code> la cache.</li>
 <li><strong>À gauche</strong>, les fichiers du projet. <kbd>ctrl-\</kbd> les cache. <kbd>f2</kbd> renomme, <kbd>suppr</kbd> met à la corbeille, le clic droit crée un fichier ou un dossier.</li>
-<li><strong>Au milieu</strong>, les onglets. <kbd>ctrl-tab</kbd> revient au dernier utilisé, <kbd>ctrl-w</kbd> ferme.</li>
+<li><strong>Au milieu</strong>, les onglets. <kbd>ctrl-tab</kbd> revient au dernier utilisé, <kbd>ctrl-w</kbd> ferme. Clic droit sur un fichier de l'arborescence, « Ouvrir à droite » : deux fichiers côte à côte, <kbd>ctrl-k ctrl-left</kbd> et <kbd>ctrl-k ctrl-right</kbd> passent de l'un à l'autre.</li>
 <li><strong>À droite</strong>, une page à la fois : terminal, résultats de recherche, Git ou aperçu Markdown.</li>
 <li><strong>En bas</strong>, la barre d'état. Les fins de ligne, l'encodage, le langage, la branche Git et le thème s'y changent d'un clic. La version d'Inkwell est tout au bout.</li>
 </ul>
@@ -744,7 +744,7 @@ ik a.py:42          <span class="c"># un fichier, à la ligne 42</span></code></
 
 <section class="band notice" id="raccourcis">
 <h2>Tous les raccourcis</h2>
-<p class="intro">Les 89 commandes d'Inkwell, avec l'identifiant à utiliser dans <code>keymap</code>.</p>
+<p class="intro">Les 91 commandes d'Inkwell, avec l'identifiant à utiliser dans <code>keymap</code>.</p>
 <div class="filter" hidden><label for="f">Filtrer</label><input id="f" type="search" placeholder="git, ctrl-d, remplacer…" autocomplete="off"><span id="n" role="status"></span></div>
 <div class="table"><table id="all"><thead><tr><th>Touches</th><th>Effet</th><th>Identifiant</th></tr></thead><tbody>
 <tr class="h"><td colspan="3">Fichier</td></tr>
@@ -821,6 +821,8 @@ ik a.py:42          <span class="c"># un fichier, à la ligne 42</span></code></
 <tr><td><div class="keyset"><kbd>ctrl-pageup</kbd></div></td><td>onglet précédent (ordre des onglets)</td><td><code>pane:<wbr>show-previous-item</code></td></tr>
 <tr><td><div class="keyset"><kbd>ctrl-tab</kbd></div></td><td>onglet utilisé juste avant ; ctrl tenu, chaque tab remonte plus loin</td><td><code>pane:<wbr>show-next-recently-used-item</code></td></tr>
 <tr><td><div class="keyset"><kbd>ctrl-shift-tab</kbd></div></td><td>même parcours, en partant du plus ancien</td><td><code>pane:<wbr>show-previous-recently-used-item</code></td></tr>
+<tr><td><div class="keyset"><kbd>ctrl-k ctrl-left</kbd></div></td><td>aller à la colonne de gauche (deux fichiers côte à côte : clic droit dans l'arborescence, « Ouvrir à droite »)</td><td><code>window:<wbr>focus-pane-on-left</code></td></tr>
+<tr><td><div class="keyset"><kbd>ctrl-k ctrl-right</kbd></div></td><td>aller à la colonne de droite</td><td><code>window:<wbr>focus-pane-on-right</code></td></tr>
 <tr class="h"><td colspan="3">Cahier</td></tr>
 <tr><td><div class="keyset"><kbd>ctrl-shift-n</kbd></div></td><td>passer du code au cahier et inversement</td><td><code>notebook:<wbr>toggle</code></td></tr>
 <tr><td><div class="keyset"><kbd>ctrl-alt-n</kbd></div></td><td>nouveau dessin (mode cahier)</td><td><code>notebook:<wbr>new-drawing</code></td></tr>

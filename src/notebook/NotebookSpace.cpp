@@ -6,6 +6,7 @@
 #include "app/RecoveryOffer.h"
 #include "app/SearchController.h"
 #include "editor/EditorTab.h"
+#include "editor/EditorColumns.h"
 #include "editor/EditorTabs.h"
 #include "draw/DrawImage.h"
 #include "draw/DrawPage.h"
@@ -67,20 +68,21 @@ NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
     , m_editorArea(new QWidget(m_splitter))
     , m_editorSplitter(new QSplitter(Qt::Horizontal, m_editorArea))
     , m_tabs(new EditorTabs(m_editorSplitter))
+    , m_columns(new EditorColumns(m_tabs, this))
     , m_results(new SearchResultsView(m_editorSplitter))
     , m_sidePages(new SidePages(m_editorSplitter, this))
     , m_findBar(new FindBar(m_editorArea))
-    , m_search(new SearchController(m_findBar, m_results, m_tabs, this))
+    , m_search(new SearchController(m_findBar, m_results, m_columns, this))
     , m_diskBar(new DiskChangeBar(m_editorArea))
-    , m_fileSync(new FileSyncController(m_tabs, m_diskBar, this))
+    , m_fileSync(new FileSyncController(m_columns, m_diskBar, this))
     , m_recoveryBar(new NoticeBar(m_editorArea))
     , m_saver(new NoteSaver(m_tabs, m_fileSync->watcher(), this))
-    , m_backups(new BackupStore(stateDir(dir), m_tabs, this, dir))
+    , m_backups(new BackupStore(stateDir(dir), m_columns, this, dir))
     , m_index(new ProjectIndex(this))
     , m_notes(new NoteIndex(dir, QDir(stateDir(dir)).filePath(QStringLiteral("index.json")),
                             QDir(NoteTemplates(dir).dir()).dirName(), this))
     , m_rewriter(new NoteRewriter(m_notes, m_tabs, m_saver, this))
-    , m_fileActions(new FileActions(m_tabs, this))
+    , m_fileActions(new FileActions(m_columns, this))
     , m_sessionTimer(new QTimer(this))
     , m_sessions(stateDir(dir))
     , m_templates(dir)
@@ -737,7 +739,7 @@ MenuButton *NotebookSpace::menuButton() const
 void NotebookSpace::toggleFinder(bool openNotesOnly)
 {
     if (!m_finder)
-        m_finder = new FileFinder(m_tabs, m_index, window());
+        m_finder = new FileFinder(m_columns, m_index, window());
     m_finder->toggle(openNotesOnly ? FileFinder::Source::OpenFiles : FileFinder::Source::Project);
 }
 
