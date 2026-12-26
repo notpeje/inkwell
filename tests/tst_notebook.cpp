@@ -658,7 +658,7 @@ private Q_SLOTS:
         const QColor code = QApplication::palette().color(QPalette::Window);
         toggle(*w);
         QCOMPARE(QApplication::palette().color(QPalette::Window),
-                 Theme::byName(QStringLiteral("cahier")).applicationPalette().color(QPalette::Window));
+                 Theme::byName(QStringLiteral("chocolat")).applicationPalette().color(QPalette::Window));
         QVERIFY(w->config()->load());                  // config relue : le thème reste celui du cahier
         QVERIFY(QApplication::palette().color(QPalette::Window) != code);
         toggle(*w);

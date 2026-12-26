@@ -35,7 +35,7 @@ AppColorMenu::AppColorMenu(AppColor::App app, const QString &current, QWidget *p
     bool known = current == original;
     bool dark = true;
     for (const AppColor::Preset &preset : AppColor::presets()) {
-        const bool isDark = QColor(preset.value).lightness() < 128;
+        const bool isDark = AppColor::color(preset.value).lightness() < 128;
         if (dark && !isDark)
             addSeparator();
         dark = isDark;

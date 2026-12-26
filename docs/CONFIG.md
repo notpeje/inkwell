@@ -23,7 +23,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 
 ```json
 {
-  "theme": "encre",
+  "theme": "minuit",
   "editor": {
     "fontFamily": "",
     "fontSize": 10,
@@ -54,7 +54,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
   },
   "notebook": {
     "path": "",
-    "theme": "cahier"
+    "theme": "chocolat"
   },
   "keymap": {}
 }
@@ -62,7 +62,7 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 
 | Clé | Type | Défaut | Effet |
 |---|---|---|---|
-| `theme` | identifiant (voir « Thèmes ») | `"encre"` | thème de l'éditeur, de la fenêtre et du terminal |
+| `theme` | identifiant (voir « Thèmes ») | `"minuit"` | thème de l'éditeur, de la fenêtre et du terminal |
 | `editor.fontFamily` | texte | `""` | police ; vide = JetBrains Mono si elle est installée, sinon police à chasse fixe du système |
 | `editor.fontSize` | entier 6–72 | `10` | taille en points |
 | `editor.tabWidth` | entier 1–16 | `4` | largeur d'une tabulation et d'un niveau d'indentation |
@@ -86,10 +86,10 @@ Inkwell n'a **aucun écran de configuration** : tout se règle dans ce fichier (
 | `ai.model` | texte | `""` | modèle ; vide = IA désactivée |
 | `ai.apiKey` | texte | `""` | clé d'API (en-tête `Authorization: Bearer`) ; vide = aucune (serveur local) |
 | `notebook.path` | texte | `""` | dossier du cahier, `~/` accepté ; vide = demandé à la première bascule (`~/cahier` proposé) puis écrit ici (voir « Cahier ») |
-| `notebook.theme` | couleur `"#rrggbb"` ou identifiant | `"cahier"` | couleur de la fenêtre en mode cahier (voir « Applis ») |
+| `notebook.theme` | couleur `"#rrggbb"` ou identifiant | `"chocolat"` | couleur de la fenêtre en mode cahier (voir « Applis ») |
 | `opencode.program` | texte | `""` | programme `opencode`, `~/` accepté ; vide = celui du `PATH`, sinon `~/.opencode/bin/opencode` (voir « Agents ») |
 | `opencode.folders` | objet | `{}` | dossiers où lancer chaque agent, écrits par Inkwell : `{ "audit": ["~/git/site"] }` |
-| `opencode.theme` | couleur `"#rrggbb"` ou identifiant | `"agents"` | couleur de l'appli « Agents » (voir « Applis ») |
+| `opencode.theme` | couleur `"#rrggbb"` ou identifiant | `"sous-bois"` | couleur de l'appli « Agents » (voir « Applis ») |
 | `keymap` | objet | `{}` | surcharges de raccourcis (voir plus bas) |
 
 ## IA
@@ -234,7 +234,7 @@ projet : ses onglets, son arborescence, `ctrl-p` et `ctrl-shift-f` n'y voient qu
 - Barre à gauche : code, cahier, agents. `"appBar": false` la cache ; les raccourcis et le menu restent.
 - Chaque appli a sa couleur, à part du thème du code : clic sur son nom dans la barre d'état (ou « Couleur de l'appli… ») pour une
   couleur proposée, une couleur libre ou celle d'origine. Le choix est écrit dans `config.json` : `notebook.theme`
-  (`"cahier"`), `opencode.theme` (`"agents"`), une couleur `"#rrggbb"` ou un thème de la liste.
+  (`"chocolat"`), `opencode.theme` (`"sous-bois"`), une couleur `"#rrggbb"` ou un thème de la liste.
 - Toutes les nuances sont tirées de la couleur ; trop proche du texte, elle est foncée ou éclaircie pour rester lisible.
   Une couleur claire donne une appli claire.
 - Les sections `servers` et `mail` et la clé `transferTheme` des versions 0.8 ne servent plus : elles sont ignorées et peuvent
@@ -261,7 +261,7 @@ aucune clé d'API.
 ## Thèmes
 
 Le fichier généré liste ces thèmes en commentaire au-dessus de `"theme"` (texte produit par
-`ThemeCatalog::configHelp`). Défaut, et repli d'un nom inconnu : `encre`. Enregistrer `config.json` (dans Inkwell ou ailleurs) applique le thème aussitôt.
+`ThemeCatalog::configHelp`). Défaut, et repli d'un nom inconnu : `minuit`. Enregistrer `config.json` (dans Inkwell ou ailleurs) applique le thème aussitôt.
 
 Plus rapide : cliquer sur le nom du thème dans la barre d'état (ou « Choisir le thème… »). Le choix
 est écrit dans `config.json` : seule la valeur de `theme` change, les commentaires restent.
@@ -274,8 +274,11 @@ est écrit dans `config.json` : seule la valeur de `theme` change, les commentai
 | `papier` | Papier | clair | propre à Inkwell |
 | `braise` | Braise | sombre | propre à Inkwell |
 | `vice` | Vice | sombre | propre à Inkwell |
-| `cahier` | Cahier | sombre | propre à Inkwell, celui du mode cahier |
-| `agents` | Agents | sombre | propre à Inkwell, celui des agents (vert sapin) |
+| `cahier` | Cahier | sombre | propre à Inkwell, bleu d'encre |
+| `agents` | Agents | sombre | propre à Inkwell, vert sapin |
+| `minuit` | Minuit | sombre | propre à Inkwell, celui du code |
+| `chocolat` | Chocolat | sombre | propre à Inkwell, celui du mode cahier |
+| `sous-bois` | Sous-bois | sombre | propre à Inkwell, celui des agents |
 | `dracula` | Dracula | sombre | https://draculatheme.com |
 | `monokai` | Monokai | sombre | https://github.com/ku1ik/vim-monokai |
 | `nord` | Nord | sombre | https://www.nordtheme.com |

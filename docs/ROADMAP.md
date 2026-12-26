@@ -398,6 +398,13 @@ Spec : `docs/specs/55-deux-colonnes.md`. Agacement noté à l'usage, passé avan
 - [x] Session : colonnes gardées, ancien format relu
 - [x] Tests, `docs/CONFIG.md`, traductions, captures
 
+## Étape 56 — Trois thèmes reposants, par défaut
+Spec : `docs/specs/56-trois-themes.md`. Demandée par l'utilisateur, passée avant la fin de l'étape 54.
+- [x] Minuit, Chocolat et Sous-bois au catalogue
+- [x] Couleurs d'origine : Minuit pour le code, Chocolat pour le cahier, Sous-bois pour les agents
+- [x] Tests, `docs/CONFIG.md`, `docs/ARCHITECTURE.md`, README dans les cinq langues
+- [x] Présentation et captures dans les cinq langues
+
 ## Étape 54 — Vers la 1.0
 Aucune fonction nouvelle tant que cette étape est ouverte : on se sert d'Inkwell, on corrige ce qui gêne.
 - [ ] Deux semaines avec Inkwell comme éditeur principal, agacements notés dans `docs/IDEES.md`

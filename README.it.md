@@ -9,7 +9,7 @@ Eseguibile: `ik`. Licenza GPL-3.0.
 
 Senza Electron né motore web, con disegno via software: funziona con lo schermo in remoto (xrdp, X forwarding).
 
-- Schede, albero del progetto con icone, 17 temi scuri o chiari (Encre, Papier, Dracula, Nord, Gruvbox, Solarized,
+- Schede, albero del progetto con icone, 20 temi scuri o chiari (Minuit, Encre, Papier, Dracula, Nord, Gruvbox, Solarized,
   Tokyo Night…), terminale compreso.
 - Colorazione di Python, Java, C/C++, Bash, JavaScript, JSON, YAML (e Ansible), Markdown, SQL, HTML, CSS, XML, TOML,
   INI, CMake, Makefile.

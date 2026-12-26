@@ -94,12 +94,13 @@ private Q_SLOTS:
         const auto window = [] { return QApplication::palette().color(QPalette::Window); };
         const auto of = [](const QString &id) { return Theme::byName(id).applicationPalette().color(QPalette::Window); };
         const QColor code = window();
+        QCOMPARE(code, of(QStringLiteral("minuit")));
         click(AppBar::App::Agents);
-        QCOMPARE(window(), of(QStringLiteral("agents")));
+        QCOMPARE(window(), of(QStringLiteral("sous-bois")));
         QVERIFY(m_window->config()->load());   // config relue : la couleur reste
-        QCOMPARE(window(), of(QStringLiteral("agents")));
+        QCOMPARE(window(), of(QStringLiteral("sous-bois")));
         click(AppBar::App::Notebook);
-        QCOMPARE(window(), of(QStringLiteral("cahier")));
+        QCOMPARE(window(), of(QStringLiteral("chocolat")));
         click(AppBar::App::Code);
         QCOMPARE(window(), code);
     }

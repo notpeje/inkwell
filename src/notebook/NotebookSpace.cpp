@@ -87,7 +87,7 @@ NotebookSpace::NotebookSpace(const QString &dir, QMenu *menu, QWidget *parent)
     , m_sessions(stateDir(dir))
     , m_templates(dir)
     , m_aiPage(new NoteAiPage(dir, &m_templates, m_sidePages, this))
-    , m_theme(Theme::byName(QStringLiteral("cahier")))
+    , m_theme(Theme::byName(QStringLiteral("chocolat")))
 {
     buildLayout(menu);
     connectParts();

@@ -34,7 +34,7 @@ jobs:
       - name: Page dans chaque langue et image d'aperçu
         run: |
           scripts/presentation.py --site site
-          cp docs/presentation/captures/code-encre.png site/apercu.png
+          cp docs/presentation/captures/code-minuit.png site/apercu.png
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

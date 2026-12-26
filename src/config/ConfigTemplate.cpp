@@ -111,7 +111,7 @@ QByteArray full(const QByteArray &keymapHelp)
     comment(4, tr("Dossier du cahier, ex. : \"~/cahier\" ; \"\" = demandé à la première bascule."));
     out += "    \"path\": \"\",\n";
     comment(4, tr("Couleur du cahier (menu de la barre d'état) : \"#rrggbb\", ou un thème listé plus haut."));
-    out += "    \"theme\": \"cahier\"\n";
+    out += "    \"theme\": \"chocolat\"\n";
     out += "  },\n"
            "\n";
     comment(2, tr("Agents opencode (ctrl-shift-a) : leurs fichiers restent dans ~/.config/opencode et dans .opencode."));
@@ -119,7 +119,7 @@ QByteArray full(const QByteArray &keymapHelp)
     comment(4, tr("Programme ; \"\" = « opencode » du PATH, sinon ~/.opencode/bin/opencode."));
     out += "    \"program\": \"\",\n";
     comment(4, tr("Couleur de l'appli (menu de la barre d'état) : \"#rrggbb\", ou un thème listé plus haut."));
-    out += "    \"theme\": \"agents\",\n";
+    out += "    \"theme\": \"sous-bois\",\n";
     comment(4, tr("Dossiers où lancer chaque agent, remplis par Inkwell : \"relecteur\": [\"~/git/meteo\"]."));
     out += "    \"folders\": {}\n"
            "  },\n"

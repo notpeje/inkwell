@@ -9,7 +9,7 @@ Ejecutable: `ik`. Licencia GPL-3.0.
 
 Sin Electron ni motor web, con dibujado por software: funciona con la pantalla en remoto (xrdp, X forwarding).
 
-- Pestañas, árbol del proyecto con iconos, 17 temas oscuros o claros (Encre, Papier, Dracula, Nord, Gruvbox,
+- Pestañas, árbol del proyecto con iconos, 20 temas oscuros o claros (Minuit, Encre, Papier, Dracula, Nord, Gruvbox,
   Solarized, Tokyo Night…), terminal incluido.
 - Resaltado de Python, Java, C/C++, Bash, JavaScript, JSON, YAML (y Ansible), Markdown, SQL, HTML, CSS, XML,
   TOML, INI, CMake, Makefile.
