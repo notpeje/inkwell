@@ -112,8 +112,8 @@ pre .yes{color:var(--str);font-weight:700} pre .no{color:#ff9d9d;font-weight:700
 .trio h3{font-size:1.35rem}.trio h3+p{margin-top:.7rem}.trio *+h3{margin-top:2.2rem}
 .wide{margin-top:clamp(3.5rem,8vw,6.5rem)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:0 3rem}
-.cahier h2,.cahier .row h3,.cahier .wide h3,.cahier .sheet h3{font-family:Virgil,cursive;font-weight:400;letter-spacing:0}
-.cahier{background-image:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px);background-size:30px 30px}
+.chocolat h2,.chocolat .row h3,.chocolat .wide h3,.chocolat .sheet h3{font-family:Virgil,cursive;font-weight:400;letter-spacing:0}
+.chocolat{background-image:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px);background-size:30px 30px}
 
 .table{overflow-x:auto;margin-top:1.1rem}
 table{border-collapse:collapse;width:100%;font-size:.97rem}
@@ -157,7 +157,7 @@ footer p{margin:0;max-width:none}
 </style>
 </head>
 <body>
-<header class="bar encre">
+<header class="bar minuit">
 <a class="brand" href="#haut">@@SVG@@<span>Inkwell</span></a>
 <nav aria-label="Sommaire"><a href="#code">Code</a><a href="#cahier">Cahier</a><a href="#agents">Agents</a><a href="#installer">Installer</a><a href="#regler">Régler</a><a href="#raccourcis">Raccourcis</a></nav>
 @@LANGS@@
@@ -177,14 +177,14 @@ footer p{margin:0;max-width:none}
 <div class="dip"><svg class="pool" aria-hidden="true" viewBox="0 0 1200 500" preserveAspectRatio="none"><path d="M0 70C180 10 330 20 520 62S900 120 1010 52 1140 20 1200 34V500H0Z"/></svg>
 <div class="shot">@@HERO@@</div>
 <fieldset class="themes"><legend>Essayer un thème</legend>
-<label><input type="radio" name="t" value="encre" checked>Encre</label>
+<label><input type="radio" name="t" value="minuit" checked>Minuit</label>
 <label><input type="radio" name="t" value="papier">Papier</label>
 <label><input type="radio" name="t" value="braise">Braise</label>
 <label><input type="radio" name="t" value="vice">Vice</label>
 </fieldset></div>
 </section>
 
-<section class="band encre" id="code">
+<section class="band minuit" id="code">
 <h2>Le code</h2>
 <p class="intro">Les raccourcis sont ceux de Pulsar. Git, le terminal et la recherche s'ouvrent à droite du texte, sans le cacher.</p>
 <section class="sheet"><h3>Les raccourcis à connaître</h3>
@@ -257,7 +257,7 @@ footer p{margin:0;max-width:none}
 <p><kbd>ctrl-shift-r</kbd> enregistre le script Python ou Bash de l'onglet et le lance dans le terminal, depuis son dossier. La ligne <code>#!</code> est respectée, et un environnement <code>.venv</code> ou <code>venv</code> est utilisé s'il existe.</p>
 <p><kbd>ctrl-shift-t</kbd> montre ou cache le terminal. <kbd>alt-²</kbd> (ou <kbd>alt-`</kbd>) passe de l'éditeur au terminal et retour. <kbd>ctrl-shift-c</kbd> et <kbd>ctrl-shift-v</kbd> y copient et collent.</p>
 </div>
-<div><figure><div class="cut" style="--x:1263;--y:15;--w:522;--h:370"><img loading="lazy" alt="Terminal : le script a tracé les températures de la semaine en barres" src="@@code-encre@@"></div></figure></div></section>
+<div><figure><div class="cut" style="--x:1263;--y:15;--w:522;--h:370"><img loading="lazy" alt="Terminal : le script a tracé les températures de la semaine en barres" src="@@code-minuit@@"></div></figure></div></section>
 <section class="row tall" id="git"><div><h3>Relire et commiter</h3>
 <p>Dans la marge, un trait de couleur marque les lignes changées. <kbd>alt-g down</kbd> va au changement suivant, <kbd>ctrl-alt-z</kbd> annule celui sous le curseur.</p>
 <h4>Commiter</h4>
@@ -295,7 +295,7 @@ footer p{margin:0;max-width:none}
 <p><kbd>ctrl-shift-m</kbd> ouvre l'aperçu à droite, mis à jour pendant la frappe. Un clic sur un lien ouvre le fichier, le titre ou la page web. L'aperçu ne va jamais sur le réseau : seules les images du projet s'affichent.</p></section></div>
 </section>
 
-<section class="band cahier" id="cahier">
+<section class="band chocolat" id="cahier">
 <h2>Le cahier</h2>
 <p class="intro"><kbd>ctrl-shift-n</kbd> passe du code au cahier, et inversement. Il a son propre dossier, ses onglets et ses recherches. La première fois, Inkwell demande où le ranger.</p>
 <section class="sheet"><h3>Les raccourcis à connaître</h3>
@@ -362,7 +362,7 @@ footer p{margin:0;max-width:none}
 <p>Pour une sauvegarde ou un autre ordinateur, « Exporter le cahier (chiffré)… » en fait un seul fichier <code>.tar.gpg</code>, protégé par une phrase de passe gardée nulle part. « Importer un cahier exporté… » le remet en place et garde l'ancien cahier à côté. Sans Inkwell : <code>gpg -d cahier.tar.gpg | tar -x</code>.</p></div></section>
 </section>
 
-<section class="band agents" id="agents">
+<section class="band sous-bois" id="agents">
 <h2>Les agents</h2>
 <p class="intro"><kbd>ctrl-shift-a</kbd> ouvre les agents d'<a href="https://opencode.ai">opencode</a> : à gauche ceux qui valent partout et ceux du projet ouvert, au milieu leur fichier, à droite leur exécution.</p>
 <section class="sheet"><h3>Les raccourcis à connaître</h3>
@@ -534,12 +534,12 @@ ik a.py:42          <span class="c"># un fichier, à la ligne 42</span></code></
 </div>
 </section>
 
-<section class="band encre" id="regler">
+<section class="band minuit" id="regler">
 <h2>Régler Inkwell</h2>
 <p>Pas d'écran de réglages : tout est dans un fichier, où chaque option est expliquée en commentaire. L'enregistrer applique les changements aussitôt.</p>
 <pre><code>ik ~/.config/inkwell/config.json</code></pre>
 <div class="wide"><h3>@@NTHEMES@@ thèmes</h3>
-<p>Clic sur le nom du thème dans la barre d'état, ou « Choisir le thème… » dans la palette. Le terminal suit. Au départ, le code est en Encre.</p>
+<p>Clic sur le nom du thème dans la barre d'état, ou « Choisir le thème… » dans la palette. Le terminal suit. Au départ, le code est en Minuit.</p>
 <ul class="sw">@@SWATCHES@@</ul></div>
 <div class="duo"><section><h3>Les options les plus utiles</h3>
 <div class="table"><table><thead><tr><th>Option</th><th>Au départ</th><th>Effet</th></tr></thead><tbody>
@@ -570,7 +570,7 @@ ik a.py:42          <span class="c"># un fichier, à la ligne 42</span></code></
 </tbody></table></div>
 </section>
 </main>
-<footer class="band encre"><p>Inkwell @@VERSION@@ est un logiciel libre, sous licence GPL-3.0 (<a href="https://github.com/notpeje/inkwell">code source</a>). Police Virgil, sous licence OFL.</p></footer>
+<footer class="band minuit"><p>Inkwell @@VERSION@@ est un logiciel libre, sous licence GPL-3.0 (<a href="https://github.com/notpeje/inkwell">code source</a>). Police Virgil, sous licence OFL.</p></footer>
 <script>
 if(navigator.clipboard) for(const box of document.querySelectorAll('.get,.copy')){
   const button=document.createElement('button'), text=box.querySelector('code').textContent;

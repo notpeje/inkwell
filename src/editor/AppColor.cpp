@@ -88,7 +88,7 @@ QList<AppColor::Preset> AppColor::presets()
             {QObject::tr("Bleu canard"), QStringLiteral("#113c47")},
             {QObject::tr("Vert sapin"), QStringLiteral("#14382f")},
             {QObject::tr("Olive"), QStringLiteral("#343a1a")},
-            {QObject::tr("Chocolat"), QStringLiteral("#40291b")},
+            {QObject::tr("Chocolat"), QStringLiteral("chocolat")},
             {QObject::tr("Bordeaux"), QStringLiteral("#431a24")},
             {QObject::tr("Prune"), QStringLiteral("#3d1c3f")},
             {QObject::tr("Violet"), QStringLiteral("#2c2156")},
@@ -102,10 +102,10 @@ QList<AppColor::Preset> AppColor::presets()
 QString AppColor::original(App app)
 {
     switch (app) {
-    case App::Notebook: return QStringLiteral("cahier");
+    case App::Notebook: return QStringLiteral("chocolat");
     case App::Agents: break;
     }
-    return QStringLiteral("agents");
+    return QStringLiteral("sous-bois");
 }
 
 bool AppColor::isValid(const QString &value)
@@ -120,10 +120,10 @@ QColor AppColor::color(const QString &value)
 
 QString AppColor::displayName(const QString &value)
 {
-    // Les couleurs d'origine y sont aussi, sous leur nom (« Vert sapin » pour les agents).
+    // Les thèmes « cahier » et « agents » y sont aussi, sous leur nom (« Bleu nuit », « Vert sapin »).
     const QString hex = color(value).name();
     for (const Preset &preset : presets()) {
-        if (preset.value == hex)
+        if (color(preset.value).name() == hex)
             return preset.name;
     }
     return isHex(value) ? hex : ThemeCatalog::byId(value).displayName;

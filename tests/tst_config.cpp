@@ -38,7 +38,7 @@ private Q_SLOTS:
         QVERIFY(config.lastError().isEmpty());
         QVERIFY(config.warnings().isEmpty());
         QCOMPARE(config.editor(), EditorSettings());
-        QCOMPARE(config.themeName(), QStringLiteral("encre"));
+        QCOMPARE(config.themeName(), QStringLiteral("minuit"));
         QVERIFY(config.keymap().isEmpty());
     }
 
@@ -185,7 +185,7 @@ private Q_SLOTS:
         Config config(path);
         QVERIFY(!config.load());
         QCOMPARE(config.editor(), EditorSettings());
-        QCOMPARE(config.themeName(), QStringLiteral("encre"));
+        QCOMPARE(config.themeName(), QStringLiteral("minuit"));
     }
 
     void racineQuiNEstPasUnObjet()
@@ -212,7 +212,7 @@ private Q_SLOTS:
         QVERIFY(config.load());
         QCOMPARE(config.warnings().size(), 6);
         const EditorSettings defaults;
-        QCOMPARE(config.themeName(), QStringLiteral("encre"));
+        QCOMPARE(config.themeName(), QStringLiteral("minuit"));
         QCOMPARE(config.editor().fontSize, defaults.fontSize);
         QCOMPARE(config.editor().tabWidth, defaults.tabWidth);
         QCOMPARE(config.editor().softTabs, defaults.softTabs);
@@ -271,7 +271,7 @@ private Q_SLOTS:
         QVERIFY(config.load());
         QCOMPARE(config.warnings().size(), 1);
         QVERIFY(config.warnings().first().contains(QLatin1String("Dracula")));
-        QCOMPARE(config.themeName(), QStringLiteral("encre"));
+        QCOMPARE(config.themeName(), QStringLiteral("minuit"));
     }
 
     void changeLeTheme_data()
@@ -365,10 +365,10 @@ private Q_SLOTS:
         const QString link = tmp.filePath(QStringLiteral("lien.json"));
         QVERIFY(QFile::link(path, link));
         Config linked(link);
-        QVERIFY(linked.writeTheme(QStringLiteral("encre")));
+        QVERIFY(linked.writeTheme(QStringLiteral("nord")));
         QVERIFY(QFileInfo(link).isSymLink());
         QVERIFY(config.load());
-        QCOMPARE(config.themeName(), QStringLiteral("encre"));
+        QCOMPARE(config.themeName(), QStringLiteral("nord"));
     }
 
     void agentsOpencode()
@@ -406,6 +406,31 @@ private Q_SLOTS:
         QVERIFY(!config.writeAgentFolders(folders));
     }
 
+    void couleursDOrigine()
+    {
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath("config.json");
+        // Fichier absent, sans ces clés, ou créé par Inkwell : les mêmes couleurs.
+        for (const QByteArray &content : {QByteArray(), QByteArray("{}"), ConfigTemplate::full()}) {
+            if (!content.isEmpty())
+                writeFile(path, content);
+            Config config(path);
+            QVERIFY(config.load());
+            QVERIFY(config.warnings().isEmpty());
+            QCOMPARE(config.themeName(), QStringLiteral("minuit"));
+            QCOMPARE(config.appColor(AppColor::App::Notebook), QStringLiteral("chocolat"));
+            QCOMPARE(config.appColor(AppColor::App::Agents), QStringLiteral("sous-bois"));
+        }
+        // Les anciennes couleurs, écrites, sont un choix : gardées.
+        writeFile(path, R"({"theme": "encre", "notebook": {"theme": "cahier"}, "opencode": {"theme": "agents"}})");
+        Config config(path);
+        QVERIFY(config.load());
+        QVERIFY(config.warnings().isEmpty());
+        QCOMPARE(config.themeName(), QStringLiteral("encre"));
+        QCOMPARE(config.appColor(AppColor::App::Notebook), QStringLiteral("cahier"));
+        QCOMPARE(config.appColor(AppColor::App::Agents), QStringLiteral("agents"));
+    }
+
     void couleurDesApplis()
     {
         QTemporaryDir tmp;
@@ -413,9 +438,9 @@ private Q_SLOTS:
         writeFile(path, "{ \"theme\": \"#123456\", \"opencode\": { \"theme\": \"#14382F\" }, \"notebook\": { \"theme\": \"bleu\" } }");
         Config config(path);
         QVERIFY(config.load());
-        QCOMPARE(config.themeName(), QStringLiteral("encre"));   // le code veut un vrai thème
+        QCOMPARE(config.themeName(), QStringLiteral("minuit"));   // le code veut un vrai thème
         QCOMPARE(config.appColor(AppColor::App::Agents), QStringLiteral("#14382F"));
-        QCOMPARE(config.appColor(AppColor::App::Notebook), QStringLiteral("cahier"));
+        QCOMPARE(config.appColor(AppColor::App::Notebook), QStringLiteral("chocolat"));
         QCOMPARE(config.warnings().size(), 2);
         QVERIFY(!config.writeAppColor(AppColor::App::Agents, QStringLiteral("bleu")));
         QVERIFY(!config.writeTheme(QStringLiteral("#123456")));
@@ -452,7 +477,7 @@ private Q_SLOTS:
         QVERIFY(doc.object().contains("theme"));
         QVERIFY(doc.object().contains("keymap"));
         // Liste des thèmes, avec leur lien, juste au-dessus de la clé.
-        QVERIFY(json.contains(QByteArray(ThemeCatalog::configHelp() + "  \"theme\": \"encre\",\n")));
+        QVERIFY(json.contains(QByteArray(ThemeCatalog::configHelp() + "  \"theme\": \"minuit\",\n")));
     }
 };
 

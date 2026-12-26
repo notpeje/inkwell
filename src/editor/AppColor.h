@@ -18,7 +18,7 @@ public:
     struct Preset
     {
         QString name;
-        QString value;   // « #rrggbb »
+        QString value;   // « #rrggbb » ou identifiant de thème
     };
 
     // Couleurs proposées par le menu, sombres puis claires.

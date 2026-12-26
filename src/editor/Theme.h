@@ -22,7 +22,7 @@ public:
                       Definition, Error };
 
     // Thèmes du catalogue (ThemeCatalog) : One Dark, One Light, ou par identifiant
-    // (« encre »…) ; un identifiant inconnu donne le thème par défaut (Encre).
+    // (« minuit »…) ; un identifiant inconnu donne le thème par défaut (Minuit).
     static Theme dark();
     static Theme light();
     static Theme byName(const QString &name);

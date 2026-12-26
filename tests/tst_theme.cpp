@@ -19,6 +19,7 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 
@@ -45,7 +46,7 @@ private Q_SLOTS:
     void catalogue()
     {
         const QStringList ids = ThemeCatalog::ids();
-        QCOMPARE(ids.size(), 17);
+        QCOMPARE(ids.size(), 20);
         QCOMPARE(ids.first(), QStringLiteral("dark"));
         QCOMPARE(ids.at(1), QStringLiteral("light"));
         QCOMPARE(QSet<QString>(ids.begin(), ids.end()).size(), ids.size());   // pas de doublon
@@ -57,12 +58,12 @@ private Q_SLOTS:
             // Sans lien : thème propre à Inkwell.
             QVERIFY(t.url.isEmpty() || t.url.startsWith(QLatin1String("https://")));
         }
-        // Inconnu : thème par défaut, Encre.
-        QCOMPARE(ThemeCatalog::defaultId(), QStringLiteral("encre"));
+        // Inconnu : thème par défaut, Minuit.
+        QCOMPARE(ThemeCatalog::defaultId(), QStringLiteral("minuit"));
         QVERIFY(ThemeCatalog::contains(ThemeCatalog::defaultId()));
         QVERIFY(!ThemeCatalog::contains(QStringLiteral("violet")));
         QVERIFY(!ThemeCatalog::contains(QString()));
-        QCOMPARE(ThemeCatalog::byId(QStringLiteral("violet")).name, QStringLiteral("encre"));
+        QCOMPARE(ThemeCatalog::byId(QStringLiteral("violet")).name, QStringLiteral("minuit"));
         QCOMPARE(Theme::byName(QStringLiteral("nord")).displayName, QStringLiteral("Nord"));
         QCOMPARE(Theme::light().name, QStringLiteral("light"));
     }
@@ -122,10 +123,18 @@ private Q_SLOTS:
         QCOMPARE(AppColor::displayName(QStringLiteral("#3d1c3f")), QStringLiteral("Prune"));
         QCOMPARE(AppColor::displayName(QStringLiteral("nord")), QStringLiteral("Nord"));
         QCOMPARE(AppColor::displayName(QStringLiteral("#ABCDEF")), QStringLiteral("#abcdef"));
+        // Un seul « Chocolat » : la couleur proposée est le thème ; l'ancien brun n'en porte plus le nom.
+        QCOMPARE(AppColor::displayName(QStringLiteral("chocolat")), QStringLiteral("Chocolat"));
+        QCOMPARE(AppColor::displayName(QStringLiteral("#40291b")), QStringLiteral("#40291b"));
+        QCOMPARE(AppColor::theme(QStringLiteral("chocolat")).foreground,
+                 ThemeCatalog::byId(QStringLiteral("chocolat")).foreground);
+        QVERIFY(std::ranges::any_of(AppColor::presets(), [](const AppColor::Preset &preset) {
+            return preset.value == QLatin1String("chocolat");
+        }));
         // Couleurs proposées : reprises telles quelles.
         for (const AppColor::Preset &preset : AppColor::presets()) {
             QVERIFY(AppColor::isValid(preset.value));
-            QCOMPARE(AppColor::theme(preset.value).background.name(), preset.value);
+            QCOMPARE(AppColor::theme(preset.value).background, AppColor::color(preset.value));
         }
         // N'importe quelle couleur donne une appli lisible, y compris gris, vifs et extrêmes.
         for (int r = 0; r <= 255; r += 51) {

@@ -1,7 +1,7 @@
 #pragma once
 
 // Thèmes intégrés : One Dark et One Light (ceux d'Atom), ceux d'Inkwell (Encre, Papier,
-// Braise, Vice), puis des classiques sombres
+// Braise, Vice, Cahier, Agents, Minuit, Chocolat, Sous-bois), puis des classiques sombres
 // (Dracula, Monokai, Nord, Gruvbox Dark, Solarized Dark, Tokyo Night) et clairs
 // (GitHub Light, Gruvbox Light, Solarized Light).
 //
@@ -21,7 +21,7 @@ public:
     // Identifiants, dans l'ordre de la liste : « dark », « light », sombres, clairs.
     static QStringList ids();
     static bool contains(const QString &id);
-    // Thème par défaut (clé « theme » absente ou inconnue) : Encre.
+    // Thème par défaut (clé « theme » absente ou inconnue) : Minuit.
     static QString defaultId();
     // Thème de cet identifiant ; inconnu : le thème par défaut.
     static Theme byId(const QString &id);

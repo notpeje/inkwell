@@ -1930,3 +1930,22 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Reste à faire**
 - Étape 54.
+
+## 2026-12-26 — Étape 56, trois thèmes reposants
+
+**Fait**
+- Minuit, Chocolat et Sous-bois au catalogue (20 thèmes). Ils deviennent les couleurs d'origine du code, du cahier et
+  des agents ; Encre, Cahier et Agents restent proposés.
+- `tst_config` : couleurs d'origine sans réglage et dans le fichier généré, anciennes valeurs écrites gardées.
+- Présentation, captures et README à jour dans les cinq langues.
+
+**Décisions**
+- Une valeur écrite dans `config.json` n'est pas convertie. Le fichier généré par une version antérieure contient déjà
+  `encre`, `cahier` et `agents` : ces utilisateurs gardent leurs couleurs tant qu'ils n'en changent pas.
+- `pages.yml` prenait `code-encre.png` pour l'aperçu du site : il prend `code-minuit.png`.
+- À la relecture : la couleur « Chocolat » du menu des applis (`#40291b`) devient le thème `chocolat`, sinon deux bruns
+  différents portaient le même nom. Un `#40291b` déjà écrit est gardé, affiché sous son code.
+
+**Reste à faire**
+- Changement de défaut à citer dans le CHANGELOG à la prochaine version.
+- Étape 54.

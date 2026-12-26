@@ -9,7 +9,7 @@ QScintilla. Executable: `ik`. GPL-3.0 licence.
 
 No Electron, no web engine, software rendering: works over a remote display (xrdp, X forwarding).
 
-- Tabs, project tree with icons, 17 dark or light themes (Encre, Papier, Dracula, Nord, Gruvbox,
+- Tabs, project tree with icons, 20 dark or light themes (Minuit, Encre, Papier, Dracula, Nord, Gruvbox,
   Solarized, Tokyo Night…), terminal included.
 - Highlighting for Python, Java, C/C++, Bash, JavaScript, JSON, YAML (and Ansible), Markdown, SQL, HTML,
   CSS, XML, TOML, INI, CMake, Makefile.

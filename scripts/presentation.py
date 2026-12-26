@@ -29,14 +29,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "docs/presentation"
 TARGET = ROOT / "docs/presentation.html"
-HERO_THEMES = ["encre", "papier", "braise", "vice"]   # proposés sous la capture du haut
+HERO_THEMES = ["minuit", "papier", "braise", "vice"]   # proposés sous la capture du haut
 TREE_NOTES = {   # commentaires des arborescences d'exemple
     "opencode.json": "réglages", "AGENTS.md": "consignes", "agents/": "un fichier par agent",
     "commands/": "tapées avec / dans opencode", "skills/": "un dossier par skill", ".opencode/": "propre au projet",
     "revue.md": "agent", "correction.md": "agent", "revue-puis-correction.md": "chef", "tests-au-vert.md": "chef"}
 SITE = "https://notpeje.github.io/inkwell/"
 LOCALES = {"fr": "fr_FR", "en": "en_GB", "es": "es_ES", "de": "de_DE", "it": "it_IT"}
-BANDS = ["encre", "cahier", "agents", "papier"]       # couleurs des bandes de la page
+BANDS = ["minuit", "chocolat", "sous-bois", "papier"]   # couleurs des bandes de la page
 MENUS = ["Fichier", "Édition", "Sélection", "Rechercher", "Affichage", "—"]
 
 
@@ -88,7 +88,7 @@ def page_css(themes):
     """Une classe par thème de bande ; .notice suit le réglage clair ou sombre du lecteur."""
     css = {i: theme_css(themes[i]) for i in BANDS}
     return ("\n".join(f".{i}{{{css[i]}}}" for i in BANDS) + f"\n.notice{{{css['papier']}}}\n"
-            f"@media(prefers-color-scheme:dark){{.notice{{{css['encre']}}}}}")
+            f"@media(prefers-color-scheme:dark){{.notice{{{css['minuit']}}}}}")
 
 
 def hero_css():

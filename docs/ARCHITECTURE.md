@@ -44,7 +44,7 @@
 | | `CodeFont` | police du code par défaut (JetBrains Mono si installée, sinon système), variante sans ligatures, interligne égal | ✓ |
 | | `Theme` | couleurs d'un thème appliquées aux lexers, aux marges et à la palette de l'application | ✓ |
 | | `AppColor` | couleur d'une appli, à part des thèmes de code : `#rrggbb` ou thème, nuances tirées de la couleur avec contraste garanti | ✓ |
-| | `ThemeCatalog` | les 17 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
+| | `ThemeCatalog` | les 20 thèmes intégrés (id, nom, lien, couleurs, 16 couleurs ANSI) ; liste commentée de config.json | ✓ |
 | | `MultiCursor` | un par éditeur : ctrl-d, alt-f3, ctrl-u, curseurs voisins, ctrl-clic, échap, copier/coller multiples | ✓ |
 | | `LineOps` | commenter, supprimer, déplacer, dupliquer, joindre, sélectionner des lignes (toutes les sélections) | ✓ |
 | | `Reindenter` | calcul de l'indentation d'un texte selon le langage ; règles par famille dans `ReindentBlocks`, `ReindentScripts`, `ReindentMarkup`, `ReindentLevels` (interface interne `ReindentRules.h`) | ✓ |
@@ -364,7 +364,7 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   lire au démarrage, pas de thème perso : choix de l'utilisateur). Réglé par
   la clé `theme` de config.json, dont le commentaire liste les thèmes avec un lien d'exemple,
   généré depuis la table (`configHelp`) pour ne jamais diverger. Thème par défaut (et repli
-  d'un nom inconnu) : `ThemeCatalog::defaultId()` = `encre`, choix de l'utilisateur.
+  d'un nom inconnu) : `ThemeCatalog::defaultId()` = `minuit`, choix de l'utilisateur.
   Le menu de la barre d'état écrit cette clé (`Config::writeTheme`) en ne remplaçant que sa
   valeur dans le texte : réécrire le JSON perdrait les commentaires.
   Ajouter un thème = une entrée de `specs` ; `tst_theme` vérifie contrastes et cohérence sombre/clair.

@@ -404,7 +404,7 @@
   "Régler Inkwell": "Set up Inkwell",
   "Pas d'écran de réglages : tout est dans un fichier, où chaque option est expliquée en commentaire. L'enregistrer applique les changements aussitôt.": "No settings screen: everything is in one file, where each option is explained in a comment. Saving it applies the changes at once.",
   "@@NTHEMES@@ thèmes": "@@NTHEMES@@ themes",
-  "Clic sur le nom du thème dans la barre d'état, ou « Choisir le thème… » dans la palette. Le terminal suit. Au départ, le code est en Encre.": "Click the theme's name in the status bar, or “Choose the theme…” in the palette. The terminal follows. To begin with, the code uses Encre.",
+  "Clic sur le nom du thème dans la barre d'état, ou « Choisir le thème… » dans la palette. Le terminal suit. Au départ, le code est en Minuit.": "Click the theme's name in the status bar, or “Choose the theme…” in the palette. The terminal follows. To begin with, the code uses Minuit.",
   "Les options les plus utiles": "The most useful options",
   "Option": "Option",
   "Au départ": "Default",

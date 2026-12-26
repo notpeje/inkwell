@@ -10,7 +10,7 @@ Programm: `ik`. Lizenz GPL-3.0.
 Ohne Electron und ohne Web-Engine, mit Software-Rendering: läuft auch über einen entfernten Bildschirm (xrdp,
 X-Forwarding).
 
-- Tabs, Dateibaum des Projekts mit Symbolen, 17 dunkle oder helle Themes (Encre, Papier, Dracula, Nord, Gruvbox,
+- Tabs, Dateibaum des Projekts mit Symbolen, 20 dunkle oder helle Themes (Minuit, Encre, Papier, Dracula, Nord, Gruvbox,
   Solarized, Tokyo Night…), auch fürs Terminal.
 - Syntaxhervorhebung für Python, Java, C/C++, Bash, JavaScript, JSON, YAML (und Ansible), Markdown, SQL, HTML, CSS,
   XML, TOML, INI, CMake, Makefile.

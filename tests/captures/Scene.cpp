@@ -58,7 +58,7 @@ QString Scene::word(const char *french) const
 
 QStringList Scene::names()
 {
-    return {QStringLiteral("code-encre"), QStringLiteral("code-papier"), QStringLiteral("code-braise"),
+    return {QStringLiteral("code-minuit"), QStringLiteral("code-papier"), QStringLiteral("code-braise"),
             QStringLiteral("code-vice"),  QStringLiteral("fichier"),     QStringLiteral("multi"),
             QStringLiteral("recherche"),  QStringLiteral("graphe"),      QStringLiteral("ncahier"),
             QStringLiteral("ndessin"),    QStringLiteral("ntableau"),    QStringLiteral("ntaches"),
@@ -78,7 +78,7 @@ QImage Scene::play()
 
 bool Scene::writeConfig() const
 {
-    const QString theme = m_name.startsWith(QLatin1String("code-")) ? m_name.mid(5) : QStringLiteral("encre");
+    const QString theme = m_name.startsWith(QLatin1String("code-")) ? m_name.mid(5) : QStringLiteral("minuit");
     QJsonObject config{
         {QStringLiteral("theme"), theme},
         {QStringLiteral("editor"), QJsonObject{{QStringLiteral("fontSize"), 11}}},

@@ -120,7 +120,7 @@ const Spec specs[] = {
                  0x7c67a8, 0xff7a92, 0x7cf5c6, 0xffeca6, 0xff94d4, 0xdab8ff, 0x8af5e8, 0xffffff},
     },
     {
-        // Bleu d'encre franc, texte crème : celui du mode cahier.
+        // Bleu d'encre franc, texte crème : fait pour le mode cahier.
         .id = "cahier", .name = "Cahier", .url = "",
         .dark = true,
         .background = 0x152a4a, .foreground = 0xf1ecdd, .caret = 0xffd479,
@@ -135,7 +135,7 @@ const Spec specs[] = {
                  0x6f8ab3, 0xffa8a8, 0xc3e9bc, 0xffe2a3, 0xaed3ff, 0xe3cffb, 0xa8e8ec, 0xffffff},
     },
     {
-        // Vert sapin, texte crème : celui des agents.
+        // Vert sapin, texte crème : fait pour les agents.
         .id = "agents", .name = "Agents", .url = "",
         .dark = true,
         .background = 0x14382f, .foreground = 0xf1ecdd, .caret = 0xffd479,
@@ -148,6 +148,51 @@ const Spec specs[] = {
         .operatorColor = 0xd8d8d8, .preprocessor = 0xd3b5f7, .definition = 0xffd479, .error = 0xff8a8a,
         .ansi = {0x215044, 0xff8a8a, 0xa8dca0, 0xffd479, 0x7fe0c0, 0xd3b5f7, 0x86dbe0, 0xf1ecdd,
                  0x6fa594, 0xffa8a8, 0xc3e9bc, 0xffe2a3, 0xaed3ff, 0xe3cffb, 0xa8e8ec, 0xffffff},
+    },
+    {
+        // Bleu nuit adouci, texte gris clair : pas de blanc pur.
+        .id = "minuit", .name = "Minuit", .url = "",
+        .dark = true,
+        .background = 0x1b2130, .foreground = 0xd3dae3, .caret = 0x6a9fdc,
+        .selection = 0x33415e, .currentLine = 0x222939, .marginForeground = 0x68728a,
+        .braceMatch = 0x455578, .braceBad = 0xe06c75, .guides = 0x2c3448,
+        .whitespace = 0x3c465c, .findMatch = 0xe5c07b,
+        .windowBackground = 0x161b27, .panelBackground = 0x202738, .highlight = 0x35507a,
+        .gitAdded = 0x98c379, .gitModified = 0xe5c07b, .gitConflict = 0xe06c75, .gitIgnored = 0x68728a,
+        .comment = 0x7d8799, .keyword = 0xbd8bd0, .string = 0x98c379, .number = 0xd9a878,
+        .operatorColor = 0x56b6c2, .preprocessor = 0xe5c07b, .definition = 0x6a9fdc, .error = 0xe06c75,
+        .ansi = {0x2f343f, 0xe06c75, 0x98c379, 0xe5c07b, 0x6a9fdc, 0xbd8bd0, 0x56b6c2, 0xd3dae3,
+                 0x747c8a, 0xef7a85, 0xa9d48a, 0xf0ce8c, 0x73aef0, 0xcda3de, 0x6fcbd6, 0xe6eaf0},
+    },
+    {
+        // Chocolat noir, texte crème, caramel : chaud et peu contrasté.
+        .id = "chocolat", .name = "Chocolat", .url = "",
+        .dark = true,
+        .background = 0x2a1e18, .foreground = 0xd9ccb8, .caret = 0xd0a070,
+        .selection = 0x523c30, .currentLine = 0x33251e, .marginForeground = 0x857060,
+        .braceMatch = 0x684c3c, .braceBad = 0xd9776a, .guides = 0x3f3027,
+        .whitespace = 0x554236, .findMatch = 0xd9b36c,
+        .windowBackground = 0x221812, .panelBackground = 0x30231c, .highlight = 0x65483a,
+        .gitAdded = 0xa9b073, .gitModified = 0xd9b36c, .gitConflict = 0xd9776a, .gitIgnored = 0x857060,
+        .comment = 0x958070, .keyword = 0xc99a72, .string = 0xa9b073, .number = 0xd9b36c,
+        .operatorColor = 0xa3b09a, .preprocessor = 0xc08fa8, .definition = 0x9ab4c0, .error = 0xd9776a,
+        .ansi = {0x3d2e26, 0xd9776a, 0xa9b073, 0xd9b36c, 0xc99a72, 0xc08fa8, 0xa3b09a, 0xd9ccb8,
+                 0x8a7565, 0xe58e80, 0xbfc58a, 0xe6c586, 0xdbb08a, 0xd3a6bc, 0xb9c5b0, 0xf0e6d6},
+    },
+    {
+        // Vert de forêt sombre, texte sauge pâle.
+        .id = "sous-bois", .name = "Sous-bois", .url = "",
+        .dark = true,
+        .background = 0x18251e, .foreground = 0xcbd8c8, .caret = 0x8fc48a,
+        .selection = 0x2f4a3b, .currentLine = 0x1f2e26, .marginForeground = 0x64796b,
+        .braceMatch = 0x41634f, .braceBad = 0xd98078, .guides = 0x283a30,
+        .whitespace = 0x3a5044, .findMatch = 0xd2c07c,
+        .windowBackground = 0x121d17, .panelBackground = 0x1d2c24, .highlight = 0x355a46,
+        .gitAdded = 0x8fc48a, .gitModified = 0xd2c07c, .gitConflict = 0xd98078, .gitIgnored = 0x64796b,
+        .comment = 0x788f80, .keyword = 0xb89bb8, .string = 0x8fc48a, .number = 0xd2c07c,
+        .operatorColor = 0x74bda0, .preprocessor = 0xd8a890, .definition = 0x7fb0b0, .error = 0xd98078,
+        .ansi = {0x263a2f, 0xd98078, 0x8fc48a, 0xd2c07c, 0x7fb0b0, 0xb89bb8, 0x74bda0, 0xcbd8c8,
+                 0x6f8877, 0xe59a92, 0xa8d6a2, 0xe2d396, 0x9ac6c6, 0xccb2cc, 0x92d0b7, 0xe6efe2},
     },
     {
         .id = "dracula", .name = "Dracula", .url = "https://draculatheme.com",
@@ -345,7 +390,7 @@ bool ThemeCatalog::contains(const QString &id)
 
 QString ThemeCatalog::defaultId()
 {
-    return QStringLiteral("encre");   // choix de l'utilisateur
+    return QStringLiteral("minuit");   // choix de l'utilisateur
 }
 
 Theme ThemeCatalog::byId(const QString &id)
