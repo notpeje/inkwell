@@ -4,6 +4,28 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.11.0 — 2026-12-26
+
+Deux fichiers côte à côte, et des couleurs plus reposantes.
+
+**Nouveau**
+- Deux colonnes : clic droit sur un fichier de l'arborescence, « Ouvrir à droite » l'affiche à côté de l'autre. S'il est
+  déjà ouvert, il change de colonne avec ses modifications et son historique ; « Ouvrir à gauche » le ramène.
+- `ctrl-k ctrl-left` et `ctrl-k ctrl-right` passent d'une colonne à l'autre. Enregistrer, chercher ou exécuter agit dans
+  celle où se trouve le curseur. Les deux colonnes reviennent au lancement suivant.
+- Trois thèmes sombres sans blanc pur, aux couleurs douces : Minuit (bleu nuit), Chocolat (brun) et Sous-bois (vert). Il y
+  a maintenant 20 thèmes.
+
+**Changé**
+- Couleurs de départ : Minuit pour le code, Chocolat pour le cahier, Sous-bois pour les agents. Celles déjà écrites dans
+  `config.json` ne changent pas. Pour passer aux nouvelles : clic sur le nom du thème ou de la couleur dans la barre d'état.
+- La couleur « Chocolat » proposée pour le cahier et les agents devient ce nouveau thème. L'ancien brun, s'il est déjà
+  choisi, est gardé sous son code, `#40291b`.
+
+**Correctifs**
+- La molette ne déplace plus le curseur d'un éditeur à l'autre.
+- Quitter un onglet pendant son analyse n'empêche plus le linter de la refaire au retour.
+
 ## v0.10.0 — 2026-12-25
 
 Inkwell parle maintenant cinq langues.

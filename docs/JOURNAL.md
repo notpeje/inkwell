@@ -1949,3 +1949,14 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 **Reste à faire**
 - Changement de défaut à citer dans le CHANGELOG à la prochaine version.
 - Étape 54.
+
+## 2026-12-26 — Publication de la version 0.11.0
+
+**Fait**
+- Deux colonnes (étape 55) et trois thèmes reposants, couleurs de départ changées (étape 56).
+- Les 65 captures sont refaites : numéro de version de la barre d'état et, dans les quatre traductions, nom de la
+  couleur du cahier, traduit depuis que « Chocolat » est le thème.
+
+**Reste à faire**
+- Faire relire chaque langue par une personne dont c'est la langue maternelle.
+- Étape 54.
