@@ -1,30 +1,35 @@
 #include "opencode/AgentRuns.h"
 
+#include "opencode/AgentTerminals.h"
 #include "terminal/TerminalPanel.h"
 #include "ui/RoundedPanel.h"
 
 #include <QDir>
 #include <QFileInfo>
-#include <QStackedWidget>
+#include <QMessageBox>
+#include <QPushButton>
 #include <QStandardPaths>
 
 #include <algorithm>
 
-namespace {
-
-QString realDir(const QString &dir)
+AgentRuns::AgentRuns(QWidget *window)
+    : QObject(window)
+    , m_window(window)
 {
-    const QString path = AgentRuns::expanded(dir);
-    const QString real = QFileInfo(path).canonicalFilePath();
-    return real.isEmpty() ? QDir::cleanPath(path) : real;   // disparu : le terminal reste lisible
+    m_confirm = [this](const QString &question) {
+        QMessageBox box(QMessageBox::Warning, tr("Agents"), question, QMessageBox::Yes | QMessageBox::Cancel, m_window);
+        box.setTextFormat(Qt::PlainText);
+        box.button(QMessageBox::Yes)->setText(tr("Arrêter et fermer"));
+        box.setDefaultButton(QMessageBox::Cancel);
+        return box.exec() == QMessageBox::Yes;
+    };
 }
 
-} // namespace
-
-AgentRuns::AgentRuns(QStackedWidget *terminals, QObject *parent)
-    : QObject(parent)
-    , m_terminals(terminals)
+QString AgentRuns::realDir(const QString &dir)
 {
+    const QString path = expanded(dir);
+    const QString real = QFileInfo(path).canonicalFilePath();
+    return real.isEmpty() ? QDir::cleanPath(path) : real;   // disparu : le terminal reste lisible
 }
 
 QString AgentRuns::findProgram(const QString &setting)
@@ -86,13 +91,47 @@ Theme AgentRuns::terminalTheme(const Theme &theme)
     return own;
 }
 
-void AgentRuns::applySettings(const TerminalSettings &terminal, const EditorSettings &editor, const Theme &theme)
+void AgentRuns::applySettings(const TerminalSettings &terminal, const EditorSettings &editor)
 {
     m_terminalSettings = terminal;
     m_editorSettings = editor;
-    m_theme = terminalTheme(theme);
     for (const Run &run : std::as_const(m_runs))
-        run.terminal->applySettings(terminal, editor, m_theme);
+        run.terminal->applySettings(terminal, editor, run.theme);
+}
+
+void AgentRuns::applyTheme(const AgentTerminals *host)
+{
+    for (Run &run : m_runs) {
+        if (host->indexOf(run.terminal) < 0)
+            continue;
+        run.theme = host->theme();
+        run.terminal->applySettings(m_terminalSettings, m_editorSettings, run.theme);
+    }
+}
+
+void AgentRuns::moveTo(TerminalPanel *terminal, AgentTerminals *host)
+{
+    if (host->indexOf(terminal) < 0) {
+        host->addWidget(terminal);   // quitte de lui-même l'autre pile
+        applyTheme(host);
+    }
+    host->setCurrentWidget(terminal);
+}
+
+QStringList AgentRuns::localAgents(const QString &folder)
+{
+    // Cherchés comme opencode, du dossier jusqu'à la racine du dépôt.
+    QStringList names;
+    if (!folderError(folder).isEmpty())
+        return names;
+    QDir dir(realDir(folder));
+    do {
+        for (const AgentCatalog::Entry &entry : AgentCatalog::scan(dir.path(), {})) {
+            if (entry.kind == AgentCatalog::Kind::Agent)
+                names << entry.name;
+        }
+    } while (!QFileInfo::exists(dir.filePath(QStringLiteral(".git"))) && dir.cdUp());
+    return names;
 }
 
 void AgentRuns::setReservedKeys(const QList<QKeySequence> &keys)
@@ -110,7 +149,7 @@ const AgentRuns::Run *AgentRuns::find(const QString &path, const QString &dir) c
     return it == m_runs.cend() ? nullptr : &*it;
 }
 
-QString AgentRuns::start(const QString &path, const QString &agent, const QString &dir, const QString &task)
+QString AgentRuns::start(const AgentCatalog::Entry &agent, const QString &dir, const QString &task, AgentTerminals *host)
 {
     if (const QString error = folderError(dir); !error.isEmpty())
         return error;
@@ -125,28 +164,51 @@ QString AgentRuns::start(const QString &path, const QString &agent, const QStrin
     if (runningCount() >= MaxRunning)
         return tr("%1 agents tournent déjà : en arrêter un d'abord").arg(MaxRunning);
 
-    const Run *run = find(path, dir);
-    if (!run) {
-        auto *terminal = new TerminalPanel(m_terminals);
-        terminal->applySettings(m_terminalSettings, m_editorSettings, m_theme);
+    TerminalPanel *terminal = this->terminal(agent.path, dir);
+    if (!terminal) {
+        terminal = new TerminalPanel(host);
         terminal->setReservedKeys(m_reserved);
-        m_terminals->addWidget(terminal);
         RoundedPanel::install(terminal, QPalette::NoRole);   // QTermWidget peint son fond
+        connect(terminal, &TerminalPanel::outputReceived, this, &AgentRuns::outputReceived);
         connect(terminal, &TerminalPanel::shellFinished, this, [this, terminal] {
             const auto it = std::find_if(m_runs.cbegin(), m_runs.cend(), [&](const Run &r) { return r.terminal == terminal; });
             if (it == m_runs.cend())
                 return;
             const Run ended = *it;
             Q_EMIT changed();
-            Q_EMIT finished(ended.path, ended.dir);
+            Q_EMIT finished(ended.agent, ended.dir);
         });
-        m_runs << Run{path, agent, real, terminal};
-        run = &m_runs.constLast();
+        m_runs << Run{agent.path, agent.name, agent.project, real, terminal, {}};
     }
-    m_terminals->setCurrentWidget(run->terminal);
-    run->terminal->startProgram(real, program, arguments(agent, task));
+    m_last.insert(real, agent.path);
+    ++m_launches[real];
+    moveTo(terminal, host);
+    terminal->startProgram(real, program, arguments(agent.name, task));
     Q_EMIT changed();
     return {};
+}
+
+QStringList AgentRuns::launch(const AgentCatalog::Entry &agent, const QStringList &folders, const QString &task,
+                              AgentTerminals *host)
+{
+    QStringList notes;
+    for (const QString &folder : folders) {
+        if (agent.project.isEmpty()) {
+            // Agent du même nom dans le dossier : opencode le préfère, ses règles ne sont pas celles d'ici.
+            const QStringList local = localAgents(folder);
+            if (local.contains(agent.name)) {
+                notes << tr("%1 a son propre agent %2 : pas lancé, car c'est lui qui partirait").arg(folder, agent.name);
+                continue;
+            }
+            for (const QString &name : agent.agent.calls()) {
+                if (local.contains(name))
+                    notes << tr("%1 a son propre agent %2 : c'est lui qui sera appelé").arg(folder, name);
+            }
+        }
+        if (const QString error = start(agent, folder, task, host); !error.isEmpty())
+            notes << error;
+    }
+    return notes;
 }
 
 void AgentRuns::stop(const QString &path, const QString &dir)
@@ -190,6 +252,24 @@ QStringList AgentRuns::runningAgents() const
     return paths;
 }
 
+QStringList AgentRuns::runningProjects() const
+{
+    QStringList projects;
+    for (const Run &run : m_runs) {
+        if (run.terminal->isRunning() && !run.project.isEmpty() && !projects.contains(run.project))
+            projects << run.project;
+    }
+    return projects;
+}
+
+bool AgentRuns::confirmClose()
+{
+    const int count = runningCount();
+    return count == 0
+        || m_confirm(count == 1 ? tr("Un agent travaille encore. L'arrêter et fermer Inkwell ?")
+                                : tr("%1 agents travaillent encore. Les arrêter et fermer Inkwell ?").arg(count));
+}
+
 void AgentRuns::forget(const QString &path, const QString &dir)
 {
     const Run *run = find(path, dir);
@@ -197,7 +277,6 @@ void AgentRuns::forget(const QString &path, const QString &dir)
         return;
     TerminalPanel *terminal = run->terminal;
     m_runs.removeIf([terminal](const Run &r) { return r.terminal == terminal; });
-    m_terminals->removeWidget(terminal);
     delete terminal;
     Q_EMIT changed();
 }
@@ -207,5 +286,9 @@ void AgentRuns::renameAgent(const QString &from, const QString &to)
     for (Run &run : m_runs) {
         if (run.path == from)
             run.path = to;
+    }
+    for (QString &path : m_last) {
+        if (path == from)
+            path = to;
     }
 }

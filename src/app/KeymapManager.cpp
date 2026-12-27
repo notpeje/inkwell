@@ -122,10 +122,8 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("core:paste"), {QStringLiteral("ctrl-v")}},
         {QStringLiteral("core:select-all"), {QStringLiteral("ctrl-a")}},
         {QStringLiteral("tree-view:toggle"), {QStringLiteral("ctrl-\\"), QStringLiteral("ctrl-k ctrl-b")}},
-        // Terminal : ctrl-shift-t (choix de l'utilisateur, libre dans Inkwell) ; ctrl-` comme
-        // Pulsar et VS Code, ctrl-² étant la même touche en AZERTY.
-        {QStringLiteral("terminal:toggle"),
-         {QStringLiteral("ctrl-shift-t"), QStringLiteral("ctrl-`"), QStringLiteral("ctrl-²")}},
+        // ² est la touche de ` en AZERTY.
+        {QStringLiteral("terminal:toggle"), {QStringLiteral("ctrl-shift-t")}},
         {QStringLiteral("terminal:focus"), {QStringLiteral("alt-`"), QStringLiteral("alt-²")}},
         {QStringLiteral("notebook:new-drawing"), {QStringLiteral("ctrl-alt-n")}},
         {QStringLiteral("notebook:insert-drawing"), {QStringLiteral("ctrl-alt-e")}},
@@ -138,8 +136,9 @@ const QList<KeymapManager::Binding> &KeymapManager::defaultBindings()
         {QStringLiteral("notebook:ai-draft"), {QStringLiteral("ctrl-alt-d")}},
         {QStringLiteral("script:run"), {QStringLiteral("ctrl-shift-r")}},
         {QStringLiteral("notebook:toggle"), {QStringLiteral("ctrl-shift-n")}},   // propre à Inkwell
-        {QStringLiteral("app:code"), {QStringLiteral("ctrl-shift-i"), QStringLiteral("alt-shift-c")}},
+        {QStringLiteral("app:code"), {QStringLiteral("ctrl-shift-i")}},
         {QStringLiteral("app:agents"), {QStringLiteral("ctrl-shift-a")}},
+        {QStringLiteral("agent:toggle"), {QStringLiteral("alt-shift-a")}},
         {QStringLiteral("symbols-view:toggle-file-symbols"), {QStringLiteral("ctrl-r")}},
         {QStringLiteral("go-to-line:toggle"), {QStringLiteral("ctrl-g")}},
         {QStringLiteral("markdown-preview:toggle"), {QStringLiteral("ctrl-shift-m")}},
@@ -308,6 +307,15 @@ QList<QKeySequence> KeymapManager::shortcuts(const QString &id) const
 {
     const QAction *a = m_registry->action(id);
     return a ? a->shortcuts() : QList<QKeySequence>();
+}
+
+QList<QKeySequence> KeymapManager::terminalShortcuts() const
+{
+    QList<QKeySequence> keys;
+    for (const char *id : {"terminal:toggle", "terminal:focus", "agent:toggle", "git:changes", "git:graph",
+                           "markdown-preview:toggle", "app:code", "notebook:toggle", "app:agents"})
+        keys << shortcuts(QLatin1String(id));
+    return keys;
 }
 
 QByteArray KeymapManager::configHelp() const

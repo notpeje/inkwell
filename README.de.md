@@ -32,7 +32,8 @@ X-Forwarding).
   Export in eine einzige mit `gpg` verschlüsselte Datei (das Notizbuch selbst liegt auf einem verschlüsselten
   Datenträger, zum Beispiel LUKS).
 - opencode-Agenten (ctrl-shift-a): ihre Dateien, die aller Projekte und die des offenen, und wie man sie in einem
-  oder mehreren Ordnern startet, jeden in seinem Terminal.
+  oder mehreren Ordnern startet, jeden in seinem Terminal. Im Code startet alt-shift-a einen im offenen Projekt,
+  neben den Dateien.
 - KI nach Wunsch: eine Auswahl kommentieren, erklären oder prüfen, mit jeder OpenAI-kompatiblen API, auch lokal.
   Standardmäßig aus.
 - Markdown-Vorschau rechts vom Text, beim Tippen aktualisiert, ohne ins Netz zu gehen.
@@ -140,8 +141,9 @@ Es sind die von Pulsar unter Linux. Die vollständige Liste mit der Kennung jede
 | alt-g down / alt-g up | nächste / vorherige Git-Änderung |
 | f8 / shift-f8 | nächster / vorheriger Fehler |
 | ctrl-\ | den Dateibaum zeigen / ausblenden |
-| ctrl-shift-t (oder ctrl-`, ctrl-²) | das Terminal zeigen / ausblenden |
+| ctrl-shift-t | das Terminal zeigen / ausblenden |
 | alt-` (alt-²) | vom Editor zum Terminal und zurück |
+| alt-shift-a | Agent des Projekts: wählen, starten, verfolgen |
 | ctrl-shift-r | das Skript speichern und ausführen (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | zuvor benutzter Tab / umgekehrte Richtung |
 | ctrl-pagedown / ctrl-pageup | nächster / vorheriger Tab |

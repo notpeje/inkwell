@@ -35,7 +35,8 @@ Sans Electron ni moteur web, rendu logiciel : fonctionne en déport d'écran (xr
   Excalidraw, et export en un seul fichier chiffré par `gpg` (le cahier lui-même vit sur un disque chiffré,
   LUKS par exemple).
 - Agents opencode (ctrl-shift-a) : leurs fichiers, ceux de tous les projets et ceux du projet ouvert, et de quoi
-  les lancer dans un ou plusieurs dossiers, chacun dans son terminal.
+  les lancer dans un ou plusieurs dossiers, chacun dans son terminal. Depuis le code, alt-shift-a en lance un sur
+  le projet ouvert, à côté des fichiers.
 - IA en option : commenter, expliquer ou vérifier une sélection, avec toute API compatible OpenAI, locale
   comprise. Désactivée par défaut.
 - Aperçu Markdown à droite du texte, mis à jour pendant la frappe, sans accès au réseau.
@@ -148,8 +149,9 @@ palette de commandes (ctrl-shift-p) les montre aussi.
 | alt-g down / alt-g up | changement Git suivant / précédent |
 | f8 / shift-f8 | erreur suivante / précédente |
 | ctrl-\ | afficher / masquer l'arborescence |
-| ctrl-shift-t (ou ctrl-`, ctrl-²) | afficher / masquer le terminal |
+| ctrl-shift-t | afficher / masquer le terminal |
 | alt-` (alt-²) | passer de l'éditeur au terminal et retour |
+| alt-shift-a | agent du projet : choisir, lancer, suivre |
 | ctrl-shift-r | enregistrer et exécuter le script (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | onglet utilisé juste avant / parcours inverse |
 | ctrl-pagedown / ctrl-pageup | onglet suivant / précédent |
@@ -249,7 +251,7 @@ plateforme de Qt, polices) : une fenêtre Qt minimale avec une zone de texte en 
 entre les processus qui les utilisent ; c'est elle qui passe sous l'objectif de 50 Mo.
 L'indicateur de la barre d'état affiche la RSS.
 
-Le terminal (QTermWidget) n'est créé qu'au premier ctrl-` : sa bibliothèque, chargée au
+Le terminal (QTermWidget) n'est créé qu'au premier ctrl-shift-t : sa bibliothèque, chargée au
 démarrage, ajoute 0,3 Mo de PSS et rien de mesurable au temps de démarrage.
 
 ## Documentation

@@ -39,7 +39,7 @@ TerminalPanel *TerminalPage::ensurePanel()
     m_pages->add(m_panel, QPalette::NoRole);   // QTermWidget peint son fond
     applySettings();
     connect(m_panel, &TerminalPanel::outputReceived, this, &TerminalPage::outputReceived);
-    // exit ou ctrl-d : le panneau se ferme, le prochain ctrl-` relance un shell.
+    // exit ou ctrl-d : le panneau se ferme, le prochain terminal:toggle relance un shell.
     connect(m_panel, &TerminalPanel::shellFinished, this, [this] {
         const bool hadFocus = m_panel->isAncestorOf(QApplication::focusWidget());
         m_panel->hide();
@@ -54,9 +54,7 @@ void TerminalPage::applySettings()
     if (!m_panel)
         return;
     m_panel->applySettings(m_config->terminal(), m_config->editor(), Theme::byName(m_config->themeName()));
-    m_panel->setReservedKeys(m_keymap->shortcuts(QStringLiteral("terminal:toggle"))
-                             + m_keymap->shortcuts(QStringLiteral("terminal:focus"))
-                             + m_keymap->shortcuts(QStringLiteral("notebook:toggle")));
+    m_panel->setReservedKeys(m_keymap->terminalShortcuts());
 }
 
 void TerminalPage::show(const QString &dir)

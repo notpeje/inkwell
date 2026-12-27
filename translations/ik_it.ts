@@ -2,6 +2,64 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="it" sourcelanguage="fr">
 <context>
+    <name>AgentHost</name>
+    <message>
+        <source>%1 a terminé dans %2</source>
+        <translation>%1 ha finito in %2</translation>
+    </message>
+</context>
+<context>
+    <name>AgentPage</name>
+    <message>
+        <source>Agents du projet, et agents valables partout dont la liste de dossiers le contient</source>
+        <translation>Agenti del progetto e agenti validi ovunque il cui elenco di cartelle lo contiene</translation>
+    </message>
+    <message>
+        <source>Règles écrites dans ce fichier ; opencode.json peut en ajouter</source>
+        <translation>Regole scritte in questo file; opencode.json può aggiungerne altre</translation>
+    </message>
+    <message>
+        <source>Ce que l&apos;agent doit faire cette fois ; Entrée le lance à la racine du projet</source>
+        <translation>Quello che l&apos;agente deve fare questa volta; Invio lo avvia nella radice del progetto</translation>
+    </message>
+    <message>
+        <source>Arrêter</source>
+        <translation>Ferma</translation>
+    </message>
+    <message>
+        <source>Lancer</source>
+        <translation>Avvia</translation>
+    </message>
+    <message>
+        <source>%1 (chef)</source>
+        <translation>%1 (capo)</translation>
+    </message>
+    <message>
+        <source>Aucun projet ouvert : un agent se lance dans un dossier.</source>
+        <translation>Nessun progetto aperto: un agente si avvia in una cartella.</translation>
+    </message>
+    <message>
+        <source>Aucun agent à lancer dans ce projet.</source>
+        <translation>Nessun agente da avviare in questo progetto.</translation>
+    </message>
+    <message>
+        <source>Ouvrir son fichier</source>
+        <translation>Apri il suo file</translation>
+    </message>
+    <message>
+        <source>Ouvrir l&apos;appli Agents</source>
+        <translation>Apri l&apos;app Agenti</translation>
+    </message>
+    <message>
+        <source>Pas encore lancé dans ce projet.</source>
+        <translation>Non ancora avviato in questo progetto.</translation>
+    </message>
+    <message>
+        <source>Cet agent ne peut plus être lancé ici</source>
+        <translation>Questo agente non può più essere avviato qui</translation>
+    </message>
+</context>
+<context>
     <name>AgentPanel</name>
     <message>
         <source>Ajouter un dossier…</source>
@@ -146,6 +204,30 @@
         <source>%1 agents tournent déjà : en arrêter un d&apos;abord</source>
         <translation>%1 agenti già in corso: fermane prima uno</translation>
     </message>
+    <message>
+        <source>Agents</source>
+        <translation>Agenti</translation>
+    </message>
+    <message>
+        <source>Arrêter et fermer</source>
+        <translation>Ferma e chiudi</translation>
+    </message>
+    <message>
+        <source>%1 a son propre agent %2 : pas lancé, car c&apos;est lui qui partirait</source>
+        <translation>%1 ha un proprio agente %2: non avviato, perché partirebbe quello</translation>
+    </message>
+    <message>
+        <source>%1 a son propre agent %2 : c&apos;est lui qui sera appelé</source>
+        <translation>%1 ha un proprio agente %2: verrà chiamato quello</translation>
+    </message>
+    <message>
+        <source>Un agent travaille encore. L&apos;arrêter et fermer Inkwell ?</source>
+        <translation>Un agente sta ancora lavorando. Fermarlo e chiudere Inkwell?</translation>
+    </message>
+    <message>
+        <source>%1 agents travaillent encore. Les arrêter et fermer Inkwell ?</source>
+        <translation>%1 agenti stanno ancora lavorando. Fermarli e chiudere Inkwell?</translation>
+    </message>
 </context>
 <context>
     <name>AgentSpace</name>
@@ -156,10 +238,6 @@
     <message>
         <source>Agents</source>
         <translation>Agenti</translation>
-    </message>
-    <message>
-        <source>Arrêter et fermer</source>
-        <translation>Ferma e chiudi</translation>
     </message>
     <message>
         <source>Opencode</source>
@@ -178,32 +256,12 @@
         <translation>Agente %1 non trovato</translation>
     </message>
     <message>
-        <source>%1 a terminé dans %2</source>
-        <translation>%1 ha finito in %2</translation>
-    </message>
-    <message>
-        <source>Un agent travaille encore. L&apos;arrêter et fermer Inkwell ?</source>
-        <translation>Un agente sta ancora lavorando. Fermarlo e chiudere Inkwell?</translation>
-    </message>
-    <message>
-        <source>%1 agents travaillent encore. Les arrêter et fermer Inkwell ?</source>
-        <translation>%1 agenti stanno ancora lavorando. Fermarli e chiudere Inkwell?</translation>
-    </message>
-    <message>
         <source>Cet agent travaille encore : l&apos;arrêter d&apos;abord</source>
         <translation>Questo agente sta ancora lavorando: fermalo prima</translation>
     </message>
     <message>
         <source>%1 n&apos;est pas enregistré : son ancienne version servira</source>
         <translation>%1 non è salvato: verrà usata la versione precedente</translation>
-    </message>
-    <message>
-        <source>%1 a son propre agent %2 : pas lancé, car c&apos;est lui qui partirait</source>
-        <translation>%1 ha un proprio agente %2: non avviato, perché partirebbe quello</translation>
-    </message>
-    <message>
-        <source>%1 a son propre agent %2 : c&apos;est lui qui sera appelé</source>
-        <translation>%1 ha un proprio agente %2: verrà chiamato quello</translation>
     </message>
     <message>
         <source>Nouvel agent</source>
@@ -2463,6 +2521,10 @@ Esempio: &quot;keymap&quot;: { &quot;core:save&quot;: &quot;f2&quot;, &quot;tree
     <message>
         <source>Aller à la colonne de droite</source>
         <translation>Vai alla colonna destra</translation>
+    </message>
+    <message>
+        <source>Afficher/masquer l&apos;agent du projet</source>
+        <translation>Mostra/nascondi l&apos;agente del progetto</translation>
     </message>
 </context>
 <context>

@@ -15,6 +15,7 @@
 #include "opencode/AgentPanel.h"
 #include "opencode/AgentRuns.h"
 #include "opencode/AgentSpace.h"
+#include "opencode/AgentTerminals.h"
 #include "opencode/AgentTree.h"
 #include "opencode/NewAgentDialog.h"
 #include "terminal/TerminalPanel.h"
@@ -34,7 +35,6 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QSignalSpy>
-#include <QStackedWidget>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -79,6 +79,13 @@ class TestAgents : public QObject
                                             "echo bonjour\nn=0\nwhile [ ! -e fin ] && [ $n -lt 300 ]; do sleep 0.05; n=$((n+1)); done\n");
         QFile::setPermissions(program, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         return program;
+    }
+    static AgentCatalog::Entry agentEntry(const QString &file, const QString &name)
+    {
+        AgentCatalog::Entry entry;
+        entry.path = file;
+        entry.name = name;
+        return entry;
     }
     static QStringList names(const QList<AgentCatalog::Entry> &entries)
     {
@@ -239,8 +246,9 @@ private Q_SLOTS:
 
     void lancerEtArreter()
     {
-        QStackedWidget stack;
-        AgentRuns runs(&stack);
+        QWidget window;
+        AgentRuns runs(&window);
+        AgentTerminals stack(&runs);
         runs.setProgram(fakeProgram());
         const QString agent = QStringLiteral("/agents/a.md");
         QStringList dirs;
@@ -248,7 +256,7 @@ private Q_SLOTS:
             dirs << folder(QStringLiteral("d %1").arg(i));
         // Dossier avec une espace, nom et consigne qui ressemblent à des options ou à du shell.
         const QString task = QStringLiteral("--auto $(touch pirate) ; touch pirate");
-        QCOMPARE(runs.start(agent, QStringLiteral("--piege"), dirs[0], task), QString());
+        QCOMPARE(runs.start(agentEntry(agent, QStringLiteral("--piege")), dirs[0], task, &stack), QString());
         QCOMPARE(runs.state(agent, dirs[0]), State::Running);
         QTRY_VERIFY(QFile::exists(dirs[0] + QStringLiteral("/trace")));
         QCOMPARE(QString::fromUtf8(read(QStringLiteral("d 0/trace"))).split(QLatin1Char('\n'), Qt::SkipEmptyParts),
@@ -257,10 +265,10 @@ private Q_SLOTS:
 
         // Un seul agent par dossier, même par un lien ; quatre en tout.
         QFile::link(dirs[0], path(QStringLiteral("lien")));
-        QVERIFY(!runs.start(QStringLiteral("/agents/b.md"), QStringLiteral("b"), path(QStringLiteral("lien")), task).isEmpty());
+        QVERIFY(!runs.start(agentEntry(QStringLiteral("/agents/b.md"), QStringLiteral("b")), path(QStringLiteral("lien")), task, &stack).isEmpty());
         for (int i = 1; i < AgentRuns::MaxRunning; ++i)
-            QCOMPARE(runs.start(agent, QStringLiteral("a"), dirs[i], task), QString());
-        QVERIFY(!runs.start(agent, QStringLiteral("a"), dirs[4], task).isEmpty());
+            QCOMPARE(runs.start(agentEntry(agent, QStringLiteral("a")), dirs[i], task, &stack), QString());
+        QVERIFY(!runs.start(agentEntry(agent, QStringLiteral("a")), dirs[4], task, &stack).isEmpty());
         QCOMPARE(runs.runningCount(agent), 4);
         QCOMPARE(runs.runningAgents(), QStringList{agent});
 
@@ -269,7 +277,7 @@ private Q_SLOTS:
         QTRY_COMPARE(runs.state(agent, dirs[0]), State::Done);
         QVERIFY(runs.terminal(agent, dirs[0]));
         QFile::remove(dirs[0] + QStringLiteral("/fin"));
-        QCOMPARE(runs.start(agent, QStringLiteral("a"), dirs[0], task), QString());
+        QCOMPARE(runs.start(agentEntry(agent, QStringLiteral("a")), dirs[0], task, &stack), QString());
         QCOMPARE(runs.state(agent, dirs[0]), State::Running);
 
         for (int i = 0; i < 4; ++i)
@@ -283,7 +291,7 @@ private Q_SLOTS:
         QCOMPARE(runs.state(agent, dirs[0]), State::None);
 
         QFile::remove(path(QStringLiteral("bin/opencode")));
-        QVERIFY(runs.start(agent, QStringLiteral("a"), dirs[0], task).contains(QStringLiteral("introuvable")));
+        QVERIFY(runs.start(agentEntry(agent, QStringLiteral("a")), dirs[0], task, &stack).contains(QStringLiteral("introuvable")));
     }
 
     void fondDuTerminal()
@@ -299,17 +307,18 @@ private Q_SLOTS:
     // Fini, échoué ou arrêté : ce qu'il a écrit reste à l'écran.
     void reponseGardee()
     {
-        QStackedWidget stack;
+        QWidget window;
+        AgentRuns runs(&window);
+        AgentTerminals stack(&runs);
         stack.resize(600, 300);
         stack.show();
-        AgentRuns runs(&stack);
         const QString dir = folder(QStringLiteral("d"));
         const QString agent = QStringLiteral("/a.md");
         for (const char *end : {"exit 0", "exit 3", "kill -9 $$"}) {
             const QString program = write(QStringLiteral("bin/bref"), QByteArray("#!/bin/sh\necho Une seule phrase.\n") + end + "\n");
             QFile::setPermissions(program, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
             runs.setProgram(program);
-            QCOMPARE(runs.start(agent, QStringLiteral("a"), dir, QStringLiteral("x")), QString());
+            QCOMPARE(runs.start(agentEntry(agent, QStringLiteral("a")), dir, QStringLiteral("x"), &stack), QString());
             QTRY_COMPARE(runs.state(agent, dir), State::Done);
             QTest::qWait(300);
             auto *term = runs.terminal(agent, dir)->findChild<QTermWidget *>();
@@ -324,11 +333,12 @@ private Q_SLOTS:
 
     void arretForce()
     {
-        QStackedWidget stack;
-        AgentRuns runs(&stack);
+        QWidget window;
+        AgentRuns runs(&window);
+        AgentTerminals stack(&runs);
         runs.setProgram(fakeProgram("trap '' TERM HUP INT\n"));
         const QString dir = folder(QStringLiteral("d"));
-        QCOMPARE(runs.start(QStringLiteral("/a.md"), QStringLiteral("a"), dir, QStringLiteral("x")), QString());
+        QCOMPARE(runs.start(agentEntry(QStringLiteral("/a.md"), QStringLiteral("a")), dir, QStringLiteral("x"), &stack), QString());
         QTRY_VERIFY(QFile::exists(dir + QStringLiteral("/trace")));
         runs.stop(QStringLiteral("/a.md"), dir);
         QTRY_COMPARE_WITH_TIMEOUT(runs.runningCount(), 0, TerminalPanel::StopDelay + 3000);
@@ -417,7 +427,7 @@ private Q_SLOTS:
 
         // Fermer la fenêtre : demandé d'abord.
         int asked = 0;
-        space->setConfirm([&asked](const QString &) { ++asked; return false; });
+        space->runs()->setConfirm([&asked](const QString &) { ++asked; return false; });
         QVERIFY(!window.close());
         QCOMPARE(asked, 1);
         QCOMPARE(space->runs()->runningCount(), 1);
@@ -485,7 +495,7 @@ private Q_SLOTS:
         AgentSpace *space = window->agentSpace();
         QTest::mouseClick(space->panel()->runButton(0), Qt::LeftButton);
         QTRY_COMPARE(space->runs()->runningCount(), 1);
-        space->setConfirm([](const QString &) { return false; });
+        space->runs()->setConfirm([](const QString &) { return false; });
         QVERIFY(!window->close());
         EditorTab *note = window->notebook()->tabs()->openFile(path(QStringLiteral("cahier/a.md")));
         QVERIFY(note);
@@ -598,6 +608,59 @@ private Q_SLOTS:
         QCOMPARE(space->runs()->runningCount(), 0);
     }
 
+    // Une seule exécution pour deux piles : visible et arrêtable de l'autre côté, sortie comprise.
+    void uneExecutionDeuxPiles()
+    {
+        QWidget window;
+        AgentRuns runs(&window);
+        AgentTerminals code(&runs);
+        AgentTerminals app(&runs);
+        for (AgentTerminals *stack : {&code, &app}) {
+            stack->resize(500, 300);
+            stack->show();
+        }
+        const Theme theme = AppColor::theme(QStringLiteral("papier"));
+        app.setTheme(theme);
+        runs.setProgram(fakeProgram());
+        const QString dir = folder(QStringLiteral("d"));
+        const AgentCatalog::Entry agent = agentEntry(QStringLiteral("/a.md"), QStringLiteral("a"));
+        QCOMPARE(runs.start(agent, dir, QStringLiteral("x"), &code), QString());
+        QTRY_VERIFY(QFile::exists(dir + QStringLiteral("/pid")));
+        TerminalPanel *terminal = runs.terminal(agent.path, dir);
+        QCOMPARE(code.currentWidget(), terminal);
+        QTest::qWait(200);
+
+        // Plus étroite, l'autre pile demande la place de ne rien couper.
+        app.resize(200, 300);
+        QSignalSpy wanted(&app, &AgentTerminals::widthWanted);
+        app.showRun(agent.path, dir, QString());
+        QCOMPARE(wanted.size(), 1);
+        QCOMPARE(app.currentWidget(), terminal);
+        QVERIFY(terminal->isVisible() && code.indexOf(terminal) < 0);
+        QCOMPARE(runs.runningCount(), 1);
+        QVERIFY(!runs.start(agent, dir, QStringLiteral("x"), &app).isEmpty());   // toujours un seul par dossier
+
+        QBuffer text;
+        QVERIFY(text.open(QIODevice::ReadWrite));
+        terminal->terminal()->saveHistory(&text);
+        QVERIFY(text.data().contains("bonjour"));
+        QSignalSpy finished(&runs, &AgentRuns::finished);
+        runs.stop(agent.path, dir);
+        QTRY_COMPARE(finished.size(), 1);
+        QCOMPARE(finished.first(), (QVariantList{QStringLiteral("a"), dir}));
+
+        // Finie, elle revient avec sa sortie ; relancée, elle reste à sa place.
+        code.showRun(agent.path, dir, QString());
+        QCOMPARE(code.currentWidget(), terminal);
+        QBuffer again;
+        QVERIFY(again.open(QIODevice::ReadWrite));
+        terminal->terminal()->saveHistory(&again);
+        QVERIFY(again.data().contains("bonjour"));
+        app.showRun(QStringLiteral("/b.md"), dir, QStringLiteral("rien"));
+        QCOMPARE(qobject_cast<QLabel *>(app.currentWidget())->text(), QStringLiteral("rien"));
+        QCOMPARE(runs.lastAgent(dir), agent.path);
+    }
+
     // Fenêtre détruite pendant qu'un agent tourne.
     void fermeturePendantLeTravail()
     {
@@ -606,7 +669,7 @@ private Q_SLOTS:
         QTest::mouseClick(space->panel()->runButton(0), Qt::LeftButton);
         QTRY_VERIFY(QFile::exists(path(QStringLiteral("travail/trace"))));
         const int pid = read(QStringLiteral("travail/pid")).trimmed().toInt();
-        space->setConfirm([](const QString &) { return true; });
+        space->runs()->setConfirm([](const QString &) { return true; });
         QVERIFY(window->close());
         window.reset();
         QTRY_VERIFY(::kill(pid, 0) != 0);

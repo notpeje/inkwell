@@ -31,7 +31,8 @@ Sin Electron ni motor web, con dibujado por software: funciona con la pantalla e
   enlaces `[[…]]` entre notas, plantillas, tablas de fichas, dibujos a mano alzada en formato Excalidraw, y
   exportación a un solo archivo cifrado con `gpg` (el cuaderno en sí vive en un disco cifrado, por ejemplo LUKS).
 - Agentes de opencode (ctrl-shift-a): sus archivos, los de todos los proyectos y los del que está abierto, y cómo
-  ejecutarlos en una o varias carpetas, cada uno en su terminal.
+  ejecutarlos en una o varias carpetas, cada uno en su terminal. Desde el código, alt-shift-a ejecuta uno en el
+  proyecto abierto, junto a los archivos.
 - IA opcional: comentar, explicar o revisar una selección, con cualquier API compatible con OpenAI, incluso
   local. Desactivada por defecto.
 - Vista previa de Markdown a la derecha del texto, actualizada al escribir, sin conectarse a la red.
@@ -140,8 +141,9 @@ muestra.
 | alt-g down / alt-g up | cambio de Git siguiente / anterior |
 | f8 / shift-f8 | error siguiente / anterior |
 | ctrl-\ | mostrar / ocultar el árbol de archivos |
-| ctrl-shift-t (o ctrl-`, ctrl-²) | mostrar / ocultar el terminal |
+| ctrl-shift-t | mostrar / ocultar el terminal |
 | alt-` (alt-²) | pasar del editor al terminal y volver |
+| alt-shift-a | agente del proyecto: elegir, ejecutar, seguir |
 | ctrl-shift-r | guardar y ejecutar el script (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | pestaña usada justo antes / en sentido inverso |
 | ctrl-pagedown / ctrl-pageup | pestaña siguiente / anterior |

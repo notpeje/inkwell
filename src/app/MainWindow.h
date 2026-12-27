@@ -20,6 +20,8 @@ class AiCommenter;
 class AiIndicator;
 class AiResultView;
 class AiReviewer;
+class AgentHost;
+class AgentPage;
 class AgentSpace;
 class AppBar;
 class AppSpace;
@@ -126,8 +128,10 @@ public:
     GoToLine *goToLine() const { return m_goToLine; }
     FileActions *fileActions() const { return m_fileActions; }
     BranchSelector *branchSelector() const { return m_branchSelector; }
-    // Terminal : nullptr tant que ctrl-` n'a pas servi.
+    // Terminal : nullptr tant que terminal:toggle n'a pas servi.
     TerminalPanel *terminalPanel() const;
+    // Page « Agent » du code : nullptr tant que agent:toggle n'a pas servi.
+    AgentPage *agentPage() const;
     // Barre d'état : éditeur courant, branche Git (dépôt : nullptr tant qu'aucun dossier
     // n'est ouvert).
     EditorStatus *editorStatus() const { return m_editorStatus; }
@@ -200,10 +204,11 @@ private:
     // Appli affichée dont la couleur se règle ; sans objet dans le code.
     AppColor::App colorApp() const;
     void showCode();
-    // Affiche les agents, créés au besoin.
-    void showAgents();
+    // app:agents : ouvre les agents ; déjà affichés, revient au code.
+    void toggleAgents();
+    // Affiche les agents, créés au besoin ; path : fichier à y ouvrir.
+    void showAgents(const QString &path = {});
     void setUpAgents();
-    void setAppKeys();
     // Terminal où l'on tape, du code ou d'un agent ; nullptr : aucun.
     TerminalPanel *focusedTerminal() const;
     // Dossier d'un agent, dans le code : ses changements s'il y en a.
@@ -341,6 +346,7 @@ private:
     AppColorIndicator *m_colorIndicator;   // sa place dans le cahier et les applis
     GitPages *m_gitPages;               // pages de droite, créées au premier usage
     TerminalPage *m_terminalPage;
+    AgentHost *m_agentHost;             // exécutions d'agents et leur page
     MarkdownPreview *m_markdownPreview;
     AiClient *m_ai;
     AiActions *m_aiActions;

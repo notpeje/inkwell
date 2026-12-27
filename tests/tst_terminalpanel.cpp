@@ -1,6 +1,6 @@
-// Tests du terminal intégré : créé au premier ctrl-` seulement, shell lancé dans le dossier
+// Tests du terminal intégré : créé au premier usage seulement, shell lancé dans le dossier
 // du projet, panneau caché et shell relancé après exit, touches laissées au shell
-// (ctrl-w, ctrl-p…) ou à la fenêtre (ctrl-shift-*, ctrl-`), réglages de config.json,
+// (ctrl-w, ctrl-p…) ou à la fenêtre (ctrl-shift-*, alt-`), réglages de config.json,
 // place à droite des éditeurs, exécution du script courant (ctrl-shift-r).
 
 #include "app/CommandRegistry.h"
@@ -98,10 +98,13 @@ private Q_SLOTS:
     {
         MainWindow window(configPath());
         const QList<QKeySequence> keys = window.keymap()->shortcuts(QStringLiteral("terminal:toggle"));
-        QCOMPARE(keys.value(0), QKeySequence(Qt::ControlModifier | Qt::ShiftModifier | Qt::Key_T));
-        QVERIFY(keys.contains(QKeySequence(Qt::ControlModifier | Qt::Key_QuoteLeft)));
-        // Même touche physique en AZERTY.
-        QVERIFY(keys.contains(QKeySequence(Qt::ControlModifier | Qt::Key_twosuperior)));
+        QCOMPARE(keys, QList<QKeySequence>{QKeySequence(Qt::ControlModifier | Qt::ShiftModifier | Qt::Key_T)});
+        QCOMPARE(window.keymap()->shortcuts(QStringLiteral("app:code")),
+                 QList<QKeySequence>{QKeySequence(Qt::ControlModifier | Qt::ShiftModifier | Qt::Key_I)});
+        for (const QKeySequence &gone : {QKeySequence(Qt::ControlModifier | Qt::Key_QuoteLeft),
+                                         QKeySequence(Qt::ControlModifier | Qt::Key_twosuperior),
+                                         QKeySequence(Qt::AltModifier | Qt::ShiftModifier | Qt::Key_C)})
+            QVERIFY(!window.keymap()->allShortcuts().contains(gone));
     }
 
     // Le fond du terminal est celui de l'éditeur, et suit un changement de thème.
@@ -232,8 +235,10 @@ private Q_SLOTS:
         editor->setFocus();
         QTRY_VERIFY(editor->hasFocus());
 
-        // Vraie frappe ctrl-` depuis l'éditeur : terminal montré, focus dedans.
+        // Vraie frappe ctrl-shift-t depuis l'éditeur : terminal montré, focus dedans. ctrl-` : rien.
         QTest::keyClick(editor, Qt::Key_QuoteLeft, Qt::ControlModifier);
+        QVERIFY(!window.terminalPanel());
+        QTest::keyClick(editor, Qt::Key_T, Qt::ControlModifier | Qt::ShiftModifier);
         TerminalPanel *panel = window.terminalPanel();
         QVERIFY(panel);
         QVERIFY(panel->isVisible());
@@ -250,8 +255,10 @@ private Q_SLOTS:
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_W, Qt::ControlModifier);
         QCOMPARE(window.editorTabs()->count(), 1);
 
-        // ctrl-` depuis le terminal (touche réservée) : caché, focus rendu à l'éditeur.
+        // Depuis le terminal : ctrl-` va au shell, ctrl-shift-t le cache et rend le curseur.
         QTest::keyClick(QApplication::focusWidget(), Qt::Key_QuoteLeft, Qt::ControlModifier);
+        QVERIFY(panel->isVisible());
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_T, Qt::ControlModifier | Qt::ShiftModifier);
         QVERIFY(!panel->isVisible());
         QTRY_VERIFY(editor->hasFocus());
         QVERIFY(panel->isRunning());   // le shell continue, caché

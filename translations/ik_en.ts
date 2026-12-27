@@ -2,6 +2,64 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en" sourcelanguage="fr">
 <context>
+    <name>AgentHost</name>
+    <message>
+        <source>%1 a terminé dans %2</source>
+        <translation>%1 has finished in %2</translation>
+    </message>
+</context>
+<context>
+    <name>AgentPage</name>
+    <message>
+        <source>Agents du projet, et agents valables partout dont la liste de dossiers le contient</source>
+        <translation>The project&apos;s agents, and agents valid everywhere whose folder list contains it</translation>
+    </message>
+    <message>
+        <source>Règles écrites dans ce fichier ; opencode.json peut en ajouter</source>
+        <translation>Rules written in this file; opencode.json may add more</translation>
+    </message>
+    <message>
+        <source>Ce que l&apos;agent doit faire cette fois ; Entrée le lance à la racine du projet</source>
+        <translation>What the agent should do this time; Enter runs it at the project&apos;s root</translation>
+    </message>
+    <message>
+        <source>Arrêter</source>
+        <translation>Stop</translation>
+    </message>
+    <message>
+        <source>Lancer</source>
+        <translation>Run</translation>
+    </message>
+    <message>
+        <source>%1 (chef)</source>
+        <translation>%1 (lead)</translation>
+    </message>
+    <message>
+        <source>Aucun projet ouvert : un agent se lance dans un dossier.</source>
+        <translation>No project open: an agent runs in a folder.</translation>
+    </message>
+    <message>
+        <source>Aucun agent à lancer dans ce projet.</source>
+        <translation>No agent to run in this project.</translation>
+    </message>
+    <message>
+        <source>Ouvrir son fichier</source>
+        <translation>Open its file</translation>
+    </message>
+    <message>
+        <source>Ouvrir l&apos;appli Agents</source>
+        <translation>Open the Agents app</translation>
+    </message>
+    <message>
+        <source>Pas encore lancé dans ce projet.</source>
+        <translation>Not run in this project yet.</translation>
+    </message>
+    <message>
+        <source>Cet agent ne peut plus être lancé ici</source>
+        <translation>This agent can no longer be run here</translation>
+    </message>
+</context>
+<context>
     <name>AgentPanel</name>
     <message>
         <source>Ajouter un dossier…</source>
@@ -146,6 +204,30 @@
         <source>%1 agents tournent déjà : en arrêter un d&apos;abord</source>
         <translation>%1 agents are already running: stop one first</translation>
     </message>
+    <message>
+        <source>Agents</source>
+        <translation>Agents</translation>
+    </message>
+    <message>
+        <source>Arrêter et fermer</source>
+        <translation>Stop and close</translation>
+    </message>
+    <message>
+        <source>%1 a son propre agent %2 : pas lancé, car c&apos;est lui qui partirait</source>
+        <translation>%1 has its own agent %2: not run, because that one would start instead</translation>
+    </message>
+    <message>
+        <source>%1 a son propre agent %2 : c&apos;est lui qui sera appelé</source>
+        <translation>%1 has its own agent %2: that one will be called</translation>
+    </message>
+    <message>
+        <source>Un agent travaille encore. L&apos;arrêter et fermer Inkwell ?</source>
+        <translation>An agent is still working. Stop it and close Inkwell?</translation>
+    </message>
+    <message>
+        <source>%1 agents travaillent encore. Les arrêter et fermer Inkwell ?</source>
+        <translation>%1 agents are still working. Stop them and close Inkwell?</translation>
+    </message>
 </context>
 <context>
     <name>AgentSpace</name>
@@ -156,10 +238,6 @@
     <message>
         <source>Agents</source>
         <translation>Agents</translation>
-    </message>
-    <message>
-        <source>Arrêter et fermer</source>
-        <translation>Stop and close</translation>
     </message>
     <message>
         <source>Opencode</source>
@@ -178,32 +256,12 @@
         <translation>Agent %1 not found</translation>
     </message>
     <message>
-        <source>%1 a terminé dans %2</source>
-        <translation>%1 has finished in %2</translation>
-    </message>
-    <message>
-        <source>Un agent travaille encore. L&apos;arrêter et fermer Inkwell ?</source>
-        <translation>An agent is still working. Stop it and close Inkwell?</translation>
-    </message>
-    <message>
-        <source>%1 agents travaillent encore. Les arrêter et fermer Inkwell ?</source>
-        <translation>%1 agents are still working. Stop them and close Inkwell?</translation>
-    </message>
-    <message>
         <source>Cet agent travaille encore : l&apos;arrêter d&apos;abord</source>
         <translation>This agent is still working: stop it first</translation>
     </message>
     <message>
         <source>%1 n&apos;est pas enregistré : son ancienne version servira</source>
         <translation>%1 is not saved: its previous version will be used</translation>
-    </message>
-    <message>
-        <source>%1 a son propre agent %2 : pas lancé, car c&apos;est lui qui partirait</source>
-        <translation>%1 has its own agent %2: not run, because that one would start instead</translation>
-    </message>
-    <message>
-        <source>%1 a son propre agent %2 : c&apos;est lui qui sera appelé</source>
-        <translation>%1 has its own agent %2: that one will be called</translation>
     </message>
     <message>
         <source>Nouvel agent</source>
@@ -2463,6 +2521,10 @@ Example: &quot;keymap&quot;: { &quot;core:save&quot;: &quot;f2&quot;, &quot;tree
     <message>
         <source>Aller à la colonne de droite</source>
         <translation>Go to the right column</translation>
+    </message>
+    <message>
+        <source>Afficher/masquer l&apos;agent du projet</source>
+        <translation>Show/hide the project&apos;s agent</translation>
     </message>
 </context>
 <context>

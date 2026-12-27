@@ -258,6 +258,13 @@ aucune clé d'API.
 - Le terminal suit la section `terminal`, comme celui du code, dans la couleur de l'appli.
 - Fermer la fenêtre arrête les agents, après confirmation.
 
+Sans quitter le code, `alt-shift-a` ouvre la page « Agent » à droite des éditeurs :
+- Elle propose les agents du projet, et ceux valables partout dont la liste de dossiers contient le projet ; chefs d'abord,
+  dernier lancé présélectionné. Ni sous-agent, ni agent désactivé, ni agent dont le projet a un homonyme.
+- Entrée dans la consigne lance l'agent à la racine du projet. Consigne vide : « Fais ton travail dans ce dossier. »
+- C'est la même exécution que dans l'appli : lancée d'un côté, elle se voit et s'arrête de l'autre. Fermer la page n'arrête rien.
+- Le lien ouvre le fichier de l'agent dans l'appli, où se règle aussi sa liste de dossiers.
+
 ## Thèmes
 
 Le fichier généré liste ces thèmes en commentaire au-dessus de `"theme"` (texte produit par
@@ -457,10 +464,11 @@ Linux). La section `keymap` change ses raccourcis :
 | `find-and-replace:toggle-whole-word-option` | `ctrl-alt-w` | Rechercher | option : mot entier |
 | `find-and-replace:toggle-regex-option` | `ctrl-alt-/` | Rechercher | option : expression régulière |
 | `tree-view:toggle` | `ctrl-\`, `ctrl-k ctrl-b` | Affichage | afficher/masquer l'arborescence |
-| `terminal:toggle` | `ctrl-shift-t`, `ctrl-\``, `ctrl-²` | Affichage | montrer le terminal à droite des éditeurs (à la place de la page ouverte) et y aller ; s'il est visible, le cacher |
+| `terminal:toggle` | `ctrl-shift-t` | Affichage | montrer le terminal à droite des éditeurs (à la place de la page ouverte) et y aller ; s'il est visible, le cacher |
 | `terminal:focus` | `alt-\``, `alt-²` | Affichage | passer de l'éditeur au terminal (montré au besoin) et retour |
-| `app:code` | `ctrl-shift-i`, `alt-shift-c` | Affichage | revenir au code |
-| `app:agents` | `ctrl-shift-a` | Affichage | agents opencode |
+| `agent:toggle` | `alt-shift-a` | Affichage | agent du projet à droite des éditeurs (à la place de la page ouverte), curseur dans la consigne ; s'il est visible, le cacher sans l'arrêter (voir « Agents ») |
+| `app:code` | `ctrl-shift-i` | Affichage | revenir au code |
+| `app:agents` | `ctrl-shift-a` | Affichage | passer du code aux agents opencode et inversement |
 | `app:color` | | Affichage | couleur de l'appli affichée (cahier, agents) |
 | `app-bar:toggle` | | Affichage | afficher ou cacher la barre des applis |
 | `notebook:toggle` | `ctrl-shift-n` | Affichage | passer du code au cahier et inversement |
@@ -528,11 +536,12 @@ ignore casse, accents et espaces ; les lettres n'ont pas à se suivre (`edtab` t
 `node_modules`…), puis réindexé en fond à chaque ouverture.
 
 Dans le terminal (touches fixes, hors config) : toute frappe sans ctrl+shift va au shell
-(ctrl-c, ctrl-d, ctrl-w, ctrl-p, échap, tab…), sauf les touches de `terminal:toggle` et
-`terminal:focus` ; les combinaisons ctrl-shift restent à Inkwell (ctrl-shift-p, ctrl-shift-f…).
+(ctrl-c, ctrl-d, ctrl-w, ctrl-p, échap, tab…), sauf les touches des pages de droite
+(`terminal:toggle`, `terminal:focus`, `agent:toggle`, `git:changes`, `git:graph`, `markdown-preview:toggle`) et des
+applis ; les combinaisons ctrl-shift restent à Inkwell (ctrl-shift-p, ctrl-shift-f…).
 ctrl-shift-c / ctrl-shift-v : copier / coller. Ouvrir un autre dossier y emmène le shell (`cd`), s'il attend à l'invite.
 `exit` ou ctrl-d ferme le panneau ; le
-ctrl-shift-t suivant lance un nouveau shell. ctrl-² est la touche de ctrl-` en AZERTY.
+ctrl-shift-t suivant lance un nouveau shell. alt-² est la touche de alt-` en AZERTY.
 
 Ajouter une commande = `MainWindow::registerCommands`, son raccourci dans
 `KeymapManager::defaultBindings`, sa place dans `MainWindow::menuLayout`, et ce tableau.

@@ -26,6 +26,7 @@
 | | `MainWindow` | assemble arbre + onglets, enregistre les commandes, menus, barre d'état | ✓ |
 | | `GitPages` | graphe et changements Git à droite des éditeurs, tenus à jour avec le dépôt | ✓ |
 | | `TerminalPage` | terminal à droite des éditeurs : montrer, focus, `script:run` | ✓ |
+| | `AgentHost` | agents de la fenêtre : `AgentRuns` commun au code et à l'appli, page « Agent » ; créés au premier usage | ✓ |
 | | `MarkdownPreview` | aperçu Markdown du code : suit l'onglet courant, se ferme avec lui | ✓ |
 | | `AiActions` | commandes de l'IA sur le code (commenter, expliquer, vérifier) et leur page de réponse | ✓ |
 | | `CommandRegistry` | actions nommées (`core:save`…) → QAction ; pivot menus/palette/keymap | ✓ |
@@ -94,7 +95,9 @@
 | `src/opencode` | `AgentFile` | en-tête d'un agent (nom, mode, modèle, règles V2 et V1), agents appelés, accès hors du dossier ; ce qui n'est pas compris est signalé ; pur | ✓ |
 | | `AgentCatalog` | agents, commandes, skills et réglages d'un emplacement ; liste fermée de noms, bornée | ✓ |
 | | `AgentTree` | liste groupée, chefs d'abord, exécutions en cours ; demande seulement | ✓ |
-| | `AgentRuns` | agents lancés : un `TerminalPanel` par agent et dossier, limites, dossiers refusés, programme | ✓ |
+| | `AgentTerminals` | pile où se montrent les terminaux d'agents, une dans le code, une dans l'appli | ✓ |
+| | `AgentPage` | page « Agent » du code : agents du projet, règles, consigne, terminal | ✓ |
+| | `AgentRuns` | agents lancés, communs à la fenêtre : un `TerminalPanel` par agent et dossier, limites, dossiers refusés, programme | ✓ |
 | | `AgentPanel` | colonne de droite : règles, consigne, dossiers, terminal ; demande seulement | ✓ |
 | | `NewAgentDialog` | nom et emplacement d'un nouvel agent, fichier de départ | ✓ |
 | | `AgentSpace` | l'appli : onglets, liste et exécution reliés | ✓ |
@@ -108,7 +111,7 @@
 | | `FileWatcher` | QFileSystemWatcher + dossiers parents, empreinte du contenu connu, événements regroupés | ✓ |
 | `src/terminal` | `ScriptRunner` | commande qui exécute un script Python ou Bash (interpréteur, environnement virtuel, apostrophes) ; pur, ne lance rien | ✓ |
 | `src/terminal` | `TerminalColorScheme` | schéma .colorscheme assorti au thème, écrit dans ~/.cache/inkwell/terminal à l'ouverture du terminal | ✓ |
-| | `TerminalPanel` | page à droite des éditeurs : un QTermWidget, shell lancé au premier ctrl-`, touches laissées au shell | ✓ |
+| | `TerminalPanel` | page à droite des éditeurs : un QTermWidget, shell lancé au premier usage, touches laissées au shell | ✓ |
 | `src/config` | `AiSettings` | struct de la section `ai` (url, model, apiKey) ; `model` vide = IA désactivée | ✓ |
 | `src/config` | `TerminalSettings` | struct de la section `terminal` (shell, police, taille, couleurs) | ✓ |
 | `src/config` | `AgentSettings` | struct de la section `opencode` (programme, dossiers de chaque agent) | ✓ |
@@ -218,10 +221,10 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   `currentEditorChanged` ne parle que de la colonne active, `shownEditorsChanged` des deux. Gauche vidée :
   les deux `EditorTabs` échangent leurs places, `left()` n'est jamais vide si l'autre ne l'est pas.
 - **Terminal** : page de droite comme les autres (`SidePages`). Premier
-  ctrl-` → `TerminalPage` crée le `TerminalPanel` (deux cinquièmes de la largeur)
+  ctrl-shift-t → `TerminalPage` crée le `TerminalPanel` (deux cinquièmes de la largeur)
   puis `start` lance le shell dans le projet, sinon le dossier du fichier courant, sinon
   `$HOME`. `QTermWidget::finished` (exit) → le QTermWidget est jeté (`deleteLater`), le
-  panneau caché, le focus rendu à l'éditeur ; le ctrl-` suivant relance un shell.
+  panneau caché, le focus rendu à l'éditeur ; le ctrl-shift-t suivant relance un shell.
   `Config::changed` et `KeymapManager::shortcutsApplied` → `TerminalPage::applySettings`.
   `openProject` avec un shell lancé → `TerminalPanel::changeDir` : ` cd -- '<dossier>'`
   envoyé seulement si le shell est à l'invite (`getForegroundProcessId() == getShellPID()`),
@@ -340,15 +343,15 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   `INTERFACE_LINK_LIBRARIES` (inutiles pour lier une bibliothèque partagée). Touches : les
   raccourcis sont de portée fenêtre ; un filtre sur l'affichage du terminal (focus proxy du
   QTermWidget) accepte le `ShortcutOverride` de toute frappe sans ctrl+shift
-  (`TerminalPanel::keyGoesToShell`), sauf les touches de `terminal:toggle` / `terminal:focus`
-  (`setReservedKeys`). ctrl-shift-c / v sont pris au KeyPress. `core:copy` / `core:paste`
+  (`TerminalPanel::keyGoesToShell`), sauf celles des pages de droite et des applis
+  (`KeymapManager::terminalShortcuts`, `setReservedKeys`). ctrl-shift-c / v sont pris au KeyPress. `core:copy` / `core:paste`
   (menu) visent le terminal s'il a le focus. Couleurs : schéma assorti au thème
   (`TerminalColorScheme`, passé par son chemin complet à `setColorScheme`) ; `DarkPastels` /
   `BlackOnWhite` si le cache n'est pas inscriptible. `TERM=xterm-256color` et
   `COLORTERM=truecolor` ajoutés à l'environnement.
   Raccourci : ctrl-shift-t (choix de l'utilisateur, libre dans Inkwell, et pris par
-  Inkwell même depuis le terminal puisqu'il est en ctrl+shift) ; aussi ctrl-` comme Pulsar et VS Code, plus ctrl-² (même touche en AZERTY, où ` est
-  une touche morte).
+  Inkwell même depuis le terminal puisqu'il est en ctrl+shift) ; ctrl-` et ctrl-²
+  retirés à l'étape 57. Raccourci sans commande : `EditorTab` n'écrit pas son caractère, ce que ferait QScintilla.
 - **TOML/INI** : QsciLexerProperties (pas de lexer TOML dans QScintilla).
 - **Langage d'un fichier** : nom complet (`CMakeLists.txt`, `Makefile`, `.bashrc`…), puis
   extension, puis ligne `#!` (scripts sans extension). Recalculé au chargement et après
@@ -579,7 +582,7 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   (`cat-file blob :0:chemin`, objet brut), relu quand la date ou la taille de l'index change.
   Au-delà de 1000 différences, un seul bloc.
 - **État Git pendant le travail d'un agent** : relu au plus toutes les 3 s tant que le terminal
-  intégré affiche quelque chose, et quand un fichier ouvert change sur le disque.
+  intégré ou un agent affiche quelque chose, et quand un fichier ouvert change sur le disque.
 - **Changer de branche** : `BranchSelector` (créé au premier clic sur la branche) lit les
   branches à chaque ouverture, puis lance `git switch` ; il ne touche pas à
   `GitRepository`, qui voit le nouveau `HEAD` par sa surveillance (relance en plus à la fin).
@@ -704,6 +707,11 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   caractères de contrôle écartés, lecture et parcours bornés, textes échappés.
 - Les règles montrées sont celles du fichier : le résultat final dépend aussi d'`opencode.json`, Inkwell ne le calcule pas.
 - Les dossiers vont dans config.json, pas dans l'agent : son fichier reste celui d'opencode. Tests : `tst_agents`.
+- Une exécution, deux vues : `AgentHost` tient l'`AgentRuns` de la fenêtre, et le terminal passe d'une `AgentTerminals` à
+  l'autre (page du code, appli) quand la vue s'affiche, avec les couleurs de celle-ci. Une vue cachée n'y touche pas. Arrivé
+  dans une pile plus étroite, il demande sa largeur (`widthWanted`) : rétréci, il couperait ses lignes.
+- `AgentPage` ne lit et ne surveille les fichiers que visible. Avant un lancement, `AgentSpace::prepareRun` enregistre l'agent
+  modifié dans l'appli. Tests : `tst_agentpage`.
 
 ## Deux espaces : code et cahier
 - `MainWindow` empile deux espaces (`QStackedWidget`) : le sien (code) et `NotebookSpace`. Le code

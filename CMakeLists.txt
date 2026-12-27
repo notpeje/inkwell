@@ -62,6 +62,7 @@ add_library(inkwell_core STATIC
     src/app/RecoveryOffer.cpp   src/app/RecoveryOffer.h
     src/app/SearchController.cpp src/app/SearchController.h
     src/app/SessionStore.cpp src/app/SessionStore.h
+    src/app/AgentHost.cpp src/app/AgentHost.h
     src/app/TerminalPage.cpp src/app/TerminalPage.h
     src/ui/SidePages.cpp src/ui/SidePages.h
     src/config/AgentSettings.h
@@ -155,9 +156,11 @@ add_library(inkwell_core STATIC
     src/notebook/WikiLinks.cpp src/notebook/WikiLinks.h
     src/opencode/AgentCatalog.cpp src/opencode/AgentCatalog.h
     src/opencode/AgentFile.cpp src/opencode/AgentFile.h
+    src/opencode/AgentPage.cpp src/opencode/AgentPage.h
     src/opencode/AgentPanel.cpp src/opencode/AgentPanel.h
     src/opencode/AgentRuns.cpp src/opencode/AgentRuns.h
     src/opencode/AgentSpace.cpp src/opencode/AgentSpace.h
+    src/opencode/AgentTerminals.cpp src/opencode/AgentTerminals.h
     src/opencode/AgentTree.cpp src/opencode/AgentTree.h
     src/opencode/NewAgentDialog.cpp src/opencode/NewAgentDialog.h
     src/project/FileIconProvider.cpp src/project/FileIconProvider.h

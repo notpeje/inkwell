@@ -42,6 +42,8 @@ public:
 
     // Raccourcis actuellement posés sur une commande.
     QList<QKeySequence> shortcuts(const QString &id) const;
+    // Celles qui marchent aussi depuis un terminal : pages de droite et applis.
+    QList<QKeySequence> terminalShortcuts() const;
 
     // Toutes les touches posées sur les commandes (après apply).
     QList<QKeySequence> allShortcuts() const;

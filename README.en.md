@@ -32,7 +32,8 @@ No Electron, no web engine, software rendering: works over a remote display (xrd
   and export to a single file encrypted by `gpg` (the notebook itself lives on an encrypted disk, LUKS for
   example).
 - opencode agents (ctrl-shift-a): their files, for all projects and for the open one, and the means to run
-  them in one or several folders, each in its own terminal.
+  them in one or several folders, each in its own terminal. From the code, alt-shift-a runs one on the open
+  project, next to the files.
 - Optional AI: comment, explain or review a selection, with any OpenAI-compatible API, local ones included.
   Off by default.
 - Markdown preview to the right of the text, updated while typing, without going online.
@@ -141,8 +142,9 @@ them too.
 | alt-g down / alt-g up | next / previous Git change |
 | f8 / shift-f8 | next / previous error |
 | ctrl-\ | show / hide the file tree |
-| ctrl-shift-t (or ctrl-`, ctrl-²) | show / hide the terminal |
+| ctrl-shift-t | show / hide the terminal |
 | alt-` (alt-²) | go from the editor to the terminal and back |
+| alt-shift-a | the project's agent: choose, run, follow |
 | ctrl-shift-r | save and run the script (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | tab used just before / the other way round |
 | ctrl-pagedown / ctrl-pageup | next / previous tab |
