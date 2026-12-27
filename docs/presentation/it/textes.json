@@ -434,6 +434,11 @@
   "# un fichier, à la ligne 42": "# un file, alla riga 42",
   "// remplace ctrl-s": "// sostituisce ctrl-s",
   "// plusieurs": "// più di uno",
-  "// aucun": "// nessuno"
+  "// aucun": "// nessuno",
+  "Depuis le code": "Dal codice",
+  "Page Agent à droite du code : agent choisi, règles, consigne et terminal": "Pagina Agente a destra del codice: agente scelto, regole, istruzioni e terminale",
+  "<kbd>alt-shift-a</kbd> ouvre la page « Agent » à droite des fichiers. Choisir un agent, écrire la consigne, puis <kbd>entrée</kbd> : il part à la racine du projet ouvert.": "<kbd>alt-shift-a</kbd> apre la pagina «Agente» a destra dei file. Scegliere un agente, scrivere le istruzioni, poi <kbd>entrée</kbd>: parte nella radice del progetto aperto.",
+  "Sont proposés les agents du projet, et ceux valables partout qui ont ce projet dans leurs dossiers. Leurs règles s'affichent avant de lancer.": "Sono proposti gli agenti del progetto e quelli validi ovunque che hanno questo progetto tra le loro cartelle. Le loro regole si vedono prima di avviarli.",
+  "C'est la même exécution que dans l'appli Agents : elle se suit et s'arrête des deux côtés. Fermer la page n'arrête rien.": "È la stessa esecuzione dell'app Agenti: si segue e si ferma da entrambi i lati. Chiudere la pagina non ferma nulla."
  }
 }

@@ -10,6 +10,7 @@
 #include "notebook/TodoPage.h"
 #include "notebook/TodoTab.h"
 #include "project/FileTree.h"
+#include "opencode/AgentPage.h"
 #include "opencode/AgentPanel.h"
 #include "opencode/AgentRuns.h"
 #include "opencode/AgentSpace.h"
@@ -62,7 +63,7 @@ QStringList Scene::names()
             QStringLiteral("code-vice"),  QStringLiteral("fichier"),     QStringLiteral("multi"),
             QStringLiteral("recherche"),  QStringLiteral("graphe"),      QStringLiteral("ncahier"),
             QStringLiteral("ndessin"),    QStringLiteral("ntableau"),    QStringLiteral("ntaches"),
-            QStringLiteral("agents")};
+            QStringLiteral("agents"),     QStringLiteral("agent-code")};
 }
 
 QImage Scene::play()
@@ -83,7 +84,7 @@ bool Scene::writeConfig() const
         {QStringLiteral("theme"), theme},
         {QStringLiteral("editor"), QJsonObject{{QStringLiteral("fontSize"), 11}}},
         {QStringLiteral("notebook"), QJsonObject{{QStringLiteral("path"), QString(m_home + word("/cahier"))}}}};
-    if (m_name == QLatin1String("agents")) {
+    if (m_name.startsWith(QLatin1String("agent"))) {
         config.insert(QStringLiteral("opencode"),
                       QJsonObject{{QStringLiteral("program"), QString(m_home + QStringLiteral("/faux-opencode"))},
                                   {QStringLiteral("folders"), QJsonObject{{word("revue-puis-correction"),
@@ -120,6 +121,8 @@ bool Scene::openProject(MainWindow &window)
     }
     if (m_name == QLatin1String("agents"))
         return openAgents(window);
+    if (m_name == QLatin1String("agent-code"))
+        return openAgentPage(window);
     if (m_name == QLatin1String("fichier")) {
         if (!run(window, "fuzzy-finder:toggle-file-finder"))
             return false;
@@ -175,6 +178,16 @@ bool Scene::openAgents(MainWindow &window)
     space->panel()->runButton(0)->click();
     QTest::qWait(kLong);
     return space->runs()->runningCount() == 1;
+}
+
+bool Scene::openAgentPage(MainWindow &window)
+{
+    if (!run(window, "agent:toggle"))
+        return false;
+    QTest::qWait(kShort);
+    window.agentPage()->runButton()->click();
+    QTest::qWait(kLong);
+    return window.findChild<AgentRuns *>()->runningCount() == 1;
 }
 
 bool Scene::openNotebook(MainWindow &window)

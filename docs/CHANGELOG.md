@@ -4,6 +4,28 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.12.0 — 2026-12-27
+
+Lancer un agent opencode sans quitter son code.
+
+**Nouveau**
+- Page « Agent » à droite des éditeurs (`alt-shift-a`) : choisir un agent du projet, lire ses règles, lui donner une
+  consigne et suivre son terminal. Entrée le lance à la racine du projet.
+- C'est la même exécution que dans l'appli Agents : lancée d'un côté, elle se suit et s'arrête de l'autre. Fermer la page
+  n'arrête rien ; un message annonce la fin.
+- Les raccourcis des pages de droite et des applis marchent aussi depuis les terminaux.
+
+**Changé**
+- `ctrl-shift-a` ouvre les agents et, une deuxième fois, revient au code, comme `ctrl-shift-n` pour le cahier.
+- Le terminal s'ouvre avec `ctrl-shift-t` seulement : `` ctrl-` `` et `ctrl-²` sont retirés, ainsi que `alt-shift-c` pour
+  revenir au code (`ctrl-shift-i`). Ils peuvent être remis dans `config.json`.
+
+**Correctifs**
+- Un raccourci sans commande, avec ctrl ou alt, n'écrit plus son caractère dans le fichier.
+- Un agent dont le fichier disparaît (autre branche Git) ou est désactivé pendant qu'il travaille reste visible et peut
+  être arrêté.
+- Un agent renommé puis relancé est annoncé sous son nouveau nom.
+
 ## v0.11.1 — 2026-12-27
 
 **Correctif**

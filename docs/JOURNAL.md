@@ -2020,3 +2020,14 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - Correctif : un agent renommé puis relancé gardait son ancien nom dans les messages.
 - Même correctif dans l'appli Agents, y compris pour un agent désactivé ou devenu sous-agent pendant qu'il travaille.
 - `tst_agentpage` : un test par bug, et la largeur dans l'autre sens.
+
+## 2026-12-27 — Publication de la version 0.12.0
+
+**Fait**
+- Page « Agent » du code (étape 57), ses correctifs, et les raccourcis revus.
+- Page de présentation : section « Depuis le code » et sa capture (`agent-code`, nouvelle scène), dans les cinq langues.
+- Les 70 captures sont refaites pour le numéro de version de la barre d'état.
+
+**Reste à faire**
+- Faire relire chaque langue par une personne dont c'est la langue maternelle.
+- Étape 54.

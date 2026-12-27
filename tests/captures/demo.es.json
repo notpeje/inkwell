@@ -23,7 +23,7 @@
   "Pas de tomates au même endroit deux ans de suite.": "Nada de tomates en el mismo sitio dos años seguidos.",
   "tomates": "tomates", "haricots": "judías", "courges": "calabazas", "salades": "lechugas", "cuve": "pozo",
   "station m\\u00e9t\\u00e9o ?": "¿estación?",
-  "revue-puis-correction": "revision-y-correccion", "revue        1 problème trouvé": "revision     1 problema encontrado",
+  "revue-puis-correction": "revision-y-correccion", "revue        1 problème trouvé": "revision     1 problema",
   "meteo/rapport.py:12 : échelle": "tiempo/informe.py:12: escala", "correction   en cours": "correccion   en curso",
   "# Météo": "# Tiempo", "Relevés de la station du jardin, en ligne de commande.": "Lecturas de la estación del jardín, en la línea de comandos.",
   "Utilisation": "Uso", "températures minimale et maximale": "temperaturas mínima y máxima", "moyenne de la semaine": "media de la semana",

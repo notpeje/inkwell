@@ -25,6 +25,7 @@ private:
     bool writeConfig() const;
     bool openProject(MainWindow &window);
     bool openAgents(MainWindow &window);
+    bool openAgentPage(MainWindow &window);
     bool openNotebook(MainWindow &window);
     bool run(MainWindow &window, const char *command);
     void expand(QTreeView *tree, const QStringList &folders);
