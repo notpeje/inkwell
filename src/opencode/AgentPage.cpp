@@ -7,6 +7,7 @@
 #include "ui/RoundedPanel.h"
 
 #include <QComboBox>
+#include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -89,7 +90,7 @@ AgentPage::AgentPage(AgentRuns *runs, const QString &globalDir, QWidget *parent)
     });
     connect(m_link, &QLabel::linkActivated, this, [this] {
         const AgentCatalog::Entry *agent = current();
-        Q_EMIT agentsRequested(agent ? agent->path : QString());
+        Q_EMIT agentsRequested(agent && QFileInfo::exists(agent->path) ? agent->path : QString());
     });
     connect(m_task, &QLineEdit::returnPressed, this, &AgentPage::run);
     connect(m_run, &QPushButton::clicked, this, [this] {
@@ -160,6 +161,15 @@ void AgentPage::reload()
     if (!isVisible())
         return;
     m_entries = offered(m_project, m_globalDir, m_folders);
+    // Fichier disparu (autre branche Git) ou devenu impropre : tant que l'agent travaille, il
+    // faut pouvoir le suivre et l'arrêter.
+    m_leftover.clear();
+    if (const auto running = m_project.isEmpty() ? std::nullopt : m_runs->runningIn(m_project);
+        running && std::none_of(m_entries.cbegin(), m_entries.cend(),
+                                [&](const AgentCatalog::Entry &entry) { return entry.path == running->path; })) {
+        m_entries << *running;
+        m_leftover = running->path;
+    }
     // Le dernier lancé, ici ou dans l'appli ; un choix fait depuis à la main reste.
     if (const int launches = m_runs->launchCount(m_project); launches != m_followed || !current()) {
         m_followed = launches;
@@ -210,14 +220,18 @@ void AgentPage::refresh()
     m_agents->setVisible(agent);
     m_launch->setVisible(agent);
     m_terminals->setVisible(agent);
+    const bool hasFile = agent && QFileInfo::exists(agent->path);
     m_link->setVisible(!m_project.isEmpty());
     m_link->setText(QStringLiteral("<a style=\"color:%1\" href=\"agents\">%2</a>")
-                        .arg(m_theme.accent().name(), agent ? tr("Ouvrir son fichier") : tr("Ouvrir l'appli Agents")));
+                        .arg(m_theme.accent().name(), hasFile ? tr("Ouvrir son fichier") : tr("Ouvrir l'appli Agents")));
     m_rules->setText(agent ? AgentPanel::rulesText(agent->agent, m_theme) : QString());
     m_rules->setVisible(!m_rules->text().isEmpty());
     if (!agent)
         return;
     const bool running = m_runs->state(agent->path, m_project) == AgentRuns::State::Running;
+    const bool launchable = agent->path != m_leftover;
+    m_task->setEnabled(launchable);
+    m_run->setEnabled(launchable || running);
     m_run->setText(running ? tr("Arrêter") : tr("Lancer"));
     m_terminals->showRun(agent->path, m_project, tr("Pas encore lancé dans ce projet."));
 }
@@ -247,7 +261,7 @@ void AgentPage::run()
 
 void AgentPage::focusTask()
 {
-    if (!current()) {
+    if (!current() || !m_task->isEnabled()) {
         m_link->setFocus(Qt::ShortcutFocusReason);
         return;
     }

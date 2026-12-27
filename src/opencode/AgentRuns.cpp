@@ -145,7 +145,7 @@ const AgentRuns::Run *AgentRuns::find(const QString &path, const QString &dir) c
 {
     const QString real = realDir(dir);
     const auto it = std::find_if(m_runs.cbegin(), m_runs.cend(),
-                                 [&](const Run &run) { return run.path == path && run.dir == real; });
+                                 [&](const Run &run) { return run.agent.path == path && run.dir == real; });
     return it == m_runs.cend() ? nullptr : &*it;
 }
 
@@ -159,7 +159,7 @@ QString AgentRuns::start(const AgentCatalog::Entry &agent, const QString &dir, c
     const QString real = realDir(dir);
     for (const Run &run : std::as_const(m_runs)) {
         if (run.dir == real && run.terminal->isRunning())
-            return tr("%1 : l'agent %2 y travaille déjà").arg(shortened(real), run.agent);
+            return tr("%1 : l'agent %2 y travaille déjà").arg(shortened(real), run.agent.name);
     }
     if (runningCount() >= MaxRunning)
         return tr("%1 agents tournent déjà : en arrêter un d'abord").arg(MaxRunning);
@@ -176,9 +176,13 @@ QString AgentRuns::start(const AgentCatalog::Entry &agent, const QString &dir, c
                 return;
             const Run ended = *it;
             Q_EMIT changed();
-            Q_EMIT finished(ended.agent, ended.dir);
+            Q_EMIT finished(ended.agent.name, ended.dir);
         });
-        m_runs << Run{agent.path, agent.name, agent.project, real, terminal, {}};
+        m_runs << Run{agent, real, terminal, {}};
+    }
+    for (Run &run : m_runs) {
+        if (run.terminal == terminal)
+            run.agent = agent;   // renommé ou modifié depuis le lancement précédent
     }
     m_last.insert(real, agent.path);
     ++m_launches[real];
@@ -238,16 +242,37 @@ TerminalPanel *AgentRuns::terminal(const QString &path, const QString &dir) cons
 int AgentRuns::runningCount(const QString &path) const
 {
     return static_cast<int>(std::count_if(m_runs.cbegin(), m_runs.cend(), [&](const Run &run) {
-        return (path.isEmpty() || run.path == path) && run.terminal->isRunning();
+        return (path.isEmpty() || run.agent.path == path) && run.terminal->isRunning();
     }));
+}
+
+std::optional<AgentCatalog::Entry> AgentRuns::runningIn(const QString &dir) const
+{
+    const QString real = realDir(dir);
+    for (const Run &run : m_runs) {
+        if (run.dir == real && run.terminal->isRunning())
+            return run.agent;
+    }
+    return std::nullopt;
+}
+
+QList<AgentCatalog::Entry> AgentRuns::launched() const
+{
+    QList<AgentCatalog::Entry> agents;
+    for (const Run &run : m_runs) {
+        if (std::none_of(agents.cbegin(), agents.cend(),
+                         [&](const AgentCatalog::Entry &entry) { return entry.path == run.agent.path; }))
+            agents << run.agent;
+    }
+    return agents;
 }
 
 QStringList AgentRuns::runningAgents() const
 {
     QStringList paths;
     for (const Run &run : m_runs) {
-        if (run.terminal->isRunning() && !paths.contains(run.path))
-            paths << run.path;
+        if (run.terminal->isRunning() && !paths.contains(run.agent.path))
+            paths << run.agent.path;
     }
     return paths;
 }
@@ -256,8 +281,8 @@ QStringList AgentRuns::runningProjects() const
 {
     QStringList projects;
     for (const Run &run : m_runs) {
-        if (run.terminal->isRunning() && !run.project.isEmpty() && !projects.contains(run.project))
-            projects << run.project;
+        if (run.terminal->isRunning() && !run.agent.project.isEmpty() && !projects.contains(run.agent.project))
+            projects << run.agent.project;
     }
     return projects;
 }
@@ -284,8 +309,8 @@ void AgentRuns::forget(const QString &path, const QString &dir)
 void AgentRuns::renameAgent(const QString &from, const QString &to)
 {
     for (Run &run : m_runs) {
-        if (run.path == from)
-            run.path = to;
+        if (run.agent.path == from)
+            run.agent.path = to;
     }
     for (QString &path : m_last) {
         if (path == from)

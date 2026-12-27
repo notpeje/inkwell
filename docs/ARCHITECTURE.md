@@ -711,7 +711,8 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   l'autre (page du code, appli) quand la vue s'affiche, avec les couleurs de celle-ci. Une vue cachée n'y touche pas. Arrivé
   dans une pile plus étroite, il demande sa largeur (`widthWanted`) : rétréci, il couperait ses lignes.
 - `AgentPage` ne lit et ne surveille les fichiers que visible. Avant un lancement, `AgentSpace::prepareRun` enregistre l'agent
-  modifié dans l'appli. Tests : `tst_agentpage`.
+  modifié dans l'appli. Un agent en cours qui n'est plus proposé (fichier disparu) reste dans la page et
+  dans l'appli, à suivre ou arrêter seulement. Tests : `tst_agentpage`.
 
 ## Deux espaces : code et cahier
 - `MainWindow` empile deux espaces (`QStackedWidget`) : le sien (code) et `NotebookSpace`. Le code

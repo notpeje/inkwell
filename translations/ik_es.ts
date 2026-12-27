@@ -177,6 +177,10 @@
         <source>Pas encore lancé dans %1.</source>
         <translation>Aún no se ha ejecutado en %1.</translation>
     </message>
+    <message>
+        <source>Le fichier de cet agent a disparu : il ne peut plus être lancé.</source>
+        <translation>El archivo de este agente ha desaparecido: ya no se puede lanzar.</translation>
+    </message>
 </context>
 <context>
     <name>AgentRuns</name>

@@ -88,6 +88,7 @@ private:
     QMap<QString, QStringList> m_folders;
     QList<AgentCatalog::Entry> m_entries;
     QString m_path;       // agent choisi
+    QString m_leftover;   // agent en cours qui n'est plus proposé : montré, sans pouvoir être relancé
     int m_followed = 0;   // lancements du projet déjà suivis par la présélection
     Theme m_theme = Theme::dark();
     Prepare m_prepare;

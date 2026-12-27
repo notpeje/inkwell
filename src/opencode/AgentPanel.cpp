@@ -5,6 +5,7 @@
 #include "ui/RoundedPanel.h"
 #include "ui/ToolTip.h"
 
+#include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -181,7 +182,7 @@ QString AgentPanel::rulesText(const AgentFile &file, const Theme &theme)
     return lines.join(QStringLiteral("<br>"));
 }
 
-QWidget *AgentPanel::makeRow(const QString &folder)
+QWidget *AgentPanel::makeRow(const QString &folder, bool launchable)
 {
     const AgentRuns::State state = m_runs->state(m_agent->path, folder);
     const bool running = state == AgentRuns::State::Running;
@@ -220,6 +221,7 @@ QWidget *AgentPanel::makeRow(const QString &folder)
     connect(open, &QPushButton::clicked, this, [this, folder] { Q_EMIT openRequested(folder); }, Qt::QueuedConnection);
     layout->addWidget(open);
     auto *run = new QPushButton(running ? tr("Arrêter") : tr("Lancer"), row);
+    run->setEnabled(running || launchable);
     // Même largeur dans les deux états : les lignes restent alignées.
     const QFontMetrics metrics = run->fontMetrics();
     run->setFixedWidth(std::max(metrics.horizontalAdvance(tr("Arrêter")), metrics.horizontalAdvance(tr("Lancer"))) + 32);
@@ -254,12 +256,17 @@ void AgentPanel::refresh()
     m_calls->setText(tr("Appelle : %1").arg(calls.join(QStringLiteral(", "))));
     m_calls->setVisible(!calls.isEmpty());
 
-    const bool launchable = !file.isSubagent() && !file.disabled;
-    m_note->setText(file.disabled ? tr("Cet agent est désactivé dans son fichier.")
-                                  : tr("Sous-agent : il est appelé par un autre agent. « mode: all » permet aussi de le lancer seul."));
+    // Changé pendant qu'il travaille : il reste à suivre et à arrêter, sans rien lancer de plus.
+    const bool gone = !QFileInfo::exists(m_agent->path);
+    const bool followed = gone || m_runs->runningCount(m_agent->path) > 0;
+    const bool launchable = !file.isSubagent() && !file.disabled && !gone;
+    m_note->setText(gone ? tr("Le fichier de cet agent a disparu : il ne peut plus être lancé.")
+                  : file.disabled ? tr("Cet agent est désactivé dans son fichier.")
+                                : tr("Sous-agent : il est appelé par un autre agent. « mode: all » permet aussi de le lancer seul."));
     m_note->setVisible(!launchable);
-    m_launch->setVisible(launchable);
-    m_terminals->setVisible(launchable);
+    m_launch->setVisible(launchable || followed);
+    m_terminals->setVisible(launchable || followed);
+    m_task->setEnabled(launchable);
 
     m_runButtons.clear();
     m_openButtons.clear();
@@ -268,7 +275,7 @@ void AgentPanel::refresh()
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(4);
     for (const QString &folder : std::as_const(m_folders))
-        layout->addWidget(makeRow(folder));
+        layout->addWidget(makeRow(folder, launchable));
     layout->addStretch(1);
     const int rowHeight = m_runButtons.isEmpty() ? 0 : m_runButtons.first()->sizeHint().height() + 4;
     m_rows->setFixedHeight(rowHeight * std::min<int>(VisibleRows, m_folders.size()));
@@ -277,10 +284,10 @@ void AgentPanel::refresh()
     m_rows->viewport()->setAutoFillBackground(false);
 
     const bool everywhere = m_agent->project.isEmpty();   // sinon : son projet, et lui seul
-    m_add->setVisible(everywhere);
-    m_remove->setVisible(everywhere);
+    m_add->setVisible(everywhere && launchable);
+    m_remove->setVisible(everywhere && launchable);
     m_remove->setEnabled(!m_folder.isEmpty() && m_runs->state(m_agent->path, m_folder) != AgentRuns::State::Running);
-    m_runAll->setVisible(m_folders.size() > 1);
+    m_runAll->setVisible(launchable && m_folders.size() > 1);
     showTerminal();
 }
 

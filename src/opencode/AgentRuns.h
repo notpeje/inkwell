@@ -21,6 +21,7 @@
 #include <QStringList>
 
 #include <functional>
+#include <optional>
 
 class AgentTerminals;
 class QWidget;
@@ -76,6 +77,10 @@ public:
     TerminalPanel *terminal(const QString &path, const QString &dir) const;   // nullptr : jamais lancé
     void moveTo(TerminalPanel *terminal, AgentTerminals *host);
     int runningCount(const QString &path = {}) const;   // vide : tous
+    // Agent en cours dans ce dossier, tel que lancé ; vide : aucun.
+    std::optional<AgentCatalog::Entry> runningIn(const QString &dir) const;
+    // Agents lancés, en cours ou finis, tels qu'au lancement ; un seul par fichier.
+    QList<AgentCatalog::Entry> launched() const;
     // Fichiers des agents en cours.
     QStringList runningAgents() const;
     // Projets des agents en cours qui ne valent pas partout.
@@ -102,10 +107,8 @@ Q_SIGNALS:
 private:
     struct Run
     {
-        QString path;
-        QString agent;
-        QString project;   // vide : vaut partout
-        QString dir;       // chemin réel
+        AgentCatalog::Entry agent;   // tel qu'au dernier lancement
+        QString dir;                 // chemin réel
         TerminalPanel *terminal;   // enfant Qt de la pile qui l'a montré en dernier
         Theme theme;               // celui de cette pile
     };

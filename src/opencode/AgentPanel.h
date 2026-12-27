@@ -68,7 +68,7 @@ protected:
     void showEvent(QShowEvent *event) override;
 
 private:
-    QWidget *makeRow(const QString &folder);
+    QWidget *makeRow(const QString &folder, bool launchable);
     void showTerminal();
 
     std::optional<AgentCatalog::Entry> m_agent;

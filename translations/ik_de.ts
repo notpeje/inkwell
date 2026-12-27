@@ -177,6 +177,10 @@
         <source>Pas encore lancé dans %1.</source>
         <translation>In %1 noch nicht gestartet.</translation>
     </message>
+    <message>
+        <source>Le fichier de cet agent a disparu : il ne peut plus être lancé.</source>
+        <translation>Die Datei dieses Agenten ist verschwunden: Er kann nicht mehr gestartet werden.</translation>
+    </message>
 </context>
 <context>
     <name>AgentRuns</name>

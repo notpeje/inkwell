@@ -2011,3 +2011,12 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 - Deux tableaux en tête des raccourcis, dans les cinq langues : changer d'appli (`ctrl-shift-i`, `ctrl-shift-n`,
   `ctrl-shift-a`) et panneau de droite dans le code. Leurs lignes quittent « Affichage » et « Cahier ». Aucun code touché.
 - Page de présentation : groupes « Panneau de droite » et « Changer d'appli » dans la feuille du code, traduits.
+
+## 2026-12-27 — Correctif : page « Agent », trois bugs de l'étape 57
+**Fait**
+- Correctif : ouvrir la page pour la première fois rétrécissait un terminal venu de l'appli et coupait ses lignes.
+- Correctif : un agent en cours dont le fichier a disparu (autre branche Git) reste visible et arrêtable dans la page, sans
+  pouvoir être relancé.
+- Correctif : un agent renommé puis relancé gardait son ancien nom dans les messages.
+- Même correctif dans l'appli Agents, y compris pour un agent désactivé ou devenu sous-agent pendant qu'il travaille.
+- `tst_agentpage` : un test par bug, et la largeur dans l'autre sens.

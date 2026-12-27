@@ -298,6 +298,14 @@ void AgentSpace::reload()
     QList<AgentCatalog::Entry> entries = AgentCatalog::scan({}, m_globalDir);
     for (const QString &project : std::as_const(projects))
         entries << AgentCatalog::scan(project, m_globalDir);
+    // Fichier disparu (autre branche Git) : gardé tant que l'agent travaille, puis tant qu'on lit sa sortie.
+    for (const AgentCatalog::Entry &agent : runs()->launched()) {
+        const bool listed = std::any_of(entries.cbegin(), entries.cend(),
+                                        [&](const AgentCatalog::Entry &entry) { return entry.path == agent.path; });
+        const bool shown = m_panel->agent() && m_panel->agent()->path == agent.path;
+        if (!listed && !QFileInfo::exists(agent.path) && (shown || runs()->runningCount(agent.path) > 0))
+            entries << agent;
+    }
     m_entries = entries;
     m_tree->setEntries(m_entries);
     updateRunning();
@@ -390,7 +398,7 @@ void AgentSpace::run(const QStringList &folders)
     if (!m_panel->agent() || !prepareRun(QString(m_panel->agent()->path), &notes) || !m_panel->agent())
         return;
     const AgentCatalog::Entry agent = *m_panel->agent();
-    if (agent.agent.isSubagent() || agent.agent.disabled)
+    if (agent.agent.isSubagent() || agent.agent.disabled || !QFileInfo::exists(agent.path))
         return;
     notes += runs()->launch(agent, folders, m_panel->task(), m_panel->terminals());
     if (!notes.isEmpty())
