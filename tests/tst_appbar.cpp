@@ -76,6 +76,8 @@ private Q_SLOTS:
         AgentSpace *agents = m_window->agentSpace();
         click(AppBar::App::Agents);
         QCOMPARE(m_window->agentSpace(), agents);
+        click(AppBar::App::Agents);   // déjà là : ne bascule pas
+        QCOMPARE(m_window->activeApp(), agents);
     }
 
     void raccourcis()
@@ -87,6 +89,15 @@ private Q_SLOTS:
         QCOMPARE(m_window->activeApp(), m_window->agentSpace());
         QTest::keyClick(m_window.get(), Qt::Key_I, Qt::ControlModifier | Qt::ShiftModifier);
         QVERIFY(m_window->inCode());
+        // Deux fois ctrl-shift-a : les agents, puis le code. Depuis le cahier, les agents.
+        QTest::keyClick(m_window.get(), Qt::Key_A, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(m_window->activeApp(), m_window->agentSpace());
+        QTest::keyClick(m_window.get(), Qt::Key_A, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(m_window->inCode());
+        click(AppBar::App::Notebook);
+        QVERIFY(m_window->inNotebook());
+        QTest::keyClick(m_window.get(), Qt::Key_A, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(m_window->activeApp(), m_window->agentSpace());
     }
 
     void couleurDeChaqueAppli()

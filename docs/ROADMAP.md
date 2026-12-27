@@ -405,6 +405,14 @@ Spec : `docs/specs/56-trois-themes.md`. Demandée par l'utilisateur, passée ava
 - [x] Tests, `docs/CONFIG.md`, `docs/ARCHITECTURE.md`, README dans les cinq langues
 - [x] Présentation et captures dans les cinq langues
 
+## Étape 57 — Lancer un agent depuis le code
+Spec : `docs/specs/57-panneau-agent.md`. Agacement noté à l'usage, passé avant la fin de l'étape 54.
+- [x] Page « Agent » à droite des éditeurs : choix de l'agent, règles, consigne, lancer, arrêter, terminal
+- [x] Agents proposés selon le projet ouvert, dernier lancé présélectionné
+- [x] Même exécution dans la page et dans l'appli Agents, sortie conservée ; message à la fin
+- [x] `alt-shift-a` pour la page, terminal en `ctrl-shift-t` seul, `alt-shift-c` retiré ; raccourcis des pages utilisables depuis les terminaux
+- [x] Tests, `docs/CONFIG.md`, `docs/ARCHITECTURE.md`, traductions
+
 ## Étape 54 — Vers la 1.0
 Aucune fonction nouvelle tant que cette étape est ouverte : on se sert d'Inkwell, on corrige ce qui gêne.
 - [ ] Deux semaines avec Inkwell comme éditeur principal, agacements notés dans `docs/IDEES.md`

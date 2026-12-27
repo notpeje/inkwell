@@ -11,6 +11,7 @@
 #include "editor/EditorTabs.h"
 #include "opencode/AgentPanel.h"
 #include "opencode/AgentRuns.h"
+#include "opencode/AgentTerminals.h"
 #include "opencode/AgentTree.h"
 #include "opencode/NewAgentDialog.h"
 #include "ui/DiskChangeBar.h"
@@ -25,7 +26,6 @@
 #include <QFileSystemWatcher>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QMessageBox>
 #include <QPushButton>
 #include <QSplitter>
 #include <QTimer>
@@ -33,7 +33,8 @@
 
 #include <algorithm>
 
-AgentSpace::AgentSpace(QMenu *menu, const QString &stateDir, const QString &globalDir, QWidget *parent)
+AgentSpace::AgentSpace(QMenu *menu, const QString &stateDir, const QString &globalDir, AgentRuns *runs,
+                       QWidget *parent)
     : AppSpace(menu, parent)
     , m_globalDir(globalDir)
     , m_treePanel(new QWidget(this))
@@ -44,7 +45,9 @@ AgentSpace::AgentSpace(QMenu *menu, const QString &stateDir, const QString &glob
     , m_tabs(new EditorTabs(m_editorArea))
     , m_columns(new EditorColumns(m_tabs, this))
     , m_findBar(new FindBar(m_editorArea))
-    , m_panel(new AgentPanel(this))
+    , m_splitter(new QSplitter(Qt::Horizontal, this))
+    , m_runs(runs)
+    , m_panel(new AgentPanel(runs, this))
     , m_fileSync(new FileSyncController(m_columns, m_diskBar, this))
     , m_backups(new BackupStore(stateDir, m_columns, this))
     , m_fileActions(new FileActions(m_columns, this))
@@ -60,13 +63,6 @@ AgentSpace::AgentSpace(QMenu *menu, const QString &stateDir, const QString &glob
     m_askFolder = [this] {
         return QFileDialog::getExistingDirectory(this, tr("Dossier où lancer l'agent"),
                                                  m_project.isEmpty() ? QDir::homePath() : m_project);
-    };
-    m_confirm = [this](const QString &question) {
-        QMessageBox box(QMessageBox::Warning, tr("Agents"), question, QMessageBox::Yes | QMessageBox::Cancel, this);
-        box.setTextFormat(Qt::PlainText);
-        box.button(QMessageBox::Yes)->setText(tr("Arrêter et fermer"));
-        box.setDefaultButton(QMessageBox::Cancel);
-        return box.exec() == QMessageBox::Yes;
     };
     m_reloadTimer->setSingleShot(true);
     m_reloadTimer->setInterval(200);
@@ -104,17 +100,16 @@ void AgentSpace::buildLayout()
     editorLayout->addWidget(m_tabs, 1);
     editorLayout->addWidget(m_findBar);
 
-    auto *splitter = new QSplitter(Qt::Horizontal, this);
-    splitter->addWidget(m_treePanel);
-    splitter->addWidget(m_editorArea);
-    splitter->addWidget(m_panel);
-    splitter->setStretchFactor(0, 0);
-    splitter->setStretchFactor(1, 1);
-    splitter->setStretchFactor(2, 1);
-    splitter->setSizes({250, 520, 480});
-    splitter->setChildrenCollapsible(false);
-    splitter->setHandleWidth(RoundedPanel::Gap);
-    splitter->setContentsMargins(RoundedPanel::Gap, RoundedPanel::Gap, RoundedPanel::Gap, 0);
+    m_splitter->addWidget(m_treePanel);
+    m_splitter->addWidget(m_editorArea);
+    m_splitter->addWidget(m_panel);
+    m_splitter->setStretchFactor(0, 0);
+    m_splitter->setStretchFactor(1, 1);
+    m_splitter->setStretchFactor(2, 1);
+    m_splitter->setSizes({250, 520, 480});
+    m_splitter->setChildrenCollapsible(false);
+    m_splitter->setHandleWidth(RoundedPanel::Gap);
+    m_splitter->setContentsMargins(RoundedPanel::Gap, RoundedPanel::Gap, RoundedPanel::Gap, 0);
     RoundedPanel::install(m_treePanel);
     RoundedPanel::install(m_tabs, QPalette::AlternateBase);
     RoundedPanel::install(m_findBar);
@@ -122,7 +117,7 @@ void AgentSpace::buildLayout()
     RoundedPanel::install(m_recoveryBar, QPalette::NoRole);
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(splitter);
+    layout->addWidget(m_splitter);
 }
 
 void AgentSpace::connectParts()
@@ -205,19 +200,24 @@ void AgentSpace::connectParts()
         setFolders(agent.name, folders);
     });
     connect(runs(), &AgentRuns::changed, this, &AgentSpace::updateRunning);
-    connect(runs(), &AgentRuns::finished, this, [this](const QString &path, const QString &dir) {
-        const AgentCatalog::Entry *entry = entryOf(path);
-        Q_EMIT message(tr("%1 a terminé dans %2").arg(entry ? entry->name : QFileInfo(path).completeBaseName(),
-                                                      AgentRuns::shortened(dir)));
+    connect(runs(), &AgentRuns::finished, this, [this] {
         m_reloadTimer->start();   // projet gardé affiché pour lui seul
     });
+    connect(m_panel->terminals(), &AgentTerminals::widthWanted, this, &AgentSpace::widenPanel);
     connect(m_watcher, &QFileSystemWatcher::directoryChanged, m_reloadTimer, qOverload<>(&QTimer::start));
     connect(m_reloadTimer, &QTimer::timeout, this, &AgentSpace::reload);
 }
 
-AgentRuns *AgentSpace::runs() const
+void AgentSpace::widenPanel(int width)
 {
-    return m_panel->runs();
+    QList<int> sizes = m_splitter->sizes();
+    // Le texte garde au moins un tiers de ce qu'il a.
+    const int more = std::min(width - sizes.at(2), sizes.at(1) * 2 / 3);
+    if (more <= 0)
+        return;
+    sizes[1] -= more;
+    sizes[2] += more;
+    m_splitter->setSizes(sizes);
 }
 
 QString AgentSpace::title() const
@@ -233,16 +233,13 @@ void AgentSpace::applySettings(const Config &config, const Theme &theme)
     m_folders = config.agents().folders;
     m_tabs->applySettings(config.editor(), own);
     m_findBar->setTheme(own);
-    runs()->setProgram(config.agents().program);
-    runs()->applySettings(config.terminal(), config.editor(), own);
     m_panel->setTheme(own);
     reload();   // couleurs de la liste, dossiers
 }
 
-void AgentSpace::setReservedKeys(const QList<QKeySequence> &editor, const QList<QKeySequence> &terminal)
+void AgentSpace::setReservedKeys(const QList<QKeySequence> &keys)
 {
-    m_tabs->setReservedKeys(editor);
-    runs()->setReservedKeys(terminal);
+    m_tabs->setReservedKeys(keys);
 }
 
 bool AgentSpace::supports(const QString &command) const
@@ -268,19 +265,11 @@ void AgentSpace::focusMain()
 
 bool AgentSpace::prepareClose()
 {
-    if (!m_tabs->confirmCloseAll())
-        return false;
-    if (const int count = runs()->runningCount(); count > 0) {
-        if (!m_confirm(count == 1 ? tr("Un agent travaille encore. L'arrêter et fermer Inkwell ?")
-                                  : tr("%1 agents travaillent encore. Les arrêter et fermer Inkwell ?").arg(count)))
-            return false;
-    }
-    return true;
+    return m_tabs->confirmCloseAll();
 }
 
 void AgentSpace::finishClose()
 {
-    runs()->stopAll();
     m_backups->finish();
 }
 
@@ -302,14 +291,10 @@ const AgentCatalog::Entry *AgentSpace::entryOf(const QString &path) const
 void AgentSpace::reload()
 {
     // Projet d'un agent encore au travail : gardé tant qu'il tourne, même si le code est ailleurs.
-    QStringList projects;
+    QStringList projects = runs()->runningProjects();
+    projects.removeAll(m_project);
     if (!m_project.isEmpty())
-        projects << m_project;
-    const QStringList running = runs()->runningAgents();
-    for (const AgentCatalog::Entry &entry : std::as_const(m_entries)) {
-        if (!entry.project.isEmpty() && running.contains(entry.path) && !projects.contains(entry.project))
-            projects << entry.project;
-    }
+        projects.prepend(m_project);
     QList<AgentCatalog::Entry> entries = AgentCatalog::scan({}, m_globalDir);
     for (const QString &project : std::as_const(projects))
         entries << AgentCatalog::scan(project, m_globalDir);
@@ -370,7 +355,6 @@ void AgentSpace::updateRunning()
     for (const QString &path : runs()->runningAgents())
         running.insert(path, runs()->runningCount(path));
     m_tree->setRunning(running);
-    Q_EMIT badgeChanged(runs()->runningCount());
 }
 
 bool AgentSpace::isFree(const QString &path)
@@ -381,65 +365,36 @@ bool AgentSpace::isFree(const QString &path)
     return false;
 }
 
-void AgentSpace::run(const QStringList &folders)
+bool AgentSpace::prepareRun(const QString &path, QStringList *notes)
 {
-    if (!m_panel->agent())
-        return;
     // La version à l'écran est celle qui part : enregistrée, puis relue.
-    const QString path = m_panel->agent()->path;
     if (EditorTab *editor = m_tabs->findEditor(path); editor && editor->isModified()) {
         if (!m_tabs->save(editor))
-            return;
+            return false;
     }
     reload();
-    if (!m_panel->agent())
+    const AgentCatalog::Entry *agent = entryOf(path);
+    for (const QString &name : agent ? agent->agent.calls() : QStringList()) {
+        for (const EditorTab *editor : m_tabs->editors()) {
+            const AgentCatalog::Entry *entry = entryOf(editor->filePath());
+            if (editor->isModified() && entry && entry->name == name)
+                *notes << tr("%1 n'est pas enregistré : son ancienne version servira").arg(name);
+        }
+    }
+    return true;
+}
+
+void AgentSpace::run(const QStringList &folders)
+{
+    QStringList notes;
+    if (!m_panel->agent() || !prepareRun(QString(m_panel->agent()->path), &notes) || !m_panel->agent())
         return;
     const AgentCatalog::Entry agent = *m_panel->agent();
     if (agent.agent.isSubagent() || agent.agent.disabled)
         return;
-    QStringList notes;
-    for (const QString &name : agent.agent.calls()) {
-        for (const EditorTab *editor : m_tabs->editors()) {
-            const AgentCatalog::Entry *entry = entryOf(editor->filePath());
-            if (editor->isModified() && entry && entry->name == name)
-                notes << tr("%1 n'est pas enregistré : son ancienne version servira").arg(name);
-        }
-    }
-    const QString task = m_panel->task();
-    for (const QString &folder : folders) {
-        if (agent.project.isEmpty()) {
-            // Agent du même nom dans le dossier : opencode le préfère, ses règles ne sont pas celles d'ici.
-            const QStringList local = localAgents(folder);
-            if (local.contains(agent.name)) {
-                notes << tr("%1 a son propre agent %2 : pas lancé, car c'est lui qui partirait").arg(folder, agent.name);
-                continue;
-            }
-            for (const QString &name : agent.agent.calls()) {
-                if (local.contains(name))
-                    notes << tr("%1 a son propre agent %2 : c'est lui qui sera appelé").arg(folder, name);
-            }
-        }
-        if (const QString error = runs()->start(agent.path, agent.name, folder, task); !error.isEmpty())
-            notes << error;
-    }
+    notes += runs()->launch(agent, folders, m_panel->task(), m_panel->terminals());
     if (!notes.isEmpty())
         Q_EMIT message(notes.join(QObject::tr(" ; ")));
-}
-
-QStringList AgentSpace::localAgents(const QString &folder)
-{
-    // Cherchés comme opencode, du dossier jusqu'à la racine du dépôt.
-    QStringList names;
-    QDir dir(QFileInfo(AgentRuns::expanded(folder)).canonicalFilePath());
-    if (!AgentRuns::folderError(folder).isEmpty())
-        return names;
-    do {
-        for (const AgentCatalog::Entry &entry : AgentCatalog::scan(dir.path(), {})) {
-            if (entry.kind == AgentCatalog::Kind::Agent)
-                names << entry.name;
-        }
-    } while (!QFileInfo::exists(dir.filePath(QStringLiteral(".git"))) && dir.cdUp());
-    return names;
 }
 
 void AgentSpace::newAgent()

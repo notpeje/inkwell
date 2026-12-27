@@ -3,7 +3,7 @@
 // Panneau du terminal intégré, à droite des éditeurs : un seul shell, dans un QTermWidget
 // (bibliothèque de QTerminal / LXQt).
 //
-// Créé au premier ctrl-` par MainWindow, jamais au démarrage. Le shell n'est lancé que
+// Créé au premier usage par TerminalPage, jamais au démarrage. Le shell n'est lancé que
 // par start() ; quand il se termine (exit, ctrl-d), le QTermWidget est jeté et
 // shellFinished() émis : le start() suivant en lance un neuf.
 //

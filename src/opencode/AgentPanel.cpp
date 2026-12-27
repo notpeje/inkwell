@@ -1,7 +1,7 @@
 #include "opencode/AgentPanel.h"
 
 #include "opencode/AgentRuns.h"
-#include "terminal/TerminalPanel.h"
+#include "opencode/AgentTerminals.h"
 #include "ui/RoundedPanel.h"
 #include "ui/ToolTip.h"
 
@@ -10,7 +10,6 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QScrollArea>
-#include <QStackedWidget>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -27,7 +26,7 @@ QString colored(const QString &text, const QColor &color)
 
 } // namespace
 
-AgentPanel::AgentPanel(QWidget *parent)
+AgentPanel::AgentPanel(AgentRuns *runs, QWidget *parent)
     : QWidget(parent)
     , m_header(new QWidget(this))
     , m_content(new QWidget(m_header))
@@ -41,9 +40,8 @@ AgentPanel::AgentPanel(QWidget *parent)
     , m_add(new QPushButton(tr("Ajouter un dossier…"), m_launch))
     , m_remove(new QPushButton(tr("Retirer"), m_launch))
     , m_runAll(new QPushButton(tr("Tout lancer"), m_launch))
-    , m_terminals(new QStackedWidget(this))
-    , m_idle(new QLabel(m_terminals))
-    , m_runs(new AgentRuns(m_terminals, this))
+    , m_runs(runs)
+    , m_terminals(new AgentTerminals(runs, this))
 {
     QFont bold = m_title->font();
     bold.setBold(true);
@@ -55,12 +53,6 @@ AgentPanel::AgentPanel(QWidget *parent)
     m_summary->setToolTip(tr("Règles écrites dans ce fichier ; opencode.json peut en ajouter"));
     m_note->setTextFormat(Qt::PlainText);
     m_note->setWordWrap(true);
-    m_idle->setTextFormat(Qt::PlainText);
-    m_idle->setAlignment(Qt::AlignCenter);
-    m_idle->setWordWrap(true);
-    m_idle->setBackgroundRole(QPalette::Base);
-    m_idle->setAutoFillBackground(true);
-    m_terminals->addWidget(m_idle);
     m_rows->setWidgetResizable(true);
     m_rows->setFrameShape(QFrame::NoFrame);
     m_rows->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -98,7 +90,6 @@ AgentPanel::AgentPanel(QWidget *parent)
     layout->addWidget(m_header);
     layout->addWidget(m_terminals, 1);
     RoundedPanel::install(m_header);
-    RoundedPanel::install(m_idle);
     m_content->hide();
     m_terminals->hide();
 
@@ -136,9 +127,7 @@ QString AgentPanel::task() const
 void AgentPanel::setTheme(const Theme &theme)
 {
     m_theme = theme;
-    QPalette idle = m_idle->palette();   // même fond avant et après le lancement
-    idle.setColor(QPalette::Base, AgentRuns::terminalTheme(theme).panelBackground);
-    m_idle->setPalette(idle);
+    m_terminals->setTheme(AgentRuns::terminalTheme(theme));
     refresh();
 }
 
@@ -162,14 +151,13 @@ void AgentPanel::setCurrentFolder(const QString &folder)
     refresh();
 }
 
-QString AgentPanel::summaryText() const
+QString AgentPanel::rulesText(const AgentFile &file, const Theme &theme)
 {
-    const AgentFile &file = m_agent->agent;
     QStringList lines;
     if (!file.model.isEmpty())
         lines << file.model.toHtmlEscaped();
     if (file.disabled)
-        lines << colored(tr("Désactivé"), m_theme.error);
+        lines << colored(tr("Désactivé"), theme.error);
     QStringList rules;
     for (const AgentRule &rule : file.rules) {
         if (rule.action == QLatin1String("subagent") && rule.effect == QLatin1String("allow"))
@@ -180,16 +168,16 @@ QString AgentPanel::summaryText() const
         if (rule.resource != QLatin1String("*"))
             what += QLatin1Char(' ') + rule.resource;
         const bool ask = rule.effect == QLatin1String("ask");
-        const QColor color = ask ? m_theme.gitModified : rule.effect == QLatin1String("deny") ? m_theme.error : m_theme.gitAdded;
+        const QColor color = ask ? theme.gitModified : rule.effect == QLatin1String("deny") ? theme.error : theme.gitAdded;
         rules << QObject::tr("%1 : %2").arg(what.toHtmlEscaped(),
                                             colored(ask ? tr("ask (refusé en autonome)") : rule.effect, color));
     }
     if (!rules.isEmpty())
         lines << rules.join(QStringLiteral(" · "));
     if (file.rulesUnread)
-        lines << colored(tr("Règles non comprises : lire le fichier avant de lancer"), m_theme.gitModified);
+        lines << colored(tr("Règles non comprises : lire le fichier avant de lancer"), theme.gitModified);
     else if (file.mayLeaveFolder())
-        lines << colored(tr("Peut agir hors du dossier"), m_theme.gitModified);
+        lines << colored(tr("Peut agir hors du dossier"), theme.gitModified);
     return lines.join(QStringLiteral("<br>"));
 }
 
@@ -257,7 +245,7 @@ void AgentPanel::refresh()
     }
     const AgentFile &file = m_agent->agent;
     m_title->setText(file.isChief() ? tr("Exécution : chef") : tr("Exécution"));
-    m_summary->setText(summaryText());
+    m_summary->setText(rulesText(file, m_theme));
     m_summary->setVisible(!m_summary->text().isEmpty());
     QStringList calls;
     for (const QString &name : file.calls())
@@ -298,17 +286,21 @@ void AgentPanel::refresh()
 
 TerminalPanel *AgentPanel::focusedTerminal() const
 {
-    auto *terminal = qobject_cast<TerminalPanel *>(m_terminals->currentWidget());
-    return terminal && terminal->hasTerminalFocus() ? terminal : nullptr;
+    return m_terminals->focusedTerminal();
 }
 
 void AgentPanel::showTerminal()
 {
-    if (TerminalPanel *terminal = m_runs->terminal(m_agent->path, m_folder)) {
-        m_terminals->setCurrentWidget(terminal);
+    if (!isVisible())   // le terminal est peut-être montré dans le code
         return;
-    }
-    m_idle->setText(m_folder.isEmpty() ? tr("Ajoute un dossier où lancer cet agent.")
-                                       : tr("Pas encore lancé dans %1.").arg(AgentRuns::shortened(m_folder)));
-    m_terminals->setCurrentWidget(m_idle);
+    m_terminals->showRun(m_agent->path, m_folder,
+                         m_folder.isEmpty() ? tr("Ajoute un dossier où lancer cet agent.")
+                                            : tr("Pas encore lancé dans %1.").arg(AgentRuns::shortened(m_folder)));
+}
+
+void AgentPanel::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    if (m_agent)
+        showTerminal();
 }

@@ -1976,3 +1976,32 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 **Reste à faire**
 - Faire relire chaque langue par une personne dont c'est la langue maternelle.
 - Étape 54.
+
+## 2026-12-27 — Étape 57, lancer un agent depuis le code
+
+**Fait**
+- Page « Agent » à droite des éditeurs (`alt-shift-a`) : agents du projet, règles, consigne, lancer, arrêter, terminal.
+- Exécutions communes au code et à l'appli Agents (`AgentHost`, `AgentTerminals`) : même terminal, sortie comprise. La question
+  à la fermeture, le message de fin et la pastille de l'appli valent aussi quand l'appli n'a jamais été ouverte.
+- Terminal en `ctrl-shift-t` seul, `alt-shift-c` retiré ; raccourcis des pages de droite utilisables depuis les deux terminaux.
+- `tst_agentpage` ; `tst_agents` et `tst_terminalpanel` étendus. README à jour dans les cinq langues.
+
+**Décisions**
+- Consigne vide : la consigne par défaut de l'appli, qu'opencode exige.
+- Un agent choisi à la main reste choisi jusqu'au prochain lancement dans le projet, d'ici ou de l'appli.
+- L'état Git est relu aussi pendant qu'un agent écrit, comme pour le terminal.
+
+**Problème trouvé**
+- Un raccourci retiré écrivait son caractère dans le fichier (`alt-shift-c` : « C »). `EditorTab` ignore maintenant une
+  touche imprimable avec ctrl ou alt seul, sans commande derrière.
+
+**Relecture**
+- Relancer dans l'appli le même agent que la dernière fois ne le présélectionnait pas dans la page. Corrigé, testé.
+
+**Essai en main**
+- Validé par l'utilisateur. Retouche demandée : `ctrl-shift-a` bascule entre les agents et le code, comme `ctrl-shift-n`
+  pour le cahier. Le bouton de la barre des applis ne bascule pas.
+
+**Reste à faire**
+- Page de présentation : elle ne parle pas encore de la page « Agent ».
+- Étape 54.

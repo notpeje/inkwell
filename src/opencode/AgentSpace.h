@@ -25,6 +25,7 @@ class FileSyncController;
 class FindBar;
 class NoticeBar;
 class QFileSystemWatcher;
+class QSplitter;
 class QTimer;
 
 class AgentSpace : public AppSpace
@@ -39,10 +40,11 @@ public:
     };
     using AgentAsker = std::function<NewAgent(const QString &project)>;
     using FolderAsker = std::function<QString()>;
-    using Confirm = std::function<bool(const QString &question)>;
 
     // stateDir : copies de secours. globalDir : ~/.config/opencode, sauf dans les tests.
-    AgentSpace(QMenu *menu, const QString &stateDir, const QString &globalDir, QWidget *parent = nullptr);
+    // runs : exécutions de la fenêtre, communes avec la page du code (non propriétaire).
+    AgentSpace(QMenu *menu, const QString &stateDir, const QString &globalDir, AgentRuns *runs,
+               QWidget *parent = nullptr);
 
     QString title() const override;
     void applySettings(const Config &config, const Theme &theme) override;
@@ -52,23 +54,25 @@ public:
     EditorTabs *tabs() const override { return m_tabs; }
     FindBar *findBar() const override { return m_findBar; }
     bool supports(const QString &command) const override;
-    void setReservedKeys(const QList<QKeySequence> &editor, const QList<QKeySequence> &terminal) override;
+    void setReservedKeys(const QList<QKeySequence> &keys) override;
 
     // Projet ouvert dans le code ; vide : aucun.
     void setProject(const QString &dir);
     // Relit les fichiers.
     void reload();
     void newAgent();
+    // Avant de lancer cet agent, d'ici ou du code : son texte à l'écran est enregistré. notes : ce
+    // qu'il faut dire des agents qu'il appelle. Faux : enregistrement impossible.
+    bool prepareRun(const QString &path, QStringList *notes);
 
     AgentTree *tree() const { return m_tree; }
     AgentPanel *panel() const { return m_panel; }
-    AgentRuns *runs() const;
+    AgentRuns *runs() const { return m_runs; }
     FileActions *fileActions() const { return m_fileActions; }
     const QList<AgentCatalog::Entry> &entries() const { return m_entries; }
 
     void setAgentAsker(AgentAsker asker) { m_askAgent = std::move(asker); }
     void setFolderAsker(FolderAsker asker) { m_askFolder = std::move(asker); }
-    void setConfirm(Confirm confirm) { m_confirm = std::move(confirm); }
 
 private:
     void buildLayout();
@@ -78,9 +82,9 @@ private:
     QStringList foldersOf(const AgentCatalog::Entry &agent) const;
     void setFolders(const QString &agent, const QStringList &folders);
     void run(const QStringList &folders);
-    // Agents que opencode trouverait dans ce dossier, avant ceux qui valent partout.
-    static QStringList localAgents(const QString &folder);
     void updateRunning();
+    // Colonne de droite élargie pour un terminal venu du code.
+    void widenPanel(int width);
     void watch();
     // Agent en cours : ni renommé, ni jeté.
     bool isFree(const QString &path);
@@ -98,6 +102,8 @@ private:
     EditorTabs *m_tabs;
     EditorColumns *m_columns;       // m_tabs seule : ce qu'attendent les classes communes au code
     FindBar *m_findBar;
+    QSplitter *m_splitter;
+    AgentRuns *m_runs;
     AgentPanel *m_panel;
     FileSyncController *m_fileSync;
     BackupStore *m_backups;
@@ -106,5 +112,4 @@ private:
     QTimer *m_reloadTimer;
     AgentAsker m_askAgent;
     FolderAsker m_askFolder;
-    Confirm m_confirm;
 };

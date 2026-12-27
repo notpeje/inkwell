@@ -42,12 +42,8 @@ public:
     virtual EditorTabs *tabs() const { return nullptr; }
     virtual FindBar *findBar() const { return nullptr; }
     virtual bool supports(const QString &command) const { Q_UNUSED(command) return false; }
-    // Touches de la fenêtre : retirées des éditeurs ; à laisser passer depuis un terminal.
-    virtual void setReservedKeys(const QList<QKeySequence> &editor, const QList<QKeySequence> &terminal)
-    {
-        Q_UNUSED(editor)
-        Q_UNUSED(terminal)
-    }
+    // Touches de la fenêtre, retirées des éditeurs.
+    virtual void setReservedKeys(const QList<QKeySequence> &keys) { Q_UNUSED(keys) }
 
     MenuButton *menuButton() const { return m_menuButton; }
 
@@ -60,8 +56,6 @@ Q_SIGNALS:
     void foldersChanged(const QMap<QString, QStringList> &folders);
     // Onglet courant, son nom ou son état.
     void currentEditorChanged();
-    // Pastille sur l'icône de l'appli ; 0 : aucune.
-    void badgeChanged(int count);
 
 private:
     MenuButton *m_menuButton;   // enfant Qt, placé par l'appli

@@ -15,11 +15,11 @@
 #include <optional>
 
 class AgentRuns;
+class AgentTerminals;
 class QLabel;
 class QLineEdit;
 class QPushButton;
 class QScrollArea;
-class QStackedWidget;
 class TerminalPanel;
 
 class AgentPanel : public QWidget
@@ -27,9 +27,10 @@ class AgentPanel : public QWidget
     Q_OBJECT
 
 public:
-    explicit AgentPanel(QWidget *parent = nullptr);
+    // runs : ceux de la fenêtre (non propriétaire).
+    explicit AgentPanel(AgentRuns *runs, QWidget *parent = nullptr);
 
-    AgentRuns *runs() const { return m_runs; }
+    AgentTerminals *terminals() const { return m_terminals; }
     // nullopt : rien à montrer. folders : dossiers de l'agent, tels qu'écrits.
     void setAgent(const std::optional<AgentCatalog::Entry> &agent, const QStringList &folders);
     const std::optional<AgentCatalog::Entry> &agent() const { return m_agent; }
@@ -44,6 +45,8 @@ public:
     void refresh();
 
     static QString defaultTask();
+    // Modèle et règles écrites dans le fichier, en texte riche ; aussi pour la page du code.
+    static QString rulesText(const AgentFile &file, const Theme &theme);
 
     // Pour les tests : boutons d'une ligne.
     QPushButton *runButton(int row) const { return m_runButtons.value(row); }
@@ -61,8 +64,10 @@ Q_SIGNALS:
     // Agent appelé par un chef.
     void agentRequested(const QString &name);
 
+protected:
+    void showEvent(QShowEvent *event) override;
+
 private:
-    QString summaryText() const;
     QWidget *makeRow(const QString &folder);
     void showTerminal();
 
@@ -84,9 +89,8 @@ private:
     QPushButton *m_add;
     QPushButton *m_remove;
     QPushButton *m_runAll;
-    QStackedWidget *m_terminals;
-    QLabel *m_idle;       // page affichée avant le premier lancement
     AgentRuns *m_runs;
+    AgentTerminals *m_terminals;
     QList<QPushButton *> m_runButtons;
     QList<QPushButton *> m_openButtons;
 };

@@ -1,6 +1,7 @@
 #include "app/MainWindow.h"
 
 #include "ai/AiClient.h"
+#include "app/AgentHost.h"
 #include "app/AiActions.h"
 #include "app/AppSpace.h"
 #include "app/BackupStore.h"
@@ -139,6 +140,7 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
     , m_colorIndicator(new AppColorIndicator(statusBar()))
     , m_gitPages(new GitPages(m_config, m_sidePages, this))
     , m_terminalPage(new TerminalPage(m_config, m_keymap, m_columns, m_sidePages, this))
+    , m_agentHost(new AgentHost(m_config, m_keymap, m_sidePages, this))
     , m_markdownPreview(new MarkdownPreview(m_config, m_columns, m_sidePages, this))
     , m_ai(new AiClient(this))
     , m_aiActions(new AiActions(m_config, m_ai, m_sidePages, this))
@@ -217,7 +219,8 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
                 m_commands->run(QStringLiteral("notebook:toggle"));
             break;
         case AppBar::App::Agents:
-            m_commands->run(QStringLiteral("app:agents"));
+            if (!m_agentSpace || activeApp() != m_agentSpace)
+                m_commands->run(QStringLiteral("app:agents"));
             break;
         }
     });
@@ -263,8 +266,9 @@ MainWindow::MainWindow(const QString &configPath, QWidget *parent)
         if (notebook())
             notebook()->setReservedKeys(m_keymap->allShortcuts());
         if (m_agentSpace)
-            setAppKeys();
+            m_agentSpace->setReservedKeys(m_keymap->allShortcuts());
         m_terminalPage->applySettings();
+        m_agentHost->applySettings();
     });
 
     // Onglets du projet retenus peu après chaque changement (et à la fermeture).
@@ -413,7 +417,7 @@ const QList<std::pair<QString, QStringList>> &MainWindow::menuLayout()
           QStringLiteral("notebook:ai-draft"), QStringLiteral("-"),
           QStringLiteral("notebook:export"), QStringLiteral("notebook:import"), QStringLiteral("-"),
           QStringLiteral("tree-view:toggle"), QStringLiteral("terminal:toggle"), QStringLiteral("terminal:focus"),
-          QStringLiteral("script:run"),
+          QStringLiteral("agent:toggle"), QStringLiteral("script:run"),
           QStringLiteral("markdown-preview:toggle"),
           QStringLiteral("git:changes"), QStringLiteral("git-diff:move-to-next-diff"),
           QStringLiteral("git-diff:move-to-previous-diff"), QStringLiteral("git-diff:revert-hunk"),
@@ -638,9 +642,10 @@ void MainWindow::registerViewCommands()
     c->add(QStringLiteral("terminal:toggle"), tr("Afficher/masquer le terminal"), [this] { m_terminalPage->toggle(currentFolder()); });
     c->add(QStringLiteral("terminal:focus"), tr("Aller au terminal / à l'éditeur"),
            [this] { m_terminalPage->toggleFocus(currentFolder()); });
+    c->add(QStringLiteral("agent:toggle"), tr("Afficher/masquer l'agent du projet"), [this] { m_agentHost->toggle(); });
     c->add(QStringLiteral("notebook:toggle"), tr("Cahier / code"), [this] { toggleNotebook(); });
     c->add(QStringLiteral("app:code"), tr("Code"), [this] { showCode(); });
-    c->add(QStringLiteral("app:agents"), tr("Agents opencode"), [this] { showAgents(); });
+    c->add(QStringLiteral("app:agents"), tr("Agents opencode"), [this] { toggleAgents(); });
     c->add(QStringLiteral("app:color"), tr("Couleur de l'appli…"), [this] { m_colorIndicator->showMenu(); });
     c->add(QStringLiteral("app-bar:toggle"), tr("Afficher/masquer la barre des applis"),
            [this] { m_appBar->setVisible(m_appBar->isHidden()); });
@@ -732,6 +737,7 @@ void MainWindow::openProject(const QString &dir)
     m_projectDir = QDir(dir).absolutePath();
     if (m_agentSpace)
         m_agentSpace->setProject(m_projectDir);
+    m_agentHost->setProject(m_projectDir);
     m_fileTree->setRootPath(m_projectDir);
     setTreeVisible(true);
     m_projectName->setText(QFileInfo(m_projectDir).fileName());
@@ -798,11 +804,16 @@ void MainWindow::closeEvent(QCloseEvent *event)
         event->ignore();
         return;
     }
+    if (!m_agentHost->confirmClose()) {
+        event->ignore();
+        return;
+    }
     // En dernier : prêt à fermer, le cahier ne tient plus ses copies de secours.
     if (notebook() && !notebook()->prepareClose()) {
         event->ignore();
         return;
     }
+    m_agentHost->stopAll();
     if (m_agentSpace)
         m_agentSpace->finishClose();
     saveSession();
@@ -951,10 +962,16 @@ void MainWindow::connectSidePages()
             [this](const QString &path, int line) { openFileAt(path, {line, 1}); });
     connect(m_terminalPage, &TerminalPage::message, this, &MainWindow::flash);
     connect(m_terminalPage, &TerminalPage::editorFocusRequested, this, &MainWindow::focusEditor);
-    connect(m_terminalPage, &TerminalPage::outputReceived, this, [this] {
+    const auto pulse = [this] {
         if (!m_gitPulse->isActive())
             m_gitPulse->start();
-    });
+    };
+    connect(m_terminalPage, &TerminalPage::outputReceived, this, pulse);
+    connect(m_agentHost, &AgentHost::filesTouched, this, pulse);
+    connect(m_agentHost, &AgentHost::message, this, &MainWindow::flash);
+    connect(m_agentHost, &AgentHost::editorFocusRequested, this, &MainWindow::focusEditor);
+    connect(m_agentHost, &AgentHost::agentsRequested, this, &MainWindow::showAgents);
+    connect(m_agentHost, &AgentHost::runningCountChanged, m_appBar->button(AppBar::App::Agents), &AppButton::setBadge);
     connect(m_markdownPreview, &MarkdownPreview::message, this, &MainWindow::flash);
     connect(m_aiActions, &AiActions::message, this, &MainWindow::flash);
 }
@@ -972,6 +989,11 @@ GitGraphView *MainWindow::gitGraph() const
 TerminalPanel *MainWindow::terminalPanel() const
 {
     return m_terminalPage->panel();
+}
+
+AgentPage *MainWindow::agentPage() const
+{
+    return m_agentHost->page();
 }
 
 MarkdownView *MainWindow::markdownView() const
@@ -1240,6 +1262,7 @@ void MainWindow::applyConfig()
     const Theme theme = Theme::byName(m_config->themeName());
     if (notebook())
         applyNotebookSettings();
+    m_agentHost->applySettings();
     if (m_agentSpace)
         m_agentSpace->applySettings(*m_config, theme);
     m_appBar->setVisible(m_config->appBar());
@@ -1444,17 +1467,27 @@ void MainWindow::showCode()
     showSpace(m_splitter);
 }
 
-void MainWindow::showAgents()
+void MainWindow::toggleAgents()
+{
+    if (m_agentSpace && activeApp() == m_agentSpace)
+        showCode();
+    else
+        showAgents();
+}
+
+void MainWindow::showAgents(const QString &path)
 {
     if (!m_agentSpace) {
         m_agentSpace = new AgentSpace(m_mainMenu.get(), stateDir(m_config->path()) + QStringLiteral("/agents"),
-                                      AgentCatalog::globalDir(), m_spaces);
+                                      AgentCatalog::globalDir(), m_agentHost->runs(), m_spaces);
         m_spaces->addWidget(m_agentSpace);
         setUpAgents();
     }
     dismissPopupsExcept(nullptr);
     if (inNotebook())
         notebook()->saveAll();
+    if (!path.isEmpty())
+        m_agentSpace->tabs()->openFile(path);
     showSpace(m_agentSpace);
 }
 
@@ -1463,7 +1496,7 @@ void MainWindow::setUpAgents()
     m_trimmer->watch(m_agentSpace->tabs());
     connect(m_agentSpace, &AppSpace::message, this, [this](const QString &text) { flash(text, MessageTime::Long); });
     connect(m_agentSpace, &AppSpace::errorOccurred, this, &MainWindow::showError);
-    connect(m_agentSpace, &AppSpace::badgeChanged, m_appBar->button(AppBar::App::Agents), &AppButton::setBadge);
+    m_agentHost->setPrepare([this](const QString &path, QStringList *notes) { return m_agentSpace->prepareRun(path, notes); });
     connect(m_agentSpace, &AppSpace::currentEditorChanged, this, [this] {
         if (activeApp() != m_agentSpace)
             return;
@@ -1478,7 +1511,7 @@ void MainWindow::setUpAgents()
             flash(tr("Dossiers non enregistrés : %1").arg(error), MessageTime::Long);
     });
     connect(m_agentSpace, &AppSpace::openFolderRequested, this, &MainWindow::openAgentFolder);
-    setAppKeys();
+    m_agentSpace->setReservedKeys(m_keymap->allShortcuts());
     m_agentSpace->tabs()->setSnippetLibrary(m_snippets.get());
     m_agentSpace->applySettings(*m_config, Theme::byName(m_config->themeName()));
     m_agentSpace->setProject(m_projectDir);
@@ -1488,14 +1521,7 @@ TerminalPanel *MainWindow::focusedTerminal() const
 {
     if (activeApp() == m_agentSpace && m_agentSpace)
         return m_agentSpace->panel()->focusedTerminal();
-    return m_terminalPage->hasFocus() ? m_terminalPage->panel() : nullptr;
-}
-
-void MainWindow::setAppKeys()
-{
-    m_agentSpace->setReservedKeys(m_keymap->allShortcuts(), m_keymap->shortcuts(QStringLiteral("app:code"))
-                                                                + m_keymap->shortcuts(QStringLiteral("app:agents"))
-                                                                + m_keymap->shortcuts(QStringLiteral("notebook:toggle")));
+    return m_terminalPage->hasFocus() ? m_terminalPage->panel() : m_agentHost->focusedTerminal();
 }
 
 void MainWindow::openAgentFolder(const QString &dir)
@@ -1512,7 +1538,7 @@ void MainWindow::updateCommandStates()
     static const QStringList families = {
         QStringLiteral("terminal:"), QStringLiteral("script:"), QStringLiteral("git:"),
         QStringLiteral("git-diff:"), QStringLiteral("linter:"), QStringLiteral("ai:"),
-        QStringLiteral("window:")};
+        QStringLiteral("window:"), QStringLiteral("agent:")};
     static const QStringList single = {
         QStringLiteral("application:open-file"), QStringLiteral("application:open-folder"),
         QStringLiteral("application:open-your-snippets"), QStringLiteral("core:save-as"),

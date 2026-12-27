@@ -88,6 +88,7 @@ ik_add_test(tst_airesultview)
 ik_add_test(tst_markdownview)
 ik_add_test(tst_appbar)
 ik_add_test(tst_agents)
+ik_add_test(tst_agentpage)
 ik_add_test(tst_language)
 target_compile_definitions(tst_language PRIVATE IK_TRANSLATIONS_DIR="${CMAKE_SOURCE_DIR}/translations")
 # Page de présentation : rien d'oublié dans aucune langue.

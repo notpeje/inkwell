@@ -744,7 +744,7 @@ ik a.py:42          <span class="c"># un fichier, à la ligne 42</span></code></
 
 <section class="band notice" id="raccourcis">
 <h2>Tous les raccourcis</h2>
-<p class="intro">Les 91 commandes d'Inkwell, avec l'identifiant à utiliser dans <code>keymap</code>.</p>
+<p class="intro">Les 92 commandes d'Inkwell, avec l'identifiant à utiliser dans <code>keymap</code>.</p>
 <div class="filter" hidden><label for="f">Filtrer</label><input id="f" type="search" placeholder="git, ctrl-d, remplacer…" autocomplete="off"><span id="n" role="status"></span></div>
 <div class="table"><table id="all"><thead><tr><th>Touches</th><th>Effet</th><th>Identifiant</th></tr></thead><tbody>
 <tr class="h"><td colspan="3">Fichier</td></tr>
@@ -809,10 +809,11 @@ ik a.py:42          <span class="c"># un fichier, à la ligne 42</span></code></
 <tr><td><div class="keyset">palette</div></td><td>menu des thèmes, écrit dans config.json</td><td><code>theme-selector:<wbr>show</code></td></tr>
 <tr><td><div class="keyset"><kbd>ctrl-shift-u</kbd></div></td><td>encodage d'enregistrement (UTF-8, Latin-1, Windows-1252)</td><td><code>encoding-selector:<wbr>show</code></td></tr>
 <tr><td><div class="keyset"><kbd>ctrl-`, </kbd></div></td><td>afficher/masquer l'arborescence</td><td><code>tree-view:<wbr>toggle</code></td></tr>
-<tr><td><div class="keyset"><kbd>ctrl-shift-t</kbd><kbd>ctrl-`</kbd><kbd>ctrl-²</kbd></div></td><td>montrer le terminal à droite des éditeurs (à la place de la page ouverte) et y aller ; s'il est visible, le cacher</td><td><code>terminal:<wbr>toggle</code></td></tr>
+<tr><td><div class="keyset"><kbd>ctrl-shift-t</kbd></div></td><td>montrer le terminal à droite des éditeurs (à la place de la page ouverte) et y aller ; s'il est visible, le cacher</td><td><code>terminal:<wbr>toggle</code></td></tr>
 <tr><td><div class="keyset"><kbd>alt-`</kbd><kbd>alt-²</kbd></div></td><td>passer de l'éditeur au terminal (montré au besoin) et retour</td><td><code>terminal:<wbr>focus</code></td></tr>
-<tr><td><div class="keyset"><kbd>ctrl-shift-i</kbd><kbd>alt-shift-c</kbd></div></td><td>revenir au code</td><td><code>app:<wbr>code</code></td></tr>
-<tr><td><div class="keyset"><kbd>ctrl-shift-a</kbd></div></td><td>agents opencode</td><td><code>app:<wbr>agents</code></td></tr>
+<tr><td><div class="keyset"><kbd>alt-shift-a</kbd></div></td><td>agent du projet à droite des éditeurs (à la place de la page ouverte), curseur dans la consigne ; s'il est visible, le cacher sans l'arrêter (voir « Agents »)</td><td><code>agent:<wbr>toggle</code></td></tr>
+<tr><td><div class="keyset"><kbd>ctrl-shift-i</kbd></div></td><td>revenir au code</td><td><code>app:<wbr>code</code></td></tr>
+<tr><td><div class="keyset"><kbd>ctrl-shift-a</kbd></div></td><td>passer du code aux agents opencode et inversement</td><td><code>app:<wbr>agents</code></td></tr>
 <tr><td><div class="keyset">palette</div></td><td>couleur de l'appli affichée (cahier, agents)</td><td><code>app:<wbr>color</code></td></tr>
 <tr><td><div class="keyset">palette</div></td><td>afficher ou cacher la barre des applis</td><td><code>app-bar:<wbr>toggle</code></td></tr>
 <tr><td><div class="keyset"><kbd>ctrl-shift-r</kbd></div></td><td>exécuter le script Python ou Bash de l'onglet dans le terminal, depuis son dossier ; enregistré d'abord s'il le faut. Interpréteur : ligne <code>#!</code> (options gardées), sinon <code>python3</code> ou <code>bash</code> ; un <code>.venv</code> ou <code>venv</code> à côté du script ou dans le projet remplace <code>python3</code>. Rien n'est lancé si le terminal est occupé</td><td><code>script:<wbr>run</code></td></tr>

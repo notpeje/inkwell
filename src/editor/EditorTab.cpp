@@ -177,10 +177,19 @@ void EditorTab::keyPressEvent(QKeyEvent *event)
         return;
     }
 
+    const QString typed = event->text();
+    const bool printable = !typed.isEmpty() && typed.front().isPrint();
+    // Raccourci sans commande (alt-shift-c, ctrl-²) : QScintilla écrirait son caractère. Ctrl et
+    // Alt ensemble : AltGr, une vraie frappe.
+    if (printable && mods.testFlag(Qt::ControlModifier) != mods.testFlag(Qt::AltModifier)
+        && !standardCommands()->boundTo(QKeyCombination(mods, Qt::Key(key)).toCombined())) {
+        event->accept();
+        return;
+    }
+
     QsciScintilla::keyPressEvent(event);
 
-    const QString typed = event->text();
-    if (!typed.isEmpty() && typed.front().isPrint() && !(mods & (Qt::ControlModifier | Qt::AltModifier)))
+    if (printable && !(mods & (Qt::ControlModifier | Qt::AltModifier)))
         m_autocomplete->textTyped(typed);
     else if (listOpen && (key == Qt::Key_Backspace || key == Qt::Key_Delete))
         m_autocomplete->textErased();
