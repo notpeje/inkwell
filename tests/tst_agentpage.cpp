@@ -11,6 +11,7 @@
 #include "opencode/AgentRuns.h"
 #include "opencode/AgentSpace.h"
 #include "opencode/AgentTerminals.h"
+#include "opencode/AgentTree.h"
 #include "terminal/TerminalPanel.h"
 #include "ui/AppBar.h"
 #include "ui/AppButton.h"
@@ -30,10 +31,12 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QSignalSpy>
+#include <QSplitter>
 #include <QStatusBar>
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <algorithm>
 #include <memory>
 
 using State = AgentRuns::State;
@@ -488,6 +491,174 @@ private Q_SLOTS:
         QCOMPARE(runs->runningCount(), 1);
         runs->stopAll();
         QTRY_COMPARE(runs->runningCount(), 0);
+    }
+
+    // Lancé de l'appli dans un panneau large, page jamais ouverte : elle prend sa largeur, sans
+    // quoi le terminal rétréci couperait ses lignes.
+    void largeurVenueDeLAppli()
+    {
+        const QString file = local(QStringLiteral("a"), "x");
+        auto window = openWindow();
+        QVERIFY(window);
+        const QByteArray line = QByteArray(75, 'x') + "FINDELIGNE";
+        QByteArray script = read(QStringLiteral("bin/opencode"));
+        write(QStringLiteral("bin/opencode"), script.replace("echo bonjour", QByteArray("echo " + line)));
+        window->resize(1500, 800);
+        QVERIFY(window->commands()->run(QStringLiteral("app:agents")));
+        AgentSpace *space = window->agentSpace();
+        space->tabs()->openFile(file);
+        auto *splitter = qobject_cast<QSplitter *>(space->panel()->parentWidget());
+        QVERIFY(splitter);
+        splitter->setSizes({250, 400, 850});
+        QTest::qWait(50);
+        QPushButton *run = space->panel()->runButton(0);
+        QVERIFY(run);
+        run->click();
+        auto *runs = window->findChild<AgentRuns *>();
+        QTRY_COMPARE(runs->runningCount(), 1);
+        TerminalPanel *terminal = runs->terminal(file, project());
+        QTRY_VERIFY(terminal->terminalWidth() > 750);
+        const int width = terminal->terminalWidth();
+        QTRY_VERIFY(output(terminal).contains("FINDELIGNE"));
+
+        QVERIFY(window->commands()->run(QStringLiteral("app:code")));
+        QVERIFY(window->commands()->run(QStringLiteral("agent:toggle")));
+        QVERIFY(terminal->isVisible());
+        QTest::qWait(100);
+        const int side = qobject_cast<QSplitter *>(window->agentPage()->parentWidget())->width();
+        QVERIFY(terminal->terminalWidth() >= std::min(width, side * 4 / 5) - 2);
+        QVERIFY(output(terminal).contains("FINDELIGNE"));
+        runs->stopAll();
+        QTRY_COMPARE(runs->runningCount(), 0);
+    }
+
+    // L'inverse : appli jamais ouverte, terminal large dans le code.
+    void largeurVenueDuCode()
+    {
+        const QString file = local(QStringLiteral("a"), "x");
+        auto window = openWindow();
+        QVERIFY(window);
+        window->resize(1500, 800);
+        QVERIFY(window->commands()->run(QStringLiteral("agent:toggle")));
+        AgentPage *page = window->agentPage();
+        Q_EMIT page->widthWanted(700);
+        QTest::qWait(50);
+        QTest::mouseClick(page->runButton(), Qt::LeftButton);
+        auto *runs = window->findChild<AgentRuns *>();
+        TerminalPanel *terminal = runs->terminal(file, project());
+        QTRY_VERIFY(terminal->terminalWidth() > 650);
+        const int width = terminal->terminalWidth();
+        Q_EMIT page->link()->linkActivated(QString());
+        QTest::qWait(100);
+        QVERIFY(terminal->isVisible());
+        QVERIFY(terminal->terminalWidth() >= width - 2);
+        runs->stopAll();
+        QTRY_COMPARE(runs->runningCount(), 0);
+    }
+
+    // Fichier disparu pendant le travail (autre branche Git) : l'agent reste visible et arrêtable.
+    void fichierDisparuEnCours()
+    {
+        const QString file = local(QStringLiteral("a"), "x");
+        QWidget window;
+        AgentRuns runs(&window);
+        runs.setProgram(fakeProgram());
+        AgentPage page(&runs, globalDir());
+        page.setProject(project());
+        page.show();
+        QTest::mouseClick(page.runButton(), Qt::LeftButton);
+        QCOMPARE(runs.runningCount(), 1);
+        QTRY_COMPARE(page.runButton()->text(), QStringLiteral("Arrêter"));
+        QVERIFY(QFile::remove(file));
+        QTest::qWait(500);
+        QCOMPARE(runs.runningCount(), 1);
+        QVERIFY(page.runButton()->isVisible());
+        QVERIFY(runs.terminal(file, project())->isVisible());
+        QVERIFY(!page.taskField()->isEnabled());
+        QSignalSpy asked(&page, &AgentPage::agentsRequested);
+        Q_EMIT page.link()->linkActivated(QString());   // plus de fichier à ouvrir
+        QVERIFY(asked.value(0).value(0).toString().isEmpty());
+
+        // Arrêté : sa sortie reste lisible, mais il ne peut pas être relancé.
+        QTest::mouseClick(page.runButton(), Qt::LeftButton);
+        QTRY_COMPARE(runs.runningCount(), 0);
+        QTRY_VERIFY(!page.runButton()->isEnabled());
+        QVERIFY(runs.terminal(file, project())->isVisible());
+        page.reload();
+        QVERIFY(page.note()->isVisible());
+
+        // Fichier revenu : de nouveau proposé.
+        local(QStringLiteral("a"), "x");
+        page.reload();
+        QVERIFY(page.taskField()->isEnabled() && page.runButton()->isEnabled());
+    }
+
+    // Même chose dans l'appli : dossier .opencode disparu, puis agent désactivé en cours de route.
+    void disparuOuDesactiveDansLAppli()
+    {
+        const QString file = local(QStringLiteral("a"), "x");
+        auto window = openWindow();
+        QVERIFY(window);
+        QVERIFY(window->commands()->run(QStringLiteral("agent:toggle")));
+        QTest::mouseClick(window->agentPage()->runButton(), Qt::LeftButton);
+        auto *runs = window->findChild<AgentRuns *>();
+        QCOMPARE(runs->runningCount(), 1);
+        QVERIFY(QDir(path(QStringLiteral("projet/.opencode"))).removeRecursively());
+
+        // Appli ouverte après coup : il est dans la liste ; choisi, il se suit et s'arrête.
+        QVERIFY(window->commands()->run(QStringLiteral("app:agents")));
+        AgentSpace *space = window->agentSpace();
+        AgentPanel *panel = space->panel();
+        QCOMPARE(names(space->entries()), QStringList{QStringLiteral("a")});
+        Q_EMIT space->tree()->opened(file);
+        QVERIFY(panel->agent());
+        QVERIFY(runs->terminal(file, project())->isVisible());
+        QVERIFY(!panel->taskField()->isEnabled());
+        QCOMPARE(panel->runButton(0)->text(), QStringLiteral("Arrêter"));
+        QTest::mouseClick(panel->runButton(0), Qt::LeftButton);
+        QTRY_COMPARE(runs->runningCount(), 0);
+        QTest::qWait(400);   // liste relue : sa sortie reste, il ne se relance pas
+        QVERIFY(runs->terminal(file, project())->isVisible());
+        QCOMPARE(panel->runButton(0)->text(), QStringLiteral("Lancer"));
+        QVERIFY(!panel->runButton(0)->isEnabled());
+        QVERIFY(!QFile::exists(file));
+
+        // Fichier revenu : relancé, puis désactivé pendant qu'il travaille.
+        local(QStringLiteral("a"), "x");
+        space->reload();
+        QVERIFY(panel->runButton(0)->isEnabled() && panel->taskField()->isEnabled());
+        panel->runButton(0)->click();
+        QTRY_COMPARE(runs->runningCount(), 1);
+        local(QStringLiteral("a"), "---\ndisable: true\n---\n");
+        space->reload();
+        QVERIFY(panel->agent()->agent.disabled);
+        QTRY_COMPARE(panel->runButton(0)->text(), QStringLiteral("Arrêter"));
+        QVERIFY(panel->runButton(0)->isVisible() && runs->terminal(file, project())->isVisible());
+        panel->runButton(0)->click();
+        QTRY_COMPARE(runs->runningCount(), 0);
+        QTRY_VERIFY(!panel->taskField()->isVisible());
+    }
+
+    // Agent renommé puis relancé dans le même dossier : les messages donnent son nouveau nom.
+    void nomApresRenommage()
+    {
+        QWidget window;
+        AgentRuns runs(&window);
+        runs.setProgram(fakeProgram());
+        AgentTerminals host(&runs);
+        QSignalSpy finished(&runs, &AgentRuns::finished);
+        write(QStringLiteral("projet/fin"), "x");
+        AgentCatalog::Entry agent;
+        agent.path = QStringLiteral("/ancien.md");
+        agent.name = QStringLiteral("ancien");
+        QCOMPARE(runs.start(agent, project(), QStringLiteral("x"), &host), QString());
+        QTRY_COMPARE(finished.size(), 1);
+        runs.renameAgent(QStringLiteral("/ancien.md"), QStringLiteral("/neuf.md"));
+        agent.path = QStringLiteral("/neuf.md");
+        agent.name = QStringLiteral("neuf");
+        QCOMPARE(runs.start(agent, project(), QStringLiteral("x"), &host), QString());
+        QTRY_COMPARE(finished.size(), 2);
+        QCOMPARE(finished.at(1).first().toString(), QStringLiteral("neuf"));
     }
 };
 

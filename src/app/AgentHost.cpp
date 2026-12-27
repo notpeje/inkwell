@@ -85,6 +85,9 @@ void AgentHost::toggle()
     }
     // Largeur gardée d'une fois à l'autre : rétréci, le terminal couperait ses lignes.
     m_pages->open(m_page, m_page->terminalWidth());
+    // Terminal arrivé de l'appli à l'ouverture : sa largeur n'était pas connue avant.
+    if (const int width = m_page->terminalWidth(); width > m_page->width())
+        m_pages->resize(m_page, width);
     m_page->focusTask();
 }
 
