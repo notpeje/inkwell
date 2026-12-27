@@ -26,7 +26,7 @@ Passer du code à l'appli Agents est pénible quand on veut seulement lancer un 
 3. **Même déroulé aux deux endroits** : un widget n'a qu'un parent. Déplacer le terminal d'une vue à l'autre, ou n'en
    montrer qu'un à la fois, est à décider.
 4. **Priorité au projet à nom égal** : aujourd'hui, un agent global est refusé dans un dossier qui a un agent du même nom.
-5. **Workflows** : tranché, ils remplacent les chefs. Voir « Décision : des workflows, plus de chefs ».
+5. **Workflows** : tranché, pas de workflows, les chefs suffisent. Voir « Décision : on garde les chefs ».
 6. **IA coupée** : la section `ai` concerne l'IA de l'éditeur, pas opencode. Dire ce que « couper » veut dire ici.
 7. **Étape 54 ouverte** : aucune fonction nouvelle d'ici la 1.0, sauf agacement noté à l'usage. À trancher au cadrage.
 
@@ -36,33 +36,11 @@ Passer du code à l'appli Agents est pénible quand on veut seulement lancer un 
 - Pastille quand l'agent est fini, état dans la barre d'état.
 - Le reste (validation pendant l'exécution, définitions propres à ik) dans `docs/IDEES.md`.
 
-## Décision : des workflows, plus de chefs (27 décembre 2026)
-Un chef laisse l'IA choisir la suite ; un workflow suit un ordre fixé d'avance. L'utilisateur veut le second et
-abandonne le premier. Proposition : une étape 58 à part, après les onglets, car elle touche d'autres classes.
-
-### Workflow, version la plus petite
-- Une liste d'étapes dans l'ordre : un agent, sa consigne, et « attendre mon accord avant de continuer » ou non.
-- Chaque étape est un `opencode run` ordinaire, lancé par `AgentRuns` dans le dossier du projet, une à la fois.
-- Étape en échec ou arrêtée : le workflow s'arrête et dit où. Pas de reprise automatique.
-- Pause : « Continuer » ou « Arrêter ». Elle est entre deux exécutions, donc possible sans piloter opencode.
-- Se règle dans l'espace agent, se lance depuis la page Agent comme un agent seul.
-- Toutes les étapes, leurs agents et leurs règles sont montrés avant de lancer, surtout si le workflow vient du projet.
-- Pas de branches, de boucles, de conditions ni d'étapes en parallèle.
-
-### Chefs, à retirer
-- `AgentFile::isChief`, icône, tri en tête de liste, « Exécution : chef », vérification des agents appelés, tests.
-- `docs/CONFIG.md`, `docs/ARCHITECTURE.md`, traductions, présentation et ses exemples dans les cinq langues.
-- Case « Essai d'un chef et de ses sous-agents » de l'étape 54 : sans objet, à remplacer par l'essai d'un workflow.
-- À garder : signaler qu'un agent a le droit d'en appeler d'autres. C'est un avertissement de sécurité, et opencode le
-  permet sans règle contraire. Les fichiers d'agents de l'utilisateur ne sont ni modifiés ni supprimés.
-
-### À trancher au cadrage
-- Passage de relais : chaque `opencode run` repart de zéro et ne voit que les fichiers. Comment le correcteur reçoit-il
-  le rapport du relecteur : fichier écrit par l'agent, sortie captée, ou rien ?
-- Échec : vérifier qu'`opencode run` rend un code de sortie fiable, et que `TerminalPanel` peut le donner.
-  `AgentRuns::finished` ne dit aujourd'hui ni réussite ni échec.
-- Fichier du workflow : format et emplacement (global, projet), distincts de ceux d'opencode.
-- Fermer ik pendant une pause : workflow oublié ou repris ?
+## Décision : on garde les chefs (27 décembre 2026)
+- Les chefs restent tels quels : icône, place dans la liste, agents appelés. Rien à retirer.
+- Pas de workflows dans ik. Partout où la demande ci-dessous parle de workflows, ne pas en tenir compte.
+- La page Agent propose les agents et les chefs ; un chef s'y lance comme un agent seul.
+- À rouvrir seulement si l'essai d'un chef (étape 54) montre qu'il saute des étapes, ou qu'une pause pour valider manque.
 
 ## Demande complète
 Un panneau à droite de l'espace code regroupe Terminal, Git et Agent en onglets. L'espace agent reste l'endroit où
