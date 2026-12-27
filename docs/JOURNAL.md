@@ -1965,3 +1965,14 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 - Correctif : fermer l'onglet où l'on tape (`ctrl-w` ou la croix) rend le curseur à celui qui s'affiche ; il fallait
   cliquer dedans pour écrire. Fermer un onglet de l'autre colonne ne prend toujours pas le curseur.
+
+## 2026-12-27 — Publication de la version 0.11.1
+
+**Fait**
+- Un correctif : le curseur revient à l'onglet affiché quand on ferme celui où l'on tape.
+- Les 65 captures sont refaites pour le numéro de version de la barre d'état.
+- Page de présentation : le violet vif (`#b896fb`) devient une lavande plus douce (`#aa9fca`), au choix de l'utilisateur.
+
+**Reste à faire**
+- Faire relire chaque langue par une personne dont c'est la langue maternelle.
+- Étape 54.

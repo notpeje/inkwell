@@ -4,6 +4,12 @@ Une section par version publiée, la plus récente en haut, sous la forme
 `## vX.Y.Z — AAAA-MM-JJ`. Rédigée par le skill `/release` ; la section du tag devient
 le texte de la Release GitHub (`.github/workflows/release.yml`).
 
+## v0.11.1 — 2026-12-27
+
+**Correctif**
+- Fermer l'onglet où l'on tape (`ctrl-w` ou la croix) rend le curseur à celui qui s'affiche : on continue d'écrire sans
+  avoir à cliquer dedans.
+
 ## v0.11.0 — 2026-12-26
 
 Deux fichiers côte à côte, et des couleurs plus reposantes.

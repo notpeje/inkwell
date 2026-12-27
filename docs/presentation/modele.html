@@ -58,10 +58,10 @@ nav a:hover,nav a[aria-current]{color:var(--fg)}
 .langs{display:flex;flex:none;gap:.2rem;font-size:.85rem}
 .langs a{padding:.4rem .35rem;color:var(--dim);text-decoration:none}
 .langs a:hover,.langs a[aria-current]{color:var(--fg)}
-nav a[aria-current]{box-shadow:inset 0 -3px #b896fb}
+nav a[aria-current]{box-shadow:inset 0 -3px #aa9fca}
 
 /* Ouverture : l'icône d'Inkwell en grand, une goutte qui tombe dans l'encre */
-.hero{overflow:hidden;--ink:#0d1016;--key:#0d1016;position:relative;background:#b896fb;color:var(--ink);padding-block:clamp(2.5rem,6vw,5rem) clamp(3rem,6vw,5rem)}
+.hero{overflow:hidden;--ink:#0d1016;--key:#0d1016;position:relative;background:#aa9fca;color:var(--ink);padding-block:clamp(2.5rem,6vw,5rem) clamp(3rem,6vw,5rem)}
 .dip{position:relative}
 .dip>*{position:relative}
 .dip .pool{position:absolute;top:12%;left:calc(50% - 50vw);width:100vw;height:calc(88% + 5rem);fill:var(--ink)}
@@ -70,7 +70,7 @@ h1{font-size:clamp(3.4rem,11vw,8rem);font-weight:800;line-height:.95;letter-spac
 .lead{font-size:clamp(1.2rem,2.3vw,1.6rem);line-height:1.4;max-width:31ch;margin-top:1.3rem;font-weight:500}
 .get{display:inline-flex;max-width:100%;align-items:center;gap:.5rem;margin-top:1.6rem;padding:.35rem .35rem .35rem 1.1rem;background:var(--ink);color:#d5dae6;border-radius:12px}
 .get code{color:inherit;overflow-wrap:anywhere;padding-block:.4rem}
-button{flex:none;font:inherit;font-size:.95rem;min-height:2.75rem;padding:0 1rem;border:0;border-radius:8px;background:#b896fb;color:#0d1016;font-weight:600;cursor:pointer}
+button{flex:none;font:inherit;font-size:.95rem;min-height:2.75rem;padding:0 1rem;border:0;border-radius:8px;background:#aa9fca;color:#0d1016;font-weight:600;cursor:pointer}
 .facts{font-size:1rem;margin-top:.9rem}
 .links{display:flex;flex-wrap:wrap;gap:.6rem 1.4rem;align-items:center;margin-top:1.4rem;font-weight:600}
 .links .dl{padding:.6rem 1.2rem;border-radius:10px;background:var(--ink);color:#d5dae6;text-decoration:none}
@@ -82,7 +82,7 @@ button{flex:none;font:inherit;font-size:.95rem;min-height:2.75rem;padding:0 1rem
 .themes legend{float:left;margin-right:.6rem}
 .themes label{cursor:pointer;padding:.55rem 1.1rem;border-radius:9px;background:#232937}
 .themes input{position:absolute;opacity:0}
-.themes label:has(:checked){background:#b896fb;color:#0d1016;font-weight:600}
+.themes label:has(:checked){background:#aa9fca;color:#0d1016;font-weight:600}
 .themes label:has(:focus-visible){outline:2px solid #fff;outline-offset:2px}
 
 .row{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(1.5rem,5vw,4.5rem);align-items:center;margin-top:clamp(3.5rem,8vw,6.5rem)}
@@ -172,7 +172,7 @@ footer p{margin:0;max-width:none}
 <div class="get"><code>sudo apt install ./inkwell_@@VERSION@@_amd64.deb</code></div>
 <p class="facts">Debian 13 et Ubuntu. Qt 6 natif, sans Electron ni moteur web.</p>
 </div>
-<svg class="drop" aria-hidden="true" viewBox="8 0 48 64"><path d="M32 2C37.5 13 54 26 54 40A22 22 0 0 1 10 40C10 26 26.5 13 32 2Z" fill="#0d1016"/><path d="M16 40C16 32 21 26 25 20" fill="none" stroke="#3a3358" stroke-width="2.5" stroke-linecap="round"/><rect x="29" y="28" width="6" height="24" rx="3" fill="#b896fb"/></svg>
+<svg class="drop" aria-hidden="true" viewBox="8 0 48 64"><path d="M32 2C37.5 13 54 26 54 40A22 22 0 0 1 10 40C10 26 26.5 13 32 2Z" fill="#0d1016"/><path d="M16 40C16 32 21 26 25 20" fill="none" stroke="#3a3358" stroke-width="2.5" stroke-linecap="round"/><rect x="29" y="28" width="6" height="24" rx="3" fill="#aa9fca"/></svg>
 </div>
 <div class="dip"><svg class="pool" aria-hidden="true" viewBox="0 0 1200 500" preserveAspectRatio="none"><path d="M0 70C180 10 330 20 520 62S900 120 1010 52 1140 20 1200 34V500H0Z"/></svg>
 <div class="shot">@@HERO@@</div>
