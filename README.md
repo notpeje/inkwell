@@ -130,6 +130,21 @@ Ce sont ceux de Pulsar sous Linux. La liste complète (avec l'identifiant de cha
 commande, pour les changer) est dans [`docs/CONFIG.md`](docs/CONFIG.md#commandes) ; la
 palette de commandes (ctrl-shift-p) les montre aussi.
 
+| Changer d'appli | |
+|---|---|
+| ctrl-shift-i | code |
+| ctrl-shift-n | cahier, et retour au code |
+| ctrl-shift-a | agents, et retour au code |
+
+| Panneau de droite, dans le code | |
+|---|---|
+| ctrl-shift-t | afficher / masquer le terminal |
+| alt-` (alt-²) | passer de l'éditeur au terminal et retour |
+| alt-shift-a | agent du projet : choisir, lancer, suivre |
+| alt-shift-g | changements Git à relire et commiter |
+| ctrl-shift-g | graphe Git |
+| ctrl-shift-m | aperçu Markdown |
+
 | Fichiers | |
 |---|---|
 | ctrl-n / ctrl-o / ctrl-shift-o | nouveau / ouvrir des fichiers / ouvrir un dossier |
@@ -144,14 +159,9 @@ palette de commandes (ctrl-shift-p) les montre aussi.
 |---|---|
 | ctrl-shift-p | palette de commandes |
 | ctrl-shift-l | choisir le langage de l'onglet |
-| ctrl-shift-m | aperçu Markdown |
-| alt-shift-g / ctrl-shift-g | changements à relire et commiter / graphe Git |
 | alt-g down / alt-g up | changement Git suivant / précédent |
 | f8 / shift-f8 | erreur suivante / précédente |
 | ctrl-\ | afficher / masquer l'arborescence |
-| ctrl-shift-t | afficher / masquer le terminal |
-| alt-` (alt-²) | passer de l'éditeur au terminal et retour |
-| alt-shift-a | agent du projet : choisir, lancer, suivre |
 | ctrl-shift-r | enregistrer et exécuter le script (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | onglet utilisé juste avant / parcours inverse |
 | ctrl-pagedown / ctrl-pageup | onglet suivant / précédent |
@@ -195,7 +205,6 @@ palette de commandes (ctrl-shift-p) les montre aussi.
 
 | Cahier | |
 |---|---|
-| ctrl-shift-n | passer du code au cahier et inversement |
 | ctrl-n | nouvelle note, vide ou d'après un modèle |
 | alt-enter (ou ctrl-clic) | suivre le lien `[[…]]` |
 | ctrl-alt-b | notes qui mènent ici |

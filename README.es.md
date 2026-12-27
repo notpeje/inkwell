@@ -122,6 +122,21 @@ Son los de Pulsar en Linux. La lista completa, con el identificador de cada coma
 [guía de uso](https://notpeje.github.io/inkwell/es/#raccourcis); la paleta de comandos (ctrl-shift-p) también los
 muestra.
 
+| Cambiar de aplicación | |
+|---|---|
+| ctrl-shift-i | código |
+| ctrl-shift-n | cuaderno, y vuelta al código |
+| ctrl-shift-a | agentes, y vuelta al código |
+
+| Panel derecho, en el código | |
+|---|---|
+| ctrl-shift-t | mostrar / ocultar el terminal |
+| alt-` (alt-²) | pasar del editor al terminal y volver |
+| alt-shift-a | agente del proyecto: elegir, ejecutar, seguir |
+| alt-shift-g | cambios de Git para revisar y hacer commit |
+| ctrl-shift-g | grafo de Git |
+| ctrl-shift-m | vista previa de Markdown |
+
 | Archivos | |
 |---|---|
 | ctrl-n / ctrl-o / ctrl-shift-o | nuevo / abrir archivos / abrir una carpeta |
@@ -136,14 +151,9 @@ muestra.
 |---|---|
 | ctrl-shift-p | paleta de comandos |
 | ctrl-shift-l | elegir el lenguaje de la pestaña |
-| ctrl-shift-m | vista previa de Markdown |
-| alt-shift-g / ctrl-shift-g | cambios para revisar y hacer commit / grafo de Git |
 | alt-g down / alt-g up | cambio de Git siguiente / anterior |
 | f8 / shift-f8 | error siguiente / anterior |
 | ctrl-\ | mostrar / ocultar el árbol de archivos |
-| ctrl-shift-t | mostrar / ocultar el terminal |
-| alt-` (alt-²) | pasar del editor al terminal y volver |
-| alt-shift-a | agente del proyecto: elegir, ejecutar, seguir |
 | ctrl-shift-r | guardar y ejecutar el script (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | pestaña usada justo antes / en sentido inverso |
 | ctrl-pagedown / ctrl-pageup | pestaña siguiente / anterior |
@@ -182,7 +192,6 @@ muestra.
 
 | Cuaderno | |
 |---|---|
-| ctrl-shift-n | pasar del código al cuaderno y viceversa |
 | ctrl-n | nueva nota, vacía o a partir de una plantilla |
 | alt-enter (o ctrl-clic) | seguir el enlace `[[…]]` |
 | ctrl-alt-b | notas que llevan aquí |

@@ -121,6 +121,21 @@ Sono quelle di Pulsar su Linux. L'elenco completo, con l'identificatore di ogni 
 [guida all'uso](https://notpeje.github.io/inkwell/it/#raccourcis); anche la tavolozza dei comandi (ctrl-shift-p) le
 mostra.
 
+| Cambiare app | |
+|---|---|
+| ctrl-shift-i | codice |
+| ctrl-shift-n | quaderno, e ritorno al codice |
+| ctrl-shift-a | agenti, e ritorno al codice |
+
+| Pannello destro, nel codice | |
+|---|---|
+| ctrl-shift-t | mostrare / nascondere il terminale |
+| alt-` (alt-²) | passare dall'editor al terminale e viceversa |
+| alt-shift-a | agente del progetto: scegliere, avviare, seguire |
+| alt-shift-g | modifiche Git da rivedere e mettere in un commit |
+| ctrl-shift-g | grafo Git |
+| ctrl-shift-m | anteprima Markdown |
+
 | File | |
 |---|---|
 | ctrl-n / ctrl-o / ctrl-shift-o | nuovo / aprire file / aprire una cartella |
@@ -135,14 +150,9 @@ mostra.
 |---|---|
 | ctrl-shift-p | tavolozza dei comandi |
 | ctrl-shift-l | scegliere il linguaggio della scheda |
-| ctrl-shift-m | anteprima Markdown |
-| alt-shift-g / ctrl-shift-g | modifiche da rivedere e mettere in un commit / grafo Git |
 | alt-g down / alt-g up | modifica Git successiva / precedente |
 | f8 / shift-f8 | errore successivo / precedente |
 | ctrl-\ | mostrare / nascondere l'albero dei file |
-| ctrl-shift-t | mostrare / nascondere il terminale |
-| alt-` (alt-²) | passare dall'editor al terminale e viceversa |
-| alt-shift-a | agente del progetto: scegliere, avviare, seguire |
 | ctrl-shift-r | salvare ed eseguire lo script (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | scheda usata subito prima / percorso inverso |
 | ctrl-pagedown / ctrl-pageup | scheda successiva / precedente |
@@ -181,7 +191,6 @@ mostra.
 
 | Quaderno | |
 |---|---|
-| ctrl-shift-n | passare dal codice al quaderno e viceversa |
 | ctrl-n | nuova nota, vuota o da un modello |
 | alt-enter (o ctrl-clic) | seguire il collegamento `[[…]]` |
 | ctrl-alt-b | note che portano qui |
