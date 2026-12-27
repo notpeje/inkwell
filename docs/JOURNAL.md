@@ -1960,3 +1960,8 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 **Reste à faire**
 - Faire relire chaque langue par une personne dont c'est la langue maternelle.
 - Étape 54.
+
+## 2026-12-27 — Curseur perdu à la fermeture d'un onglet
+
+- Correctif : fermer l'onglet où l'on tape (`ctrl-w` ou la croix) rend le curseur à celui qui s'affiche ; il fallait
+  cliquer dedans pour écrire. Fermer un onglet de l'autre colonne ne prend toujours pas le curseur.

@@ -292,8 +292,13 @@ bool EditorTabs::closeTab(int index)
     EditorTab *editor = editorAt(index);
     if (!editor || !confirmClose(editor))
         return false;
+    // QScintilla garde la touche Tab : Qt ne sait donc pas passer le curseur à l'onglet suivant.
+    const QWidget *focus = window()->focusWidget();
+    const bool hadFocus = focus && (focus == editor || editor->isAncestorOf(focus));
     removeTab(indexOf(editor));
     editor->deleteLater();   // currentChanged(-1) signale déjà le dernier onglet fermé
+    if (EditorTab *next = currentEditor(); hadFocus && next)
+        next->setFocus(Qt::OtherFocusReason);
     return true;
 }
 

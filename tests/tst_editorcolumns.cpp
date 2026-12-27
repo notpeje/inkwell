@@ -261,6 +261,46 @@ private Q_SLOTS:
         QVERIFY(!w.a->hasFocus());
     }
 
+    // Fermer l'onglet où l'on tape rend le curseur à celui qui s'affiche, sans jamais le prendre ailleurs.
+    void fermerGardeLeCurseur()
+    {
+        Window w;
+        QVERIFY(w.open());
+        const auto clickCross = [](EditorTabs *tabs, int index) {
+            QWidget *cross = tabs->tabBar()->tabButton(index, QTabBar::RightSide);
+            QVERIFY(cross);
+            QTest::mouseClick(cross, Qt::LeftButton);
+        };
+
+        // Colonne active, à la croix.
+        w.window.openFile(w.files.c);
+        QTRY_COMPARE(QApplication::focusWidget(), w.columns->currentEditor());
+        clickCross(w.columns->right(), w.columns->right()->currentIndex());
+        QCOMPARE(w.columns->currentEditor(), w.b);
+        QTRY_COMPARE(QApplication::focusWidget(), w.b);
+
+        // Dans l'autre colonne : le curseur ne bouge pas.
+        w.window.openFile(w.files.c);
+        w.run("window:focus-pane-on-left");
+        QTRY_COMPARE(QApplication::focusWidget(), w.a);
+        clickCross(w.columns->right(), w.columns->right()->currentIndex());
+        QCOMPARE(w.columns->right()->count(), 1);
+        QTest::qWait(20);
+        QCOMPARE(QApplication::focusWidget(), w.a);
+
+        // Une seule colonne, au clavier ; le fichier modifié demande d'abord.
+        w.columns->close(w.b);
+        QTRY_VERIFY(!w.columns->right());
+        EditorTab *c = w.columns->openFile(w.files.c);
+        QTRY_COMPARE(QApplication::focusWidget(), c);
+        QTest::keyClicks(c, QStringLiteral("x"));
+        QVERIFY(c->isModified());
+        w.columns->left()->setCloseAsker([](EditorTab *) { return EditorTabs::CloseChoice::Discard; });
+        w.run("core:close");
+        QCOMPARE(w.columns->currentEditor(), w.a);
+        QTRY_COMPARE(QApplication::focusWidget(), w.a);
+    }
+
     // Lire l'autre fichier à la molette ne déplace pas le curseur.
     void moletteSansActiver()
     {
