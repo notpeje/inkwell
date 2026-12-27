@@ -123,6 +123,21 @@ They are Pulsar's on Linux. The full list, with each command's identifier, is in
 [user guide](https://notpeje.github.io/inkwell/en/#raccourcis); the command palette (ctrl-shift-p) shows
 them too.
 
+| Switch app | |
+|---|---|
+| ctrl-shift-i | code |
+| ctrl-shift-n | notebook, and back to the code |
+| ctrl-shift-a | agents, and back to the code |
+
+| Right panel, in the code | |
+|---|---|
+| ctrl-shift-t | show / hide the terminal |
+| alt-` (alt-²) | go from the editor to the terminal and back |
+| alt-shift-a | the project's agent: choose, run, follow |
+| alt-shift-g | Git changes to review and commit |
+| ctrl-shift-g | Git graph |
+| ctrl-shift-m | Markdown preview |
+
 | Files | |
 |---|---|
 | ctrl-n / ctrl-o / ctrl-shift-o | new / open files / open a folder |
@@ -137,14 +152,9 @@ them too.
 |---|---|
 | ctrl-shift-p | command palette |
 | ctrl-shift-l | choose the tab's language |
-| ctrl-shift-m | Markdown preview |
-| alt-shift-g / ctrl-shift-g | changes to review and commit / Git graph |
 | alt-g down / alt-g up | next / previous Git change |
 | f8 / shift-f8 | next / previous error |
 | ctrl-\ | show / hide the file tree |
-| ctrl-shift-t | show / hide the terminal |
-| alt-` (alt-²) | go from the editor to the terminal and back |
-| alt-shift-a | the project's agent: choose, run, follow |
 | ctrl-shift-r | save and run the script (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | tab used just before / the other way round |
 | ctrl-pagedown / ctrl-pageup | next / previous tab |
@@ -183,7 +193,6 @@ them too.
 
 | Notebook | |
 |---|---|
-| ctrl-shift-n | switch from the code to the notebook and back |
 | ctrl-n | new note, empty or from a template |
 | alt-enter (or ctrl-click) | follow the `[[…]]` link |
 | ctrl-alt-b | notes linking here |

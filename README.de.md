@@ -122,6 +122,21 @@ ik --doctor           # prüft die Installation und sagt, was fehlt (Code 1, wen
 Es sind die von Pulsar unter Linux. Die vollständige Liste mit der Kennung jedes Befehls steht in der
 [Anleitung](https://notpeje.github.io/inkwell/de/#raccourcis); die Befehlspalette (ctrl-shift-p) zeigt sie auch.
 
+| App wechseln | |
+|---|---|
+| ctrl-shift-i | Code |
+| ctrl-shift-n | Notizbuch und zurück zum Code |
+| ctrl-shift-a | Agenten und zurück zum Code |
+
+| Rechter Bereich, im Code | |
+|---|---|
+| ctrl-shift-t | das Terminal zeigen / ausblenden |
+| alt-` (alt-²) | vom Editor zum Terminal und zurück |
+| alt-shift-a | Agent des Projekts: wählen, starten, verfolgen |
+| alt-shift-g | Git-Änderungen prüfen und committen |
+| ctrl-shift-g | Git-Graph |
+| ctrl-shift-m | Markdown-Vorschau |
+
 | Dateien | |
 |---|---|
 | ctrl-n / ctrl-o / ctrl-shift-o | neu / Dateien öffnen / Ordner öffnen |
@@ -136,14 +151,9 @@ Es sind die von Pulsar unter Linux. Die vollständige Liste mit der Kennung jede
 |---|---|
 | ctrl-shift-p | Befehlspalette |
 | ctrl-shift-l | die Sprache des Tabs wählen |
-| ctrl-shift-m | Markdown-Vorschau |
-| alt-shift-g / ctrl-shift-g | Änderungen prüfen und committen / Git-Graph |
 | alt-g down / alt-g up | nächste / vorherige Git-Änderung |
 | f8 / shift-f8 | nächster / vorheriger Fehler |
 | ctrl-\ | den Dateibaum zeigen / ausblenden |
-| ctrl-shift-t | das Terminal zeigen / ausblenden |
-| alt-` (alt-²) | vom Editor zum Terminal und zurück |
-| alt-shift-a | Agent des Projekts: wählen, starten, verfolgen |
 | ctrl-shift-r | das Skript speichern und ausführen (Python, Bash) |
 | ctrl-tab / ctrl-shift-tab | zuvor benutzter Tab / umgekehrte Richtung |
 | ctrl-pagedown / ctrl-pageup | nächster / vorheriger Tab |
@@ -182,7 +192,6 @@ Es sind die von Pulsar unter Linux. Die vollständige Liste mit der Kennung jede
 
 | Notizbuch | |
 |---|---|
-| ctrl-shift-n | vom Code zum Notizbuch und zurück |
 | ctrl-n | neue Notiz, leer oder aus einer Vorlage |
 | alt-enter (oder ctrl-Klick) | dem Link `[[…]]` folgen |
 | ctrl-alt-b | Notizen, die hierher führen |

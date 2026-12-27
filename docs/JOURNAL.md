@@ -2005,3 +2005,9 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 **Reste à faire**
 - Page de présentation : elle ne parle pas encore de la page « Agent ».
 - Étape 54.
+
+## 2026-12-27 — Correctif : raccourcis dans le README et la page de présentation
+**Fait**
+- Deux tableaux en tête des raccourcis, dans les cinq langues : changer d'appli (`ctrl-shift-i`, `ctrl-shift-n`,
+  `ctrl-shift-a`) et panneau de droite dans le code. Leurs lignes quittent « Affichage » et « Cahier ». Aucun code touché.
+- Page de présentation : groupes « Panneau de droite » et « Changer d'appli » dans la feuille du code, traduits.
