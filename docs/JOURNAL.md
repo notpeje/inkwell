@@ -2031,3 +2031,18 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 **Reste à faire**
 - Faire relire chaque langue par une personne dont c'est la langue maternelle.
 - Étape 54.
+
+## 2027-01-01 — Correctif : skills remis d'accord avec la façon de travailler
+
+**Fait**
+- `/methode` : `git fetch` et branche partie de `origin/main` avant chaque étape ou correctif ; Claude fusionne
+  après le verdict de l'utilisateur, en rattrapant `origin/main` d'abord.
+- Rapports de `/chasse-bugs`, `/audit-securite` et `/torture` en fiches courtes, lisibles sur téléphone.
+- Machine modeste : une compilation à la fois, `build-asan` gardé ; la référence de `/torture` ne vaut que pour une
+  machine comparable.
+- `ARCHITECTURE.md` et `CONFIG.md` : y chercher, ne plus les lire en entier.
+- `/chasse-bugs` : points de contrôle pour le terminal, les agents, le cahier, le dessin, le lint et l'IA.
+- `scripts/regles.sh`, lancé par `valider.sh` : mots-clés Qt et sources absentes de `inkwell_core`.
+
+**Reste à faire**
+- Étape « agents » à cadrer : codeur et relecteur enchaînés, chasseurs, auditeurs et traducteurs.

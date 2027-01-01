@@ -39,7 +39,10 @@ Journaux : `build/torture-journaux/<partie>.txt`.
 - `MES` : `rss` est la mémoire vue par le système, `tas` ce qui est vraiment utilisé. `rss` seul qui monte
   n'est pas une fuite.
 
-Référence (2026-12-17, 12 cœurs) :
+Référence (2026-12-17, 12 cœurs). Elle ne vaut que pour une machine comparable : sur une machine plus
+modeste (deux cœurs), comparer deux passages faits sur cette même machine, avant et après un changement, et
+ne pas conclure à une régression parce que les chiffres dépassent ceux-ci. Les seuils de `Robot.cpp` restent
+les mêmes partout ; un `à voir` sur petite machine est à refaire sur le PC avant d'en chercher la cause.
 
 | Mesure | Médiane | 99 % |
 |---|---|---|
@@ -68,7 +71,8 @@ Processeur : 0 % au repos, 5 % d'un cœur à rythme humain. Fuites : moins de 1 
 
 ## 4. Rapport
 
-Court, pour l'utilisateur : le verdict d'abord, un tableau réactivité / mémoire / processeur, ce qui a changé
+Court, pour l'utilisateur qui lit souvent sur téléphone : le verdict d'abord, puis trois lignes (réactivité,
+mémoire, processeur) plutôt qu'un tableau, la machine de la mesure, ce qui a changé
 depuis la référence, ce qui rame vraiment et dans quel cas concret. Dire aussi ce qui n'est pas couvert :
 temps réel de 8 h, écran réel et xrdp, coffre chiffré, IA.
 
