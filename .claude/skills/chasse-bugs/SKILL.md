@@ -16,7 +16,8 @@ Selon ce que l'utilisateur donne (`$ARGUMENTS`) :
 - un symptôme (« ça plante quand je ferme un onglet ») → partir du symptôme, reproduire d'abord ;
 - rien → le diff non commité (`git diff HEAD`), sinon le dernier commit (`git show HEAD`).
 
-Lire `docs/ARCHITECTURE.md` pour savoir qui possède quoi et comment les classes se parlent.
+Chercher dans `docs/ARCHITECTURE.md` les classes de la cible, pour savoir qui possède quoi et comment elles se
+parlent : ne pas le lire en entier.
 
 ## 2. Reproduire (si un symptôme est donné)
 
@@ -32,6 +33,9 @@ cmake --build build-asan
 QT_QPA_PLATFORM=offscreen ctest --test-dir build-asan --output-on-failure
 ```
 (`gdb -batch -ex run -ex bt --args ./build-asan/ik …` pour une pile.)
+
+Machine modeste possible (deux cœurs, 4 Go) : une seule compilation à la fois, jamais `build` et
+`build-asan` ensemble. Garder `build-asan` d'une chasse à l'autre : seule la première compilation est longue.
 
 ## 3. Liste de contrôle propre au projet
 
@@ -66,6 +70,25 @@ Passer le code au crible, dans cet ordre :
 - Recherche, recherche floue, graphe Git : liste vide, un seul élément, débordement
   d'indice, comparaison signée/non signée.
 
+**Terminal et agents (`src/terminal`, `src/opencode`)**
+- QTermWidget ne signale pas tout : shell tué par un signal, fin d'affichage quand le programme se termine,
+  différences entre versions (2.5 de Debian testing). Vérifier l'état affiché face à l'état réel du processus.
+- Agent en cours quand son fichier disparaît (autre branche Git), est renommé, ou quand la fenêtre se ferme :
+  il reste visible et arrêtable, avec son nom actuel.
+- Lien symbolique : renommer ou supprimer agit sur le lien, jamais sur sa cible.
+- Fichier relu quand il change sur le disque ; même nom à deux endroits (projet et global).
+
+**Cahier et dessin (`src/notebook`, `src/draw`)**
+- Fermeture annulée, ou enregistrement pendant une copie de secours : rien de perdu, rien de coupé.
+- Note très longue, vide, renommée pendant l'édition ; import ou export interrompu.
+- Dessin : annuler/refaire après ajout, déplacement ou suppression d'un élément ; image énorme ou illisible ;
+  page vide, zoom extrême, texte en cours d'édition quand l'onglet se ferme.
+
+**Lint et IA (`src/lint`, `src/ai`)**
+- Outil de lint absent, qui plante, qui ne répond pas, ou dont la sortie est tronquée ou inattendue.
+- Réponse qui arrive après la fermeture de l'onglet ou de la fenêtre (signaux coupés dans le destructeur ?).
+- Résultat appliqué à un document qui a changé entre la demande et la réponse.
+
 **Config**
 - JSON invalide, clé absente, mauvais type, valeur hors bornes : valeur par défaut
   et message, jamais de plantage ni de config perdue.
@@ -84,10 +107,14 @@ Pour chaque soupçon :
 
 ## 5. Rapport
 
-Tableau, du plus grave au moins grave :
+L'utilisateur lit souvent sur téléphone : pas de tableau. Une fiche par bug, du plus grave au moins grave :
 
-| Gravité | Fichier:ligne | Bug | Scénario | Preuve |
-|---|---|---|---|---|
+```
+1. [gravité] Bug en une phrase
+   src/…/Fichier.cpp:123
+   Scénario : entrée, état → mauvais résultat.
+   Preuve : tst_xxx::cas, ou « plausible » et pourquoi.
+```
 
 Gravité : **plantage / perte de données** > **comportement faux** > **cas limite**.
 Preuve : nom du test qui échoue, ou « plausible » avec la raison.

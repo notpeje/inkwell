@@ -8,6 +8,8 @@ racine="$(cd "$(dirname "$0")/.." && pwd)"
 build="$racine/build"
 cd "$racine"
 
+"$racine/scripts/regles.sh"
+
 generateur=()
 command -v ninja >/dev/null && [ ! -f "$build/Makefile" ] && generateur=(-G Ninja)
 

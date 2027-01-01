@@ -487,6 +487,8 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   est posée après ouverture (bornée à la dernière). Au plus 100 000 fichiers indexés.
 - **Validation** : `scripts/valider.sh` écrit `tests/local.valide` (date + empreinte sha256 des
   sources). L'empreinte ne dépend pas du commit : commiter n'invalide pas la validation.
+  Il commence par `scripts/regles.sh`, les règles de `CLAUDE.md` qu'un grep sait vérifier
+  (`Q_SIGNALS`/`Q_SLOTS`/`Q_EMIT`, toute source de `src/` déclarée dans `inkwell_core`).
 - **Présentation** : `scripts/presentation.py` assemble `docs/presentation.html` à partir de
   `docs/presentation/` (modèle et captures), de `docs/CONFIG.md` (commandes) et de `ThemeCatalog`.
   Il s'arrête si une commande du code manque dans CONFIG. Lancé par `/release`.

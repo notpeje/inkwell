@@ -48,7 +48,8 @@ Pourquoi : supprimer une ligne de spec coûte une seconde, supprimer une fonctio
    Un seul non : recommander de la laisser dans `docs/IDEES.md`.
 2. **Entretien.** Poser les questions qui changent le résultat, pas celles dont le code donne la réponse.
    Proposer la version la plus petite qui rend service.
-3. **Spec.** Depuis `main` propre (`docs/IDEES.md` peut être modifié), créer la branche `etape/N-nom`. Écrire `docs/specs/N-nom.md` d'après
+3. **Spec.** Depuis `main` propre (`docs/IDEES.md` peut être modifié), `git fetch`, puis créer la branche
+   `etape/N-nom` depuis `origin/main` : l'utilisateur travaille aussi depuis une autre machine. Écrire `docs/specs/N-nom.md` d'après
    [modele-spec.md](modele-spec.md), une page au plus. « Ce qu'on ne fait pas » n'est jamais vide.
 4. **Accord.** Montrer la spec et attendre un oui clair. Passer alors son état à « validée », puis ajouter
    l'étape et ses cases dans `docs/ROADMAP.md`, avant « Vers la 1.0 » si celle-ci est encore ouverte.
@@ -75,14 +76,16 @@ Pourquoi une session neuve : la spec suffit, les hésitations du cadrage n'aiden
    Attendre son verdict, ne pas le supposer.
 4. Selon sa réponse :
    - **Ça va** : demander « Je commite, je fusionne `etape/N-nom` dans `main` et je supprime la branche ? »
-     Après un oui : commit, `git switch main`, `git merge --no-ff`, `git branch -d`. Le push se demande à part.
+     Après un oui : commit, `git fetch`, `git switch main`, `git merge --ff-only origin/main`, `git merge --no-ff`,
+     `git branch -d`. C'est Claude qui fusionne, toujours après le verdict de l'utilisateur ; le push se demande à part.
    - **À retoucher** : corriger ici si c'est petit, sinon revoir la spec.
    - **À jeter** : le dire sans regret, et noter dans `docs/IDEES.md` pourquoi. Supprimer le travail
      seulement après un oui explicite à la suppression.
 
 ## `correctif` : le raccourci
 
-Pour un bug ou un agacement qui tient en une session : pas de spec. Branche `correctif/nom`, un test qui
+Pour un bug ou un agacement qui tient en une session : pas de spec. `git fetch`, branche `correctif/nom` depuis
+`origin/main`, un test qui
 échoue, le correctif, `scripts/valider.sh`, une ligne au journal, puis accord pour commiter et fusionner.
 Si le correctif change ce que fait l'éditeur, ou s'étend à plusieurs classes : passer par `cadrer`.
 

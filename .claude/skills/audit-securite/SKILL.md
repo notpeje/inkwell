@@ -26,7 +26,8 @@ personnelle (`~/.config/…`) qu'il a écrite lui-même.
 `$ARGUMENTS` : fichier, dossier, étape, ou rien → tout `src/`, en commençant par
 `src/git`, `src/opencode`, `src/project`, `src/terminal`, `src/ai`, `src/config`, puis
 `src/notebook` et `src/editor`.
-Lire `docs/ARCHITECTURE.md` et `docs/CONFIG.md` (d'où vient chaque config).
+Chercher dans `docs/ARCHITECTURE.md` les classes de la cible et dans `docs/CONFIG.md` d'où vient chaque
+config : ne pas les lire en entier.
 
 ## 2. Points de contrôle propres au projet
 
@@ -123,8 +124,15 @@ Quand c'est possible, transformer la preuve en test Qt Test (dépôt piège cré
 
 ## 4. Rapport
 
-| Gravité | Fichier:ligne | Faille | Contenu piège nécessaire | Effet | Preuve |
-|---|---|---|---|---|---|
+L'utilisateur lit souvent sur téléphone : pas de tableau. Une fiche par faille, de la plus grave à la moins grave :
+
+```
+1. [gravité] Faille en une phrase
+   src/…/Fichier.cpp:123
+   Piège : le contenu hostile nécessaire.
+   Effet : ce qu'il obtient.
+   Preuve : fichier témoin créé, test tst_xxx::cas, ou « plausible » et pourquoi.
+```
 
 Gravité :
 - **Critique** : exécution de commande à la simple ouverture d'un dossier.
