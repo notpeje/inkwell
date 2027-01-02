@@ -220,6 +220,20 @@ private Q_SLOTS:
         QCOMPARE(config.editor().folding, false);   // la clé valide est prise
     }
 
+    void entierHorsDesBornesDUnInt()
+    {
+        // Bornes testées avant toute conversion : 1e10 ne tient pas dans un int.
+        QTemporaryDir tmp;
+        const QString path = tmp.filePath(QStringLiteral("config.json"));
+        writeFile(path, R"({"editor": {"fontSize": 1e10, "tabWidth": -1e10}})");
+        Config config(path);
+        QVERIFY(config.load());
+        QCOMPARE(config.warnings().size(), 2);
+        const EditorSettings defaults;
+        QCOMPARE(config.editor().fontSize, defaults.fontSize);
+        QCOMPARE(config.editor().tabWidth, defaults.tabWidth);
+    }
+
     void cleRetireeRevientAuDefaut()
     {
         QTemporaryDir tmp;

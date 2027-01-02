@@ -516,6 +516,63 @@ private Q_SLOTS:
         }
         QVERIFY(editor.contextMenu()->isEmpty());
     }
+
+    // Problème sur la ligne vide de fin de fichier : au moins un caractère souligné.
+    void problemeSurLaDerniereLigneVide()
+    {
+        EditorTab editor;
+        editor.setText(QStringLiteral("def f():\n"));   // octets 0-8, ligne 1 vide
+        editor.setProblems({{1, 0, 1, 0, LintProblem::Severity::Error, QStringLiteral("E"), QStringLiteral("fin")}});
+        const auto &p = editor.problems().at(0);
+        QCOMPARE(std::pair(p.start, p.end), std::pair(8L, 9L));   // le saut de ligne qui précède
+        QCOMPARE(editor.problemTextAt(8), QStringLiteral("E : fin"));
+        // Aller au problème : sur sa ligne, pas sur celle d'avant.
+        int line = -1, column = -1;
+        editor.goTo(0);
+        QCOMPARE(editor.goToProblem(1)->code, QStringLiteral("E"));
+        editor.getCursorPosition(&line, &column);
+        QCOMPARE(std::pair(line, column), std::pair(1, 0));
+        // Avant puis arrière : tous les problèmes sont parcourus, le curseur ne bloque pas sur B.
+        EditorTab both;
+        both.setText(QStringLiteral("def f():\n"));
+        both.setProblems({{0, 0, 0, 3, LintProblem::Severity::Error, QStringLiteral("A"), {}},
+                          {1, 0, 1, 0, LintProblem::Severity::Error, QStringLiteral("B"), {}}});
+        both.goTo(0);
+        QCOMPARE(both.goToProblem(1)->code, QStringLiteral("B"));
+        QCOMPARE(both.goToProblem(-1)->code, QStringLiteral("A"));
+        both.getCursorPosition(&line, &column);
+        QCOMPARE(std::pair(line, column), std::pair(0, 0));
+        QCOMPARE(both.goToProblem(-1)->code, QStringLiteral("B"));
+        QCOMPARE(both.goToProblem(1)->code, QStringLiteral("A"));
+        // Problème au-delà du texte, fichier fini par un saut de ligne : pareil.
+        both.setProblems({{0, 0, 0, 3, LintProblem::Severity::Error, QStringLiteral("A"), {}},
+                          {9, 0, 9, 0, LintProblem::Severity::Error, QStringLiteral("C"), {}}});
+        both.goTo(0);
+        QCOMPARE(both.goToProblem(1)->code, QStringLiteral("C"));
+        both.getCursorPosition(&line, &column);
+        QCOMPARE(std::pair(line, column), std::pair(1, 0));
+        QCOMPARE(both.goToProblem(-1)->code, QStringLiteral("A"));
+        QCOMPARE(both.goToProblem(-1)->code, QStringLiteral("C"));
+        // Ligne vide au milieu : son propre saut de ligne ; fin d'une ligne non vide : le dernier caractère.
+        EditorTab middle;
+        middle.setText(QStringLiteral("é\n\nab"));   // octets : 0-2, 3, 4-6
+        middle.setProblems({{0, 1, 0, 1, LintProblem::Severity::Info, QStringLiteral("A"), {}},
+                            {1, 0, 1, 0, LintProblem::Severity::Info, QStringLiteral("B"), {}}});
+        QCOMPARE(std::pair(middle.problems().at(0).start, middle.problems().at(0).end), std::pair(0L, 2L));
+        QCOMPARE(std::pair(middle.problems().at(1).start, middle.problems().at(1).end), std::pair(3L, 4L));
+        QVERIFY(middle.problemTextAt(2).isEmpty());   // saut de ligne de la ligne 0
+        middle.goTo(0);
+        QCOMPARE(middle.goToProblem(1)->code, QStringLiteral("B"));
+        middle.getCursorPosition(&line, &column);
+        QCOMPARE(std::pair(line, column), std::pair(1, 0));
+        QCOMPARE(middle.goToProblem(-1)->code, QStringLiteral("A"));
+        middle.getCursorPosition(&line, &column);
+        QCOMPARE(std::pair(line, column), std::pair(0, 0));
+        // Document vide : rien à souligner.
+        EditorTab empty;
+        empty.setProblems({{0, 0, 0, 0, LintProblem::Severity::Error, {}, {}}});
+        QCOMPARE(empty.problems().at(0).end - empty.problems().at(0).start, 0L);
+    }
 };
 
 QTEST_MAIN(TestEditorTab)

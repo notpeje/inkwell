@@ -261,11 +261,19 @@ void EditorTab::setProblems(const QList<LintProblem> &problems)
         // Étendue vide : un caractère, sinon rien ne serait visible (le dernier en fin de ligne).
         if (located.end <= located.start) {
             const long lineEnd = position(problem.line, std::numeric_limits<int>::max());
+            const long lineStart = position(problem.line, 0);
             if (located.start < lineEnd)
                 located.end = SendScintilla(SCI_POSITIONAFTER, located.start);
-            else {
+            else if (lineStart < located.start) {
                 located.end = located.start;
-                located.start = std::max(position(problem.line, 0), SendScintilla(SCI_POSITIONBEFORE, located.start));
+                located.start = SendScintilla(SCI_POSITIONBEFORE, located.start);
+            } else if (located.start < SendScintilla(SCI_GETLENGTH)) {
+                // Ligne vide : son saut de ligne.
+                located.end = SendScintilla(SCI_POSITIONAFTER, located.start);
+            } else if (located.start > 0) {
+                // Ligne vide en fin de fichier : le saut de ligne qui précède.
+                located.end = located.start;
+                located.start = SendScintilla(SCI_POSITIONBEFORE, located.start);
             }
         }
         m_problems << located;
@@ -278,11 +286,19 @@ const LintProblem *EditorTab::goToProblem(int step)
 {
     if (m_problems.isEmpty())
         return nullptr;
+    // Où mène un problème : son début, sauf souligné sur la ligne d'avant (ligne vide en fin
+    // de fichier) : le début de sa ligne, ramenée au texte.
+    auto arrival = [this](const LocatedProblem &p) {
+        const long problemLine = std::clamp<long>(p.problem.line, 0, lines() - 1);
+        if (SendScintilla(SCI_LINEFROMPOSITION, static_cast<unsigned long>(p.start)) < problemLine)
+            return SendScintilla(SCI_POSITIONFROMLINE, static_cast<unsigned long>(problemLine));
+        return p.start;
+    };
     const long caret = SendScintilla(SCI_GETCURRENTPOS);
     const LocatedProblem *target = nullptr;
     if (step > 0) {
         for (const LocatedProblem &p : std::as_const(m_problems)) {
-            if (p.start > caret) {
+            if (arrival(p) > caret) {
                 target = &p;
                 break;
             }
@@ -291,15 +307,16 @@ const LintProblem *EditorTab::goToProblem(int step)
             target = &m_problems.constFirst();
     } else {
         for (const LocatedProblem &p : std::as_const(m_problems)) {
-            if (p.start < caret)
+            if (arrival(p) < caret)
                 target = &p;
         }
         if (!target)
             target = &m_problems.constLast();
     }
-    const long line = SendScintilla(SCI_LINEFROMPOSITION, static_cast<unsigned long>(target->start));
+    const long position = arrival(*target);
+    const long line = SendScintilla(SCI_LINEFROMPOSITION, static_cast<unsigned long>(position));
     const long start = SendScintilla(SCI_POSITIONFROMLINE, static_cast<unsigned long>(line));
-    goTo(static_cast<int>(line), static_cast<int>(SendScintilla(SCI_COUNTCHARACTERS, static_cast<unsigned long>(start), target->start)));
+    goTo(static_cast<int>(line), static_cast<int>(SendScintilla(SCI_COUNTCHARACTERS, static_cast<unsigned long>(start), position)));
     return &target->problem;
 }
 

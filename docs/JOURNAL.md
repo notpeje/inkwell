@@ -2069,12 +2069,25 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
   Le hook `Stop` ne joue pas pour un agent : c'est `valider.sh`, relancé par Claude, qui fait foi.
 
 **Reste à faire**
-- Correctifs `src/lint`, à prouver par un test chacun :
-  - une analyse abandonnée pour dépassement de durée laisse les anciens soulignés (`LintController.cpp:41`) ;
-  - `.ZSH` et `.KSH` en majuscules ne sont pas reconnus (`LintTool.cpp:45`, `:75`) ;
-  - un problème sur une ligne vide en fin de fichier n'est pas souligné (`EditorTab.cpp:262`) ;
-  - un fichier déplacé n'est pas ré-analysé avec la config de son nouveau dossier (`LintController.cpp:90`).
-- Correctif `src/config` : un entier hors des bornes d'un `int` (`1e10`) est converti avant d'être borné,
-  comportement indéfini (`Config.cpp:38`, à montrer avec `-fsanitize=undefined`).
+- Vérifier que la clé `effort` de l'en-tête d'un agent est bien prise en compte.
+- Étape 54.
+
+## 2027-01-02 — Correctif : lint et config, défauts trouvés par les chasseurs
+
+**Fait**
+- Correctif : une analyse abandonnée pour dépassement de durée efface les anciens soulignés, comme les autres
+  échecs (`tst_lint`, délai raccourci par le minuteur enfant réglé sur `Timeout`).
+- Correctif : `.ZSH`, `.ZSHRC` et `.KSH` reconnus quelle que soit la casse, comme le fait LexerFactory.
+- Correctif : un problème sur une ligne vide souligne son saut de ligne, le précédent seulement en fin de
+  fichier, et `goToProblem` amène sur sa ligne, dans les deux sens (`tst_editortab`) ; hors du texte, le dernier caractère.
+  Rien seulement si le document est vide.
+- Correctif : un fichier déplacé (`filePathChanged`) est ré-analysé, depuis son nouveau dossier.
+- Correctif : un entier de config hors des bornes d'un `int` (`1e10`, `-1e10`) est refusé avant d'être
+  converti, plus de comportement indéfini (`tst_config` ; montré puis vérifié avec `-fsanitize=undefined`
+  sur `Config.cpp` seul, lié au reste de `build/`).
+- Premier vrai passage du `codeur` et du `relecteur`, deux allers-retours : la ligne vide soulignait la
+  ligne d'avant, puis « problème précédent » restait bloqué sur un problème en fin de fichier.
+
+**Reste à faire**
 - Vérifier que la clé `effort` de l'en-tête d'un agent est bien prise en compte.
 - Étape 54.
