@@ -57,12 +57,24 @@ Si `origin/main` a des commits absents en local : demander de tirer d'abord, ne 
    - puis `scripts/presentation.py` réassemble `docs/presentation.html` (raccourcis, thèmes). S'il
      signale une commande absente de `docs/CONFIG.md`, l'y ajouter puis le relancer.
 5. Traductions (anglais, espagnol, allemand, italien) :
-   - `scripts/traductions.sh` dit combien de textes de l'appli restent à traduire par langue : les traduire
-     dans `translations/ik_*.ts`. `tst_language` échoue s'il en manque un ;
-   - `scripts/presentation.py --manquants <langue>` donne les phrases de la page à ajouter à
+   - `scripts/traductions.sh` dit combien de textes de l'appli restent à traduire par langue ;
+     `scripts/presentation.py --manquants <langue>` donne les phrases de la page à ajouter à
      `docs/presentation/<langue>/textes.json` ;
+   - l'arbre contient déjà le travail de la release : avant de lancer les traducteurs, en garder une copie
+     (`git ls-files -m -o --exclude-standard -z | tar --null -T - -cf build/avant-traduction.tar`) et
+     l'empreinte de chaque fichier (`git ls-files -z -c -o --exclude-standard | xargs -0 sha256sum > build/avant-traduction.sha`) ;
+   - prévenir l'utilisateur si le quota est presque épuisé, puis lancer dans le même message un agent
+     `traducteur` par langue qui a quelque chose à traduire, avec dans sa consigne la langue, les phrases de
+     la page et ce qui a changé dans `README.md` ;
+   - ensuite, `sha256sum --quiet -c build/avant-traduction.sha` nomme les fichiers changés, et
+     `git ls-files -o --exclude-standard` ceux qui sont nouveaux (absents de `build/avant-traduction.sha`) : chacun doit être un fichier de traducteur
+     (`translations/ik_xx.ts`, `docs/presentation/xx/textes.json`, `README.xx.md`) et figurer dans le compte
+     rendu de l'agent de cette langue. Sinon, son travail est refusé, puis il est relancé : un fichier qui
+     est dans `build/avant-traduction.tar` en est remis (jamais `git restore`, qui effacerait la release) ;
+     un fichier absent du tar était intact, `git restore` suffit ; un fichier nouveau est supprimé.
+     Relire les doutes qu'il signale ;
+     `tst_language` échoue s'il manque une traduction ;
    - captures changées en français : les refaire avec `scripts/captures.sh --langue <langue> <scène…>` ;
-   - reporter dans les `README.<langue>.md` ce qui a changé dans `README.md`.
 
    Sans `bubblewrap`, les captures ne se refont pas : le signaler, la publication continue.
 

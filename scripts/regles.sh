@@ -24,4 +24,29 @@ while IFS= read -r source; do
     fi
 done < <(find src \( -name '*.h' -o -name '*.cpp' \) ! -path src/main.cpp | sort)
 
+# Agents de Claude Code : en-tête complet, et rien pour écrire ni lancer chez les rôles en lecture seule.
+# AGENTS_DIR permet d'essayer la règle sur un autre dossier.
+lectureSeule=" relecteur chasseur auditeur "
+sansBash=" traducteur "
+for agent in "${AGENTS_DIR:-.claude/agents}"/*.md; do
+    [ -e "$agent" ] || continue
+    # En-tête : entre la première ligne « --- » et la suivante.
+    entete="$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } NR > 1 { print }' "$agent")"
+    for cle in name description model tools; do
+        if ! grep -qE "^${cle}:[[:space:]]*[^[:space:]]" <<<"$entete"; then
+            echo "Agent sans « $cle » dans son en-tête : $agent"
+            ecarts=1
+        fi
+    done
+    nom="$(sed -n 's/^name:[[:space:]]*//p' <<<"$entete" | tr -d '[:space:]')"
+    outils="$(sed -n 's/^tools:[[:space:]]*//p' <<<"$entete")"
+    interdits=""
+    case "$lectureSeule" in *" $nom "*) interdits='Bash|Edit|MultiEdit|Write|NotebookEdit' ;; esac
+    case "$sansBash" in *" $nom "*) interdits='Bash' ;; esac
+    if [ -n "$interdits" ] && { grep -qwE "$interdits" <<<"$outils" || grep -qF '*' <<<"$outils"; }; then
+        echo "Agent « $nom » : outils interdits pour son rôle ($interdits) : $agent"
+        ecarts=1
+    fi
+done
+
 exit "$ecarts"

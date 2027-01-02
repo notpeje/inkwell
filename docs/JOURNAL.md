@@ -2046,3 +2046,35 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Reste à faire**
 - Étape « agents » à cadrer : codeur et relecteur enchaînés, chasseurs, auditeurs et traducteurs.
+
+## 2027-01-01 — Étape 58 : agents pour coder, relire, chercher et traduire
+
+**Fait**
+- `.claude/agents/` : `codeur` (Opus, seul à écrire du code et à compiler), `relecteur`, `chasseur` et
+  `auditeur` (Opus, lecture seule, effort élevé pour l'auditeur), `traducteur` (Sonnet, écriture sans Bash).
+- `/methode coder` enchaîne codeur puis relecteur, deux allers-retours au plus ; `/methode relire` ne garde
+  que l'essai en main et la fusion. Un seul `/clear`, après le cadrage.
+- `/chasse-bugs` et `/audit-securite` : un agent par domaine ou surface en parallèle, Claude prouve ensuite ;
+  `/release` : un traducteur par langue, son travail refusé s'il touche un autre fichier que les siens.
+- `scripts/regles.sh` vérifie l'en-tête des agents et leurs outils. Essai à la main sur des copies : un
+  `codeur` sans `model`, un `chasseur` et un `relecteur` avec `Bash` ou `*`, un `traducteur` avec `Bash`
+  sont refusés ; les vrais agents passent.
+- Essai réel : trois traductions italiennes vidées exprès, le `traducteur` les a retrouvées mot pour mot
+  et n'a touché que son fichier. Un `chasseur` sur `src/lint` a rendu quatre soupçons, tous confirmés à la
+  lecture du code (ci-dessous). Le vrai `chasseur`, sur `src/config`, en a rendu un, confirmé lui aussi.
+- Le `relecteur` a relu l'étape elle-même : trois écarts réels, corrigés. `/release` gardait le travail des
+  traducteurs avec un `git restore` qui aurait effacé celui de la release (copie et empreintes avant,
+  maintenant) ; il n'avertissait pas du quota ; `/chasse-bugs` sans cible ne lançait pas ses chasseurs.
+- Un agent ajouté en cours de session n'est pas lançable tout de suite ; il est apparu un moment plus tard.
+  Le hook `Stop` ne joue pas pour un agent : c'est `valider.sh`, relancé par Claude, qui fait foi.
+
+**Reste à faire**
+- Correctifs `src/lint`, à prouver par un test chacun :
+  - une analyse abandonnée pour dépassement de durée laisse les anciens soulignés (`LintController.cpp:41`) ;
+  - `.ZSH` et `.KSH` en majuscules ne sont pas reconnus (`LintTool.cpp:45`, `:75`) ;
+  - un problème sur une ligne vide en fin de fichier n'est pas souligné (`EditorTab.cpp:262`) ;
+  - un fichier déplacé n'est pas ré-analysé avec la config de son nouveau dossier (`LintController.cpp:90`).
+- Correctif `src/config` : un entier hors des bornes d'un `int` (`1e10`) est converti avant d'être borné,
+  comportement indéfini (`Config.cpp:38`, à montrer avec `-fsanitize=undefined`).
+- Vérifier que la clé `effort` de l'en-tête d'un agent est bien prise en compte.
+- Étape 54.

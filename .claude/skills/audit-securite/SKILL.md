@@ -29,6 +29,12 @@ personnelle (`~/.config/…`) qu'il a écrite lui-même.
 Chercher dans `docs/ARCHITECTURE.md` les classes de la cible et dans `docs/CONFIG.md` d'où vient chaque
 config : ne pas les lire en entier.
 
+Sans cible, ou avec plusieurs surfaces : lancer un agent `auditeur` par surface dans le même message (git,
+agents, fichiers et chemins, terminal, IA, cahier, config de projet…), chacune dans sa consigne. Prévenir
+d'abord l'utilisateur si le quota est presque épuisé. Les auditeurs ne lancent rien : Claude prouve
+ensuite **chaque** soupçon dans le bac à sable (section 3), un à la fois ; ce qu'il ne montre pas est
+abandonné ou noté « plausible ».
+
 ## 2. Points de contrôle propres au projet
 
 **Git lancé dans un dépôt inconnu (le plus critique)**
