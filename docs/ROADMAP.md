@@ -413,6 +413,14 @@ Spec : `docs/specs/57-panneau-agent.md`. Agacement noté à l'usage, passé avan
 - [x] `alt-shift-a` pour la page, terminal en `ctrl-shift-t` seul, `alt-shift-c` retiré ; raccourcis des pages utilisables depuis les terminaux
 - [x] Tests, `docs/CONFIG.md`, `docs/ARCHITECTURE.md`, traductions
 
+## Étape 58 — Agents pour coder, relire, chercher et traduire
+Spec : `docs/specs/58-agents.md`. Outillage seulement (`.claude/`, `scripts/`, `docs/`), pour mener l'étape 54.
+- [x] Agents `codeur`, `relecteur`, `chasseur`, `auditeur`, `traducteur`, avec leur modèle et leurs outils
+- [x] `/methode coder` enchaîne codeur et relecteur, sans `/clear`
+- [x] `/chasse-bugs`, `/audit-securite` et `/release` lancent leurs agents en parallèle
+- [x] `scripts/regles.sh` vérifie les agents
+- [x] Essai réel d'un chasseur et d'un traducteur, journal
+
 ## Étape 54 — Vers la 1.0
 Aucune fonction nouvelle tant que cette étape est ouverte : on se sert d'Inkwell, on corrige ce qui gêne.
 - [ ] Deux semaines avec Inkwell comme éditeur principal, agacements notés dans `docs/IDEES.md`

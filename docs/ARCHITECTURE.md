@@ -681,6 +681,13 @@ Qt est tenu par `std::unique_ptr`. Jamais de `new` sans parent ni de `delete` ma
   chaque push d'une branche qui touche au code. La publication garde ses propres contrôles.
 - Validation locale : le hook `Stop` de Claude Code (`.claude/hooks/validation.sh`) compare l'empreinte des
   sources à `tests/local.valide`. L'empreinte trie en `LC_ALL=C` pour être la même sur toute machine.
+- Agents de Claude Code (`.claude/agents/`, étape 58), un fichier par rôle, la cible dans la consigne :
+  `codeur` (seul à écrire du code et à compiler), `relecteur`, `chasseur` et `auditeur` (lecture seule),
+  `traducteur` (une langue, écriture sans Bash). `/methode coder` enchaîne codeur et relecteur, deux
+  allers-retours au plus ; `/chasse-bugs`, `/audit-securite` et `/release` en lancent plusieurs en
+  parallèle, puis Claude prouve ou vérifie lui-même. Aucun agent ne commite. `scripts/regles.sh` vérifie
+  leur en-tête et leurs outils. Un agent ajouté en cours de session n'est pas lançable tout de suite : il
+  apparaît un moment plus tard, ou à la session suivante.
 - Anticipation de la prochaine Debian : le même tag (ou un lancement à la main) lance aussi
   `.github/workflows/debian-testing.yml` (conteneur `debian:testing`) : compilation avec les
   avertissements de dépréciation de Qt listés dans le résumé, tests, `.deb` construit,

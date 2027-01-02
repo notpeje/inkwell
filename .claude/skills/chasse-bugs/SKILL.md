@@ -14,10 +14,19 @@ Selon ce que l'utilisateur donne (`$ARGUMENTS`) :
 - un fichier, une classe ou un dossier (`src/git`, `EditorTab`…) → ce périmètre ;
 - « étape N » → les sources citées pour cette étape dans `docs/ROADMAP.md` et `docs/JOURNAL.md` ;
 - un symptôme (« ça plante quand je ferme un onglet ») → partir du symptôme, reproduire d'abord ;
-- rien → le diff non commité (`git diff HEAD`), sinon le dernier commit (`git show HEAD`).
+- « diff » → le diff non commité (`git diff HEAD`), sinon le dernier commit (`git show HEAD`) ;
+- rien, « tout », ou un domaine trop gros pour une seule lecture : voir « En parallèle » ci-dessous.
 
 Chercher dans `docs/ARCHITECTURE.md` les classes de la cible, pour savoir qui possède quoi et comment elles se
 parlent : ne pas le lire en entier.
+
+### En parallèle
+
+Sans cible, ou pour plusieurs domaines (« étape N » qui en touche plusieurs) : lancer un agent `chasseur` par
+domaine de `src/` (`git`, `editor`, `opencode`, `terminal`…) dans le même message, chacun avec son domaine
+dans la consigne. Prévenir d'abord l'utilisateur si le quota est presque épuisé : plusieurs agents coûtent
+plus qu'une lecture seule. Les chasseurs ne compilent pas : Claude prouve ensuite **chaque** soupçon lui-même,
+un test à la fois (étape 4), puisqu'une seule compilation tourne à la fois.
 
 ## 2. Reproduire (si un symptôme est donné)
 

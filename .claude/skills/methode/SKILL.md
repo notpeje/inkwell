@@ -10,8 +10,9 @@ L'utilisateur apprend cette méthode en la pratiquant. À chaque phase : dire o�
 **pourquoi** cette phase existe (une phrase), et finir par **la prochaine commande exacte à taper**.
 Il décide toujours : s'il veut passer outre, dire le risque une fois, puis faire ce qu'il demande.
 
-Une étape = une spec, une branche, trois sessions : **cadrer → coder → relire**.
-Claude ne peut pas vider sa propre conversation : c'est à l'utilisateur de taper `/clear`.
+Une étape = une spec, une branche, deux sessions : **cadrer**, puis **coder → relire** enchaînés.
+Claude ne peut pas vider sa propre conversation : c'est à l'utilisateur de taper `/clear`, une seule fois,
+après le cadrage. Coder et relire passent par des agents (`.claude/agents/`) qui partent d'un regard neuf.
 
 ## Sans argument : le point
 
@@ -25,7 +26,7 @@ proposition :
 | `main` propre, rien de cadré | essayer Inkwell pour de vrai, `/methode idee …` à chaque agacement |
 | Branche `etape/…`, spec « à valider » | relire la spec avec l'utilisateur |
 | Branche `etape/…`, spec « validée », cases ouvertes | `/clear` puis `/methode coder` |
-| Branche `etape/…`, tout est coché | `/clear` puis `/methode relire` |
+| Branche `etape/…`, tout est coché | `/methode relire` |
 | Étape de la 1.0 toute cochée | `/release major` |
 
 ## `idee` : noter, sans rien coder
@@ -55,26 +56,30 @@ Pourquoi : supprimer une ligne de spec coûte une seconde, supprimer une fonctio
    l'étape et ses cases dans `docs/ROADMAP.md`, avant « Vers la 1.0 » si celle-ci est encore ouverte.
 5. Finir par : « Tape `/clear`, puis `/methode coder`. »
 
-## `coder` : aller au bout seul
+## `coder` : codeur puis relecteur, sans `/clear`
 
-Pourquoi une session neuve : la spec suffit, les hésitations du cadrage n'aident plus.
+Pourquoi deux agents : le `codeur` part de la spec seule, sans les hésitations du cadrage ; le `relecteur`
+n'a pas vu le code s'écrire. Claude coordonne, et n'écrit pas le code lui-même.
 
 1. Lire la spec de la branche. Pas « validée » : revenir à `cadrer`.
-2. Coder **seulement** ce qu'elle décrit, tests compris. Une envie en chemin va dans `docs/IDEES.md`.
-3. Ne s'arrêter que si la spec se contredit ou se révèle fausse. Sinon continuer jusqu'à
-   `scripts/valider.sh` vert, puis faire la fin d'étape de `CLAUDE.md` (cases, journal, docs).
-4. Montrer la preuve : la fin de la sortie de `valider.sh`. Ne pas commiter.
-5. Finir par : « Tape `/clear`, puis `/methode relire`. »
-
-## `relire` : un regard qui n'a pas vu le code s'écrire
-
-1. Préparer le diff, fichiers nouveaux compris :
+2. Lancer l'agent `codeur` avec le chemin de la spec. S'il s'arrête sur une contradiction de la spec,
+   la montrer à l'utilisateur et attendre.
+3. Vérifier sa preuve : relancer `scripts/valider.sh` (c'est lui qui fait foi, pas le hook `Stop`).
+4. Préparer le diff, fichiers nouveaux compris :
    `mkdir -p build && git add -N . && git diff main > build/relecture.diff`
-2. Lancer l'agent `relecteur` avec le chemin de la spec et celui du diff. Vérifier chaque écart signalé
-   dans le code avant de le croire, corriger ceux qui sont réels, relancer `scripts/valider.sh`.
-3. Donner à l'utilisateur la liste « À essayer en main » de la spec : dix minutes avec le vrai `./build/ik`.
+5. Lancer l'agent `relecteur` avec le chemin de la spec et celui du diff. Vérifier chaque écart signalé
+   dans le code avant de le croire ; un écart faux est écarté, en disant pourquoi.
+6. Écarts confirmés : relancer le `codeur` avec la spec et ces écarts, puis reprendre au point 3.
+   **Deux allers-retours au plus** : au-delà, s'arrêter et demander à l'utilisateur.
+7. Montrer la preuve : la fin de la sortie de `valider.sh`, et ce que le relecteur a dit. Ne pas commiter.
+8. Enchaîner sur `relire` dans la même session.
+
+## `relire` : l'essai en main et la fusion
+
+1. Si l'étape n'est pas passée par `coder` (reprise d'une autre session) : faire d'abord ses points 3 à 6.
+2. Donner à l'utilisateur la liste « À essayer en main » de la spec : dix minutes avec le vrai `./build/ik`.
    Attendre son verdict, ne pas le supposer.
-4. Selon sa réponse :
+3. Selon sa réponse :
    - **Ça va** : demander « Je commite, je fusionne `etape/N-nom` dans `main` et je supprime la branche ? »
      Après un oui : commit, `git fetch`, `git switch main`, `git merge --ff-only origin/main`, `git merge --no-ff`,
      `git branch -d`. C'est Claude qui fusionne, toujours après le verdict de l'utilisateur ; le push se demande à part.
