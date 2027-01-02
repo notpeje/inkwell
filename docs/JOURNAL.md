@@ -1927,6 +1927,8 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
 
 **Essais en main**
 - Validés par l'utilisateur.
+- La clé `effort` de l'en-tête d'un agent est bien reconnue (documentation de Claude Code) ; seule
+  `CLAUDE_CODE_EFFORT_LEVEL`, absente ici, ou un effort donné au lancement passeraient devant.
 
 **Reste à faire**
 - Étape 54.
@@ -2089,7 +2091,8 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
   ligne d'avant, puis « problème précédent » restait bloqué sur un problème en fin de fichier.
 - Correctif : `/methode` crée ses branches avec `git switch --no-track -c … origin/main`. Une branche qui
   suivait `origin/main` refusait `git branch -d` après la fusion, et la suite (le push) ne partait pas.
+- La clé `effort` de l'en-tête d'un agent est bien reconnue (documentation de Claude Code) ; seule
+  `CLAUDE_CODE_EFFORT_LEVEL`, absente ici, ou un effort donné au lancement passeraient devant.
 
 **Reste à faire**
-- Vérifier que la clé `effort` de l'en-tête d'un agent est bien prise en compte.
 - Étape 54.
