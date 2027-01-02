@@ -7,6 +7,7 @@ Une idée attend 48 h et doit avoir manqué trois fois avant d'être cadrée (`/
 <!-- - AAAA-MM-JJ — ce qui gêne, et en faisant quoi -->
 - 2026-12-26 — Pas de « Split Right » comme dans Pulsar : impossible de voir deux fichiers côte à côte.
 - 2026-12-27 — Quitter le code pour l'appli Agents quand on veut seulement lancer un agent sur le projet ouvert (étape 57).
+- 2027-01-02 — Le hook `Stop` réclame `valider.sh` à chaque réponse pendant qu'un agent `codeur` compile en arrière-plan : il devrait se taire tant qu'un agent travaille.
 
 ## Idées
 <!-- - AAAA-MM-JJ, AAAA-MM-JJ — l'idée, en une ligne -->

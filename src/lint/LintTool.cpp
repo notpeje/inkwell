@@ -42,7 +42,8 @@ std::optional<LintTool::Id> LintTool::forText(const QString &language, const QSt
         return std::nullopt;
     const bool shebang = firstLine.startsWith(QLatin1String("#!"));
     if (shebang ? firstLine.contains(QLatin1String("zsh"))
-                : path.endsWith(QLatin1String(".zsh")) || path.endsWith(QLatin1String(".zshrc")))
+                : path.endsWith(QLatin1String(".zsh"), Qt::CaseInsensitive)
+                      || path.endsWith(QLatin1String(".zshrc"), Qt::CaseInsensitive))
         return std::nullopt;
     return Id::ShellCheck;
 }
@@ -72,7 +73,7 @@ QStringList LintTool::arguments(Id id, const QString &path, const QString &first
     QStringList args = {QStringLiteral("--norc"), QStringLiteral("--format=json1")};
     // Sans ligne #!, shellcheck demande lequel.
     if (!firstLine.startsWith(QLatin1String("#!")))
-        args << (path.endsWith(QLatin1String(".ksh")) ? QStringLiteral("--shell=ksh") : QStringLiteral("--shell=bash"));
+        args << (path.endsWith(QLatin1String(".ksh"), Qt::CaseInsensitive) ? QStringLiteral("--shell=ksh") : QStringLiteral("--shell=bash"));
     return args << QStringLiteral("-");
 }
 

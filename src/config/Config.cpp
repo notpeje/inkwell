@@ -34,8 +34,9 @@ void readInt(const QJsonObject &obj, const QString &section, const char *key, in
     const QJsonValue v = obj.value(QLatin1String(key));
     if (v.isUndefined())
         return;
-    const double d = v.toDouble(-1e9);
-    if (!v.isDouble() || d != static_cast<int>(d) || d < min || d > max) {
+    const double d = v.toDouble();
+    // Bornes testées avant la conversion : convertir un double hors des bornes d'un int est indéfini.
+    if (!v.isDouble() || !(d >= min && d <= max) || d != static_cast<int>(d)) {
         warnings << QObject::tr("%1.%2 : entier de %3 à %4 attendu")
                         .arg(section, QLatin1String(key)).arg(min).arg(max);
         return;

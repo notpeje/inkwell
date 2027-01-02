@@ -14,6 +14,7 @@
 #include <QSplitter>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 
 using Severity = LintProblem::Severity;
 
@@ -48,6 +49,9 @@ private Q_SLOTS:
         QCOMPARE(LintTool::forText(py, {}, {}), LintTool::Id::Ruff);
         QCOMPARE(LintTool::forText(sh, QStringLiteral("/a.sh"), {}), LintTool::Id::ShellCheck);
         QVERIFY(!LintTool::forText(sh, QStringLiteral("/a.zsh"), {}));
+        // Extension en majuscules : LexerFactory la reconnaît, LintTool aussi.
+        QVERIFY(!LintTool::forText(sh, QStringLiteral("/script.ZSH"), {}));
+        QVERIFY(!LintTool::forText(sh, QStringLiteral("/.ZSHRC"), {}));
         QVERIFY(!LintTool::forText(sh, QStringLiteral("/a"), QStringLiteral("#!/bin/zsh")));
         QVERIFY(!LintTool::forText(QStringLiteral("java"), {}, {}));
     }
@@ -57,6 +61,8 @@ private Q_SLOTS:
         const QStringList shell = LintTool::arguments(LintTool::Id::ShellCheck, QStringLiteral("/p/a.sh"), {});
         QVERIFY(shell.contains(QStringLiteral("--norc")));
         QVERIFY(shell.contains(QStringLiteral("--shell=bash")));
+        QVERIFY(LintTool::arguments(LintTool::Id::ShellCheck, QStringLiteral("/p/x.ksh"), {}).contains(QStringLiteral("--shell=ksh")));
+        QVERIFY(LintTool::arguments(LintTool::Id::ShellCheck, QStringLiteral("/p/x.KSH"), {}).contains(QStringLiteral("--shell=ksh")));
         QVERIFY(!LintTool::arguments(LintTool::Id::ShellCheck, {}, QStringLiteral("#!/bin/sh")).join(' ').contains("--shell"));
         const QStringList ruff = LintTool::arguments(LintTool::Id::Ruff, QStringLiteral("/p/-a.py"), {});
         QVERIFY(ruff.contains(QStringLiteral("--no-fix")));
@@ -109,9 +115,9 @@ private Q_SLOTS:
                              {0, 0, 2, 99, Severity::Info, {}, {}}, {9, 0, 9, 1, Severity::Info, {}, {}}});
         const auto at = [&borders](int i) { return std::pair(borders.problems().at(i).start, borders.problems().at(i).end); };
         QCOMPARE(at(0), std::pair(0L, 2L));
-        QCOMPARE(at(1), std::pair(3L, 3L));
+        QCOMPARE(at(1), std::pair(3L, 4L));   // ligne vide : son saut de ligne
         QCOMPARE(at(2), std::pair(0L, 6L));
-        QCOMPARE(at(3), std::pair(6L, 6L));
+        QCOMPARE(at(3), std::pair(5L, 6L));
         e.setProblems({});
         QVERIFY(e.problemTextAt(6).isEmpty());
         QVERIFY(!e.goToProblem(1));
@@ -205,6 +211,56 @@ private Q_SLOTS:
         tabs.currentEditor()->setText(QStringLiteral("x\n"));
         QTRY_VERIFY(linter.error().contains(QStringLiteral("illisible")));
         QVERIFY(tabs.currentEditor()->problems().isEmpty());
+    }
+
+    // Analyse trop longue : abandonnée, et les anciens soulignés effacés.
+    void depassementDeDuree()
+    {
+        QTemporaryDir tmp;
+        writeFile(tmp.filePath("ruff"), "#!/bin/sh\nt=$(/bin/cat)\ncase \"$t\" in *lent*) exec /bin/sleep 30;; *) "
+                                        "echo '[{\"code\":\"F821\",\"location\":{\"row\":1,\"column\":1},"
+                                        "\"end_location\":{\"row\":1,\"column\":4},\"message\":\"x\"}]'; exit 1;; esac\n", true);
+        qputenv("PATH", tmp.path().toUtf8());
+        writeFile(tmp.filePath("a.py"), "nom\n");
+        EditorTabs tabs;
+        EditorColumns columns{&tabs};
+        LintController linter(&columns);
+        // Délai de 15 s raccourci : c'est le minuteur enfant réglé sur Timeout.
+        QTimer *timeout = nullptr;
+        for (QTimer *t : linter.findChildren<QTimer *>(Qt::FindDirectChildrenOnly)) {
+            if (t->interval() == LintController::Timeout)
+                timeout = t;
+        }
+        QVERIFY(timeout);
+        timeout->setInterval(300);
+        EditorTab *e = tabs.openFile(tmp.filePath("a.py"));
+        QTRY_COMPARE(e->problems().size(), 1);
+        e->setText(QStringLiteral("lent\n"));
+        QTRY_VERIFY(!linter.error().isEmpty());
+        QVERIFY(e->problems().isEmpty());
+    }
+
+    // Fichier déplacé : analysé de nouveau, depuis son nouveau dossier (sa configuration).
+    void fichierDeplace()
+    {
+        QTemporaryDir tmp;
+        // Faux ruff : un problème, sauf si le dossier de travail contient « propre ».
+        writeFile(tmp.filePath("ruff"), "#!/bin/sh\n/bin/cat >/dev/null\nif [ -e propre ]; then echo '[]'; else "
+                                        "echo '[{\"code\":\"F821\",\"location\":{\"row\":1,\"column\":1},"
+                                        "\"end_location\":{\"row\":1,\"column\":4},\"message\":\"x\"}]'; exit 1; fi\n", true);
+        qputenv("PATH", tmp.path().toUtf8());
+        QVERIFY(QDir(tmp.path()).mkdir("a"));
+        QVERIFY(QDir(tmp.path()).mkdir("b"));
+        writeFile(tmp.filePath("a/x.py"), "nom\n");
+        writeFile(tmp.filePath("b/propre"), {});
+        EditorTabs tabs;
+        EditorColumns columns{&tabs};
+        LintController linter(&columns);
+        EditorTab *e = tabs.openFile(tmp.filePath("a/x.py"));
+        QTRY_COMPARE(e->problems().size(), 1);
+        QVERIFY(QFile::rename(tmp.filePath("a/x.py"), tmp.filePath("b/x.py")));
+        e->relocate(tmp.filePath("b/x.py"));
+        QTRY_COMPARE(e->problems().size(), 0);
     }
 
     void vraisLinters()

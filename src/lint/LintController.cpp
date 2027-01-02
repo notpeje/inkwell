@@ -40,8 +40,11 @@ LintController::LintController(EditorColumns *columns, QObject *parent)
     m_timeout->setInterval(Timeout);
     connect(m_timeout, &QTimer::timeout, this, [this] {
         stop();
-        if (m_running)
+        // Comme tout échec : les anciens repères ne valent plus rien.
+        if (m_running) {
+            m_running->setProblems({});
             m_errors.insert(m_running, tr("Analyse trop longue, abandonnée"));
+        }
         Q_EMIT updated();
         runNext();
     });
@@ -93,6 +96,8 @@ void LintController::track(EditorTab *editor)
     connect(editor, &QsciScintilla::textChanged, this, [this, editor] { schedule(editor, TypingDelay); });
     connect(editor, &EditorTab::languageChanged, this, [this, editor] { schedule(editor, 0); });
     connect(editor, &EditorTab::saved, this, [this, editor] { schedule(editor, 0); });
+    // Déplacé : la configuration de son nouveau dossier s'applique.
+    connect(editor, &EditorTab::filePathChanged, this, [this, editor] { schedule(editor, 0); });
     connect(editor, &QObject::destroyed, this, [this](QObject *obj) {
         m_stale.remove(obj);
         m_errors.remove(obj);
