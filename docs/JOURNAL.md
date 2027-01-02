@@ -2087,6 +2087,8 @@ Perdu en connaissance de cause : le verrouillage du cahier au clavier et après 
   sur `Config.cpp` seul, lié au reste de `build/`).
 - Premier vrai passage du `codeur` et du `relecteur`, deux allers-retours : la ligne vide soulignait la
   ligne d'avant, puis « problème précédent » restait bloqué sur un problème en fin de fichier.
+- Correctif : `/methode` crée ses branches avec `git switch --no-track -c … origin/main`. Une branche qui
+  suivait `origin/main` refusait `git branch -d` après la fusion, et la suite (le push) ne partait pas.
 
 **Reste à faire**
 - Vérifier que la clé `effort` de l'en-tête d'un agent est bien prise en compte.

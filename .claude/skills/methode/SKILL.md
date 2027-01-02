@@ -50,7 +50,9 @@ Pourquoi : supprimer une ligne de spec coûte une seconde, supprimer une fonctio
 2. **Entretien.** Poser les questions qui changent le résultat, pas celles dont le code donne la réponse.
    Proposer la version la plus petite qui rend service.
 3. **Spec.** Depuis `main` propre (`docs/IDEES.md` peut être modifié), `git fetch`, puis créer la branche
-   `etape/N-nom` depuis `origin/main` : l'utilisateur travaille aussi depuis une autre machine. Écrire `docs/specs/N-nom.md` d'après
+   `etape/N-nom` depuis `origin/main` : l'utilisateur travaille aussi depuis une autre machine. Toujours
+   `git switch --no-track -c <branche> origin/main` : une branche qui suit `origin/main` refuserait
+   `git branch -d` tant que la fusion n'est pas poussée. Écrire `docs/specs/N-nom.md` d'après
    [modele-spec.md](modele-spec.md), une page au plus. « Ce qu'on ne fait pas » n'est jamais vide.
 4. **Accord.** Montrer la spec et attendre un oui clair. Passer alors son état à « validée », puis ajouter
    l'étape et ses cases dans `docs/ROADMAP.md`, avant « Vers la 1.0 » si celle-ci est encore ouverte.
@@ -90,8 +92,8 @@ n'a pas vu le code s'écrire. Claude coordonne, et n'écrit pas le code lui-mêm
 ## `correctif` : le raccourci
 
 Pour un bug ou un agacement qui tient en une session : pas de spec. `git fetch`, branche `correctif/nom` depuis
-`origin/main`, un test qui
-échoue, le correctif, `scripts/valider.sh`, une ligne au journal, puis accord pour commiter et fusionner.
+`origin/main` (`git switch --no-track -c`, comme pour une étape), un test qui échoue, le correctif,
+`scripts/valider.sh`, une ligne au journal, puis accord pour commiter et fusionner.
 Si le correctif change ce que fait l'éditeur, ou s'étend à plusieurs classes : passer par `cadrer`.
 
 ## `menage` : une fois par mois
